@@ -1,0 +1,8 @@
+{
+  "name": "@break-glass/cli",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "bg: the Break Glass command line. Its dependencies are the SDK's (sdk/); run it as cli/bg.",
+  "bin": { "bg": "./bg" }
+}

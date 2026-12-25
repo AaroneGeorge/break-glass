@@ -1,0 +1,53 @@
+name: ts
+# The TypeScript side: the SDK (browser-safe core and Node helpers), the bg CLI and the run.sh/deploy.sh drivers.
+# The Rust jobs are in ci.yml. Nothing here sends a transaction; the weekly job only reads testnet.
+on:
+  push:
+    paths: ["sdk/**", "cli/**", "scripts/bg-*.ts", "bindings/**", "deployments/**", "run.sh", "deploy.sh", ".github/workflows/ts.yml"]
+  pull_request:
+    paths: ["sdk/**", "cli/**", "scripts/bg-*.ts", "bindings/**", "deployments/**", "run.sh", "deploy.sh", ".github/workflows/ts.yml"]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sdk:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.24"
+          cache: npm
+          cache-dependency-path: sdk/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Build SDK, CLI and drivers
+        run: npx tsc -p tsconfig.json
+      - name: Browser-safe core (DOM lib, no Node types)
+        run: npx tsc -p tsconfig.browser.json
+      - name: Unit tests
+        run: node --test "dist/sdk/test/*.test.js"
+      - name: Shell syntax
+        run: bash -n ../run.sh && bash -n ../deploy.sh && bash -n ../cli/bg
+
+  testnet-health:
+    # Read-only: is the public deployment still alive (OK), close to expiry (EXPIRING), archived, or gone after a
+    # testnet reset? Fails the job on anything but OK so the badge shows it; the fix is ./deploy.sh --keepalive.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.24"
+          cache: npm
+          cache-dependency-path: sdk/package-lock.json
+      - run: cd sdk && npm ci --no-audit --no-fund && npx tsc -p tsconfig.json
+      - run: node sdk/dist/cli/src/bg.js health --json

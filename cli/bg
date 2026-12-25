@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# bg: the Break Glass CLI (cli/src/bg.ts). Builds the SDK on first use (npm ci + tsc in sdk/), then runs it.
+#   cli/bg --help
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+SDK="$ROOT/sdk"
+if [ ! -d "$SDK/node_modules" ]; then (cd "$SDK" && npm ci --no-audit --no-fund --silent) >&2; fi
+if [ ! -f "$SDK/dist/cli/src/bg.js" ] || [ -n "$(find "$SDK/src" "$ROOT/cli/src" "$ROOT/bindings" -name '*.ts' -newer "$SDK/dist/cli/src/bg.js" -print -quit 2>/dev/null)" ]; then
+  (cd "$SDK" && npx tsc -p tsconfig.json) >&2
+fi
+exec node "$SDK/dist/cli/src/bg.js" "$@"

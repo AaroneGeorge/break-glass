@@ -1,9 +1,9 @@
 // Deploying the Break Glass stack on testnet, shared by run.sh (scripts/bg-story.ts) and deploy.sh
 // (scripts/bg-deploy.ts): test tokens, code uploads, Launcher, KitFactory, a kit, CometKit, Runner, spare pairs.
-import { Address, Asset, Keypair, Operation, nativeToScVal, xdr } from "@stellar/stellar-sdk";
-import { BreakGlass, termsArg, type TermsInput, type TxResult } from "../client.js";
-import { bytesToHex, hexToBytes, randomBytes, scAddress, sha256 } from "../util.js";
-import type { DeployedPair } from "../deployment.js";
+import { Address, Asset, Contract, Keypair, Operation, nativeToScVal, rpc, xdr } from "@stellar/stellar-sdk";
+import { BreakGlass, balanceKey, codeKey, instanceKey, keyId, registryKey, runnerOp, termsArg, type TermsInput, type TxResult } from "../client.js";
+import { bytesToHex, get, hexToBytes, randomBytes, scAddress, sha256 } from "../util.js";
+import type { DeployedPair, Deployment } from "../deployment.js";
 
 export const XLM = 10_000_000n;
 export const U = 10_000_000n; // one unit of a 7-decimal token
@@ -174,4 +174,65 @@ export async function sparePair(bg: BreakGlass, s: Stack, owner: Keypair, terms:
   return { id, protected: p.pool, guard: p.guard, verifier: p.verifier, twin: p.twin, twinSalt, stealSalt, spawnTx: p.tx };
 }
 
-export { runnerOp } from "../client.js";
+export { runnerOp };
+
+// ---------- TTL: every entry the demo and the site touch ----------
+
+const persistentOrCode = (k: xdr.LedgerKey) => {
+  const t = String(get(k, "type") ?? get(k, "switch")?.name ?? "");
+  if (/contractCode/.test(t)) return true;
+  if (!/contractData/.test(t)) return false;
+  const d = get(get(k, "contractData"), "durability");
+  return String(get(d, "name") ?? d) === "persistent";
+};
+
+/** Footprint keys (persistent data, instances and code) of a simulated operation; none if the simulation failed. */
+export async function footprintKeys(bg: BreakGlass, source: string, op: xdr.Operation): Promise<xdr.LedgerKey[]> {
+  const sim = await bg.simulate(source, op);
+  if (rpc.Api.isSimulationError(sim)) return [];
+  const fp = get(get(sim.transactionData.build(), "resources"), "footprint");
+  return [...(get(fp, "readOnly") ?? []), ...(get(fp, "readWrite") ?? [])].filter(persistentOrCode);
+}
+
+/**
+ * Every ledger entry a deployment needs alive: each instance and code entry, and for every pair (canonical and
+ * spare) the entries a claim and a twin attack touch (found by simulating them: pools, verifiers, Guards, token
+ * balances, Registry and CometKit records), plus the funded Runner salts and exploit addresses.
+ */
+export async function deploymentKeys(bg: BreakGlass, d: Deployment, exploit: Uint8Array, log: (s: string) => void = () => {}): Promise<xdr.LedgerKey[]> {
+  const keys = new Map<string, xdr.LedgerKey>();
+  const add = (k: xdr.LedgerKey) => keys.set(keyId(k), k);
+  for (const c of Object.values(d.instances)) add(instanceKey(c.id));
+  for (const t of [d.contracts.tusdc, d.contracts.tblnd, d.contracts.xlm]) add(instanceKey(t));
+  for (const h of new Set([...Object.values(d.instances).map((c) => c.wasm), ...Object.values(d.wasmSha256)])) if (/^[0-9a-f]{64}$/.test(h)) add(codeKey(h));
+  for (const a of Object.values(d.inlineExploitAddress ?? {})) add(balanceKey(d.contracts.tusdc, a));
+  const pairs = [...(d.canonical ? [d.canonical] : []), ...d.pairs];
+  const sandbox = d.contracts.sandbox;
+  let i = 0;
+  for (const p of pairs) {
+    for (const k of await footprintKeys(bg, d.viewSource, new Contract(sandbox).call("run_inline", scAddress(p.protected), scAddress(p.verifier), xdr.ScVal.scvBytes(exploit as any)))) add(k);
+    for (const k of await footprintKeys(bg, d.viewSource, runnerOp(d.contracts.runner, exploit, p.twin, p.twinSalt))) add(k);
+    for (const pool of [p.protected, p.twin]) for (const t of [d.contracts.tusdc, d.contracts.tblnd]) add(balanceKey(t, pool));
+    for (const salt of [p.twinSalt, p.stealSalt]) add(balanceKey(d.contracts.tusdc, bg.runnerAddress(d.contracts.runner, salt)));
+    for (const v of ["Reg", "Listed"]) add(registryKey(d.contracts.registry, v, scAddress(p.protected)));
+    add(registryKey(d.contracts.registry, "Guard", scAddress(p.guard)));
+    add(registryKey(d.contracts.cometkit, "Twin", scAddress(p.twin)));
+    for (const id of [p.protected, p.guard, p.verifier, p.twin]) add(instanceKey(id));
+    if (++i % 10 === 0) log(`   collected keys for ${i}/${pairs.length} pairs`);
+  }
+  const reg = new BreakGlass({ rpcUrl: bg.rpcUrl, passphrase: bg.passphrase, registry: d.contracts.registry, viewSource: d.viewSource });
+  const nPools: number = await reg.view(reg.registryClient(), "pool_count");
+  for (let j = 0; j < nPools; j++) add(registryKey(d.contracts.registry, "PoolAt", xdr.ScVal.scvU32(j)));
+  const nPairs: number = await reg.view(reg.cometKitClient(d.contracts.cometkit), "pair_count");
+  for (let j = 0; j < nPairs; j++) add(registryKey(d.contracts.cometkit, "PairAt", xdr.ScVal.scvU32(j)));
+  if (d.defindex) {
+    const x = d.defindex;
+    for (const id of [x.vault, x.guard, x.floorVerifier, x.exploit, x.registry, x.sandbox]) add(instanceKey(id));
+    for (const v of ["Reg", "Listed"]) add(registryKey(x.registry, v, scAddress(x.vault)));
+    add(registryKey(x.registry, "Guard", scAddress(x.guard)));
+    add(registryKey(x.registry, "PoolAt", xdr.ScVal.scvU32(0)));
+  }
+  // Only entries that exist can be extended.
+  const { found } = await bg.entries([...keys.values()]);
+  return [...keys.values()].filter((k) => found.has(keyId(k)));
+}

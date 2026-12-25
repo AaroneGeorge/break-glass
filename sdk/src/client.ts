@@ -284,7 +284,8 @@ export class BreakGlass {
     const out: xdr.SorobanAuthorizationEntry[] = [];
     for (const e of entries) {
       const creds = get(e, "credentials");
-      const addr = get(creds, "address");
+      // Protocol 30 simulations return ADDRESS_V2 credentials (CAP-71); older ones ADDRESS; delegates nest them.
+      const addr = get(creds, "address") ?? get(creds, "addressV2") ?? get(get(creds, "addressWithDelegates"), "addressCredentials");
       if (!addr) {
         out.push(e);
         continue;

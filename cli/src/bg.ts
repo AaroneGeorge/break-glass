@@ -1,0 +1,345 @@
+// bg: the Break Glass command line, on the SDK. Testnet only. Run it as cli/bg <command> (it builds the SDK first).
+//
+// Keys are stellar CLI identities (`--as bg-alice`); they are read with `stellar keys secret` and never printed.
+// Contract ids come from deployments/testnet.json (`--deployment` to use another file). `--json` prints one JSON
+// document per command instead of text.
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+import type { Keypair } from "@stellar/stellar-sdk";
+import {
+  BreakGlass,
+  OUTCOME_TABLE,
+  PinCheckError,
+  bytesToHex,
+  describeCode,
+  explainOutcome,
+  hexToBytes,
+  parseUnits,
+  randomBytes,
+  sha256,
+  toJson,
+  units,
+  type ClaimResult,
+  type Deployment,
+  type TxResult,
+} from "../../sdk/src/index.js";
+import { deploymentKeys, deploymentPath, identity, loadDeployment, repoRoot, wasmSource } from "../../sdk/src/node/index.js";
+
+const HELP = `bg: Break Glass on Stellar testnet
+
+Usage: cli/bg <command> [options]
+
+Finder:
+  list [--pairs]                         registered pools (or the site's spare pairs) and their state
+  status <pool>                          registration, arm, pins, freeze, balances
+  probe <pool> --wasm <file>             simulate the claim's Sandbox run: would it pay, and how much (nothing sent)
+  fund-exploit --wasm <file> [--token tusdc] [--amount 2000]
+                                         fund the exploit's in-claim address with its capital (never consumed)
+  arm <pool> --wasm <file> [--payee G...]
+                                         freeze first: bond + freeze now; writes a claim file with the salt
+  claim <pool> --wasm <file> [--claim-file f | --salt hex] [--payee G...] [--sealed] [--exploit C...]
+                                         armed reveal if the pool is armed with your commitment, else a plain
+                                         sealed claim (commit, wait one ledger, claim); --exploit claims by address
+  expire <pool>                          after the arm window: bond to the protocol, pool unfrozen
+  report <pool> [--wasm <file>]          report a broken pool (sealed claim with a do-nothing Wasm)
+Protocol:
+  register --pool C --guard C --verifier C [--token xlm] --bounty 50 [--full-at 1000] [--min-loss 10]
+           [--notice 720] [--bond 5] [--window 12] [--doc file] [--doc-url url]
+Operations:
+  health [--expiring-below <ledgers>]    deployment health: OK, EXPIRING, ARCHIVED, RESET (exit 0 only for OK)
+  keepalive [--restore] [--ttl <ledgers>]
+                                         extend every entry of the deployment (default: the network maximum)
+  outcomes                               the plain-language outcome table
+
+Options: --as <identity> (default bg-alice; register: bg-owner), --deployment <file>, --rpc <url>, --json
+Wasm: a path, or a demo name (exploit_comet, exploit_comet_one_round, exploit_harmless) from target/.`;
+
+const { values: o, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    as: { type: "string" },
+    deployment: { type: "string" },
+    rpc: { type: "string" },
+    json: { type: "boolean", default: false },
+    wasm: { type: "string" },
+    payee: { type: "string" },
+    salt: { type: "string" },
+    "claim-file": { type: "string" },
+    sealed: { type: "boolean", default: false },
+    exploit: { type: "string" },
+    token: { type: "string" },
+    amount: { type: "string" },
+    pairs: { type: "boolean", default: false },
+    pool: { type: "string" },
+    guard: { type: "string" },
+    verifier: { type: "string" },
+    bounty: { type: "string" },
+    "full-at": { type: "string" },
+    "min-loss": { type: "string" },
+    notice: { type: "string" },
+    bond: { type: "string" },
+    window: { type: "string" },
+    doc: { type: "string" },
+    "doc-url": { type: "string" },
+    "allow-pin-change": { type: "boolean", default: false },
+    "expiring-below": { type: "string" },
+    restore: { type: "boolean", default: false },
+    ttl: { type: "string" },
+    help: { type: "boolean", short: "h", default: false },
+  },
+});
+
+const ROOT = repoRoot();
+const [cmd, arg] = positionals;
+const out = (human: string, data: unknown) => console.log(o.json ? toJson(data, 2) : human);
+const fail = (msg: string, code = 1): never => {
+  if (o.json) console.log(toJson({ ok: false, error: msg }, 2));
+  else console.error(`bg: ${msg}`);
+  process.exit(code);
+};
+
+let D: Deployment | undefined;
+function dep(): Deployment {
+  if (!D) D = loadDeployment(o.deployment ? resolve(o.deployment) : deploymentPath(ROOT));
+  return D;
+}
+function client(registry?: string): BreakGlass {
+  const d = dep();
+  return new BreakGlass({ deployment: d, rpcUrl: o.rpc ?? d.rpcUrl, registry: registry ?? d.contracts.registry });
+}
+const key = (fallback = "bg-alice"): Keypair => identity(o.as ?? fallback);
+const need = (v: string | undefined, what: string) => v ?? fail(`missing ${what}`);
+
+/** A Wasm path, or a demo name resolved from the build (or prebuilt) output. */
+function wasmArg(v = o.wasm): { bytes: Uint8Array; path: string } {
+  const name = need(v, "--wasm <file>");
+  const candidates = [name, ...["build", "prebuilt"].map((m) => join(wasmSource(ROOT, m as any).dir, `bg_${name.replace(/^bg_|\.wasm$/g, "")}.wasm`))];
+  const p = candidates.find((c) => existsSync(c));
+  if (!p) return fail(`no Wasm at ${name} (build with \`stellar contract build\`, or give a path)`);
+  return { bytes: new Uint8Array(readFileSync(p)), path: resolve(p) };
+}
+const token = (bg: BreakGlass, v = o.token ?? "tusdc") => {
+  const c = dep().contracts as Record<string, string>;
+  return c[v.toLowerCase()] ?? v;
+};
+const tx = (bg: BreakGlass, r: TxResult) => (r.hash ? `${r.hash} ${bg.explorerTx(r.hash)}` : "-");
+function check(r: TxResult, what: string) {
+  if (!r.ok) fail(`${what}: ${r.error}${r.hash ? ` (tx ${r.hash})` : ""}`);
+  return r;
+}
+
+const CLAIMS = () => join(process.cwd(), ".bg/claims");
+
+async function main() {
+  if (o.help || !cmd) return console.log(HELP);
+  switch (cmd) {
+    case "outcomes":
+      return out(OUTCOME_TABLE.map((r) => `${r.code.padEnd(16)} ${r.name.padEnd(15)} paid ${r.paid.padEnd(3)} frozen ${r.frozen.padEnd(3)}  ${r.text}`).join("\n"), OUTCOME_TABLE);
+
+    case "health": {
+      const bg = client();
+      const h = await bg.health(dep(), { expiringBelow: o["expiring-below"] ? Number(o["expiring-below"]) : undefined });
+      out(`${h.state}: ${h.message}`, h);
+      process.exit({ OK: 0, EXPIRING: 10, ARCHIVED: 11, RESET: 12, RPC_DOWN: 13 }[h.state]);
+    }
+
+    case "list": {
+      const bg = client();
+      const d = dep();
+      if (o.pairs) {
+        const rows = await Promise.all(
+          d.pairs.map(async (p) => {
+            const [twinA, protA, salt] = await bg.sacBalances([{ token: d.contracts.tusdc, holder: p.twin }, { token: d.contracts.tusdc, holder: p.protected }, { token: d.contracts.tusdc, holder: bg.runnerAddress(d.contracts.runner, p.twinSalt) }]);
+            const reg = await bg.registration(p.protected);
+            const arm = await bg.armOf(p.protected);
+            const fresh = !!reg && !reg.paid && !arm && twinA === protA && salt > 0n && !(await bg.wasmHashOf(bg.runnerAddress(d.contracts.runner, p.twinSalt)));
+            return { id: p.id, protected: p.protected, twin: p.twin, twinTusdc: units(twinA), protectedTusdc: units(protA), paid: !!reg?.paid, armed: !!arm, fresh };
+          }),
+        );
+        return out(rows.map((r) => `${r.id.padEnd(8)} ${r.fresh ? "fresh" : "used "} protected ${r.protected} ${r.protectedTusdc} TUSDC${r.paid ? " PAID" : ""}${r.armed ? " ARMED" : ""}; twin ${r.twinTusdc} TUSDC`).join("\n") + `\n${rows.filter((r) => r.fresh).length} of ${rows.length} pairs fresh`, rows);
+      }
+      const pools = await bg.pools();
+      const rows = await Promise.all(
+        pools.map(async (pool) => {
+          const reg = await bg.registration(pool);
+          const arm = reg ? await bg.armOf(pool) : undefined;
+          return { pool, registered: !!reg, paid: !!reg?.paid, escrow: reg ? units(reg.escrow) : "0", bounty: reg ? units(reg.terms.bounty) : "0", bond: reg ? units(reg.terms.bond) : "0", armed: !!arm, armUntil: arm?.until };
+        }),
+      );
+      return out(rows.map((r) => `${r.pool} ${!r.registered ? "withdrawn" : r.paid ? "PAID" : r.armed ? `ARMED until ${r.armUntil}` : "open"}; escrow ${r.escrow}, bounty ${r.bounty}, bond ${r.bond}`).join("\n") + `\n${rows.length} pools in ${bg.registryId}`, { registry: bg.registryId, pools: rows });
+    }
+
+    case "status": {
+      const bg = client();
+      const pool = need(arg, "<pool>");
+      const reg = await bg.registration(pool);
+      if (!reg) return out(`${pool} is not registered in ${bg.registryId}`, { pool, registered: false });
+      const d = dep();
+      const [arm, pins, frozen, bals] = await Promise.all([bg.armOf(pool), bg.pinsOk(pool), bg.cometFrozen(pool, d.contracts.tusdc, d.contracts.tblnd), bg.sacBalances([{ token: d.contracts.tusdc, holder: pool }, { token: d.contracts.tblnd, holder: pool }])]);
+      const latest = await bg.latestLedger();
+      const s = { pool, registered: true, paid: reg.paid, escrow: units(reg.escrow), terms: reg.terms, guard: reg.guard, verifier: reg.verifier, token: reg.token, pinsOk: pins, changedAt: reg.changed_at, withdrawAt: reg.withdraw_at, nextArmAt: reg.next_arm_at, armed: arm ?? null, frozen: frozen.frozen, balances: { tusdc: units(bals[0]), tblnd: units(bals[1]) }, latestLedger: latest };
+      return out(
+        [
+          `pool ${pool}`,
+          `  ${reg.paid ? "PAID" : "open"}; escrow ${units(reg.escrow)} of bounty ${units(reg.terms.bounty)}; full at ${reg.terms.full_at_bps} bps, floor ${reg.terms.min_loss_bps} bps; bond ${units(reg.terms.bond)}, window ${reg.terms.arm_window}`,
+          `  pins ${pins ? "intact" : "CHANGED (claims pay nothing)"}; ${frozen.frozen ? "FROZEN" : "trading"}; TUSDC ${units(bals[0])}, TBLND ${units(bals[1])}`,
+          `  ${arm ? `ARMED by ${arm.finder} at ${arm.at}, until ${arm.until} (now ${latest})` : "not armed"}`,
+          `  guard ${reg.guard}, verifier ${reg.verifier}`,
+        ].join("\n"),
+        s,
+      );
+    }
+
+    case "probe": {
+      const bg = client();
+      const pool = need(arg, "<pool>");
+      const w = wasmArg();
+      const p = await bg.probe(pool, w.bytes);
+      const cap = await bg.balance(token(bg), p.exploitAddress).catch(() => 0n);
+      return out(
+        `${basename(w.path)} on ${pool}: ${p.raw}\n  ${explainOutcome(p.outcome)}${p.paid ? "\n  (this registration already paid out: a claim would be refused, AlreadyPaid)" : ""}\n  exploit runs at ${p.exploitAddress} (capital there: ${units(cap)})`,
+        { ...p, wasm: w.path, wasmSha256: bytesToHex(sha256(w.bytes)), capital: units(cap) },
+      );
+    }
+
+    case "fund-exploit": {
+      const bg = client();
+      const w = wasmArg();
+      const amount = parseUnits(o.amount ?? "2000");
+      const r = await bg.fundExploit(key("bg-owner"), w.bytes, token(bg), amount);
+      check(r, "fund-exploit");
+      return out(`funded ${r.address} with ${units(amount)}; tx ${tx(bg, r)}`, { ok: true, address: r.address, amount: units(amount), tx: r.hash });
+    }
+
+    case "arm": {
+      const bg = client();
+      const pool = need(arg, "<pool>");
+      const finder = key();
+      const w = wasmArg();
+      const payee = o.payee ?? finder.publicKey();
+      const salt = o.salt ? hexToBytes(o.salt) : randomBytes(32);
+      const r = await guarded(() => bg.arm(finder, { pool, payee, wasm: w.bytes, salt }, { allowPinChange: o["allow-pin-change"] }));
+      check(r, "arm");
+      const file = join(CLAIMS(), `${pool.slice(0, 8)}-${bytesToHex(r.commitment).slice(0, 8)}.json`);
+      mkdirSync(CLAIMS(), { recursive: true });
+      const claim = { pool, payee, finder: finder.publicKey(), wasm: w.path, wasmSha256: bytesToHex(sha256(w.bytes)), salt: bytesToHex(salt), commitment: bytesToHex(r.commitment), armTx: r.hash, armedAt: r.ledger, until: r.until, registry: bg.registryId };
+      writeFileSync(file, toJson(claim, 2) + "\n");
+      return out(`armed ${pool} until ledger ${r.until}: frozen now, bond posted\n  tx ${tx(bg, r)}\n  claim file ${file} (keep it: the reveal needs the salt)\n  reveal: cli/bg claim ${pool} --claim-file ${file}`, { ok: true, ...claim, claimFile: file });
+    }
+
+    case "claim": {
+      const bg = client();
+      const pool = need(arg, "<pool>");
+      const submitter = key();
+      const cf = o["claim-file"] ?? latestClaimFile(pool);
+      const saved = cf ? JSON.parse(readFileSync(cf, "utf8")) : undefined;
+      const payee = o.payee ?? saved?.payee ?? submitter.publicKey();
+      const allow = { allowPinChange: o["allow-pin-change"] };
+      let r: ClaimResult | undefined;
+      let commitTx: string | undefined;
+      if (o.exploit) {
+        const s = await guarded(() => bg.sealedClaimAt(submitter, { pool, payee, exploit: o.exploit!, salt: o.salt ? hexToBytes(o.salt) : undefined }, allow));
+        check(s.commit, "commit");
+        commitTx = s.commit.hash;
+        r = s.claim;
+      } else {
+        const w = wasmArg(o.wasm ?? saved?.wasm);
+        const salt = o.salt ? hexToBytes(o.salt) : saved?.salt ? hexToBytes(saved.salt) : undefined;
+        const arm = await bg.armOf(pool);
+        const armedHere = !!arm && !!salt && bytesToHex(arm.hash) === bytesToHex(bg.commitment(payee, pool, w.bytes, salt));
+        if (armedHere && !o.sealed) r = await guarded(() => bg.claimArmed(submitter, { pool, payee, wasm: w.bytes, salt: salt! }, { ...allow, armedAtLedger: Number(arm.at) }));
+        else {
+          if (arm) fail(`${pool} is armed by ${arm.finder} with another commitment; a sealed claim is refused while armed (Registry #21)`);
+          const s = await guarded(() => bg.sealedClaim(submitter, { pool, payee, wasm: w.bytes, salt }, allow));
+          check(s.commit, "commit");
+          commitTx = s.commit.hash;
+          r = s.claim;
+        }
+      }
+      check(r!, "claim");
+      const oc = r!.outcome!;
+      return out(
+        `${explainOutcome(oc)}\n  ${r!.claimed ? `claimed event: kind ${r!.claimed.kind}, code ${r!.claimed.code} (${describeCode(r!.claimed.code).name}), paid ${units(r!.claimed.paid)}, frozen ${r!.claimed.frozen}` : "no claimed event"}${r!.disarmed ? `\n  disarmed: ${r!.disarmed.reason}, bond ${units(r!.disarmed.bond)} to ${r!.disarmed.bondTo}` : ""}\n  tx ${tx(bg, r!)}${r!.pad ? `\n  write bytes: simulated ${r!.pad.simWriteBytes} + pad ${r!.pad.pad}` : ""}`,
+        { ok: true, outcome: oc, claimed: r!.claimed, disarmed: r!.disarmed, tx: r!.hash, commitTx, pad: r!.pad, feeCharged: r!.feeCharged },
+      );
+    }
+
+    case "expire": {
+      const bg = client();
+      const r = await bg.expire(key(), need(arg, "<pool>"));
+      check(r, "expire");
+      return out(`expired: bond ${units(r.value as bigint)} to the protocol, pool unfrozen; tx ${tx(bg, r)}`, { ok: true, bond: units(r.value as bigint), disarmed: r.disarmed, tx: r.hash });
+    }
+
+    case "report": {
+      const bg = client();
+      const pool = need(arg, "<pool>");
+      const w = wasmArg(o.wasm ?? "exploit_harmless");
+      const s = await bg.report(key(), pool, w.bytes, o.payee);
+      check(s.commit, "commit");
+      check(s.claim!, "report");
+      const oc = s.claim!.outcome!;
+      return out(`${explainOutcome(oc)}\n  frozen: ${s.claim!.claimed?.frozen}; tx ${tx(bg, s.claim!)}`, { ok: true, outcome: oc, claimed: s.claim!.claimed, tx: s.claim!.hash, commitTx: s.commit.hash });
+    }
+
+    case "register": {
+      const bg = client();
+      const protocol = key("bg-owner");
+      const doc = o.doc ? new Uint8Array(readFileSync(o.doc)) : undefined;
+      const r = await bg.register(protocol, {
+        pool: need(o.pool, "--pool"),
+        guard: need(o.guard, "--guard"),
+        verifier: need(o.verifier, "--verifier"),
+        token: token(bg, o.token ?? "xlm"),
+        terms: {
+          bounty: parseUnits(need(o.bounty, "--bounty")),
+          fullAtBps: Number(o["full-at"] ?? 1000),
+          minLossBps: Number(o["min-loss"] ?? 10),
+          noticeLedgers: Number(o.notice ?? 720),
+          bond: parseUnits(o.bond ?? "0"),
+          armWindow: Number(o.window ?? (o.bond && o.bond !== "0" ? 12 : 0)),
+          docHash: doc ? sha256(doc) : undefined,
+          docUrl: o["doc-url"] ?? "",
+        },
+      });
+      check(r, "register");
+      return out(`registered ${o.pool}; tx ${tx(bg, r)}`, { ok: true, pool: o.pool, tx: r.hash });
+    }
+
+    case "keepalive": {
+      const bg = client();
+      const d = dep();
+      const signer = key("bg-owner");
+      const exploit = wasmArg("exploit_comet").bytes;
+      const keys = await deploymentKeys(bg, d, exploit, (s) => !o.json && console.log(s));
+      let restored: TxResult | undefined;
+      if (o.restore) {
+        const h = await bg.health(d);
+        if (h.state === "ARCHIVED") restored = check(await bg.restore(signer, keys), "restore");
+      }
+      const r = await bg.extendTtl(signer, keys, o.ttl ? Number(o.ttl) : undefined, 60, (n, x) => !o.json && console.log(`   extended ${n}/${keys.length} (${x.hash?.slice(0, 10)})`));
+      return out(`extended ${r.entries} entries to ${r.extendTo} ledgers (about ${Math.round((r.extendTo * 5) / 86_400)} days); fee ${units(r.fee)} XLM`, { ok: true, entries: r.entries, extendTo: r.extendTo, feeXlm: units(r.fee), txs: r.results.map((x) => x.hash), restoreTx: restored?.hash });
+    }
+
+    default:
+      fail(`unknown command ${cmd}\n\n${HELP}`, 2);
+  }
+}
+
+async function guarded<T>(f: () => Promise<T>): Promise<T> {
+  try {
+    return await f();
+  } catch (e) {
+    if (e instanceof PinCheckError) return fail(`${e.message}. Pass --allow-pin-change to send anyway.`);
+    throw e;
+  }
+}
+
+function latestClaimFile(pool: string): string | undefined {
+  if (!existsSync(CLAIMS())) return undefined;
+  const f = readdirSync(CLAIMS()).filter((x) => x.startsWith(pool.slice(0, 8)) && x.endsWith(".json")).sort();
+  return f.length ? join(CLAIMS(), f.at(-1)!) : undefined;
+}
+
+main().catch((e) => fail(String(e?.message ?? e)));
