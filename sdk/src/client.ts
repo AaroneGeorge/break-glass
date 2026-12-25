@@ -26,7 +26,7 @@ import { Client as CometKitClient } from "../../bindings/cometkit/src/index.js";
 import { Client as KitFactoryClient } from "../../bindings/kit-factory/src/index.js";
 import { Client as LauncherClient } from "../../bindings/launcher/src/index.js";
 import { Client as VerifierClient } from "../../bindings/verifier-comet/src/index.js";
-import { COMET_FROZEN_ERROR, decodeOutcome, errorText, parseError, type Outcome } from "./codes.js";
+import { COMET_FROZEN_ERROR, OZ_ENFORCED_PAUSE, decodeOutcome, errorText, parseError, type Outcome } from "./codes.js";
 import { decodeEvents, firstDiagnosticError, registryEvents, type DecodedEvent, type RegistryEvent } from "./events.js";
 import { padWriteBytes, type PadResult } from "./pad.js";
 import { TESTNET, type Deployment } from "./deployment.js";
@@ -631,6 +631,37 @@ export class BreakGlass {
     if (!rpc.Api.isSimulationError(sim)) return { frozen: false };
     const e = parseError(sim.error);
     return { frozen: e?.kind === "Contract" && e.code === COMET_FROZEN_ERROR, error: e?.text ?? errorText(sim.error) };
+  }
+
+  // ---------- OzVault helpers (the second pool shape: OpenZeppelin Pausable) ----------
+
+  /** OZ Pausable's `paused()` on the vault; undefined if the call fails (not a vault, or archived). */
+  async vaultPaused(pool: string, source = this.viewSource): Promise<boolean | undefined> {
+    const sim = await this.simulate(source, new Contract(pool).call("paused"));
+    if (rpc.Api.isSimulationError(sim)) return undefined;
+    return scValToNative(sim.result?.retval ?? xdr.ScVal.scvVoid()) === true;
+  }
+
+  /**
+   * The vault's freeze, read the way a depositor meets it: simulate a 1-unit deposit by `source` (it must hold the
+   * asset; the deployer, its issuer, does). OpenZeppelin's EnforcedPause (#1000) means frozen.
+   */
+  async vaultFrozen(pool: string, source = this.viewSource): Promise<{ frozen: boolean; error?: string }> {
+    const sim = await this.simulate(source, new Contract(pool).call("deposit", scAddress(source), scI128(10_000_000n)));
+    if (!rpc.Api.isSimulationError(sim)) return { frozen: false };
+    const e = parseError(sim.error);
+    return { frozen: e?.kind === "Contract" && e.code === OZ_ENFORCED_PAUSE, error: e?.text ?? errorText(sim.error) };
+  }
+
+  /** A vault's own record of what it owes holders, and its share supply. */
+  async vaultBook(pool: string, source = this.viewSource): Promise<{ totalAssets: bigint; totalSupply: bigint }> {
+    const read = async (fn: string) => {
+      const sim = await this.simulate(source, new Contract(pool).call(fn));
+      if (rpc.Api.isSimulationError(sim)) throw new ContractCallError(`${fn}: ${errorText(sim.error)}`, parseError(sim.error)?.code);
+      return BigInt(scValToNative(sim.result?.retval ?? xdr.ScVal.scvVoid()));
+    };
+    const [totalAssets, totalSupply] = await Promise.all([read("total_assets"), read("total_supply")]);
+    return { totalAssets, totalSupply };
   }
 
   // ---------- code, TTL and health ----------

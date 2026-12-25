@@ -209,7 +209,7 @@ export async function footprintKeys(bg: BreakGlass, source: string, op: xdr.Oper
  * spare) the entries a claim and a twin attack touch (found by simulating them: pools, verifiers, Guards, token
  * balances, Registry and CometKit records), plus the funded Runner salts and exploit addresses.
  */
-export async function deploymentKeys(bg: BreakGlass, d: Deployment, exploit: Uint8Array, log: (s: string) => void = () => {}): Promise<xdr.LedgerKey[]> {
+export async function deploymentKeys(bg: BreakGlass, d: Deployment, exploit: Uint8Array, log: (s: string) => void = () => {}, ozExploit?: Uint8Array): Promise<xdr.LedgerKey[]> {
   const keys = new Map<string, xdr.LedgerKey>();
   const add = (k: xdr.LedgerKey) => keys.set(keyId(k), k);
   for (const c of Object.values(d.instances)) add(instanceKey(c.id));
@@ -241,6 +241,26 @@ export async function deploymentKeys(bg: BreakGlass, d: Deployment, exploit: Uin
     for (const v of ["Reg", "Listed"]) add(registryKey(x.registry, v, scAddress(x.vault)));
     add(registryKey(x.registry, "Guard", scAddress(x.guard)));
     add(registryKey(x.registry, "PoolAt", xdr.ScVal.scvU32(0)));
+  }
+  if (d.oz) {
+    // The OZ vault pairs: what a claim (run_inline on the OZ kit's Sandbox) and a thief's run on the twin touch, the
+    // Registry records, the vaults' TUSDC balances, the funded Runner salts and the in-claim exploit address.
+    const x = d.oz;
+    add(balanceKey(d.contracts.tusdc, x.exploitAddress));
+    let j = 0;
+    for (const p of x.pairs) {
+      if (ozExploit) {
+        for (const k of await footprintKeys(bg, d.viewSource, new Contract(x.sandbox).call("run_inline", scAddress(p.protected), scAddress(p.verifier), xdr.ScVal.scvBytes(ozExploit as any)))) add(k);
+        for (const k of await footprintKeys(bg, d.viewSource, runnerOp(d.contracts.runner, ozExploit, p.twin, p.twinSalt))) add(k);
+      }
+      for (const pool of [p.protected, p.twin]) add(balanceKey(d.contracts.tusdc, pool));
+      for (const salt of [p.twinSalt, p.stealSalt]) add(balanceKey(d.contracts.tusdc, bg.runnerAddress(d.contracts.runner, salt)));
+      for (const v of ["Reg", "Listed"]) add(registryKey(x.registry, v, scAddress(p.protected)));
+      add(registryKey(x.registry, "Guard", scAddress(p.guard)));
+      add(registryKey(x.registry, "PoolAt", xdr.ScVal.scvU32(j++)));
+      for (const id of [p.protected, p.guard, p.verifier, p.twin]) add(instanceKey(id));
+    }
+    for (const id of [x.registry, x.sandbox]) add(instanceKey(id));
   }
   // Only entries that exist can be extended.
   const { found } = await bg.entries([...keys.values()]);

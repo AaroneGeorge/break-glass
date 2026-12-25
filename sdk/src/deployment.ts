@@ -24,6 +24,8 @@ export type DeployedPair = {
   /** Runner salt with capital for the thief's attempt on the frozen protected pool (it fails, so it stays funded). */
   stealSalt: string;
   spawnTx?: string;
+  /** Deploy transactions by step (OZ vault pairs: vault, seed, verifier, guard, setPauser, register, twin, twinSeed). */
+  txs?: Record<string, string>;
 };
 
 export type DeployedContract = { id: string; wasm: string };
@@ -81,6 +83,12 @@ export type Deployment = {
   canonical?: DeployedPair;
   /** The DeFindex drill: an unmodified DeFindex vault behind our Guard (absent if DeFindex's factory was gone). */
   defindex?: { factory: string; strategy: string; router: string; vault: string; guard: string; floorVerifier: string; exploit: string; registry: string; sandbox: string; bountyXlm: number; floorXlm: number; depositXlm: number };
+  /**
+   * The OZ vault pairs: an OzVault (contracts/examples/oz-vault, on OpenZeppelin Pausable, the Guard as its pauser)
+   * and an unprotected twin, on a kit of their own (protocol = the deployer). `pairs[0]` is the one the README and
+   * run.sh --oz cite; the rest are spares. `exploitAddress` is where bg_exploit_oz_vault runs in a claim on this kit.
+   */
+  oz?: { registry: string; sandbox: string; kitTxs?: Record<string, string>; exploitAddress: string; exploitSha256: string; seedTusdc: number; capitalTusdc: number; bountyXlm: number; pairs: DeployedPair[] };
   /** TTL extension done at deploy time. */
   ttl?: { extendedTo: number; liveUntilLedger: number; entries: number; at: string };
   /** What the deploy cost, in XLM. */

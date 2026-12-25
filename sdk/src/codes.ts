@@ -229,6 +229,10 @@ export const COMET_VERIFIER_ERRORS: Record<number, string> = { 1: "BadWeights", 
 export const GUARD_ERRORS: Record<number, string> = { 1: "EmptyFreeze", 2: "TooManyCalls", 3: "TooManyArgs", 4: "NoUnfreeze" };
 /** Comet (ef4cbfad) refuses swaps on a frozen pool with this contract error. */
 export const COMET_FROZEN_ERROR = 14;
+/** OpenZeppelin `PausableError::EnforcedPause`: a paused OzVault (`when_not_paused`) refuses deposits and withdrawals. */
+export const OZ_ENFORCED_PAUSE = 1000;
+/** OzVault (contracts/examples/oz-vault) errors; its pause errors are OZ's (1000, 1001), its owner errors OZ's (2100+). */
+export const OZ_VAULT_ERRORS: Record<number, string> = { 1: "NotSac", 2: "BadAmount", 3: "NotPauser", 4: "Insolvent", 5: "TooMuch", 1000: "EnforcedPause", 1001: "ExpectedPause" };
 
 export type ContractError = { kind: string; code: number; text: string };
 

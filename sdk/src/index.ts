@@ -37,6 +37,8 @@ export {
   GUARD_ERRORS,
   COMET_VERIFIER_ERRORS,
   COMET_FROZEN_ERROR,
+  OZ_ENFORCED_PAUSE,
+  OZ_VAULT_ERRORS,
   decodeLoss,
   describeCode,
   decodeOutcome,

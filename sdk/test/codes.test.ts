@@ -95,3 +95,17 @@ test("Registry error names match the generated bindings", () => {
 test("CometVerifier error names match the generated bindings", () => {
   assert.deepEqual(COMET_VERIFIER_ERRORS, Object.fromEntries(Object.entries(CometVerifierError).map(([k, v]: [string, any]) => [Number(k), v.message])));
 });
+
+test("OZ vault errors match contracts/examples/oz-vault and OpenZeppelin's EnforcedPause is 1000", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { repoRoot } = await import("../src/node/index.js");
+  const { OZ_ENFORCED_PAUSE, OZ_VAULT_ERRORS } = await import("../src/index.js");
+  const src = readFileSync(join(repoRoot(), "contracts/examples/oz-vault/src/lib.rs"), "utf8");
+  const body = /pub enum VaultError \{([\s\S]*?)\n\}/.exec(src)![1];
+  const fromRust = Object.fromEntries([...body.matchAll(/^\s*(\w+) = (\d+),/gm)].map((m) => [Number(m[2]), m[1]]));
+  for (const [k, v] of Object.entries(fromRust)) assert.equal(OZ_VAULT_ERRORS[Number(k)], v, `VaultError ${k}`);
+  assert.equal(OZ_ENFORCED_PAUSE, 1000);
+  assert.equal(OZ_VAULT_ERRORS[OZ_ENFORCED_PAUSE], "EnforcedPause");
+  assert.match(explainOutcome(decodeOutcome(["Paid", 500_000_000n, 10_000, true])), /100% loss/);
+});
