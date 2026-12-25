@@ -333,10 +333,10 @@ claim touches (the Runner, CometKit, the attack Wasm) is extended by the full de
 
 ## Testnet deployment
 
-`scripts/deploy-contracts.sh` deploys everything and writes `deployments/testnet.json` (contract ids, Wasm sha256,
-terms, spare pairs with funded Runner salts, deploy transactions). `scripts/story.ts` runs one protected/twin story
-against it and appends the results under `story`. The terms document every demo registration pins is
-`docs/bounty-terms.md`.
+`./deploy.sh` (on `scripts/bg-deploy.ts`) deploys everything and writes `deployments/testnet.json` (contract ids, Wasm sha256,
+terms, the canonical pair, spare pairs with funded Runner salts, TTL and cost records). `./run.sh` runs the protected/twin story
+against it, and `scripts/bg-canonical.ts` records the dated canonical run in `deployments/canonical.json`. The terms document
+every demo registration pins is `docs/bounty-terms.md`. (`scripts/deploy-contracts.sh` is the earlier minimal deploy.)
 
 ## Bindings
 

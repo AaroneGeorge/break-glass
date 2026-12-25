@@ -98,7 +98,7 @@ These are design limits, not bugs. A protocol should read them before it relies 
    oracle manipulation that hurts someone else, governance capture, stolen keys, front-end attacks and anything
    off-chain are outside it.
 3. **It proves only what fits in one transaction.** The exploit, the measurement and the settlement share one
-   transaction's budget (about 600M instructions on testnet; a proven Comet claim costs about 50M). Exploits that
+   transaction's budget (400M instructions on testnet per `stellar network settings`, 25 Dec 2026; a proven Comet claim costs about 50M). Exploits that
    need several transactions, several ledgers, time to pass, or another party's later action cannot be proven.
 4. **It needs the attack's capital to exist.** The exploit runs as its own contract address, funded beforehand
    (the funding stands in for a flash loan and is never consumed, but the finder must have it).

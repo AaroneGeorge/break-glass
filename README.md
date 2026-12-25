@@ -139,7 +139,7 @@ Installed by npm: `@stellar/stellar-sdk` 17.4.0.
 | `./run.sh --full` | Also the DeFindex drill |
 | `./run.sh --tests` | Also the contract tests (`cargo test`) first |
 
-**Time:** `run.sh` gives about two minutes. A first run also compiles Comet and our contracts, so allow a few minutes
+**Time:** `run.sh` takes about two minutes with a warm cache or `--prebuilt` (144 s measured from a clean clone) and about four minutes when it compiles everything (228 s). A first run also compiles Comet and our contracts, so allow a few minutes
 more. `--race` takes longer. Friendbot limits requests; if you see HTTP 429, wait a few minutes and run again.
 
 Each run writes `target/runs/run-<time>.json` and `.md` with every transaction, fee and explorer link. Keys are

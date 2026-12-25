@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run.sh: the Comet story on Stellar testnet, from a clean clone, in about two minutes.
+# run.sh: the Comet story on Stellar testnet, from a clean clone, in about two to four minutes (about two with a warm build cache or --prebuilt).
 #
 #   ./run.sh              build, deploy a fresh stack, and play the story; asserts only deterministic outcomes:
 #                         the unprotected twin is drained; the protected pool is armed, frozen and paid by the size
