@@ -100,10 +100,25 @@ async function main() {
   // ---------- rows 4 and 11: freeze-first races, the unpadded claim ----------
   const race: any[] = [];
   if (only.includes("race") || only.includes("pad")) {
-    const n = only.includes("race") ? RACES : 1;
-    console.log(`\n== row 4: ${n} freeze-first races${only.includes("pad") ? " (row 11 on the first pool)" : ""}`);
+    console.log(`\n== rows 11 and 4: the unpadded claim on its own pool, then ${only.includes("race") ? RACES : 0} freeze-first races`);
+    const decode = (v: xdr.ScVal) => bg.registryClient().spec.funcResToNative("claim_armed", v);
+    if (only.includes("pad")) {
+      const p = await spawnProtected(bg, s, owner, terms, book, "pad");
+      const a = await bg.arm(finder, { pool: p.pool, payee: whitehat.publicKey(), wasm: EXPLOIT });
+      book.add("pad", "finder", "arm (bond, freeze now)", a);
+      await bg.waitForLedger((a.ledger ?? 0) + 1);
+      const args = { payee: whitehat.publicKey(), pool: p.pool, wasm: EXPLOIT, salt: a.salt };
+      const un = await bg.send(finder, bg.op(bg.registryClient(), "claim_armed", args), { pad: false, decode });
+      book.add("pad", "finder", "claim_armed WITHOUT the write-byte pad", un, un.ok);
+      const still = (await frozen(p.pool)) && !!(await bg.armOf(p.pool));
+      const padded = await bg.send(finder, bg.op(bg.registryClient(), "claim_armed", args), { pad: true, decode });
+      book.add("pad", "finder", "the same claim, padded", padded);
+      const pv: any = padded.value;
+      result(11, "unpadded claim_armed fails on-chain and changes nothing; the same claim padded pays", !un.ok && !!un.ledger && still && padded.ok && (Array.isArray(pv) ? pv[0] === "Paid" : pv?.tag === "Paid"), `unpadded: ${un.error ?? "it succeeded"}; padded: ${padded.ok ? "paid" : padded.error}`, [un.hash, padded.hash]);
+    }
+    const n = only.includes("race") ? RACES : 0;
     // A failed run is rolled back, so the thief can reuse one funded Runner address for every race.
-    const thiefSalt = await fundRunnerSalt(bg, s, owner, book, "thief", "fund the thief's Runner address (2,000 TUSDC)");
+    const thiefSalt = n ? await fundRunnerSalt(bg, s, owner, book, "thief", "fund the thief's Runner address (2,000 TUSDC)") : "";
     for (let i = 1; i <= n; i++) {
       const p = await spawnProtected(bg, s, owner, terms, book, `r${i}`);
       const pt = await bg.prepare(thief, runnerOp(s.runner, EXPLOIT, p.pool, thiefSalt));
@@ -112,14 +127,6 @@ async function main() {
       book.add(`r${i}`, "finder", "arm (bond, freeze now)", a);
       await bg.waitForLedger((a.ledger ?? 0) + 1);
       const claimArgs = { payee: whitehat.publicKey(), pool: p.pool, wasm: EXPLOIT, salt: a.salt };
-      const decode = (v: xdr.ScVal) => bg.registryClient().spec.funcResToNative("claim_armed", v);
-      if (i === 1 && only.includes("pad")) {
-        const un = await bg.send(finder, bg.op(bg.registryClient(), "claim_armed", claimArgs), { pad: false, decode });
-        book.add("pad", "finder", "claim_armed WITHOUT the write-byte pad", un, un.ok);
-        result(11, "unpadded claim_armed fails on-chain, nothing changes", !un.ok && !!un.hash && (await frozen(p.pool)) && !!(await bg.armOf(p.pool)), `${un.error ?? "it succeeded"}`, [un.hash]);
-        if (un.ok) continue;
-      }
-      if (!only.includes("race")) break;
       const [x0, y0] = await bg.sacBalances([{ token: A, holder: p.pool }, { token: B, holder: p.pool }]);
       const pc = await bg.prepare(finder, bg.op(bg.registryClient(), "claim_armed", claimArgs), { pad: true, decode });
       if (!pc.ok) throw new Error(`race ${i}: claim did not simulate: ${pc.error}`);
@@ -145,7 +152,8 @@ async function main() {
       console.log(`   race ${String(i).padStart(2)}: first ${claimFirst ? "claim" : "thief"}; claim L${rc.ledger} ${rc.ok ? "ok" : rc.error}; thief L${rt.ledger} ${rt.ok ? "DRAINED" : rt.error}; pool ${x0 === x1 && y0 === y1 ? "unchanged" : "CHANGED"} -> ${winner}`);
     }
     if (only.includes("race")) {
-      const wins = race.filter((r) => r.winner === "finder" && r.poolUnchanged && r.frozenAfter && !!r.thief.hash).length;
+      // A race counts only if the thief's transaction reached the ledger and failed there.
+      const wins = race.filter((r) => r.winner === "finder" && r.poolUnchanged && r.frozenAfter && r.thief.ledger !== undefined).length;
       result(4, `freeze-first races: the finder wins, the thief's pre-signed run fails on-chain`, wins === race.length && race.length === RACES, `finder ${wins} of ${race.length}; thief ${race.filter((r) => r.winner === "THIEF").length}; same ledger ${race.filter((r) => r.claim.ledger === r.thief.ledger).length}`, race.slice(0, 2).flatMap((r) => [r.claim.hash, r.thief.hash]));
     }
   }
