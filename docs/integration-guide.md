@@ -39,9 +39,18 @@ Full signatures: [API.md](API.md).
 off), and the hash and URL of your bounty terms. The demo uses 50 XLM, 1000, 10, 720, 5 XLM and 12. Do not copy the
 demo's bond: see [what a false freeze costs](threat-model.md#griefing-what-a-false-freeze-costs).
 
-**Afterwards:** you unfreeze or take the role back with `Guard.forward`, for example
-`forward("set_freeze_status", [false])` or `forward("set_controller", [owner])`. To leave, call `request_withdraw`,
-wait the notice, then `withdraw`. Claims keep paying during the notice.
+**Afterwards:** after a payout, a found-broken claim, a pin change, or a loss the bounty does not pay under an arm
+(1006, 1007), the pool stays frozen under a hold that only you lift: `Guard.release` (`cli/bg release <pool>`), or
+`forward` of the call of a one-call unfreeze list, for example `forward("set_freeze_status", [false])`. Nothing a
+finder does lifts it, and no arm can start while the pool is frozen (`Frozen`, 29). `Guard.hold` (`cli/bg hold`)
+freezes and holds the pool yourself; claims still work on a held pool, because every claim lifts the freeze inside
+its own frame. You take the role back with `forward("set_controller", [owner])` (or your contract's own call). To
+register a held pool again with a new Guard, hold it through the new Guard first; the Registry refuses it until then.
+To leave, call `request_withdraw`, wait the notice, then `withdraw`. Claims keep paying during the notice.
+
+**Arm bond.** The bond you set is the price of the first arm. Each slashed or expired arm on your pool doubles the
+next one (`Registry.arm_bond(pool)`, at most 64 times), one step comes off every 720 ledgers (about an hour) without
+another, and a new registration starts again at your bond.
 
 ## Role table per protocol
 
@@ -55,7 +64,7 @@ Aquarius the Certora audit snapshot `03a865a`. Check your own deployed version.
 | DeFindex vault | Emergency Manager (`get_emergency_manager`) | `rescue(strategy, __self)` | No: `rescue` moves funds and is not undone | Pause and unpause strategies | **Drill only**: the vault has no bug |
 | Aquarius pool | An `EmergencyPauseAdmin` | `kill_deposit`, `kill_swap`, `kill_claim` | No: the role cannot unkill | Nothing else | **No, and it would not work today** |
 | Blend v2 pool | The pool admin: **full admin** | `set_status(4)` | Unclear, see below | Everything the admin can do | **No** |
-| OpenZeppelin `Pausable` | A `pauser` you add (`pauser()`) | `pause(__self)` | Yes: `unpause(__self)` | Nothing else, with the recipe below | **Yes (tested on testnet)**, on our example vault with a planted bug |
+| OpenZeppelin `Pausable` | A `pauser` you add (`pauser()`) | `pause(__self)` | Yes: `unpause(__self)` | Nothing else, with the recipe below | **Yes (tested on testnet)**, on OZ's own `FungibleVault` with one planted bug |
 
 ### Comet-style pool
 
@@ -64,9 +73,9 @@ function and no controller path to funds. A frozen pool refuses swaps and joins;
 
 | Who | Can do through the Guard |
 |---|---|
-| Your Registry (proven claim, or a finder arming) | Freeze. Unfreeze when an armed claim fails or expires |
+| Your Registry (proven claim, or a finder arming) | Freeze. Unfreeze only the arm's own freeze, when that arm fails or expires |
 | Your Sandbox | Unfreeze and refreeze, only inside its frame that is always rolled back |
-| You (owner) | Any controller call, including taking the role back |
+| You (owner) | `hold`, `release`, and any controller call, including taking the role back |
 
 Guard configuration: freeze `[set_freeze_status(true)]`, unfreeze `[set_freeze_status(false)]`, role
 `get_controller`.
@@ -137,15 +146,17 @@ The library leaves authorization to your contract
 `pause(e, caller)` and `unpause(e, caller)` are yours to gate, and `#[when_not_paused]` stops a function while paused.
 In `examples/pausable` the owner pauses. For Break Glass, add a narrow `pauser` role that may only pause and unpause,
 with a getter that names it. Tested end to end on testnet with
-[`contracts/examples/oz-vault`](../contracts/examples/oz-vault/src/lib.rs), a share vault on OZ `Pausable` and
-`Ownable` with one planted bug: [deployments/evidence/](../deployments/evidence/) (`oz-vault-*.json`), `./run.sh --oz`,
-`crates/tests/src/ozvault.rs` and attack row 22.
+[`contracts/examples/oz-vault`](../contracts/examples/oz-vault/src/lib.rs), OZ's own `FungibleVault` (stock `Vault`
+contract type) with OZ `Pausable` and `Ownable` and one planted bug: [deployments/evidence/](../deployments/evidence/)
+(`oz-vault-*.json`), `./run.sh --oz`, `crates/tests/src/ozvault.rs` and attack row 22.
 
 What your contract must have: a `pauser()` getter naming one address, and `pause` and `unpause` callable by that
-address, each doing nothing when the contract is already in that state, plus a way to set the address to your Guard.
+address, plus a way to set the address to your Guard. OZ's own `pausable::pause` and `pausable::unpause` are fine:
+the Guard asks `paused()` first and calls them only when they change something.
 **While frozen, every function marked `when_not_paused` is blocked, withdrawals included** if you mark them.
 
-What you add (on top of `stellar-contract-utils`, `stellar-access` and `stellar-macros`):
+What you add (on top of `stellar-contract-utils`, `stellar-access` and `stellar-macros`; the example vault also
+uses `stellar-tokens` for `FungibleVault`):
 
 ```rust
 pub fn pauser(e: Env) -> Address { e.storage().instance().get(&Key::Pauser).unwrap() }
@@ -155,8 +166,8 @@ fn only_pauser(e: &Env, c: &Address) { c.require_auth(); if *c != pauser(e.clone
 #[contractimpl]
 impl Pausable for MyVault {
     fn paused(e: &Env) -> bool { pausable::paused(e) }
-    fn pause(e: &Env, c: Address) { only_pauser(e, &c); if !pausable::paused(e) { pausable::pause(e) } }
-    fn unpause(e: &Env, c: Address) { only_pauser(e, &c); if pausable::paused(e) { pausable::unpause(e) } }
+    fn pause(e: &Env, c: Address) { only_pauser(e, &c); pausable::pause(e) }
+    fn unpause(e: &Env, c: Address) { only_pauser(e, &c); pausable::unpause(e) }
 }
 ```
 
@@ -167,25 +178,31 @@ Guard configuration: freeze `[pause(__self)]`, unfreeze `[unpause(__self)]`, rol
 
 | Who | Can do through the Guard |
 |---|---|
-| Your Registry (proven claim, or a finder arming) | Pause. Unpause when an armed claim fails or expires |
+| Your Registry (proven claim, or a finder arming) | Pause. Unpause only the arm's own pause, when that arm fails or expires |
 | Your Sandbox | Unpause and pause again, only inside its frame that is always rolled back |
-| You (Guard owner) | `forward("unpause", [__self])` after a payout, or any other call the pauser may make |
+| You (Guard owner) | `release` (or `forward("unpause", [__self])`) after a payout; `hold`; any other call the pauser may make |
 | You (contract owner) | `set_pauser(owner)` takes the role back directly; claims then stop freezing and an open arm returns the finder's bond (1008, `RoleLost`) |
 
 Three things we learned building it:
 
-- **Make `pause` and `unpause` no-ops in the state they ask for.** OZ's own `pausable::pause` fails with
+- **OZ's own `pause` fails on a paused contract, so the Guard asks first.** `pausable::pause` fails with
   `EnforcedPause` (#1000) on a paused contract, and `unpause` with `ExpectedPause` (#1001) on a live one. After a
-  proven armed claim the Registry pauses again (finding F5), on a vault the arm already paused; with the library
-  functions called directly, that call fails and the claim reports `frozen = false` although the vault is paused.
-  Our first build had exactly this; `crates/tests/src/ozvault.rs` and attack row 22 guard the fix.
+  proven armed claim the Registry pauses again (finding F5), on a vault the arm already paused. Our first build
+  needed no-op wrappers in the vault for this; now the Guard reads `paused()` (if the target answered it when the
+  Guard was deployed) and runs a call list only when it changes something, so stock `pause` and `unpause` work.
+  The same reading makes `arm` refuse a vault that is already paused. `crates/tests/src/ozvault.rs` and attack
+  rows 22 and 23 guard it.
 - **The pause must cover the function the bug is in.** `when_not_paused` on `withdraw` also stops honest withdrawals
   while frozen (unlike Comet, where liquidity providers can still exit). Leaving `withdraw` open would leave the
   example's bug exploitable during the freeze.
-- **The verifier needs the contract's own record.** `contracts/verifiers/vault-assets-per-share` reads assets per
-  share from `min(asset.balance(vault), total_assets())`, so the vault keeps `total_assets` as a record and books
-  donations only through an open `sync` (the template's `prepare` calls it). A vault whose `total_assets` is its token
-  balance, as in OZ's `FungibleVault`, needs another way to ignore donations before it can use this verifier.
+- **A stock `FungibleVault` is supported.** `contracts/verifiers/vault-assets-per-share` calls only OZ's
+  `FungibleVault` interface (`query_asset`, `total_assets`, `total_supply`, `decimals`) and prices a share the way OZ
+  does, with the vault's virtual offset. Its floor is fixed at an empty vault's share price, with no ratchet, `sync`
+  or `prepare`: OZ's roundings never lower that price, so a healthy vault never reads under it, also after every
+  holder left (finding F9). A donation raises `total_assets` at once, so it is already in the claim's first reading
+  and can neither hide a loss nor read as one. An empty vault reads healthy, and an exploit holding every share that
+  redeems them all is not paid. `crates/tests/src/ozvault.rs` `vault_verifier_reads_a_stock_oz_fungible_vault` runs
+  it against OZ's own example vault unmodified (finding F13).
 
 The role can pause and unpause, and nothing else: it cannot move funds, change settings or upgrade. The contract's
 owner keeps `set_pauser` and OZ's `Ownable` handover.
