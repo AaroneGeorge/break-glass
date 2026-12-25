@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Break Glass: prove the bug, freeze the pool, get paid by the damage</title>
-  <meta name="description" content="Comet's August 2026 bug, replayed on Stellar testnet twice. One pool has no protection and empties. The other freezes first, and pays the finder by the damage. The pool's money never moves." />
+  <title>Break Glass: freeze-first bug bounties for Soroban pools</title>
+  <meta name="description" content="Comet's August 2026 bug, replayed on Stellar testnet on two pools. The unprotected one drops from 1,000 to 885.44 test USDC. The protected one freezes first, keeps 1,000, and pays the finder by the loss the submitted attack causes." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='26' height='26' rx='5' fill='%23e5484d'/%3E%3Cpath d='M9 22 16 9l7 13M12 17h8' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
 </head>
 <body>
@@ -14,21 +14,11 @@
   </div>
 
   <header class="hero wrap">
-    <p class="incidents" id="incidents">
-      <strong>Stellar DeFi, 2026:</strong>
-      <span>YieldBlox, about $10M (Feb). <em class="no">Not covered: it took several blocks.</em></span>
-      <span class="hot">Comet, $717,518 (Aug). <em class="yes">Replayed below.</em></span>
-      <span>Six Aquarius pools, about $119,600 (Dec). <em class="no">Not shown.</em></span>
-    </p>
-    <h1>Prove the bug. Freeze the pool. Get paid by the damage.<br /><span class="muted">The pool's money never moves.</span></h1>
+    <p class="brand">Break Glass</p>
+    <h1>Freeze-first bug bounties for Soroban pools</h1>
     <p class="lede">
-      Anyone may press the button, because pressing it costs a <b>5 XLM deposit</b>. If the attack is real, the pool
-      freezes, the finder gets the deposit back and a reward sized by the damage the attack would have done. If it
-      is not real, the pool owners keep the deposit and the pool reopens.
-    </p>
-    <p class="lede small">
-      Today a bug is reported to a person, and someone presses stop afterwards. Here the stop comes first, in the same
-      step as the proof.
+      A protocol posts a bounty and hands its pool's freeze switch to a small contract; a whitehat proves the exploit
+      in one transaction; the pool freezes and the whitehat is paid.
     </p>
   </header>
 
@@ -38,12 +28,6 @@
         <h2 id="stage-title">The same attack, two pools</h2>
         <p class="mode" id="mode-line"></p>
       </div>
-      <p class="labels" id="ours-label">
-        Both pools run <b>Comet's real code, the exploited version</b> (commit <code>ef4cbfad</code>), <span id="who-deployed">deployed by us on
-        testnet with our test tokens</span>. The attack is <b>ours, written to break it on purpose</b>. Testnet XLM has no
-        value. Nobody at Comet, Blend or DeFindex has seen this.
-      </p>
-
       <div class="pools">
         <article class="pool" id="pool-left" data-state="idle">
           <div class="pool-tag">No protection</div>
@@ -63,6 +47,12 @@
           <button class="btn btn-ghost" id="btn-steal" disabled>Now try to steal it</button>
         </article>
       </div>
+      <p class="loss-line" id="loss-line">The attack takes 11.5% of one token's balance (TUSDC), which is a 2.41% loss in what one pool share is worth.</p>
+      <p class="labels" id="ours-label">
+        Both pools run <b>Comet's real code, the exploited version</b> (commit <code>ef4cbfad</code>), <span id="who-deployed">deployed by us on
+        testnet with our test tokens</span>. The attack is <b>ours, written to break it on purpose</b>. Testnet XLM has no
+        value. Nobody at Comet, Blend or DeFindex has seen this.
+      </p>
 
       <ol class="progress" id="progress" aria-label="Progress">
         <li data-step="freeze">Freezing the pool</li>
@@ -87,10 +77,29 @@
         </div>
         <p class="links" id="r-links"></p>
         <details>
-          <summary>Details: the decoded event and raw result</summary>
+          <summary>Details: the loss formula, the decoded event and raw result</summary>
+          <p class="muted" id="r-formula"></p>
           <pre id="r-raw"></pre>
         </details>
       </div>
+    </section>
+
+    <section class="rules" aria-label="The rules">
+      <p>
+        Freezing the pool costs a <b>5 XLM deposit</b>, so anyone can do it, but not for free. If the attack is real,
+        the pool stays frozen and the finder gets the deposit back plus a reward. The reward is sized by the loss the
+        submitted attack causes in the throwaway copy, up to the 50 XLM cap (reached at a 10% loss). A bigger exploit
+        of the same bug pays more, which is a reason to submit the full one. If nothing is proven, the pool owners keep
+        the deposit and the pool reopens.
+      </p>
+      <p class="muted">
+        Today a bug is reported to a person, and someone presses stop afterwards. Here the stop comes first, before the
+        attack is shown.
+      </p>
+      <p class="incidents" id="incidents">
+        <strong>Stellar DeFi, 2026:</strong>
+        <span>Comet, $717,518 (August). <em class="yes">Replayed here.</em></span>
+      </p>
     </section>
 
     <section class="live" aria-labelledby="live-title">
@@ -145,10 +154,11 @@
           <i>Sandbox</i> lifts the freeze, runs the attack against the live pool, asks the verifier how much one
           pool share is now worth, puts the freeze back, and then always fails. Failing rolls back everything the
           attack did. Only the failure code survives, and it carries the measured loss.</li>
-        <li><b>Paid by the damage.</b> The Registry reads the loss out of that code, in basis points of the value of
+        <li><b>Paid by the measured loss.</b> The Registry reads the loss out of that code, in basis points of the value of
           one LP share, and pays <code>bounty × min(loss, full_at) / full_at</code>. Here 241 bps against "full at
           1,000 bps" pays 24.1% of 50 XLM: 12.05 XLM. The bond goes back to the finder, and the pool stays frozen for
-          the team.</li>
+          the team. The loss is the one the submitted attack causes in the throwaway run, not all a thief could take:
+          a bigger exploit of the same bug pays more, up to the bounty.</li>
         <li><b>A thief who copies the attack hits a frozen pool.</b> Comet itself refuses the swap with its own error
           #14, "frozen: only withdrawals". On testnet the thief's run, signed before the arm and sent together with
           the reveal, failed on the frozen pool 16 of 16 times; with a plain sealed claim (no freeze first) the thief
@@ -184,10 +194,11 @@
     <section class="limits" aria-labelledby="limits-title">
       <h2 id="limits-title">Limits</h2>
       <ul>
-        <li>Single-transaction attacks only. YieldBlox (February) took several blocks and would not have been covered.</li>
-        <li>The finder brings the attack's capital (here 2,000 test TUSDC, sent in advance). There is no flash loan inside the throwaway run, and that capital is locked for good: no claim spends it, but nothing can ever withdraw it. Later claims with the same attack code can reuse it.</li>
+        <li>Single-transaction attacks only. YieldBlox (February) took several blocks and would not have been covered. The six Aquarius pools hit in December are not shown.</li>
+        <li>The real Comet BLND-USDC pools on mainnet (the exploited one and its v1.1 replacement) cannot adopt this: the accounts that control them can no longer sign (checked 25 Dec 2026), so nobody can hand the role over. The target is new deployments, and protocols whose emergency role is a single address they can still hand over.</li>
+        <li>The finder brings the attack's capital (here 2,000 test TUSDC, sent in advance). There is no flash loan inside the throwaway run, and that capital is locked for good: no claim spends it, but nothing can ever withdraw it. Later claims with the same attack code can reuse it. Getting the capital back (a vault, or a flash loan inside the throwaway run) is future work, not built.</li>
         <li>A failed claim makes the attack public and unfreezes the pool; the finder loses the deposit.</li>
-        <li>Anyone with the deposit can stop a pool's trading. The freeze lasts until the reveal, or until someone calls <code>expire</code> after the arm window (<span id="arm-window">a few ledgers</span> here); it does not end on its own, though the team can lift it at any time. The deposit, window and cooldown price that.</li>
+        <li>Anyone with the deposit can stop a pool's trading. The freeze lasts until the reveal, or until someone calls <code>expire</code> after the arm window (<span id="arm-window">a few ledgers</span> here); it does not end on its own, though the team can lift it at any time. The deposit, window and cooldown price that (cost table: <code>docs/threat-model.md</code>).</li>
         <li>The pools, tokens, sizes and attack are ours. Comet's code is unmodified but not byte-identical to the mainnet build.</li>
         <li>Unaudited. Testnet only. No protocol team has been contacted.</li>
       </ul>

@@ -22,7 +22,7 @@ html { background: var(--bg); color: var(--text); }
 body { margin: 0; font: 16px/1.55 var(--font-body); -webkit-font-smoothing: antialiased; }
 .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
 h1, h2, h3 { font-family: var(--font-heading); letter-spacing: -0.01em; line-height: 1.15; }
-h1 { font-size: clamp(30px, 4.6vw, 52px); margin: 18px 0 18px; font-weight: 700; }
+h1 { font-size: clamp(27px, 3.2vw, 40px); margin: 2px 0 8px; font-weight: 700; }
 h2 { font-size: 26px; margin: 0 0 12px; }
 h3 { font-size: 20px; margin: 0 0 12px; }
 code, pre, .num { font-family: var(--font-mono); }
@@ -41,25 +41,31 @@ b { font-weight: 600; }
 .health-source { margin-left: auto; color: var(--muted); }
 
 /* Hero */
-.hero { padding-top: 34px; padding-bottom: 8px; }
+.hero { padding-top: 18px; }
+.brand { margin: 0; font: 700 18px var(--font-heading); color: var(--red); text-transform: uppercase; letter-spacing: 0.1em; }
 .incidents { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--muted); margin: 0; }
 .incidents strong { color: var(--text); }
 .incidents .hot { color: var(--text); }
 .incidents em { font-style: normal; }
 .incidents em.no { color: var(--muted); opacity: 0.85; }
 .incidents em.yes { color: var(--red); font-weight: 600; }
-.lede { font-size: 19px; max-width: 760px; margin: 0 0 10px; }
-.lede.small { font-size: 16px; color: var(--muted); }
+.lede { font-size: 18px; max-width: 900px; margin: 0; }
+
+/* The rules and the incident line, under the stage */
+.rules { margin-top: 26px; max-width: 860px; }
+.rules p { margin: 0 0 10px; }
 
 /* Stage */
-.stage { margin-top: 34px; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 26px; }
-.stage-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
+.stage { margin-top: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 18px 26px 26px; }
+.stage-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin-bottom: 14px; }
+.stage-head h2 { margin: 0; font-size: 22px; }
 .mode { margin: 0; font-size: 14px; padding: 3px 10px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line); }
 .mode[data-mode="live"] { border-color: var(--ok); color: var(--ok); }
-.labels { font-size: 14px; color: var(--muted); margin: 6px 0 20px; max-width: 860px; }
+.loss-line { margin: 12px 0 0; font-size: 15px; }
+.labels { font-size: 14px; color: var(--muted); margin: 8px 0 0; max-width: 860px; }
 .pools { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 @media (max-width: 720px) { .pools { grid-template-columns: 1fr; } .stage { padding: 18px; } }
-.pool { position: relative; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; display: flex; flex-direction: column; gap: 8px; transition: border-color 0.3s, background 0.3s; }
+.pool { position: relative; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 22px; display: flex; flex-direction: column; gap: 8px; transition: border-color 0.3s, background 0.3s; }
 .pool-tag { font-family: var(--font-heading); font-size: 15px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .protected .pool-tag { color: var(--glass); padding-right: 96px; }
 .pool-num { display: flex; align-items: baseline; gap: 10px; }
@@ -69,6 +75,7 @@ b { font-weight: 600; }
 .pool-note { font-size: 15px; min-height: 24px; }
 .pool[data-state="drained"] { border-color: var(--red); background: linear-gradient(180deg, var(--red-soft), var(--panel-2) 70%); }
 .pool[data-state="drained"] .num { color: var(--red); }
+.pool[data-state="drained"] .pool-sub, .pool[data-state="frozen"] .pool-sub { color: var(--text); font-size: 15px; }
 .pool[data-state="frozen"] { border-color: var(--glass); background: linear-gradient(180deg, var(--glass-soft), var(--panel-2) 70%); }
 .pool[data-state="frozen"]::after { content: "FROZEN"; position: absolute; top: 18px; right: 18px; font: 700 13px var(--font-heading); letter-spacing: 0.12em; color: var(--bg); background: var(--glass); padding: 4px 9px; border-radius: 6px; }
 .pool-foot { font-size: 13px; color: var(--muted); margin: 2px 0 0; }

@@ -13,12 +13,21 @@ test("recorded run renders at 0 s with all network calls blocked", async ({ page
     blocked.push(url);
     return route.abort("internetdisconnected");
   });
+  await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto("./");
   // Recorded numbers are on screen without any network answer.
   await expect(page.locator("#mode-line")).toContainText("Recorded run");
   await expect(page.locator("#left-num")).toHaveText("885.44");
   await expect(page.locator("#right-num")).toHaveText("1,000.00");
   await expect(page.locator("#pool-right")).toHaveAttribute("data-state", "frozen");
+  // First screen on a 1366x768 laptop: name, line, the one sentence, and both cards with their numbers.
+  await expect(page.locator(".brand")).toHaveText("Break Glass");
+  await expect(page.locator("h1")).toHaveText("Freeze-first bug bounties for Soroban pools");
+  for (const sel of [".brand", "h1", ".hero .lede", "#left-num", "#left-sub", "#right-num", "#right-sub", "#btn-attack", "#btn-freeze"])
+    await expect(page.locator(sel), `${sel} above the fold`).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#loss-line")).toContainText("11.5% of one token's balance (TUSDC)");
+  await expect(page.locator("#loss-line")).toContainText("2.41% loss");
+  await expect(page.locator("#incidents")).toContainText("Comet, $717,518");
   await expect(page.locator("#result")).toBeVisible();
   await expect(page.locator("#r-why")).toContainText("2.4%");
   await expect(page.locator("#r-paid")).toContainText("12.05 of 50 XLM");

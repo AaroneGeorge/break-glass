@@ -101,8 +101,10 @@ function renderResult(v: ResultView) {
   if (after !== undefined) {
     const took = ((1 - after / before) * 100).toFixed(1);
     const share = Math.pow(after / before, 0.2);
-    $("r-why").textContent = `The attack took ${took}% of the pool's TUSDC and none of its TBLND. TUSDC is 20% of this pool by weight, so one pool share lost ${pct}% of its value: (${fmt(after)} ÷ ${fmt(before, 0)})^0.2 = ${share.toFixed(3)}. Measured on-chain: ${v.lossBps} basis points. The reward is sized on that ${pct}%.`;
+    $("r-why").textContent = `The attack took ${took}% of one token's balance (TUSDC, and none of the TBLND). What one pool share is worth, across both tokens, fell ${pct}%, and the reward is sized on that ${pct}%.`;
+    $("r-formula").textContent = `TUSDC is 20% of this pool by weight: (${fmt(after)} ÷ ${fmt(before, 0)})^0.2 = ${share.toFixed(3)}. Measured on-chain: ${v.lossBps} basis points.`;
   } else {
+    $("r-formula").textContent = "";
     $("r-why").textContent = `One pool share lost ${pct}% of its value (${v.lossBps} basis points, measured on-chain). The reward is sized on that number.`;
   }
   const paid = xlm(v.paidStroops);
@@ -138,11 +140,11 @@ function showRecorded(r: RecordedRun) {
   m.textContent = `Recorded run, ${r.date}${r.time ? ` ${r.time}` : ""}, ${r.codeNote}`;
   $("pool-left").dataset.state = "drained";
   $("left-num").textContent = fmt(r.twin.after);
-  $("left-sub").textContent = `was ${fmt(r.twin.before)} · thief +${fmt(r.twin.thiefProfit)} TUSDC`;
+  $("left-sub").textContent = `was ${fmt(r.twin.before)} before the attack · thief +${fmt(r.twin.thiefProfit)} TUSDC`;
   $("left-note").replaceChildren(...(r.twin.tx ? [link(`${r.explorer}/tx/${r.twin.tx}`, "The attack, for real (recorded)")] : []));
   $("pool-right").dataset.state = r.protected.frozen ? "frozen" : "idle";
   $("right-num").textContent = fmt(r.protected.after);
-  $("right-sub").textContent = `was ${fmt(r.protected.before)} · still ${fmt(r.protected.after)}`;
+  $("right-sub").textContent = `was ${fmt(r.protected.before)} before the attack · still ${fmt(r.protected.after)}`;
   $("right-note").textContent = `Recorded: ${fmt(xlm(r.claim.paid))} XLM paid to the finder.`;
   setProgress("all");
   $("timer").textContent = r.waits?.freezeToResultMs ? `Recorded: "Freeze and claim" to result in ${(r.waits.freezeToResultMs / 1000).toFixed(1)} s.` : "";
