@@ -95,7 +95,7 @@ exploit a ledger later; the thaw happens only inside the rolled-back frame.
 | Spoofed verdict (a paying code from anything but the Sandbox's measurement) | one parser of the Sandbox's own code; the exploit's and the verifier's failures are not verdicts | 1 |
 | Re-entry from inside the frame | the frame is always rolled back; settlement happens after it | 2 |
 | Budget or resource burn | the claim fails whole; only the sender pays fees | 3 |
-| Copier redirects, replays or races a claim | the commitment binds the payee and salt; freeze first stops a thief who sees the arm | 4, 14 |
+| Copier redirects, replays or races a claim | the commitment binds the payee and salt; freeze first stops a thief who sees the arm (16 of 16 on testnet; the same thief against a plain sealed claim with no arm drained the pool 11 of 16, `deployments/evidence/race-2026-12-25.json`) | 4, 14 |
 | Squatting a pool or a Guard | the target's own role getter, the owner's signature, call-list caps | 5, 17 |
 | Verifier, pool or Guard code swapped | code-hash pins; a full notice after a change before the escrow can leave | 6 |
 | Leaving early (withdraw before paying) | a notice period during which claims still pay | 7 |
@@ -140,7 +140,7 @@ start on a pool the team (or a claim) froze, and its end never lifts such a free
 
 **The bond rises** (finding F12). The next arm costs `arm_bond(pool)` = B x 2^strikes, where B is the registered
 bond: each slashed or expired arm adds a strike, at most 6 (64 B), and one strike decays every 720 ledgers (about an
-hour) after the last; with a grace the decay starts at the grace's end. An arm that ends with the bond returned (a
+hour) after the last; with a grace the decay starts at the grace's last ledger (even if the team released it earlier). An arm that ends with the bond returned (a
 proof, found broken, a pin change, the role taken back, a loss under the floor) adds none, and a new registration
 starts at B.
 
