@@ -111,7 +111,8 @@
     "url": "https://stellar.expert/explorer/testnet/tx/e401556a80fea2771f107b427e443bf8d7d0b3c273ff405a091e6f173532d945",
     "ledger": 6438255,
     "error": "Error(Contract, #14)",
-    "detail": "failed on-chain (txFailed: trapped): Error(Contract, #14)"
+    "detail": "failed on-chain (txFailed: trapped): Error(Contract, #14)",
+    "resigned": false
   },
   "events": {
     "claimed": {
