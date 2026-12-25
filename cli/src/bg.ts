@@ -1,12 +1,14 @@
 // bg: the Break Glass command line, on the SDK. Testnet only. Run it as cli/bg <command> (it builds the SDK first).
 //
-// Keys are stellar CLI identities (`--as bg-alice`); they are read with `stellar keys secret` and never printed.
+// Keys: `--source <name>` (a stellar CLI identity, read with `stellar keys secret`) or `--source env:VAR` (a secret
+// key in that environment variable); `--as` is the same as `--source <name>`. Secrets are never printed. keepalive
+// and fund-exploit need no key of yours: without one they use a fresh throwaway key funded by Friendbot.
 // Contract ids come from deployments/testnet.json (`--deployment` to use another file). `--json` prints one JSON
 // document per command instead of text.
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import type { Keypair } from "@stellar/stellar-sdk";
+import { Keypair } from "@stellar/stellar-sdk";
 import {
   BreakGlass,
   OUTCOME_TABLE,
@@ -39,33 +41,41 @@ Finder:
   fund-exploit --wasm <file> [--token tusdc] [--amount 2000] [--pool C...]
                                          fund the exploit's in-claim address with its capital (locked there for good; reused by later claims with the same Wasm)
   arm <pool> --wasm <file> [--payee G...]
-                                         freeze first: bond + freeze now; writes a claim file with the salt
+                                         freeze first: bond + freeze now; writes a claim file with the salt.
+                                         Refused (Frozen) if the pool is frozen already; the bond doubles after
+                                         each slashed or expired arm (status shows the bond now)
   claim <pool> --wasm <file> [--claim-file f | --salt hex] [--payee G...] [--sealed] [--exploit C...]
                                          armed reveal if the pool is armed with your commitment, else a plain
                                          sealed claim (commit, wait one ledger, claim); --exploit claims by address
   expire <pool>                          after the arm window (the freeze never ends on its own): bond to the
-                                         protocol and pool unfrozen, or bond back to the finder if the role was lost
+                                         protocol and the arm's own freeze lifted (an owner's hold stays), or bond
+                                         back to the finder if the role was lost
   report <pool> [--wasm <file>]          report a broken pool (sealed claim with a do-nothing Wasm)
 Protocol:
   register --pool C --guard C --verifier C [--token xlm] --bounty 50 [--full-at 1000] [--min-loss 10]
            [--notice 720] [--bond 5] [--window 12] [--doc file] [--doc-url url]
+  hold <pool>                            freeze through the Guard and hold it: no arm starts, no arm's end lifts it
+  release <pool>                         lift any freeze through the Guard (the owner's only way after a payout)
 Operations:
   health [--expiring-below <ledgers>]    deployment health: OK, EXPIRING, ARCHIVED, RESET (exit 0 only for OK)
   keepalive [--restore] [--ttl <ledgers>]
-                                         extend every entry of the deployment (default: the network maximum)
+                                         extend every entry of the deployment (default: the network maximum);
+                                         permissionless: without --source it pays from a throwaway Friendbot key
   outcomes                               the plain-language outcome table
 
-Options: --as <identity> (default bg-alice; register: bg-owner), --deployment <file>, --rpc <url>, --json,
+Options: --source <identity | env:VAR> (default bg-alice; register, hold, release: bg-owner; keepalive and
+  fund-exploit: a throwaway Friendbot key), --as <identity> (same as --source), --deployment <file>, --rpc <url>, --json,
   --registry <C...> (default: the kit the pool belongs to in the deployment, e.g. the OZ vault kit for an oz pair)
 Wasm: a path, or a demo name (exploit_comet, exploit_comet_one_round, exploit_harmless, exploit_oz_vault,
   exploit_oz_normal) from target/.
-Pools: a Comet pool, or an OZ vault (contracts/examples/oz-vault, OpenZeppelin Pausable with the Guard as pauser)
+Pools: a Comet pool, or an OZ vault (contracts/examples/oz-vault, OpenZeppelin FungibleVault and Pausable with the Guard as pauser)
   from deployments/testnet.json oz.pairs; each kind has its own kit, found from the pool id.`;
 
 const { values: o, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     as: { type: "string" },
+    source: { type: "string" },
     deployment: { type: "string" },
     registry: { type: "string" },
     rpc: { type: "string" },
@@ -127,7 +137,38 @@ function kindOf(pool: string | undefined): { kind: PoolKind; registry: string } 
 }
 /** A client on the Registry of the kit `pool` belongs to. */
 const clientFor = (pool: string | undefined) => client(kindOf(pool).registry);
-const key = (fallback = "bg-alice"): Keypair => identity(o.as ?? fallback);
+/**
+ * The signing key: `--source` (an identity name, or `env:VAR` with a secret key in that variable), else `--as`, else
+ * the `fallback` identity. A secret is never printed.
+ */
+function key(fallback = "bg-alice"): Keypair {
+  const src = o.source ?? o.as;
+  if (src?.startsWith("env:")) {
+    const v = process.env[src.slice(4)];
+    if (!v) return fail(`--source ${src}: the variable ${src.slice(4)} is not set`);
+    try {
+      return Keypair.fromSecret(v.trim());
+    } catch {
+      return fail(`--source ${src}: the variable does not hold a valid secret key (S...)`);
+    }
+  }
+  if (src && /^S[A-Z2-7]{55}$/.test(src)) return fail("--source: give a secret as env:VAR, not on the command line (it would show in the process list)");
+  const name = src ?? fallback;
+  try {
+    return identity(name);
+  } catch {
+    return fail(`no stellar CLI identity "${name}" here: pass --source <identity> or --source env:VAR (a secret key in that variable)`);
+  }
+}
+
+/** `--source`/`--as` if given, else a fresh key funded by Friendbot (testnet): for calls anyone may make. */
+async function keyOrThrowaway(bg: BreakGlass, what: string): Promise<Keypair> {
+  if (o.source ?? o.as) return key();
+  const k = Keypair.random();
+  if (!o.json) console.log(`${what}: no --source given, using a throwaway key ${k.publicKey()} funded by Friendbot`);
+  await bg.friendbot(k.publicKey(), { tries: 4, firstWaitMs: 2000 });
+  return k;
+}
 const need = (v: string | undefined, what: string) => v ?? fail(`missing ${what}`);
 
 /** A Wasm path, or a demo name resolved from the build (or prebuilt) output. */
@@ -217,15 +258,15 @@ async function main() {
       if (!reg) return out(`${pool} is not registered in ${bg.registryId}`, { pool, kind, registered: false });
       const d = dep();
       const frozenOf = async () => (kind === "vault" ? { frozen: (await bg.vaultPaused(pool)) === true } : bg.cometFrozen(pool, d.contracts.tusdc, d.contracts.tblnd));
-      const [arm, pins, frozen, bals, book] = await Promise.all([bg.armOf(pool), bg.pinsOk(pool), frozenOf(), bg.sacBalances([{ token: d.contracts.tusdc, holder: pool }, { token: d.contracts.tblnd, holder: pool }]), kind === "vault" ? bg.vaultBook(pool) : Promise.resolve(undefined)]);
+      const [arm, pins, frozen, bals, book, bondNow, by] = await Promise.all([bg.armOf(pool), bg.pinsOk(pool), frozenOf(), bg.sacBalances([{ token: d.contracts.tusdc, holder: pool }, { token: d.contracts.tblnd, holder: pool }]), kind === "vault" ? bg.vaultBook(pool) : Promise.resolve(undefined), bg.armBond(pool).catch(() => undefined), bg.frozenBy(reg.guard).catch(() => undefined)]);
       const latest = await bg.latestLedger();
-      const s = { pool, kind, registry: bg.registryId, registered: true, paid: reg.paid, escrow: units(reg.escrow), terms: reg.terms, guard: reg.guard, verifier: reg.verifier, token: reg.token, pinsOk: pins, changedAt: reg.changed_at, withdrawAt: reg.withdraw_at, nextArmAt: reg.next_arm_at, armed: arm ?? null, frozen: frozen.frozen, balances: { tusdc: units(bals[0]), tblnd: units(bals[1]) }, ...(book ? { vault: { totalAssets: units(book.totalAssets), totalSupply: units(book.totalSupply) } } : {}), latestLedger: latest };
+      const s = { pool, kind, registry: bg.registryId, registered: true, paid: reg.paid, escrow: units(reg.escrow), terms: reg.terms, guard: reg.guard, verifier: reg.verifier, token: reg.token, pinsOk: pins, changedAt: reg.changed_at, withdrawAt: reg.withdraw_at, nextArmAt: reg.next_arm_at, armBond: bondNow === undefined ? undefined : units(bondNow), strikes: reg.strikes, armed: arm ?? null, frozen: frozen.frozen, frozenBy: by, balances: { tusdc: units(bals[0]), tblnd: units(bals[1]) }, ...(book ? { vault: { totalAssets: units(book.totalAssets), totalSupply: units(book.totalSupply) } } : {}), latestLedger: latest };
       const state = kind === "vault" ? (frozen.frozen ? "PAUSED (OZ Pausable)" : "open for deposits") : frozen.frozen ? "FROZEN" : "trading";
       return out(
         [
           `pool ${pool} (${kind === "vault" ? "OZ vault" : kind}; registry ${bg.registryId})`,
-          `  ${reg.paid ? "PAID" : "open"}; escrow ${units(reg.escrow)} of bounty ${units(reg.terms.bounty)}; full at ${reg.terms.full_at_bps} bps, floor ${reg.terms.min_loss_bps} bps; bond ${units(reg.terms.bond)}, window ${reg.terms.arm_window}`,
-          `  pins ${pins ? "intact" : "CHANGED (claims pay nothing)"}; ${state}; ${book ? `TUSDC ${units(bals[0])} (on record ${units(book.totalAssets)}, ${units(book.totalSupply)} shares)` : `TUSDC ${units(bals[0])}, TBLND ${units(bals[1])}`}`,
+          `  ${reg.paid ? "PAID" : "open"}; escrow ${units(reg.escrow)} of bounty ${units(reg.terms.bounty)}; full at ${reg.terms.full_at_bps} bps, floor ${reg.terms.min_loss_bps} bps; bond ${units(reg.terms.bond)}${bondNow !== undefined && bondNow !== reg.terms.bond ? ` (the next arm costs ${units(bondNow)}: ${reg.strikes} strikes)` : ""}, window ${reg.terms.arm_window}`,
+          `  pins ${pins ? "intact" : "CHANGED (claims pay nothing)"}; ${state}${by && by !== "Nobody" ? ` (held by ${by}${by === "Arm" ? "" : ": no arm starts, only the owner lifts it"})` : ""}; ${book ? `TUSDC ${units(bals[0])} (total_assets ${units(book.totalAssets)}, ${units(book.totalSupply)} shares)` : `TUSDC ${units(bals[0])}, TBLND ${units(bals[1])}`}`,
           `  ${arm ? `ARMED by ${arm.finder} at ${arm.at}, until ${arm.until} (now ${latest})` : "not armed"}`,
           `  guard ${reg.guard}, verifier ${reg.verifier}`,
         ].join("\n"),
@@ -249,9 +290,23 @@ async function main() {
       const bg = clientFor(o.pool);
       const w = wasmArg();
       const amount = parseUnits(o.amount ?? "2000");
-      const r = await bg.fundExploit(key("bg-owner"), w.bytes, token(bg), amount);
+      const tok = token(bg);
+      const at = await bg.exploitAddress(w.bytes);
+      const has = await bg.balance(tok, at).catch(() => 0n);
+      if (has >= amount) return out(`${at} already holds ${units(has)} (at least ${units(amount)}): nothing to send`, { ok: true, address: at, amount: units(amount), already: units(has) });
+      const signer = await keyOrThrowaway(bg, "fund-exploit");
+      const own = await bg.balance(tok, signer.publicKey()).catch(() => 0n);
+      if (own < amount - has) {
+        const d = dep();
+        const issued = tok === d.contracts.tusdc || tok === d.contracts.tblnd;
+        return fail(
+          `${signer.publicKey()} holds ${units(own)} of ${tok}, needs ${units(amount - has)}.` +
+            (issued ? ` This deployment's TUSDC and TBLND are issued by its deployer (${d.viewSource}), so only accounts it paid hold any; fund with --token xlm, or use a demo exploit whose in-claim address is already funded (exploit_comet, exploit_oz_vault).` : ""),
+        );
+      }
+      const r = await bg.fundExploit(signer, w.bytes, tok, amount - has);
       check(r, "fund-exploit");
-      return out(`funded ${r.address} with ${units(amount)}; tx ${tx(bg, r)}`, { ok: true, address: r.address, amount: units(amount), tx: r.hash });
+      return out(`funded ${r.address} with ${units(amount - has)} (now ${units(amount)}); tx ${tx(bg, r)}`, { ok: true, address: r.address, amount: units(amount), sent: units(amount - has), tx: r.hash });
     }
 
     case "arm": {
@@ -325,7 +380,23 @@ async function main() {
       const bg = clientFor(arg);
       const r = await bg.expire(key(), need(arg, "<pool>"));
       check(r, "expire");
-      return out(`expired: bond ${units(r.value as bigint)} to the protocol, pool unfrozen; tx ${tx(bg, r)}`, { ok: true, bond: units(r.value as bigint), disarmed: r.disarmed, tx: r.hash });
+      const dz = r.disarmed;
+      const where = dz?.reason === "Expired" ? "to the protocol" : `back to the finder (${dz?.reason ?? "?"})`;
+      const freeze = dz?.unfrozen ? "the arm's freeze lifted" : "the pool stays frozen (a hold, or the owner's role)";
+      return out(`expired: bond ${units(r.value as bigint)} ${where}; ${freeze}; tx ${tx(bg, r)}`, { ok: true, bond: units(r.value as bigint), disarmed: dz, tx: r.hash });
+    }
+
+    case "hold":
+    case "release": {
+      const pool = need(arg, "<pool>");
+      const bg = clientFor(pool);
+      const reg = await bg.registration(pool);
+      const guard = o.guard ?? reg?.guard ?? fail(`${pool} is not registered here: give --guard C...`);
+      const owner = key("bg-owner");
+      const r = cmd === "hold" ? await bg.hold(owner, guard) : await bg.release(owner, guard);
+      check(r, cmd, false);
+      const by = await bg.frozenBy(guard).catch(() => "?");
+      return out(`${cmd === "hold" ? "held" : "released"} ${pool} through Guard ${guard}: frozen by ${by}; tx ${tx(bg, r)}`, { ok: true, pool, guard, frozenBy: by, tx: r.hash });
     }
 
     case "report": {
@@ -366,7 +437,7 @@ async function main() {
     case "keepalive": {
       const bg = client();
       const d = dep();
-      const signer = key("bg-owner");
+      const signer = await keyOrThrowaway(bg, "keepalive");
       const exploit = wasmArg("exploit_comet").bytes;
       const keys = await deploymentKeys(bg, d, exploit, (s) => !o.json && console.log(s), d.oz ? wasmArg("exploit_oz_vault").bytes : undefined);
       let restored: TxResult | undefined;

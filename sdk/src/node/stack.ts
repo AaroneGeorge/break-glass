@@ -220,7 +220,7 @@ export async function deploymentKeys(bg: BreakGlass, d: Deployment, exploit: Uin
   const sandbox = d.contracts.sandbox;
   let i = 0;
   for (const p of pairs) {
-    for (const k of await footprintKeys(bg, d.viewSource, new Contract(sandbox).call("run_inline", scAddress(p.protected), scAddress(p.verifier), xdr.ScVal.scvBytes(exploit as any)))) add(k);
+    for (const k of await footprintKeys(bg, d.viewSource, new Contract(sandbox).call("run_inline", scAddress(p.protected), scAddress(p.verifier), scAddress(p.guard), xdr.ScVal.scvBytes(exploit as any)))) add(k);
     for (const k of await footprintKeys(bg, d.viewSource, runnerOp(d.contracts.runner, exploit, p.twin, p.twinSalt))) add(k);
     for (const pool of [p.protected, p.twin]) for (const t of [d.contracts.tusdc, d.contracts.tblnd]) add(balanceKey(t, pool));
     for (const salt of [p.twinSalt, p.stealSalt]) add(balanceKey(d.contracts.tusdc, bg.runnerAddress(d.contracts.runner, salt)));
@@ -250,7 +250,7 @@ export async function deploymentKeys(bg: BreakGlass, d: Deployment, exploit: Uin
     let j = 0;
     for (const p of x.pairs) {
       if (ozExploit) {
-        for (const k of await footprintKeys(bg, d.viewSource, new Contract(x.sandbox).call("run_inline", scAddress(p.protected), scAddress(p.verifier), xdr.ScVal.scvBytes(ozExploit as any)))) add(k);
+        for (const k of await footprintKeys(bg, d.viewSource, new Contract(x.sandbox).call("run_inline", scAddress(p.protected), scAddress(p.verifier), scAddress(p.guard), xdr.ScVal.scvBytes(ozExploit as any)))) add(k);
         for (const k of await footprintKeys(bg, d.viewSource, runnerOp(d.contracts.runner, ozExploit, p.twin, p.twinSalt))) add(k);
       }
       for (const pool of [p.protected, p.twin]) add(balanceKey(d.contracts.tusdc, pool));

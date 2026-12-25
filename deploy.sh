@@ -20,7 +20,7 @@ for a in "$@"; do
   case "$a" in
     --prebuilt) PREBUILT=1; ARGS+=("$a") ;;
     --no-drill) ARGS+=("$a") ;;
-    --keepalive) exec cli/bg keepalive ;;
+    --keepalive) exec cli/bg keepalive --source bg-owner ;;
     -h|--help) sed -n '2,/^[^#]/p' "$0" | sed -n 's/^# \{0,1\}//p'; exit 0 ;;
     *) echo "deploy.sh: unknown option $a" >&2; exit 2 ;;
   esac

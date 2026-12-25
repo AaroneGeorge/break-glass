@@ -1,9 +1,9 @@
 // The code table and the Outcome decoder (docs/API.md "The code table").
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { RegistryError } from "../../bindings/registry/src/index.js";
-import { CometVerifierError } from "../../bindings/verifier-comet/src/index.js";
-import { COMET_VERIFIER_ERRORS, CODE, OUTCOME_TABLE, REGISTRY_ERRORS, decodeLoss, decodeOutcome, describeCode, errorText, explainOutcome, fmtBps, parseError, payoutFor } from "../src/index.js";
+import { RegistryError } from "../src/bindings/registry.js";
+import { CometVerifierError } from "../src/bindings/verifier-comet.js";
+import { COMET_VERIFIER_ERRORS, CODE, OUTCOME_TABLE, REGISTRY_ERRORS, SLASHED, decodeLoss, decodeOutcome, describeCode, errorText, explainOutcome, fmtBps, parseError, payoutFor } from "../src/index.js";
 
 test("decodeLoss: only 100_001..=110_000 is a proven loss", () => {
   assert.equal(decodeLoss(100_000), undefined);
@@ -23,20 +23,20 @@ test("describeCode follows the API table: paid and frozen flags", () => {
   for (const c of [1004, 1005, 1006, 1007, 1008, 1009]) assert.deepEqual([row(c).paid, row(c).frozen], [false, false], `code ${c}`);
   assert.match(row(CODE.ALREADY_BROKEN).armed, /stays frozen, bond back/);
   assert.match(row(CODE.PIN_CHANGED).armed, /stays frozen, bond back/);
-  assert.match(row(CODE.NOT_PROVEN).armed, /unfrozen, bond to the protocol/);
+  assert.match(row(CODE.NOT_PROVEN).armed, /unfrozen if the arm froze it .*bond to the protocol/);
   for (const c of [0, 1, 1001, 1010, 99_999, 110_001]) assert.equal(row(c).name, "Unknown");
 });
 
 test("the armed column follows the Registry: who gets the bond, and whether the freeze is lifted", () => {
-  // registry settle(): FoundBroken, RoleLost (1008), PinChanged and Proven return the bond and never unpause;
-  // every other result is Slashed: bond to the protocol and the freeze lifted.
-  const back = [100_241, CODE.ALREADY_BROKEN, CODE.UNFREEZE_FAILED, CODE.PIN_CHANGED];
-  const slashed = [CODE.NOT_PROVEN, CODE.VERIFIER_FAILED, CODE.DEPLOY_FAILED, CODE.PROVEN_NO_LOSS, CODE.UNDER_FLOOR, 0, 1010];
+  // registry settle(): FoundBroken, RoleLost (1008), PinChanged, Proven and Unpaid (1006, 1007) return the bond and
+  // never unpause; every other result is Slashed: bond to the protocol, a strike, the arm's own freeze lifted.
+  const back = [100_241, CODE.ALREADY_BROKEN, CODE.UNFREEZE_FAILED, CODE.PIN_CHANGED, CODE.PROVEN_NO_LOSS, CODE.UNDER_FLOOR];
+  const slashed = [CODE.NOT_PROVEN, CODE.VERIFIER_FAILED, CODE.DEPLOY_FAILED, 0, 1010];
   for (const c of back) {
     assert.match(describeCode(c).armed, /bond back to the finder/, `code ${c}`);
     assert.doesNotMatch(describeCode(c).armed, /unfrozen|to the protocol/, `code ${c}`);
   }
-  for (const c of slashed) assert.equal(describeCode(c).armed, "unfrozen, bond to the protocol", `code ${c}`);
+  for (const c of slashed) assert.equal(describeCode(c).armed, SLASHED, `code ${c}`);
   assert.match(describeCode(CODE.UNFREEZE_FAILED).armed, /RoleLost/);
   const row1008 = OUTCOME_TABLE.find((r) => r.code === "1008");
   assert.equal(row1008?.armed, describeCode(CODE.UNFREEZE_FAILED).armed);

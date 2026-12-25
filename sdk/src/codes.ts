@@ -37,12 +37,18 @@ export type CodeInfo = {
   text: string;
 };
 
+/**
+ * An armed claim that proved nothing (registry `disarm`, Slashed): the bond goes to the protocol, a strike doubles the
+ * next arm's bond, and the Guard lifts the freeze only if it is still the arm's own (`FrozenBy::Arm`).
+ */
+export const SLASHED = "unfrozen if the arm froze it (never an owner's hold), bond to the protocol, the next arm costs double";
+
 const TABLE: Record<number, Omit<CodeInfo, "code">> = {
   [CODE.NOT_PROVEN]: {
     name: "NotProven",
     paid: false,
     frozen: false,
-    armed: "unfrozen, bond to the protocol",
+    armed: SLASHED,
     text: "Not proven: the value of one pool share did not fall (more than 0.01%) while the attack ran.",
   },
   [CODE.ALREADY_BROKEN]: {
@@ -56,28 +62,30 @@ const TABLE: Record<number, Omit<CodeInfo, "code">> = {
     name: "VerifierFailed",
     paid: false,
     frozen: false,
-    armed: "unfrozen, bond to the protocol",
+    armed: SLASHED,
     text: "The pool's health check failed to run, so nothing could be proven.",
   },
   [CODE.DEPLOY_FAILED]: {
     name: "DeployFailed",
     paid: false,
     frozen: false,
-    armed: "unfrozen, bond to the protocol",
+    armed: SLASHED,
     text: "The attack code could not be uploaded or started.",
   },
   [CODE.PROVEN_NO_LOSS]: {
     name: "ProvenNoLoss",
     paid: false,
     frozen: false,
-    armed: "unfrozen, bond to the protocol",
+    // registry `settle`: under an arm, 1006 -> DisarmReason::Unpaid (bond back, lock Proven)
+    armed: "stays frozen (a hold only the owner lifts), bond back to the finder",
     text: "The health check flagged the pool, but its value did not fall, so there is no loss to pay for.",
   },
   [CODE.UNDER_FLOOR]: {
     name: "UnderFloor",
     paid: false,
     frozen: false,
-    armed: "unfrozen, bond to the protocol",
+    // registry `settle`: under an arm, a loss under the floor -> DisarmReason::Unpaid (the exploit is public now)
+    armed: "stays frozen (a hold only the owner lifts), bond back to the finder",
     text: "The attack worked but did less damage than the smallest loss the reward covers. Nothing was used up.",
   },
   [CODE.UNFREEZE_FAILED]: {
@@ -85,7 +93,7 @@ const TABLE: Record<number, Omit<CodeInfo, "code">> = {
     paid: false,
     frozen: false,
     // registry `settle`: THAW_FAILED -> DisarmReason::RoleLost (bond back, no unpause call)
-    armed: "bond back to the finder (RoleLost); the Registry lifts no freeze, the protocol holds its role again",
+    armed: "bond back to the finder (RoleLost); the Registry lifts no freeze, the freeze is the protocol's (it holds its role again)",
     text: "The protocol took its emergency role back during the freeze, so the attack could not be tried. The finder's bond is returned.",
   },
   [CODE.PIN_CHANGED]: {
@@ -117,7 +125,7 @@ export function describeCode(code: number): CodeInfo {
     name: "Unknown",
     paid: false,
     frozen: false,
-    armed: "unfrozen, bond to the protocol",
+    armed: SLASHED,
     text: `Unknown result (code ${code}): treated as not proven.`,
   };
 }
@@ -138,7 +146,7 @@ export const OUTCOME_TABLE: { code: string; name: string; paid: string; frozen: 
     text: "Proven: the attack would have cut the pool's value by the loss shown. The pool is frozen and the reward is paid by the size of the loss.",
   },
   ...Object.entries(TABLE).map(([c, r]) => ({ code: c, name: r.name, paid: "no", frozen: r.frozen ? "yes" : "no", armed: r.armed, text: r.text })),
-  { code: "other", name: "Unknown", paid: "no", frozen: "no", armed: "unfrozen, bond to the protocol", text: "Any other result counts as not proven." },
+  { code: "other", name: "Unknown", paid: "no", frozen: "no", armed: SLASHED, text: "Any other result counts as not proven." },
 ];
 
 /** Payout for a proven loss: `bounty * min(loss, full_at_bps) / full_at_bps` (bg_iface::payout). */
@@ -221,18 +229,35 @@ export const REGISTRY_ERRORS: Record<number, string> = {
   26: "PinChanged",
   27: "ChangeNoticeNotOver",
   28: "BadDocUrl",
+  29: "Frozen",
 };
 
 export const COMETKIT_ERRORS: Record<number, string> = { 1: "NotAnAttack", 2: "NoRunsLeft", 3: "BadSpec" };
 /** CometVerifier (value per share) errors. NotSac: a pool token is not a Stellar Asset Contract (registration refuses it). */
 export const COMET_VERIFIER_ERRORS: Record<number, string> = { 1: "BadWeights", 2: "WrongPool", 3: "NotSac" };
-export const GUARD_ERRORS: Record<number, string> = { 1: "EmptyFreeze", 2: "TooManyCalls", 3: "TooManyArgs", 4: "NoUnfreeze" };
+export const GUARD_ERRORS: Record<number, string> = { 1: "EmptyFreeze", 2: "TooManyCalls", 3: "TooManyArgs", 4: "NoUnfreeze", 5: "Frozen", 6: "BadHold" };
 /** Comet (ef4cbfad) refuses swaps on a frozen pool with this contract error. */
 export const COMET_FROZEN_ERROR = 14;
 /** OpenZeppelin `PausableError::EnforcedPause`: a paused OzVault (`when_not_paused`) refuses deposits and withdrawals. */
 export const OZ_ENFORCED_PAUSE = 1000;
 /** OzVault (contracts/examples/oz-vault) errors; its pause errors are OZ's (1000, 1001), its owner errors OZ's (2100+). */
-export const OZ_VAULT_ERRORS: Record<number, string> = { 1: "NotSac", 2: "BadAmount", 3: "NotPauser", 4: "Insolvent", 5: "TooMuch", 1000: "EnforcedPause", 1001: "ExpectedPause" };
+export const OZ_VAULT_ERRORS: Record<number, string> = {
+  1: "NotSac",
+  2: "BadAmount",
+  3: "NotPauser",
+  100: "InsufficientBalance",
+  101: "InsufficientAllowance",
+  403: "VaultInvalidAssetsAmount",
+  404: "VaultInvalidSharesAmount",
+  405: "VaultExceededMaxDeposit",
+  406: "VaultExceededMaxMint",
+  407: "VaultExceededMaxWithdraw",
+  408: "VaultExceededMaxRedeem",
+  411: "VaultZeroShares",
+  412: "VaultZeroAssets",
+  1000: "EnforcedPause",
+  1001: "ExpectedPause",
+};
 
 export type ContractError = { kind: string; code: number; text: string };
 

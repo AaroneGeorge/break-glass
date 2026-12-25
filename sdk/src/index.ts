@@ -39,6 +39,7 @@ export {
   COMET_FROZEN_ERROR,
   OZ_ENFORCED_PAUSE,
   OZ_VAULT_ERRORS,
+  SLASHED,
   decodeLoss,
   describeCode,
   decodeOutcome,

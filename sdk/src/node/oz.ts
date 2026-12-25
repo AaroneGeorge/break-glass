@@ -1,5 +1,5 @@
-// The second pool shape on testnet: OzVault (contracts/examples/oz-vault), a share vault on OpenZeppelin Stellar
-// Contracts' Pausable and Ownable whose narrow `pauser` role a Guard holds. Shared by deploy.sh (scripts/bg-deploy.ts,
+// The second pool shape on testnet: OzVault (contracts/examples/oz-vault), a vault on OpenZeppelin Stellar
+// Contracts' FungibleVault (ERC-4626), Pausable and Ownable whose narrow `pauser` role a Guard holds. Shared by deploy.sh (scripts/bg-deploy.ts,
 // the published OZ pairs), run.sh --oz (scripts/bg-story.ts, a fresh stack) and scripts/bg-oz.ts (the evidence run
 // on the published pair).
 //
@@ -39,7 +39,8 @@ const call = (id: string, fn: string, ...args: any[]) => new Contract(id).call(f
 async function seededVault(bg: BreakGlass, s: Stack, owner: Keypair, vaultHash: string, pauser: string, book: Book, step: string, label: string): Promise<{ id: string; deployTx: string; seedTx: string }> {
   const id = await deployContract(bg, owner, `${label} (OzVault, pauser ${pauser === owner.publicKey() ? "owner" : "Guard"})`, vaultHash, [scAddress(owner.publicKey()), scAddress(s.tusdc), scAddress(pauser)], book);
   const deployTx = book.rows.at(-1)!.hash!;
-  const seed = book.add(step, "owner", `${label}.deposit(owner, ${OZ.seedTusdc} TUSDC)`, await bg.send(owner, call(id, "deposit", scAddress(owner.publicKey()), scI128(SEED))));
+  const me = scAddress(owner.publicKey());
+  const seed = book.add(step, "owner", `${label}.deposit(${OZ.seedTusdc} TUSDC, owner, owner, owner)`, await bg.send(owner, call(id, "deposit", scI128(SEED), me, me, me)));
   return { id, deployTx, seedTx: seed.hash! };
 }
 
@@ -115,7 +116,7 @@ export async function ozStory(
   const pr = await k.probe(P, wasm.exploit);
   check("oz", "probe proves a total loss (10000 bps)", pr.outcome.paid && pr.outcome.lossBps === 10_000, `${pr.raw}: ${explainOutcome(pr.outcome)}`);
   const pn = await k.probe(P, wasm.normal);
-  check("oz", "probe of normal use (deposit, withdraw, sync) is not proven (1002)", pn.code === 1002, pn.raw);
+  check("oz", "probe of normal use (deposit, withdraw, redeem) is not proven (1002)", pn.code === 1002, pn.raw);
   // ---- arm, claim
   const stealPrep = await bg.prepare(thief, runnerOp(s.runner, wasm.exploit, P, pair.stealSalt));
   check("oz", "before the freeze the thief's run simulates fine (it would drain the vault)", stealPrep.ok, stealPrep.ok ? "signed, held back" : stealPrep.error);

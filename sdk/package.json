@@ -5,16 +5,31 @@
   "license": "MIT",
   "type": "module",
   "description": "Break Glass client: claims, probes, events, outcomes and health checks for the Break Glass contracts (browser-safe core).",
-  "engines": { "node": ">=22.18.0" },
-  "exports": {
-    ".": { "types": "./dist/sdk/src/index.d.ts", "default": "./dist/sdk/src/index.js" },
-    "./node": { "types": "./dist/sdk/src/node/index.d.ts", "default": "./dist/sdk/src/node/index.js" }
+  "engines": {
+    "node": ">=22.18.0"
   },
+  "main": "./dist/sdk/src/index.js",
+  "types": "./dist/sdk/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/sdk/src/index.d.ts",
+      "default": "./dist/sdk/src/index.js"
+    },
+    "./node": {
+      "types": "./dist/sdk/src/node/index.d.ts",
+      "default": "./dist/sdk/src/node/index.js"
+    }
+  },
+  "files": [
+    "dist/sdk/src",
+    "README.md"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "check:browser": "tsc -p tsconfig.browser.json",
     "test": "npm run build && node --test \"dist/sdk/test/*.test.js\"",
-    "bg": "node dist/cli/src/bg.js"
+    "bg": "node dist/cli/src/bg.js",
+    "prepack": "npm run build"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.4.0",
@@ -23,5 +38,8 @@
   "devDependencies": {
     "@types/node": "22.20.8",
     "typescript": "7.1.2"
+  },
+  "overrides": {
+    "axios": "1.23.0"
   }
 }

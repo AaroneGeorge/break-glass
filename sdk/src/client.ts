@@ -1,6 +1,6 @@
 // BreakGlass: the SDK's client. Browser-safe (fetch, Web Crypto, @stellar/stellar-sdk only).
 //
-// It is built on the generated bindings in bindings/: every contract call is encoded with the binding's contract
+// It is built on the generated bindings (bindings/, copied into src/bindings/ by scripts/gen-bindings.sh): every contract call is encoded with the binding's contract
 // spec (`spec.funcArgsToScVals`) and its result decoded with it (`spec.funcResToNative`), so names and types come
 // from the contracts. The transaction path itself is ours, because claims need the write-byte pad between
 // simulation and assembly (pad.ts), which the bindings' AssembledTransaction cannot do.
@@ -19,13 +19,13 @@ import {
   scValToNative,
   xdr,
 } from "@stellar/stellar-sdk";
-import { Client as RegistryClient } from "../../bindings/registry/src/index.js";
-import { Client as SandboxClient } from "../../bindings/sandbox/src/index.js";
-import { Client as GuardClient } from "../../bindings/guard/src/index.js";
-import { Client as CometKitClient } from "../../bindings/cometkit/src/index.js";
-import { Client as KitFactoryClient } from "../../bindings/kit-factory/src/index.js";
-import { Client as LauncherClient } from "../../bindings/launcher/src/index.js";
-import { Client as VerifierClient } from "../../bindings/verifier-comet/src/index.js";
+import { Client as RegistryClient } from "./bindings/registry.js";
+import { Client as SandboxClient } from "./bindings/sandbox.js";
+import { Client as GuardClient } from "./bindings/guard.js";
+import { Client as CometKitClient } from "./bindings/cometkit.js";
+import { Client as KitFactoryClient } from "./bindings/kit-factory.js";
+import { Client as LauncherClient } from "./bindings/launcher.js";
+import { Client as VerifierClient } from "./bindings/verifier-comet.js";
 import { COMET_FROZEN_ERROR, OZ_ENFORCED_PAUSE, decodeOutcome, errorText, parseError, type Outcome } from "./codes.js";
 import { decodeEvents, firstDiagnosticError, registryEvents, type DecodedEvent, type RegistryEvent } from "./events.js";
 import { padWriteBytes, type PadResult } from "./pad.js";
@@ -478,8 +478,9 @@ export class BreakGlass {
   }
 
   /**
-   * Freeze first: arm `pool` with the commitment of (payee, wasm, salt). The bond moves from the finder and the
-   * pool is frozen in this transaction. Keep `salt`: the reveal needs it.
+   * Freeze first: arm `pool` with the commitment of (payee, wasm, salt). The bond (`armBond(pool)`, it doubles after
+   * each slashed or expired arm) moves from the finder and the pool is frozen in this transaction. Refused with
+   * `Frozen` (29) when the pool is already frozen by anyone. Keep `salt`: the reveal needs it.
    */
   async arm(finder: Keypair, c: Omit<ClaimInput, "salt"> & { salt?: Uint8Array }, opts: { allowPinChange?: boolean } = {}) {
     const salt = c.salt ?? randomBytes(32);
@@ -536,7 +537,10 @@ export class BreakGlass {
     return this.sealedClaim(by, { pool, payee, wasm: harmlessWasm }, { allowPinChange: true });
   }
 
-  /** After the arm window: bond to the protocol, pool unfrozen. Anyone may call it. */
+  /**
+   * After the arm window: bond to the protocol and a strike (the next arm costs double); the arm's own freeze is
+   * lifted, never an owner's hold. Anyone may call it.
+   */
   async expire(submitter: Keypair, pool: string) {
     const r = await this.invoke<bigint>(submitter, this.registryClient(), "expire", { pool });
     return { ...r, disarmed: registryEvents(r.events, this.registryId).find((e) => e.name === "disarmed") };
@@ -557,14 +561,15 @@ export class BreakGlass {
   }
 
   /**
-   * Probe, nothing sent: simulate `Sandbox.run_inline(pool, verifier, wasm)` and read the code. It answers
-   * "would this claim pay, and how much loss would it prove", against the live pool, for free.
+   * Probe, nothing sent: simulate `Sandbox.run_inline(pool, verifier, guard, wasm)` and read the code. It answers
+   * "would this claim pay, and how much loss would it prove", against the live pool, for free, also on a frozen pool
+   * (the Sandbox lifts the freeze inside its own rolled-back frame).
    */
   async probe(pool: string, wasm: Uint8Array, source = this.viewSource) {
     const reg = await this.registration(pool);
     if (!reg) throw new Error(`pool ${pool} is not registered in ${this.registryId}`);
     const sandbox: string = await this.view(this.registryClient(), "sandbox");
-    const sim = await this.simulate(source, this.op(this.sandboxClient(sandbox), "run_inline", { pool, verifier: reg.verifier, wasm }));
+    const sim = await this.simulate(source, this.op(this.sandboxClient(sandbox), "run_inline", { pool, verifier: reg.verifier, guard: reg.guard, wasm }));
     const err = rpc.Api.isSimulationError(sim) ? parseError(sim.error) : undefined;
     const code = err?.kind === "Contract" ? err.code : 0;
     const outcome = decodeOutcome(code >= 100_001 && code <= 110_000 ? ["Paid", payoutOf(reg.terms, code - 100_000), code - 100_000, true] : ["NotPaid", code]);
@@ -633,7 +638,31 @@ export class BreakGlass {
     return { frozen: e?.kind === "Contract" && e.code === COMET_FROZEN_ERROR, error: e?.text ?? errorText(sim.error) };
   }
 
-  // ---------- OzVault helpers (the second pool shape: OpenZeppelin Pausable) ----------
+  /** What the next arm on `pool` costs now (stroops): `terms.bond * 2^strikes`. */
+  async armBond(pool: string): Promise<bigint> {
+    return BigInt(await this.view(this.registryClient(), "arm_bond", { pool }));
+  }
+
+  /**
+   * Who holds a pool's freeze, by its Guard's record: "Nobody", "Arm" (an open arm; only that arm's end lifts it),
+   * or a hold only the owner lifts: "Owner", "FoundBroken", "Proven", "PinChanged".
+   */
+  async frozenBy(guard: string): Promise<string> {
+    const v = await this.view(this.guardClient(guard), "frozen_by");
+    return Array.isArray(v) ? String(v[0]) : typeof v === "object" && v && "tag" in v ? String((v as any).tag) : String(v);
+  }
+
+  /** Owner only: freeze the pool and hold it (`Guard.hold`); an open arm's end will not lift it. */
+  hold(owner: Keypair, guard: string) {
+    return this.invoke(owner, this.guardClient(guard), "hold", {});
+  }
+
+  /** Owner only: lift any freeze through the Guard (`Guard.release`) and clear the record. */
+  release(owner: Keypair, guard: string) {
+    return this.invoke(owner, this.guardClient(guard), "release", {});
+  }
+
+  // ---------- OzVault helpers (the second pool shape: OpenZeppelin FungibleVault and Pausable) ----------
 
   /** OZ Pausable's `paused()` on the vault; undefined if the call fails (not a vault, or archived). */
   async vaultPaused(pool: string, source = this.viewSource): Promise<boolean | undefined> {
@@ -647,7 +676,7 @@ export class BreakGlass {
    * asset; the deployer, its issuer, does). OpenZeppelin's EnforcedPause (#1000) means frozen.
    */
   async vaultFrozen(pool: string, source = this.viewSource): Promise<{ frozen: boolean; error?: string }> {
-    const sim = await this.simulate(source, new Contract(pool).call("deposit", scAddress(source), scI128(10_000_000n)));
+    const sim = await this.simulate(source, new Contract(pool).call("deposit", scI128(10_000_000n), scAddress(source), scAddress(source), scAddress(source)));
     if (!rpc.Api.isSimulationError(sim)) return { frozen: false };
     const e = parseError(sim.error);
     return { frozen: e?.kind === "Contract" && e.code === OZ_ENFORCED_PAUSE, error: e?.text ?? errorText(sim.error) };

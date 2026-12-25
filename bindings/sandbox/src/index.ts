@@ -37,9 +37,9 @@ if (typeof window !== "undefined") {
 export interface Client {
   /**
    * Construct and simulate a run transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Claim by address: the exploit contract is already deployed.
+   * Claim by address: the exploit contract is already deployed. Thaws through `guard` if it can (rule 5).
    */
-  run: ({pool, verifier, exploit}: {pool: string, verifier: string, exploit: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+  run: ({pool, verifier, guard, exploit}: {pool: string, verifier: string, guard: string, exploit: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a launcher transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
@@ -55,9 +55,10 @@ export interface Client {
 
   /**
    * Construct and simulate a run_inline transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Inline claim: the exploit Wasm rides in the transaction and is deployed inside this frame.
+   * Inline claim: the exploit Wasm rides in the transaction and is deployed inside this frame. Thaws through
+   * `guard` if it can (rule 5).
    */
-  run_inline: ({pool, verifier, wasm}: {pool: string, verifier: string, wasm: Buffer}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+  run_inline: ({pool, verifier, guard, wasm}: {pool: string, verifier: string, guard: string, wasm: Buffer}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a exploit_address transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
@@ -88,10 +89,10 @@ export class Client extends ContractClient {
   }
   constructor(public readonly options: ContractClientOptions) {
     super(
-      new ContractSpec([ "AAAAAAAAADtDbGFpbSBieSBhZGRyZXNzOiB0aGUgZXhwbG9pdCBjb250cmFjdCBpcyBhbHJlYWR5IGRlcGxveWVkLgAAAAADcnVuAAAAAAMAAAAAAAAABHBvb2wAAAATAAAAAAAAAAh2ZXJpZmllcgAAABMAAAAAAAAAB2V4cGxvaXQAAAAAEwAAAAEAAAPpAAAAAgAAAAM=",
+      new ContractSpec([ "AAAAAAAAAGVDbGFpbSBieSBhZGRyZXNzOiB0aGUgZXhwbG9pdCBjb250cmFjdCBpcyBhbHJlYWR5IGRlcGxveWVkLiBUaGF3cyB0aHJvdWdoIGBndWFyZGAgaWYgaXQgY2FuIChydWxlIDUpLgAAAAAAAANydW4AAAAABAAAAAAAAAAEcG9vbAAAABMAAAAAAAAACHZlcmlmaWVyAAAAEwAAAAAAAAAFZ3VhcmQAAAAAAAATAAAAAAAAAAdleHBsb2l0AAAAABMAAAABAAAD6QAAAAIAAAAD",
         "AAAAAAAAAAAAAAAIbGF1bmNoZXIAAAAAAAAAAQAAABM=",
         "AAAAAAAAAJxGcmVlemUtZmlyc3QgcHJvb2Ygb24gYSBwb29sIGFscmVhZHkgZnJvemVuIGJ5IGBhcm1gOiBwcmVwYXJlIGFuZCByZWFkIGB2MGAsIHRoYXcgKGluIHRoaXMgZnJhbWUgb25seSksCmV4cGxvaXQsIG1lYXN1cmUsIHJlZnJlZXplLCB0aGVuIGZhaWwgd2l0aCB0aGUgY29kZS4AAAAJcnVuX2FybWVkAAAAAAAABAAAAAAAAAAEcG9vbAAAABMAAAAAAAAACHZlcmlmaWVyAAAAEwAAAAAAAAAFZ3VhcmQAAAAAAAATAAAAAAAAAAR3YXNtAAAADgAAAAEAAAPpAAAAAgAAAAM=",
-        "AAAAAAAAAFpJbmxpbmUgY2xhaW06IHRoZSBleHBsb2l0IFdhc20gcmlkZXMgaW4gdGhlIHRyYW5zYWN0aW9uIGFuZCBpcyBkZXBsb3llZCBpbnNpZGUgdGhpcyBmcmFtZS4AAAAAAApydW5faW5saW5lAAAAAAADAAAAAAAAAARwb29sAAAAEwAAAAAAAAAIdmVyaWZpZXIAAAATAAAAAAAAAAR3YXNtAAAADgAAAAEAAAPpAAAAAgAAAAM=",
+        "AAAAAAAAAIRJbmxpbmUgY2xhaW06IHRoZSBleHBsb2l0IFdhc20gcmlkZXMgaW4gdGhlIHRyYW5zYWN0aW9uIGFuZCBpcyBkZXBsb3llZCBpbnNpZGUgdGhpcyBmcmFtZS4gVGhhd3MgdGhyb3VnaApgZ3VhcmRgIGlmIGl0IGNhbiAocnVsZSA1KS4AAAAKcnVuX2lubGluZQAAAAAABAAAAAAAAAAEcG9vbAAAABMAAAAAAAAACHZlcmlmaWVyAAAAEwAAAAAAAAAFZ3VhcmQAAAAAAAATAAAAAAAAAAR3YXNtAAAADgAAAAEAAAPpAAAAAgAAAAM=",
         "AAAAAAAAAAAAAAANX19jb25zdHJ1Y3RvcgAAAAAAAAEAAAAAAAAACGxhdW5jaGVyAAAAEwAAAAA=",
         "AAAAAAAAAadXaGVyZSBhbiBpbmxpbmUgZXhwbG9pdCB3aXRoIHRoaXMgV2FzbSBoYXNoIHJ1bnMgZHVyaW5nIGEgY2xhaW0gdGhyb3VnaCB0aGlzIFNhbmRib3guIEZ1bmQgaXQgd2l0aCB0aGUKZXhwbG9pdCdzIGNhcGl0YWwgYmVmb3JlIGNsYWltaW5nLiBUaGF0IGNhcGl0YWwgaXMgbG9ja2VkIHRoZXJlIGZvciBnb29kOiBubyBjbGFpbSBzcGVuZHMgaXQgKHRoZSBmcmFtZSBpcwpyb2xsZWQgYmFjayksIGFuZCBub3RoaW5nIGNhbiBldmVyIG1vdmUgaXQgb3V0LCBiZWNhdXNlIG9ubHkgdGhpcyBTYW5kYm94IG1heSBgbGF1bmNoYCBhdCB0aGUgYWRkcmVzcyBhbmQgaXQKZG9lcyBzbyBvbmx5IGluc2lkZSBmcmFtZXMgdGhhdCBmYWlsLiBBbnkgbGF0ZXIgY2xhaW0gd2l0aCB0aGUgc2FtZSBXYXNtIHRocm91Z2ggdGhpcyBTYW5kYm94IHJldXNlcyBpdC4AAAAAD2V4cGxvaXRfYWRkcmVzcwAAAAABAAAAAAAAAAl3YXNtX2hhc2gAAAAAAAPuAAAAIAAAAAEAAAAT" ]),
       options

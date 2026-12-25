@@ -38,8 +38,17 @@ export const GuardError = {
   1: {message:"EmptyFreeze"},
   2: {message:"TooManyCalls"},
   3: {message:"TooManyArgs"},
-  4: {message:"NoUnfreeze"}
+  4: {message:"NoUnfreeze"},
+  /**
+   * `pause` (an arm) on a pool that is already frozen, by anyone.
+   */
+  5: {message:"Frozen"},
+  /**
+   * `lock` with `Nobody` or `Arm`.
+   */
+  6: {message:"BadHold"}
 }
+
 
 
 /**
@@ -51,7 +60,29 @@ export interface Call {
   func: string;
 }
 
+/**
+ * Who holds a pool's freeze, as its Guard records it. Only an arm (the Registry's `pause`) sets `Arm`, and the
+ * Registry may lift only that one (`unpause`, when the arm ends without a proven loss). Every other freeze is a
+ * hold: only the owner lifts it (`Guard.release`, or a `forward` of a call in the unfreeze list), and `arm` is
+ * refused while any freeze is recorded.
+ */
+export type FrozenBy = {tag: "Nobody", values: void} | {tag: "Arm", values: void} | {tag: "Owner", values: void} | {tag: "FoundBroken", values: void} | {tag: "Proven", values: void} | {tag: "PinChanged", values: void};
+
 export interface Client {
+  /**
+   * Construct and simulate a hold transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Owner only: freeze the pool and hold it (`Owner`). An open arm's freeze becomes the owner's: its end will not
+   * lift it.
+   */
+  hold: (options?: MethodOptions) => Promise<AssembledTransaction<null>>
+
+  /**
+   * Construct and simulate a lock transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Registry only: freeze (unless the target reports it is paused already) and record a hold that only the
+   * owner lifts: `FoundBroken`, `Proven` or `PinChanged`.
+   */
+  lock: ({why}: {why: FrozenBy}, options?: MethodOptions) => Promise<AssembledTransaction<null>>
+
   /**
    * Construct and simulate a role transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    */
@@ -76,7 +107,8 @@ export interface Client {
 
   /**
    * Construct and simulate a pause transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Registry only: run the freeze list.
+   * Registry only, for an arm: freeze an open pool and record `Arm`. Refused (`Frozen`) if any freeze is
+   * recorded or the target reports itself paused: an arm never takes over a freeze it did not make.
    */
   pause: (options?: MethodOptions) => Promise<AssembledTransaction<null>>
 
@@ -92,10 +124,17 @@ export interface Client {
 
   /**
    * Construct and simulate a forward transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Owner only: any call the role allows, for example `set_freeze_status(false)` after a payout, or
-   * `set_controller(owner)` to take the role back (then `armed()` is false and claims stop).
+   * Owner only: any call the role allows, for example `set_controller(owner)` to take the role back (then
+   * `armed()` is false and claims stop). A call equal to one in the freeze list records an owner hold, one in
+   * the unfreeze list lifts the record, as `hold` and `release` do.
    */
   forward: ({func, args}: {func: string, args: Array<any>}, options?: MethodOptions) => Promise<AssembledTransaction<any>>
+
+  /**
+   * Construct and simulate a release transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Owner only: lift any freeze (a hold, a lock or an open arm's) and record `Nobody`.
+   */
+  release: (options?: MethodOptions) => Promise<AssembledTransaction<null>>
 
   /**
    * Construct and simulate a sandbox transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
@@ -104,9 +143,11 @@ export interface Client {
 
   /**
    * Construct and simulate a unpause transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Registry only: run the unfreeze list (an armed claim failed or expired).
+   * Registry only, when an arm ends without a proven loss: lift the freeze only if it is still the arm's own
+   * (`Arm`). Anything else (the owner's hold, a lock, nothing) is left as it is. If the owner took the role back
+   * during the arm, the freeze is the owner's now (`Owner`) and nothing runs. True if the freeze was lifted.
    */
-  unpause: (options?: MethodOptions) => Promise<AssembledTransaction<null>>
+  unpause: (options?: MethodOptions) => Promise<AssembledTransaction<boolean>>
 
   /**
    * Construct and simulate a refreeze transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
@@ -120,6 +161,18 @@ export interface Client {
   registry: (options?: MethodOptions) => Promise<AssembledTransaction<string>>
 
   /**
+   * Construct and simulate a unfrozen transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * No freeze recorded, and the target does not report itself paused.
+   */
+  unfrozen: (options?: MethodOptions) => Promise<AssembledTransaction<boolean>>
+
+  /**
+   * Construct and simulate a frozen_by transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Who holds the freeze, by this Guard's record.
+   */
+  frozen_by: (options?: MethodOptions) => Promise<AssembledTransaction<FrozenBy>>
+
+  /**
    * Construct and simulate a can_unfreeze transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    */
   can_unfreeze: (options?: MethodOptions) => Promise<AssembledTransaction<boolean>>
@@ -128,6 +181,12 @@ export interface Client {
    * Construct and simulate a freeze_calls transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    */
   freeze_calls: (options?: MethodOptions) => Promise<AssembledTransaction<Array<Call>>>
+
+  /**
+   * Construct and simulate a reports_pause transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * True if the target answered `paused()` at deployment (the Guard then asks it before each list).
+   */
+  reports_pause: (options?: MethodOptions) => Promise<AssembledTransaction<boolean>>
 
   /**
    * Construct and simulate a unfreeze_calls transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
@@ -155,29 +214,39 @@ export class Client extends ContractClient {
   constructor(public readonly options: ContractClientOptions) {
     super(
       new ContractSpec([ "AAAABQAAAF5UaGUgb3duZXIgdXNlZCBpdHMgcm9sZSB0aHJvdWdoIHRoZSBHdWFyZCAoZm9yIGV4YW1wbGUgdG8gdW5mcmVlemUsIG9yIHRvIHRha2UgdGhlIHJvbGUgYmFjaykuAAAAAAAAAAAACUZvcndhcmRlZAAAAAAAAAEAAAAJZm9yd2FyZGVkAAAAAAAAAgAAAAAAAAAGdGFyZ2V0AAAAAAATAAAAAQAAAAAAAAAEZnVuYwAAABEAAAAAAAAAAg==",
-        "AAAABAAAAAAAAAAAAAAACkd1YXJkRXJyb3IAAAAAAAQAAAAAAAAAC0VtcHR5RnJlZXplAAAAAAEAAAAAAAAADFRvb01hbnlDYWxscwAAAAIAAAAAAAAAC1Rvb01hbnlBcmdzAAAAAAMAAAAAAAAACk5vVW5mcmVlemUAAAAAAAQ=",
+        "AAAABAAAAAAAAAAAAAAACkd1YXJkRXJyb3IAAAAAAAYAAAAAAAAAC0VtcHR5RnJlZXplAAAAAAEAAAAAAAAADFRvb01hbnlDYWxscwAAAAIAAAAAAAAAC1Rvb01hbnlBcmdzAAAAAAMAAAAAAAAACk5vVW5mcmVlemUAAAAAAAQAAAA9YHBhdXNlYCAoYW4gYXJtKSBvbiBhIHBvb2wgdGhhdCBpcyBhbHJlYWR5IGZyb3plbiwgYnkgYW55b25lLgAAAAAAAAZGcm96ZW4AAAAAAAUAAAAeYGxvY2tgIHdpdGggYE5vYm9keWAgb3IgYEFybWAuAAAAAAAHQmFkSG9sZAAAAAAG",
+        "AAAABQAAACtUaGUgcmVjb3JkIG9mIHdobyBob2xkcyB0aGUgZnJlZXplIGNoYW5nZWQuAAAAAAAAAAAKRnJlZXplSGVsZAAAAAAAAQAAAAtmcmVlemVfaGVsZAAAAAACAAAAAAAAAAZ0YXJnZXQAAAAAABMAAAABAAAAAAAAAAJieQAAAAAH0AAAAAhGcm96ZW5CeQAAAAAAAAAC",
+        "AAAAAAAAAHZPd25lciBvbmx5OiBmcmVlemUgdGhlIHBvb2wgYW5kIGhvbGQgaXQgKGBPd25lcmApLiBBbiBvcGVuIGFybSdzIGZyZWV6ZSBiZWNvbWVzIHRoZSBvd25lcidzOiBpdHMgZW5kIHdpbGwgbm90CmxpZnQgaXQuAAAAAAAEaG9sZAAAAAAAAAAA",
+        "AAAAAAAAAJxSZWdpc3RyeSBvbmx5OiBmcmVlemUgKHVubGVzcyB0aGUgdGFyZ2V0IHJlcG9ydHMgaXQgaXMgcGF1c2VkIGFscmVhZHkpIGFuZCByZWNvcmQgYSBob2xkIHRoYXQgb25seSB0aGUKb3duZXIgbGlmdHM6IGBGb3VuZEJyb2tlbmAsIGBQcm92ZW5gIG9yIGBQaW5DaGFuZ2VkYC4AAAAEbG9jawAAAAEAAAAAAAAAA3doeQAAAAfQAAAACEZyb3plbkJ5AAAAAA==",
         "AAAAAAAAAAAAAAAEcm9sZQAAAAAAAAABAAAAEQ==",
         "AAAAAAAAAGxTYW5kYm94IG9ubHk6IGxpZnQgdGhlIGZyZWV6ZSBmb3IgdGhlIFNhbmRib3gncyBmcmFtZS4gVGhlIFNhbmRib3ggbmV2ZXIgcmV0dXJucyBPaywgc28gdGhpcyBuZXZlciBwZXJzaXN0cy4AAAAEdGhhdwAAAAAAAAAA",
         "AAAAAAAAADVUcnVlIHdoaWxlIHRoZSB0YXJnZXQncyByb2xlIGdldHRlciBuYW1lcyB0aGlzIEd1YXJkLgAAAAAAAAVhcm1lZAAAAAAAAAAAAAABAAAAAQ==",
         "AAAAAAAAAAAAAAAFb3duZXIAAAAAAAAAAAAAAQAAABM=",
-        "AAAAAAAAACNSZWdpc3RyeSBvbmx5OiBydW4gdGhlIGZyZWV6ZSBsaXN0LgAAAAAFcGF1c2UAAAAAAAAAAAAAAA==",
+        "AAAAAAAAAMRSZWdpc3RyeSBvbmx5LCBmb3IgYW4gYXJtOiBmcmVlemUgYW4gb3BlbiBwb29sIGFuZCByZWNvcmQgYEFybWAuIFJlZnVzZWQgKGBGcm96ZW5gKSBpZiBhbnkgZnJlZXplIGlzCnJlY29yZGVkIG9yIHRoZSB0YXJnZXQgcmVwb3J0cyBpdHNlbGYgcGF1c2VkOiBhbiBhcm0gbmV2ZXIgdGFrZXMgb3ZlciBhIGZyZWV6ZSBpdCBkaWQgbm90IG1ha2UuAAAABXBhdXNlAAAAAAAAAAAAAAA=",
         "AAAAAAAAAAAAAAAGcGF1c2VyAAAAAAAAAAAAAQAAA+gAAAAT",
         "AAAAAAAAAAAAAAAGdGFyZ2V0AAAAAAAAAAAAAQAAABM=",
-        "AAAAAAAAALhPd25lciBvbmx5OiBhbnkgY2FsbCB0aGUgcm9sZSBhbGxvd3MsIGZvciBleGFtcGxlIGBzZXRfZnJlZXplX3N0YXR1cyhmYWxzZSlgIGFmdGVyIGEgcGF5b3V0LCBvcgpgc2V0X2NvbnRyb2xsZXIob3duZXIpYCB0byB0YWtlIHRoZSByb2xlIGJhY2sgKHRoZW4gYGFybWVkKClgIGlzIGZhbHNlIGFuZCBjbGFpbXMgc3RvcCkuAAAAB2ZvcndhcmQAAAAAAgAAAAAAAAAEZnVuYwAAABEAAAAAAAAABGFyZ3MAAAPqAAAAAAAAAAEAAAAA",
+        "AAAAAAAAAQ9Pd25lciBvbmx5OiBhbnkgY2FsbCB0aGUgcm9sZSBhbGxvd3MsIGZvciBleGFtcGxlIGBzZXRfY29udHJvbGxlcihvd25lcilgIHRvIHRha2UgdGhlIHJvbGUgYmFjayAodGhlbgpgYXJtZWQoKWAgaXMgZmFsc2UgYW5kIGNsYWltcyBzdG9wKS4gQSBjYWxsIGVxdWFsIHRvIG9uZSBpbiB0aGUgZnJlZXplIGxpc3QgcmVjb3JkcyBhbiBvd25lciBob2xkLCBvbmUgaW4KdGhlIHVuZnJlZXplIGxpc3QgbGlmdHMgdGhlIHJlY29yZCwgYXMgYGhvbGRgIGFuZCBgcmVsZWFzZWAgZG8uAAAAAAdmb3J3YXJkAAAAAAIAAAAAAAAABGZ1bmMAAAARAAAAAAAAAARhcmdzAAAD6gAAAAAAAAABAAAAAA==",
+        "AAAAAAAAAFJPd25lciBvbmx5OiBsaWZ0IGFueSBmcmVlemUgKGEgaG9sZCwgYSBsb2NrIG9yIGFuIG9wZW4gYXJtJ3MpIGFuZCByZWNvcmQgYE5vYm9keWAuAAAAAAAHcmVsZWFzZQAAAAAAAAAAAA==",
         "AAAAAAAAAAAAAAAHc2FuZGJveAAAAAAAAAAAAQAAABM=",
-        "AAAAAAAAAEhSZWdpc3RyeSBvbmx5OiBydW4gdGhlIHVuZnJlZXplIGxpc3QgKGFuIGFybWVkIGNsYWltIGZhaWxlZCBvciBleHBpcmVkKS4AAAAHdW5wYXVzZQAAAAAAAAAAAA==",
+        "AAAAAAAAAT5SZWdpc3RyeSBvbmx5LCB3aGVuIGFuIGFybSBlbmRzIHdpdGhvdXQgYSBwcm92ZW4gbG9zczogbGlmdCB0aGUgZnJlZXplIG9ubHkgaWYgaXQgaXMgc3RpbGwgdGhlIGFybSdzIG93bgooYEFybWApLiBBbnl0aGluZyBlbHNlICh0aGUgb3duZXIncyBob2xkLCBhIGxvY2ssIG5vdGhpbmcpIGlzIGxlZnQgYXMgaXQgaXMuIElmIHRoZSBvd25lciB0b29rIHRoZSByb2xlIGJhY2sKZHVyaW5nIHRoZSBhcm0sIHRoZSBmcmVlemUgaXMgdGhlIG93bmVyJ3Mgbm93IChgT3duZXJgKSBhbmQgbm90aGluZyBydW5zLiBUcnVlIGlmIHRoZSBmcmVlemUgd2FzIGxpZnRlZC4AAAAAAAd1bnBhdXNlAAAAAAAAAAABAAAAAQ==",
         "AAAAAAAAADNTYW5kYm94IG9ubHk6IGZyZWV6ZSBhZ2FpbiBhdCB0aGUgZW5kIG9mIGl0cyBmcmFtZS4AAAAACHJlZnJlZXplAAAAAAAAAAA=",
         "AAAAAAAAAAAAAAAIcmVnaXN0cnkAAAAAAAAAAQAAABM=",
+        "AAAAAAAAAEFObyBmcmVlemUgcmVjb3JkZWQsIGFuZCB0aGUgdGFyZ2V0IGRvZXMgbm90IHJlcG9ydCBpdHNlbGYgcGF1c2VkLgAAAAAAAAh1bmZyb3plbgAAAAAAAAABAAAAAQ==",
+        "AAAAAAAAAC1XaG8gaG9sZHMgdGhlIGZyZWV6ZSwgYnkgdGhpcyBHdWFyZCdzIHJlY29yZC4AAAAAAAAJZnJvemVuX2J5AAAAAAAAAAAAAAEAAAfQAAAACEZyb3plbkJ5",
         "AAAAAAAAAAAAAAAMY2FuX3VuZnJlZXplAAAAAAAAAAEAAAAB",
         "AAAAAAAAAAAAAAAMZnJlZXplX2NhbGxzAAAAAAAAAAEAAAPqAAAH0AAAAARDYWxs",
         "AAAAAAAAAAAAAAANX19jb25zdHJ1Y3RvcgAAAAAAAAcAAAAAAAAABW93bmVyAAAAAAAAEwAAAAAAAAAGdGFyZ2V0AAAAAAATAAAAAAAAAAhyZWdpc3RyeQAAABMAAAAAAAAAB3NhbmRib3gAAAAAEwAAAAAAAAAGZnJlZXplAAAAAAPqAAAH0AAAAARDYWxsAAAAAAAAAAh1bmZyZWV6ZQAAA+oAAAfQAAAABENhbGwAAAAAAAAABHJvbGUAAAARAAAAAA==",
+        "AAAAAAAAAF9UcnVlIGlmIHRoZSB0YXJnZXQgYW5zd2VyZWQgYHBhdXNlZCgpYCBhdCBkZXBsb3ltZW50ICh0aGUgR3VhcmQgdGhlbiBhc2tzIGl0IGJlZm9yZSBlYWNoIGxpc3QpLgAAAAANcmVwb3J0c19wYXVzZQAAAAAAAAAAAAABAAAAAQ==",
         "AAAAAAAAAAAAAAAOdW5mcmVlemVfY2FsbHMAAAAAAAAAAAABAAAD6gAAB9AAAAAEQ2FsbA==",
-        "AAAAAQAAAMBPbmUgY2FsbCBhIEd1YXJkIG1ha2VzIG9uIGl0cyB0YXJnZXQuIEFuIGFyZ3VtZW50IGVxdWFsIHRvIHRoZSBzeW1ib2wgYF9fc2VsZmAgaXMgcmVwbGFjZWQgYnkgdGhlIEd1YXJkJ3Mgb3duCmFkZHJlc3MgYXQgY2FsbCB0aW1lIChmb3IgaW50ZXJmYWNlcyBzdWNoIGFzIERlRmluZGV4IGByZXNjdWUoc3RyYXRlZ3ksIGNhbGxlcilgKS4AAAAAAAAABENhbGwAAAACAAAAAAAAAARhcmdzAAAD6gAAAAAAAAAAAAAABGZ1bmMAAAAR" ]),
+        "AAAAAQAAAMBPbmUgY2FsbCBhIEd1YXJkIG1ha2VzIG9uIGl0cyB0YXJnZXQuIEFuIGFyZ3VtZW50IGVxdWFsIHRvIHRoZSBzeW1ib2wgYF9fc2VsZmAgaXMgcmVwbGFjZWQgYnkgdGhlIEd1YXJkJ3Mgb3duCmFkZHJlc3MgYXQgY2FsbCB0aW1lIChmb3IgaW50ZXJmYWNlcyBzdWNoIGFzIERlRmluZGV4IGByZXNjdWUoc3RyYXRlZ3ksIGNhbGxlcilgKS4AAAAAAAAABENhbGwAAAACAAAAAAAAAARhcmdzAAAD6gAAAAAAAAAAAAAABGZ1bmMAAAAR",
+        "AAAAAgAAAW1XaG8gaG9sZHMgYSBwb29sJ3MgZnJlZXplLCBhcyBpdHMgR3VhcmQgcmVjb3JkcyBpdC4gT25seSBhbiBhcm0gKHRoZSBSZWdpc3RyeSdzIGBwYXVzZWApIHNldHMgYEFybWAsIGFuZCB0aGUKUmVnaXN0cnkgbWF5IGxpZnQgb25seSB0aGF0IG9uZSAoYHVucGF1c2VgLCB3aGVuIHRoZSBhcm0gZW5kcyB3aXRob3V0IGEgcHJvdmVuIGxvc3MpLiBFdmVyeSBvdGhlciBmcmVlemUgaXMgYQpob2xkOiBvbmx5IHRoZSBvd25lciBsaWZ0cyBpdCAoYEd1YXJkLnJlbGVhc2VgLCBvciBhIGBmb3J3YXJkYCBvZiBhIGNhbGwgaW4gdGhlIHVuZnJlZXplIGxpc3QpLCBhbmQgYGFybWAgaXMKcmVmdXNlZCB3aGlsZSBhbnkgZnJlZXplIGlzIHJlY29yZGVkLgAAAAAAAAAAAAAIRnJvemVuQnkAAAAGAAAAAAAAADpObyBmcmVlemUgdGhyb3VnaCB0aGlzIEd1YXJkIChvciB0aGUgbGFzdCBvbmUgd2FzIGxpZnRlZCkuAAAAAAAGTm9ib2R5AAAAAAAAAAAAG0FuIG9wZW4gYXJtIGZyb3plIHRoZSBwb29sLgAAAAADQXJtAAAAAAAAAABrVGhlIG93bmVyIGZyb3plIGl0IChgaG9sZGAsIG9yIGBmb3J3YXJkYCBvZiBhIGNhbGwgaW4gdGhlIGZyZWV6ZSBsaXN0KSwgb3IgdG9vayB0aGUgcm9sZSBiYWNrIHVuZGVyIGFuIGFybS4AAAAABU93bmVyAAAAAAAAAAAAACVBIGZvdW5kLWJyb2tlbiBjbGFpbSBmcm96ZSBpdCAoMTAwMykuAAAAAAAAC0ZvdW5kQnJva2VuAAAAAAAAAABbQSBwcm92ZW4gbG9zcyBmcm96ZSBpdDogYSBwYWlkIGNsYWltLCBvciB1bmRlciBhbiBhcm0gYSBsb3NzIHRoYXQgZGlkIG5vdCBwYXkgKDEwMDYsIDEwMDcpLgAAAAAGUHJvdmVuAAAAAAAAAAAAKEEgcGlubmVkIGNvZGUgaGFzaCBjaGFuZ2VkIHVuZGVyIGFuIGFybS4AAAAKUGluQ2hhbmdlZAAA" ]),
       options
     )
   }
   public readonly fromJSON = {
-    role: this.txFromJSON<string>,
+    hold: this.txFromJSON<null>,
+        lock: this.txFromJSON<null>,
+        role: this.txFromJSON<string>,
         thaw: this.txFromJSON<null>,
         armed: this.txFromJSON<boolean>,
         owner: this.txFromJSON<string>,
@@ -185,12 +254,16 @@ export class Client extends ContractClient {
         pauser: this.txFromJSON<Option<string>>,
         target: this.txFromJSON<string>,
         forward: this.txFromJSON<any>,
+        release: this.txFromJSON<null>,
         sandbox: this.txFromJSON<string>,
-        unpause: this.txFromJSON<null>,
+        unpause: this.txFromJSON<boolean>,
         refreeze: this.txFromJSON<null>,
         registry: this.txFromJSON<string>,
+        unfrozen: this.txFromJSON<boolean>,
+        frozen_by: this.txFromJSON<FrozenBy>,
         can_unfreeze: this.txFromJSON<boolean>,
         freeze_calls: this.txFromJSON<Array<Call>>,
+        reports_pause: this.txFromJSON<boolean>,
         unfreeze_calls: this.txFromJSON<Array<Call>>
   }
 }
