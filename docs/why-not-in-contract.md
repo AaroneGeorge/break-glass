@@ -6,10 +6,16 @@ A bug that cannot happen needs no bounty. Break Glass is for what is left over.
 ## Where a check inside the contract does not reach
 
 **Code that cannot be changed.** The Comet pool at the exploited commit has no upgrade function. Its controller can do
-two things: freeze or unfreeze the pool, and hand the controller role to someone else. So for a pool already deployed,
-the only lever is the freeze switch. The fix for the August bug was opened the day after the attack
-([pull request #12](https://github.com/CometDEX/comet-contracts-v1/pull/12)). Our inference: a fix like that reaches
-only pools deployed after it.
+two things: freeze or unfreeze the pool, and hand the controller role to someone else. So a deployed pool of this kind
+cannot be patched; at most whoever holds the controller can stop it. The fix for the August bug was opened the day after
+the attack ([pull request #12](https://github.com/CometDEX/comet-contracts-v1/pull/12)). Our inference: a fix like that
+reaches only pools deployed after it.
+
+The freeze switch is only a lever while someone can sign for it. On the two mainnet Comet BLND-USDC pools (the exploited
+one and its v1.1 replacement) the controller accounts have their only signer at weight 0 (checked 25 December 2026), so
+there is no lever left there and Break Glass cannot be added to them
+([accounts](integration-guide.md#comet-style-pool)). The case for Break Glass is a new deployment that will not change
+its code but keeps a freeze role it can hand to a Guard.
 
 **A property over a whole transaction.** A contract can check itself at the end of each of its calls. It cannot check
 at the end of someone else's transaction, after all the calls in it. A verifier measures the pool before and after the

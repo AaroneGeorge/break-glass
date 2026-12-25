@@ -20,7 +20,7 @@ exploit a ledger later; the thaw happens only inside the rolled-back frame.
 | The escrowed bounty | the protocol, until a payout | Paid only for a proven loss, at most once per registration, at most the bounty, by the published formula; otherwise it stays until a withdraw after the full notice (rows 1, 7, 8; state machine) |
 | The finder's bond | the finder | Back to the finder on a proven claim, on found-broken, on a pin change and when the protocol takes the Guard's role away; to the protocol only when the finder fails to prove or never reveals (rows 19, 20) |
 | The protected pool's funds | the pool's users | A claim never moves them: the exploit runs only in the erased frame (rows 2, 3, 4) |
-| The pool's liveness | the pool's users | It is frozen only by a payout, a found-broken report or an arm (which costs a bond and ends at the window), never by a scrap loss (rows 9, 18, 19) |
+| The pool's liveness | the pool's users | It is frozen only by a payout, a found-broken report or an arm (which costs a bond; the freeze lasts until the reveal or an `expire` call), never by a scrap loss (rows 9, 18, 19) |
 | The terms and pins | the protocol and the finders | The code a claim runs against (pool, verifier, Guard) is the code that was registered; a change pays nothing and starts a full notice before the escrow can leave (row 6) |
 | The commitment | the finder | Binds payee, pool, exploit and salt; nobody can redirect, replay or delete it (rows 4, 14) |
 
@@ -87,6 +87,39 @@ exploit a ledger later; the thaw happens only inside the rolled-back frame.
 Properties over whole lifecycles (the state machine in `attack/src/sm.rs`): never pays above the bounty; never
 pays when not proven; the pool is frozen after any paid claim; the bond is conserved; the escrow is conserved.
 
+## Griefing: what a false freeze costs
+
+Anyone who posts the bond B can freeze a registered pool. The freeze lasts until the reveal, or until someone calls
+`expire`; it never ends on its own. The team can lift it through its Guard at any time
+(`forward("set_freeze_status", [false])` on Comet).
+
+The numbers below use `arm_window` = 12 ledgers and B = 5 XLM from
+[deployments/testnet.json](../deployments/testnet.json), the cooldown of 2 ledgers fixed in the Registry, and 5-second
+ledgers (testnet's average over 100 ledgers on 25 December 2026). `expire` is accepted from the 13th ledger after the
+arm, and the next arm 2 ledgers after that. So with someone calling `expire` at once, one bond buys 13 ledgers (about
+65 s) of freeze in every 15, and keeping it up takes 48 bonds an hour, 1,152 a day.
+
+| What the team does | Pool frozen | Griefer's bonds, 1 hour | 1 day | B = 5 XLM (hour / day) | B = 500 XLM (hour / day) |
+|---|---|---|---|---|---|
+| Nothing, and nobody calls `expire` | all the time | 1 | 1 | 5 / 5 XLM | 500 / 500 XLM |
+| `expire` is called as soon as the window ends; the griefer arms again after the cooldown | 13 ledgers of 15 | 48 | 1,152 | 240 / 5,760 XLM | 24,000 / 576,000 XLM |
+| The same, and the team lifts each freeze through its Guard k ledgers after the arm (k at most 13) | k ledgers of 15 | 48 | 1,152 | 240 / 5,760 XLM | 24,000 / 576,000 XLM |
+
+Network fees come on top and are small: one `arm` was charged 0.016 XLM on 25 December
+([tx dc6cb594...](https://stellar.expert/explorer/testnet/tx/dc6cb5944628e92014d643dac84c64e5831f32c4c7d7e2495fb3a74357cfb854)).
+A bond is paid to the protocol only when `expire` (or a reveal that proves nothing) ends the arm. While an arm is open,
+even with the freeze lifted, nobody else can arm or make a sealed claim on that pool.
+
+**What a team should do.**
+
+- Watch the `armed` event and call `expire` when the window ends (`cli/bg expire <pool>`). We have not built a watcher
+  that does this.
+- Set B at set-up (it is fixed at `register`) to at least what the pool loses in the time your team takes to notice and
+  lift a freeze, and at least a 48th of what an hour of stopped trading costs you. On a pool with real volume that is far
+  above the demo's 5 XLM. An honest finder gets B back on a proven claim.
+- Keep `arm_window` short: with a window of W ledgers each cycle is W + 3 ledgers, so a longer window gives a griefer
+  more frozen time per bond. It still has to leave the finder room to send the reveal.
+
 ## Limits: what Break Glass can never pay or stop
 
 These are design limits, not bugs. A protocol should read them before it relies on Break Glass.
@@ -116,7 +149,8 @@ These are design limits, not bugs. A protocol should read them before it relies 
    it the capital, run it and fail as now, so the loan is rolled back with the frame and the vault never loses
    it; the finder withdraws whenever they like. It rests on the same rule as everything else here (the Sandbox
    never returns `Ok`), so a hostile outer caller still changes nothing. The cost is one more contract in the
-   claim's code pins and one more `try_` call in the frame.
+   claim's code pins and one more `try_` call in the frame. A second route, also not built or tried, is a flash loan
+   that the exploit takes and repays inside the frame.
 5. **It pays at most the escrow,** scaled by the loss up to `full_at_bps`, and nothing under the floor.
 6. **A freeze stops only what the target's freeze stops.** On Comet a freeze blocks swaps and joins; LPs can
    still exit. A protocol whose role cannot halt the bug path is not protected by the freeze.

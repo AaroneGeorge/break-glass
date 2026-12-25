@@ -16,7 +16,8 @@ not running for any of these pools, and we make no claim about what would have h
 - One trade on a thin market moved the price of the collateral token (USTRY) from about $1.06 to about $106.74. The
   oracle reported it, and two borrows followed a few minutes later.
 - The source gives $10.97M; it also quotes the operator's own figure of about $10M.
-- Validators froze about 48M XLM of the stolen funds.
+- Validators froze about 48M XLM of the stolen funds, by configuration changes, after Blockaid identified the attacker's
+  accounts ([Blockaid's report](https://blockaid.io/blog/73-quarantined-how-blockaid-and-stellar-validators-contained-a-10m-price-manipulation-attack)).
 - Source: <https://rekt.news/yieldblox-rekt>.
 - Why Break Glass does not cover it: the attack needs a market trade, then time for the oracle to read it, then the
   borrow. A claim is one transaction from the pool's current state.
@@ -37,6 +38,8 @@ not running for any of these pools, and we make no claim about what would have h
 - What we replay: Comet built from its own repository at the commit that was exploited (`ef4cbfad`). The pool, its
   size, its test tokens and the attack contract are ours. See [API.md](API.md) and the
   [README](../README.md#proof-on-testnet).
+- The pool that was attacked, and its v1.1 replacement, could not adopt Break Glass: on 25 December their controller
+  accounts had their only signer at weight 0 ([accounts](integration-guide.md#comet-style-pool)).
 
 ### 6 December: Aquarius and Ultra Token
 
@@ -48,6 +51,25 @@ not running for any of these pools, and we make no claim about what would have h
   of the issuer's post-mortem. We did not read the original post-mortem.
 - Why it says "not shown": we have not built a replay, a verifier or a Guard for these pools. We read the role an
   Aquarius pool could hand to a Guard ([integration-guide.md](integration-guide.md)), and no more.
+
+## Next to Stellar's 2026 security work
+
+| Layer | What it does | Who acts |
+|---|---|---|
+| Network: CAP-77 Quorum Freeze (Protocol 26) | Makes chosen ledger entries (contract data and code, accounts, trustlines) unreachable: transactions that touch them are rejected. Validators can let specific recovery transactions through | A quorum of validators, by a network configuration vote |
+| Monitoring, for example Blockaid | Watches activity on-chain, raises alerts and traces funds | The service, and the teams and validators it informs |
+| Application: Break Glass | Freezes one registered pool through the pool's own role, when a finder arms it or in the transaction that proves a loss | Any finder with a runnable proof |
+
+Break Glass is the app-level, permissionless brake. The protocol opts in once; after that no vote and no reply is
+needed, and there is no report to triage, because contracts run the proof and pay by a formula. It is also much
+narrower than the other two: one pool, only a loss that can be proven in one transaction, and only before the money
+is taken. It cannot freeze stolen funds.
+
+Sources, read on 25 December 2026:
+[CAP-0077](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0077.md) (status Final, Protocol 26);
+[the Stellar Development Foundation's post on Quorum Freeze](https://stellar.org/blog/foundation-news/quorum-freeze-cap-77-governed-onchain-incident-response)
+(5 May 2026);
+[Blockaid's report on the February exploit](https://blockaid.io/blog/73-quarantined-how-blockaid-and-stellar-validators-contained-a-10m-price-manipulation-attack).
 
 ## Buyer page
 
@@ -66,7 +88,7 @@ hour ([Zhou and others, arXiv 2208.13035](https://arxiv.org/abs/2208.13035)).
 
 | User | What they do | State |
 |---|---|---|
-| A protocol team whose pool has a narrow emergency role | Lock a reward, give a Guard the freeze role, write or reuse a verifier | Shown for a Comet pool controller |
+| A protocol team whose pool has a narrow emergency role | Lock a reward, give a Guard the freeze role, write or reuse a verifier | Shown for a Comet pool controller, on our own pools. The mainnet Comet BLND-USDC pools cannot adopt it |
 | A vault manager (DeFindex) | Give a Guard the Emergency Manager role | Freeze path shown in a drill; DeFindex had no bug |
 | A pool admin on Aquarius | Give a Guard an emergency pause role | Role read in source; **not tried** |
 | A finder | Send an attack as a Wasm contract and get paid if it loses the pool value | Shown with our own demo attack |

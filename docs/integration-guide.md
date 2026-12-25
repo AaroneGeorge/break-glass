@@ -2,6 +2,9 @@
 
 Testnet only. The code is not audited. Read [threat-model.md](threat-model.md) first, in particular its limits.
 
+This is for new deployments that keep a freeze role, and for protocols whose emergency role is a single address that
+someone can still sign for and hand over. A role held by an account nobody can sign for cannot be given to a Guard.
+
 ## What you need
 
 1. **A role that can freeze your contract**, with a getter that takes no arguments and returns the holder's address.
@@ -33,7 +36,8 @@ Full signatures: [API.md](API.md).
 
 **Terms you choose:** `bounty`, `full_at_bps` (the loss that earns the whole bounty), `min_loss_bps` (at least 10),
 `notice_ledgers` (how long before you can withdraw), `bond` and `arm_window` (freeze first; `bond = 0` turns it
-off), and the hash and URL of your bounty terms. The demo uses 50 XLM, 1000, 10, 720, 5 XLM and 12.
+off), and the hash and URL of your bounty terms. The demo uses 50 XLM, 1000, 10, 720, 5 XLM and 12. Do not copy the
+demo's bond: see [what a false freeze costs](threat-model.md#griefing-what-a-false-freeze-costs).
 
 **Afterwards:** you unfreeze or take the role back with `Guard.forward`, for example
 `forward("set_freeze_status", [false])` or `forward("set_controller", [owner])`. To leave, call `request_withdraw`,
@@ -64,7 +68,19 @@ function and no controller path to funds. A frozen pool refuses swaps and joins;
 | You (owner) | Any controller call, including taking the role back |
 
 Guard configuration: freeze `[set_freeze_status(true)]`, unfreeze `[set_freeze_status(false)]`, role
-`get_controller`. We have not checked who holds the controller on any mainnet Comet pool.
+`get_controller`.
+
+**The two mainnet BLND-USDC pools cannot do this.** Checked on 25 December 2026 with a read-only `get_controller` call
+and the account record on Horizon. Both pools are listed in
+[Blend's mainnet deployments](https://docs.blend.capital/mainnet-deployments.md).
+
+| Pool | Contract | Controller | Signers of that account |
+|---|---|---|---|
+| Comet BLND-USDC (exploited 25 August) | `CAS3FL6TLZKDGGSISDBWGGPXT3NRR4DYTZD7YOD3HMYO6LTJUVGRVEAM` | [`GABQT4DOTOJDRMQ6UIEH6I3JVYB4E33KZ7DHL4LGTI7PPJ36BZEQQ246`](https://horizon.stellar.org/accounts/GABQT4DOTOJDRMQ6UIEH6I3JVYB4E33KZ7DHL4LGTI7PPJ36BZEQQ246) | the master key only, at weight 0 |
+| Comet v1.1 BLND-USDC (the replacement) | `CASYAKK3SHDN6S2E6IUOBVRXT3KKPVQCVQO4GNBDTVE6XZQQMW4UMIHE` | [`GCDCMUEJDUWPXXXKYN6CMUCFRTNYJJEHKZUYE6SRSIMN7BERASCHDREB`](https://horizon.stellar.org/accounts/GCDCMUEJDUWPXXXKYN6CMUCFRTNYJJEHKZUYE6SRSIMN7BERASCHDREB) | the master key only, at weight 0 |
+
+`set_controller` needs the current controller's signature, and neither account can sign. So neither pool can hand its
+role to a Guard or to anyone else.
 
 ### DeFindex vault
 
@@ -103,7 +119,11 @@ either a getter on the pool or a new Guard check, plus a verifier. We built neit
 `set_status(4)` ("admin frozen") blocks supply and borrow; withdrawals, repayments and liquidations continue
 ([contract.rs](https://github.com/blend-capital/blend-contracts-v2/blob/0bf9b74d22affa230554c0422d29936011c61e75/pool/src/contract.rs#L504-L511),
 [pool.rs](https://github.com/blend-capital/blend-contracts-v2/blob/0bf9b74d22affa230554c0422d29936011c61e75/pool/src/pool/pool.rs#L71-L82)).
-The pool has `get_admin`. The handover is `propose_admin(guard)`, then `forward("accept_admin", [])`.
+The pool has `get_admin`. The handover is `propose_admin(guard)`, then `forward("accept_admin", [])`. It needs an admin
+who can still sign: on 25 December 2026 the admin of the Blend Fixed V2 pool
+(`CAJJZSGMMM3PD7N33TAPHGBUGTB43OC73HVIK2L2G6BNGGGYOSSYBXBD`) was
+[an account whose only signer has weight 0](https://horizon.stellar.org/accounts/GAX2VVWVHU5YQY5J3NJBXKHI3FFKZN54BE6GRJCWSIKSBZTQWJJNJMPC),
+so that pool cannot hand its admin over.
 
 Lifting the freeze with `set_status(0)` has conditions on the pool's backstop, so freeze first may fail on an
 unhealthy pool. None of this has been tried. A Blend verifier would also have to deal with oracle prices, which a

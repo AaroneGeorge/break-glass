@@ -2,17 +2,44 @@
 
 Freeze-first bug bounties for Soroban pools, on Stellar testnet.
 
+## Freeze first
+
+**HoneyPause-style claims race the thief; Break Glass freezes first.**
+
+A claim that pays for an exploit has to carry the exploit, and whoever sees it first can try it for real.
+[HoneyPause](https://github.com/merklejerk/honeypause)'s README says that on Ethereum mainnet a whitehat must therefore
+send the claim through a private mempool. Break Glass stops the pool before the exploit is shown: the finder posts a
+deposit and freezes the pool with only a hash public, then reveals the attack at least one ledger later. The freeze is
+lifted only inside the throwaway run, which is always undone.
+
+On testnet the thief's run, signed before the freeze and sent together with the reveal, failed on the frozen pool 16 of
+16 times ([attack report](docs/attack-report.md), row 4). With a plain sealed claim (no freeze first) the thief won 8 of
+16 ([spike, E5](docs/spike/RESULTS.md)). Freeze first wins by design, not by luck: the pool is already frozen when the
+attack becomes public. It does not stop a thief who strikes before anyone has frozen the pool.
+
+This is the one mechanism we add to the HoneyPause design. The replay against Comet's own code and the code-hash pins
+are evidence and hardening ([prior art](#prior-art-and-what-is-new)).
+
 ## Why care
 
 In 2026 Stellar pools were hit at Comet (25 August, about $717k), Aquarius (6 December) and YieldBlox (February), and
 a person who finds such a bug still sends a message and hopes. Sources and limits: [docs/incidents.md](docs/incidents.md).
 
+Stellar has a network-level freeze, CAP-77 Quorum Freeze, decided by validators, and monitoring tools such as Blockaid.
+Break Glass is the app-level, permissionless brake: a runnable proof is checked by contracts, so there is no report to
+triage ([how they fit](docs/incidents.md#next-to-stellars-2026-security-work)).
+
 ## What it does
 
 A protocol locks a reward and lets a small contract freeze its pool. Someone who can break the pool freezes it first,
 by putting down a deposit, then hands over the attack. The attack runs against the live pool in a sandbox that always
-undoes everything, and the pool is measured before and after. If value was lost, the finder is paid by the size of
-the damage and the pool stays frozen. The proof and the payment happen in one transaction.
+undoes everything, and the pool is measured before and after. If value was lost, the finder is paid and the pool stays
+frozen. The proof and the payment happen in one transaction.
+
+The payout is sized by the loss the submitted exploit causes in that erased run, up to the bounty:
+`bounty × min(loss, full_at_bps) / full_at_bps`, so the full bounty at `full_at_bps` (a 10% loss in the demo). It is
+not a measure of the most a thief could take. A bigger exploit of the same bug pays more, which is a reason to submit
+the full exploit.
 
 The demo runs the same attack on two pools with the same balances:
 
@@ -22,6 +49,9 @@ The demo runs the same attack on two pools with the same balances:
 | Test USDC after | 885.44 | 1,000 |
 | State | still trading | frozen (liquidity providers can still leave) |
 | Finder | nothing | paid 12.05 of a 50 XLM reward, for a measured 2.41% loss per pool share |
+
+Why 11.5% of the test USDC is a 2.41% loss: the first is one token's balance, the second is what one LP share of the
+pool is worth across both tokens (test USDC is 20% of this pool by weight, and no TBLND is taken).
 
 The pool code is Comet's own, built at the commit that was exploited. The pools, tokens and attack contract are ours.
 
@@ -70,10 +100,18 @@ earlier deployments. The arm transaction is not recorded in these files.
 
 ## Who it is for
 
-- **Protocol teams with a narrow emergency role.** A Comet-style pool controller is shown here. A DeFindex vault
-  manager is shown in a drill (the vault has no bug). Aquarius does not work with the current Guard. Blend is not
-  tried and would mean handing over full admin. See the [integration guide](docs/integration-guide.md).
-- **Finders**, who get an automatic reward, by a published formula, for a bug they can run.
+The target is new deployments that keep a freeze role, and protocols whose emergency role is a single address that
+someone can still hand over.
+
+- **Protocol teams with a narrow emergency role.** A Comet-style pool controller is shown here, on pools we deployed. A
+  DeFindex vault manager is shown in a drill (the vault has no bug). Aquarius does not work with the current Guard.
+  Blend is not tried and would mean handing over full admin. See the [integration guide](docs/integration-guide.md).
+- **Finders**, who get an automatic reward, by a published formula, for a bug they can run and can fund themselves.
+
+**The real Comet pools cannot adopt this.** On mainnet the controller of the exploited BLND-USDC pool, and the
+controller of its v1.1 replacement, are accounts whose only signer has weight 0 (checked 25 December 2026), so nobody
+can hand the role to a Guard ([accounts](docs/integration-guide.md#comet-style-pool)). We replay Comet to test the
+mechanism against real exploited code.
 
 **No protocol team has been contacted.** Nobody has asked for this or agreed to use it.
 
@@ -84,7 +122,13 @@ earlier deployments. The arm transaction is not recorded in these files.
   stopped by it.
 - **The finder's attack capital is locked for good.** It is sent in advance to the address where the inline
   exploit runs. No claim spends it (the run is rolled back), but nothing can withdraw it either, since no contract
-  ever exists at that address outside a claim. Later claims with the same Wasm on that kit can reuse it.
+  ever exists at that address outside a claim. Later claims with the same Wasm on that kit can reuse it. This weakens
+  the finder's case on a real pool: one round of the August attack borrowed 530,000 USDC. Future work, not built: a
+  vault that lends finders' capital only inside the throwaway run, or a flash loan taken inside it
+  ([design note](docs/threat-model.md#limits-what-break-glass-can-never-pay-or-stop)).
+- **A freeze does not end on its own.** It lasts until the reveal, or until someone calls `expire` after the arm window;
+  the team can lift it through its Guard at any time. Anyone with the deposit can cause one
+  ([what that costs](docs/threat-model.md#griefing-what-a-false-freeze-costs)).
 - **A thief who does not wait** and strikes before anyone freezes the pool is not stopped. Nothing is recovered.
 - **It pays only for what the verifier measures.** The verifier is written per pool, and a wrong one can miss a loss
   or pay for normal use.
@@ -105,18 +149,18 @@ paid a researcher for breaking an invariant on a copy of a contract. On Stellar,
 zero-knowledge proof of an exploit verifies; going by their pages, nothing runs against the live contract and nothing
 is frozen (we did not run them).
 
-What we add, and did not find in HoneyPause or ProofOfHack (our search was not exhaustive):
+What we add, and did not find in HoneyPause or ProofOfHack (our search was not exhaustive), is one mechanism:
+**freeze first** ([above](#freeze-first)). The finder freezes the pool before showing the attack, and the freeze is
+lifted only inside the sandbox frame.
 
-1. **Freeze first.** The finder freezes the pool before showing the attack, and the freeze is lifted only inside the
-   sandbox frame. On testnet the thief's run, signed before the arm and sent together with the reveal, failed on
-   the frozen pool 16 of 16 times ([attack report](docs/attack-report.md), row 4); with a plain sealed claim (no
-   freeze first) the thief won 8 of 16 ([spike, E5](docs/spike/RESULTS.md)). Freeze first wins by design, not by
-   luck: the arm has landed a ledger before the attack is public, so the thief always meets a frozen pool.
-2. **A reward sized by the measured loss**, not a fixed amount.
-3. **A replay of a real exploit** (Comet, 25 August) against Comet's own code.
-4. **Code-hash pins that hold under shared references.** The pin reads `executable()` (added in Protocol 23).
-   Protocol 28 executable references let a contract's code change with no call on the contract; the pins are there
-   to catch that.
+The rest is evidence and hardening:
+
+- **Evidence: a replay of a real exploit** (Comet, 25 August) against Comet's own code.
+- **Hardening: code-hash pins that hold under shared references.** The pin reads `executable()` (added in Protocol 23).
+  Protocol 28 executable references let a contract's code change with no call on the contract; the pins are there to
+  catch that.
+- **Pricing: the payout follows the loss** the submitted exploit causes, up to the bounty. The finder chooses how big
+  that exploit is.
 
 ## Run it
 
@@ -169,7 +213,7 @@ RPC.
 | The protected pool's balances are unchanged, and it stays frozen | The attack ran only in the undone frame |
 | The claim needed the write-byte pad | See [Soroban facts](docs/soroban-facts.md) |
 | The thief is refused with Comet's error; the pool is still unchanged | The freeze held |
-| A one-round attack is paid less than the two-round one | The reward is sized by damage, not fixed |
+| A one-round attack is paid less than the two-round one | The reward follows the loss the submitted exploit causes; it is not fixed |
 
 ## Live site
 
