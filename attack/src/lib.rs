@@ -1,7 +1,7 @@
 //! Break Glass attack suite: one or more tests per row of the attack table, against the built Wasm, with auth in
 //! enforcing mode (`bg_testkit`, no `mock_all_auths`).
 //!
-//! Test names start with the row (`row01_` .. `row20_`), the state machine (`sm_`) or the fuzz targets (`fuzz_`),
+//! Test names start with the row (`row01_` .. `row21_`), the state machine (`sm_`) or the fuzz targets (`fuzz_`),
 //! so `attack/run.sh` can print pass/fail per row and write `docs/attack-report.md`.
 //!
 //! - Rows 1 to 13: the attack table of the plan (spoofed verdict, re-entry, budget burn, copiers, squatting,
@@ -9,7 +9,10 @@
 //! - Rows 14 to 20: from the code-quality review: commit spam, ratchet and rounding drift, a hostile caller of
 //!   `Sandbox.run_armed`, a squatter's Guard with a forged role getter, found-broken (1003) misuse, arm-window
 //!   expiry and bond logic, the thaw-failed path.
-//! - `sm`: a state-machine property test over the Registry lifecycle with five named invariants.
+//! - Row 21: from the round-4 review (finding F7): the loss is measured in the claim's frame, so fees, donations
+//!   and `gulp` can neither hide a real loss nor make normal use read as one.
+//! - `sm`: a state-machine property test over the Registry lifecycle with six named invariants (five safety, one
+//!   liveness).
 //! - `fuzz`: time-boxed random inputs to verdict decoding, payout and claims (`BG_FUZZ_SECS`). The same codec
 //!   properties also run under libFuzzer (`attack/fuzz`, cargo-fuzz, nightly).
 //!
@@ -35,5 +38,7 @@ mod rows_a;
 mod rows_b;
 #[cfg(test)]
 mod rows_c;
+#[cfg(test)]
+mod rows_d;
 #[cfg(test)]
 mod sm;

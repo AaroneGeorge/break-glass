@@ -36,6 +36,7 @@ ROWS = [
     (18, "Found-broken (1003) misuse", "Freezing a really broken pool for the fee only; 1003 on a healthy pool; 1003 under an arm"),
     (19, "Arm window and bond", "Reveal window edges; late reveal; one arm at a time; cooldown; where the bond goes; arm after a pin change"),
     (20, "Thaw failed / role taken back", "The protocol takes the Guard's role back during an arm; expiry after that; the owner unfreezing under an arm"),
+    (21, "Floor lag / in-frame loss (F7)", "Donate + gulp and ratchet under an arm, a donation left for the exploit's own gulp, fees from 244 normal swaps, then the real exploit: paid at the measured bps, frozen, bond back; normal swaps in the frame never paid; the floor still marks a drained pool"),
 ]
 TOOL = {3: "unit + testnet", 4: "unit + testnet", 6: "unit + testnet", 11: "unit + testnet", 12: "unit + testnet"}
 
@@ -50,6 +51,8 @@ FINDINGS = [
      "d9a17be: `bump` records an unrecorded change; `withdraw` refuses with 27 while one is unrecorded", ["row06_undetected_pin_change_still_holds_the_escrow"]),
     ("F5", "Minor", "registry", "A proven armed claim reported frozen=true from the arm even when the owner had unfrozen the pool meanwhile.",
      "d9a17be: a proven armed claim freezes again", ["row20_owner_unfreezing_under_an_arm_only_exposes_the_owners_pool"]),
+    ("F7", "Critical", "sandbox", "Found by the round-4 code-quality review, not by this suite: proven meant the verifier's `ok` turning false, and `ok` compares with the floor set at deployment. After an arm, anyone donating 3.5% of TBLND and calling the open `gulp` (it works while frozen) lifted the value above the floor by more than the attack takes: the real exploit got NotPaid(1002), the finder's bond went to the protocol and the pool was unfrozen with the exploit public. Fees from normal swaps do the same over time. The suite missed it: its state machine had no swap, donate or gulp step and only safety invariants.",
+     "this round: proven = a fall of more than 1 bp from `v0`, read in the claim's frame (the floor only marks 1003); the verifier's `prepare` books donations before `v0`; state machine gains swap, donate and gulp steps and the liveness invariant `real_exploit_on_a_healthy_pool_is_paid`", ["row21_donate_and_gulp_after_arm_then_a_real_exploit_is_paid_and_frozen", "row21_a_donation_left_unbooked_cannot_be_booked_inside_the_frame", "row21_fees_from_many_normal_swaps_then_a_real_exploit_pays_the_measured_bps", "row21_normal_swaps_inside_the_frame_are_never_paid", "sm_fixed_walk_through_every_branch"]),
     ("F6", "Medium", "comet verifier", "Any pool token was accepted. With a 10% fee-on-transfer Wasm token normal swaps were paid (Paid 66 XLM, 132 bps); a token whose admin lies about balance(pool) made a healthy pool read broken (free 1003 freeze).",
      "d9a17be: the verifier constructor refuses non-SAC pool tokens (`NotSac` = 3)", ["row13_verifier_refuses_a_fee_on_transfer_pool_token", "row13_verifier_refuses_a_lying_pool_token"]),
 ]
@@ -57,7 +60,8 @@ EARLIER = [
     ("R2-a", "registry (spike round 2)", "u32 overflow in `notice_ledgers`", "fixed in the spike's round 3; bounds now 2..=535,680", "row08_terms_out_of_range_are_refused"),
     ("R2-b", "registry (spike round 2)", "1-bp griefing: a scrap loss paid and froze the pool", "fixed in round 3; `min_loss_bps` floor >= 10", "row09_floor_refuses_scraps_and_keeps_the_registration"),
 ]
-INVARIANTS = ["never_pays_above_the_bounty", "never_pays_when_not_proven", "pool_is_frozen_after_any_paid_claim", "bond_is_conserved", "escrow_is_conserved"]
+INVARIANTS = ["never_pays_above_the_bounty", "never_pays_when_not_proven", "pool_is_frozen_after_any_paid_claim", "bond_is_conserved", "escrow_is_conserved",
+              "real_exploit_on_a_healthy_pool_is_paid (liveness: a real exploit on a pool that reads healthy in the claim's frame is paid, and an armed finder is never slashed for it)"]
 
 
 def read(p, default=""):
@@ -127,8 +131,10 @@ def main():
     w("")
     w("## Findings")
     w("")
-    w("Every finding was found by this suite before run 1 (pre-runs on 9d8d51c and the working tree, 25 Dec 2026), reported")
-    w(f"to the contract track with a failing test, fixed, and is now guarded by the tests named. Run {meta.get('run', '?')} confirms each guard passes.")
+    w("F1 to F6 were found by this suite before run 1 (pre-runs on 9d8d51c and the working tree, 25 Dec 2026), reported")
+    w("to the contract track with a failing test, fixed, and are now guarded by the tests named. F7 was found by an outside")
+    w("review after run 2; its guards were written to fail on the old code first (each `row21_*` paying test and the fixed")
+    w(f"walk fail on de6d3e5, see History). Run {meta.get('run', '?')} confirms each guard passes.")
     w("")
     w("| Id | Severity | Where | What | Fix | Guarded by | Now |")
     w("|---|---|---|---|---|---|---|")
@@ -195,15 +201,18 @@ def main():
     w("| 10:30-12:30 | 9d8d51c, then the working tree with fixes in progress | none | unit rows 1-20 | found F1-F6 (failing tests sent to the contract track) |")
     w("| 12:34-12:42 | working tree before d9a17be (pre-fix stack) | fresh stack | rows 3, 6, 11, 12 | all pass; superseded: re-run on the fixed code below |")
     w("| 12:52-13:06 | 18edffa (fixed contracts) | fresh stack | full run with 16 races | 75/75 tests, 5/5 testnet rows; superseded because race 1's pre-signed thief transaction expired (txTooLate) while the unpadded-claim check ran on the same pool, so only 15 races were contested. Fixed in 2e9a68f (the unpadded claim gets its own pool; a race counts only if the thief's transaction reached a ledger). |")
+    if meta.get("run") not in ("1", "2", None):
+        w("| 14:33-14:51 | f85206b | fresh stack | run 2: the full suite with 16 races | 20/20 rows, 75/75 tests, 5/5 testnet rows. Superseded by run 3: the round-4 code-quality review found F7 (a real exploit read as not proven once value accrued above the deploy-time floor). The new guards were first run against the de6d3e5 contracts: the scorer's two repros (`crates/tests/src/flows.rs` `f7_*`), three of the paying `row21_*` tests and the state machine's fixed walk (liveness invariant) fail there, and pass on the fix. |")
     if meta.get("run") not in ("1", None):
         w("| 13:07-13:24 | 2e9a68f | fresh stack | run 1: the full suite with 16 races | 20/20 rows, 75/75 tests, 5/5 testnet rows. Superseded by run 2 after an independent review (11 findings, fixed in 95aa5ef to f85206b). Among them, in the contracts: under an arm the pin-changed and found-broken paths published `frozen = true` without checking (now the result of a real freeze call; `crates/tests/src/flows.rs` `pin_change_under_an_arm_publishes_the_real_freeze_state`), and the Comet verifier's reading overflowed I256 above about 2^51 per token (now total up to `i128::MAX`; `crates/tests/src/verifier.rs` `verifier_reading_is_total_at_extreme_balances`). Row 3 now uses the real 400M-instruction testnet limit, not 600M. |")
     w("")
     w("## State machine (proptest)")
     w("")
     sm = [l for l in notes if l.startswith("[sm")]
-    smt = "sm_registry_lifecycle_holds_the_five_invariants"
+    smt = "sm_registry_lifecycle_holds_the_six_invariants"
     w(f"`attack/src/sm.rs`: random sequences of up to 24 operations (commit, sealed claim, copier claim, arm, armed claim, expire,")
-    w(f"request withdraw, withdraw, register again, owner unfreeze, ratchet, a thief's real run, ledger advance) over two pools,")
+    w(f"request withdraw, withdraw, register again, owner unfreeze, ratchet, a thief's real run, a trader's fee-paying round trip,")
+    w(f"a donation, anyone's gulp, ledger advance) over two pools,")
     w(f"{meta.get('sm_cases', '?')} sequences plus one fixed walk through every branch. After every step it checks:")
     w("")
     for i in INVARIANTS:
@@ -216,7 +225,7 @@ def main():
             for k, v in re.findall(r"([a-z-]+) (\d+)", l):
                 tot[k] = tot.get(k, 0) + int(v)
     if tot:
-        w(f"Across the random sequences: {tot.get('steps', 0)} steps, {tot.get('paid', 0)} paid claims, {tot.get('not-paid', 0)} not-paid claims, {tot.get('arms', 0)} arms, {tot.get('withdrawals', 0)} withdrawals.")
+        w(f"Across the random sequences: {tot.get('steps', 0)} steps, {tot.get('paid', 0)} paid claims, {tot.get('not-paid', 0)} not-paid claims, {tot.get('arms', 0)} arms, {tot.get('withdrawals', 0)} withdrawals, {tot.get('round-trips', 0)} fee-paying round trips.")
     for l in sm:
         if l.startswith("[sm-fixed]"):
             w(f"Fixed walk: {l[11:]}.")

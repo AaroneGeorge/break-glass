@@ -1,10 +1,10 @@
 //! State-machine property test over the Registry lifecycle.
 //!
 //! proptest draws a sequence of operations (commit, sealed claim, copier claim, arm, armed claim, expire, request
-//! withdraw, withdraw, register again, owner unfreeze, ratchet, a thief running the attack for real, ledger
-//! advance) over two pools of one kit: one without a bond (sealed claims only) and one with a bond (freeze
-//! first). Every call goes to the built Wasm in enforcing auth mode; refusals are part of the run. After every
-//! step the five invariants of the card are checked:
+//! withdraw, withdraw, register again, owner unfreeze, ratchet, a thief running the attack for real, a trader's
+//! normal round trip that pays fees, a donation, anyone's `gulp`, ledger advance) over two pools of one kit: one
+//! without a bond (sealed claims only) and one with a bond (freeze first). Every call goes to the built Wasm in
+//! enforcing auth mode; refusals are part of the run. After every step these invariants are checked:
 //!
 //! 1. `never_pays_above_the_bounty`: a payout is at most the registration's bounty, and the payouts of one
 //!    registration add up to at most its bounty (so at most one payout).
@@ -15,6 +15,13 @@
 //!    the finder or to the protocol, nowhere else.
 //! 5. `escrow_is_conserved`: the Registry holds exactly the live escrows plus the open bonds, an escrow falls only
 //!    by a payout, and it leaves by `withdraw` only after a payout or a full notice, never while armed.
+//! 6. `real_exploit_on_a_healthy_pool_is_paid` (liveness, finding F7): a settled claim with a real exploit Wasm,
+//!    on a pool that reads healthy where the claim reads it (a do-nothing probe of the Sandbox does not answer
+//!    1003), with the exploit's capital in place, and for a sealed claim on a pool that is not frozen, is paid,
+//!    and under an arm the bond goes back to the finder: never slashed. Fees, donations, `gulp` and `ratchet` in
+//!    between must not change that. On de6d3e5 (loss judged against the deploy-time floor) the fixed walk fails it.
+//!
+//! "Healthy" in 2 and 6 is the Sandbox's own first reading (after `prepare`), taken with a rolled-back probe.
 //!
 //! `BG_SM_CASES` sets the number of sequences (default 24, up to 24 steps each).
 use crate::common::*;
@@ -26,18 +33,64 @@ use std::vec::Vec as V;
 
 #[derive(Debug, Clone)]
 enum Op {
-    Commit { pool: u8, who: u8, ex: u8 },
-    ClaimSealed { pool: u8, who: u8 },
-    CopierClaim { pool: u8, who: u8 },
-    Arm { pool: u8, who: u8, ex: u8 },
-    ClaimArmed { pool: u8 },
-    Expire { pool: u8 },
-    RequestWithdraw { pool: u8 },
-    Withdraw { pool: u8 },
-    Register { pool: u8 },
-    Unfreeze { pool: u8 },
-    Ratchet { pool: u8 },
-    Thief { pool: u8 },
+    Commit {
+        pool: u8,
+        who: u8,
+        ex: u8,
+    },
+    ClaimSealed {
+        pool: u8,
+        who: u8,
+    },
+    CopierClaim {
+        pool: u8,
+        who: u8,
+    },
+    Arm {
+        pool: u8,
+        who: u8,
+        ex: u8,
+    },
+    ClaimArmed {
+        pool: u8,
+    },
+    Expire {
+        pool: u8,
+    },
+    RequestWithdraw {
+        pool: u8,
+    },
+    Withdraw {
+        pool: u8,
+    },
+    Register {
+        pool: u8,
+    },
+    Unfreeze {
+        pool: u8,
+    },
+    Ratchet {
+        pool: u8,
+    },
+    Thief {
+        pool: u8,
+    },
+    /// A trader's normal round trip: A in (pct% of a third of the A reserve), every B received back. Fees only.
+    Swap {
+        pool: u8,
+        pct: u8,
+    },
+    /// Anyone sends pct% of a token's reserve to the pool, without `gulp`.
+    Donate {
+        pool: u8,
+        tok: u8,
+        pct: u8,
+    },
+    /// Anyone calls Comet's open `gulp` (it works while frozen).
+    Gulp {
+        pool: u8,
+        tok: u8,
+    },
     Advance(u8),
 }
 
@@ -56,6 +109,9 @@ fn op() -> impl Strategy<Value = Op> {
         1 => p.clone().prop_map(|pool| Op::Unfreeze { pool }),
         1 => p.clone().prop_map(|pool| Op::Ratchet { pool }),
         1 => p.clone().prop_map(|pool| Op::Thief { pool }),
+        2 => (p.clone(), 1u8..=100).prop_map(|(pool, pct)| Op::Swap { pool, pct }),
+        2 => (p.clone(), 0u8..2, 1u8..=10).prop_map(|(pool, tok, pct)| Op::Donate { pool, tok, pct }),
+        2 => (p.clone(), 0u8..2).prop_map(|(pool, tok)| Op::Gulp { pool, tok }),
         3 => (1u8..=8).prop_map(Op::Advance),
     ]
 }
@@ -74,15 +130,23 @@ struct Ghost {
     arms: [Option<(Address, u8, BytesN<32>)>; 2],
     n: u8,
     total_xlm: i128,
-    /// Counters for the report: [steps, paid, not paid, refused, armed, withdrawn].
-    stats: [u32; 6],
+    /// Counters for the report: [steps, paid, not paid, refused, armed, withdrawn, round trips].
+    stats: [u32; 7],
 }
 
 struct World {
     w: W,
     pools: [Spawned; 2],
     terms: [Terms; 2],
+    trader: Trader,
     g: Ghost,
+}
+
+/// What a claim needs for invariant 6, taken just before it.
+struct Pre {
+    payee_before: i128,
+    healthy: bool,
+    live: bool,
 }
 
 fn who(w: &W, i: u8) -> Address {
@@ -103,11 +167,13 @@ impl World {
         w.fund_inline(EXPLOIT_COMET);
         w.fund_inline(EXPLOIT_COMET_ONE);
         let total_xlm = xlm_total(&w, &[]);
+        let trader = Trader::new(&w);
         World {
             w,
             pools: [p0, p1],
             terms: [t0, t1],
-            g: Ghost { paid_in_epoch: [0; 2], commits: V::new(), arms: [None, None], n: 0, total_xlm, stats: [0; 6] },
+            trader,
+            g: Ghost { paid_in_epoch: [0; 2], commits: V::new(), arms: [None, None], n: 0, total_xlm, stats: [0; 7] },
         }
     }
 
@@ -119,23 +185,38 @@ impl World {
         BytesN::from_array(&self.w.env, &b)
     }
 
+    /// The Sandbox's own first reading (after `prepare`): a do-nothing probe that is rolled back. 1003 = broken.
     fn healthy(&self, p: usize) -> bool {
-        verifier::Client::new(&self.w.env, &self.pools[p].verifier).reading(&self.pools[p].pool).ok
+        let sb = sandbox::Client::new(&self.w.env, &self.w.sandbox);
+        let sp = &self.pools[p];
+        err(sb.try_run_inline(&sp.pool, &sp.verifier, &Bytes::from_slice(&self.w.env, HARMLESS))) != 1003
+    }
+
+    /// Invariant 6's preconditions other than the Wasm: healthy where the claim reads it, the exploit's capital
+    /// covers the attack (it needs about the pool's A reserve), and a sealed claim meets a pool that is not frozen.
+    fn pre(&self, p: usize, ex: u8, payee: &Address, armed: bool) -> Pre {
+        let w = &self.w;
+        let sp = &self.pools[p];
+        let capital = ex < 2 && w.bal(&w.a, &w.inline_addr(wasm(ex))) >= w.comet(&sp.pool).get_balance(&w.a);
+        Pre {
+            payee_before: w.bal(&w.xlm, payee),
+            healthy: self.healthy(p),
+            live: capital && (armed || !w.frozen(&sp.pool)),
+        }
     }
 
     /// Check the outcome of a settled claim against invariants 1 to 3.
     #[allow(clippy::too_many_arguments)]
-    fn on_claim(
-        &mut self,
-        p: usize,
-        out: &Outcome,
-        ex: u8,
-        payee: &Address,
-        before: i128,
-        healthy: bool,
-        honest: bool,
-    ) {
+    fn on_claim(&mut self, p: usize, out: &Outcome, ex: u8, payee: &Address, pre: &Pre, honest: bool) {
         let w = &self.w;
+        let (before, healthy) = (pre.payee_before, pre.healthy);
+        // 6. real_exploit_on_a_healthy_pool_is_paid
+        if ex < 2 && honest && healthy && pre.live {
+            assert!(
+                matches!(out, Outcome::Paid(..)),
+                "real_exploit_on_a_healthy_pool_is_paid: a real exploit on a healthy pool got {out:?}"
+            );
+        }
         self.g.stats[if matches!(out, Outcome::Paid(..)) { 1 } else { 2 }] += 1;
         if let Outcome::Paid(amount, bps, frozen) = out {
             let bounty = self.terms[p].bounty;
@@ -203,12 +284,12 @@ impl World {
                     return;
                 };
                 let payee = who(&self.w, wi);
-                let (before, healthy) = (self.w.bal(&self.w.xlm, &payee), self.healthy(p));
+                let pre = self.pre(p, ex, &payee, false);
                 self.w.unsigned();
                 let r =
                     self.w.reg().try_claim_sealed(&payee, &self.pools[p].pool, &Bytes::from_slice(&e, wasm(ex)), &s);
                 if let Ok(Ok(out)) = r {
-                    self.on_claim(p, &out, ex, &payee, before, healthy, !copier);
+                    self.on_claim(p, &out, ex, &payee, &pre, !copier);
                     self.g.commits.retain(|(k, _)| *k != (pool, src));
                 }
             }
@@ -229,14 +310,14 @@ impl World {
                 let p = pool as usize;
                 let Some((payee, ex, s)) = self.g.arms[p].clone() else { return };
                 let arm = self.w.reg().arm_of(&self.pools[p].pool);
-                let (before, healthy) = (self.w.bal(&self.w.xlm, &payee), self.healthy(p));
+                let pre = self.pre(p, ex, &payee, true);
                 let finder_before = arm.as_ref().map(|a| self.w.bal(&self.w.xlm, &a.finder));
                 let owner_before = self.w.bal(&self.w.xlm, &self.w.owner);
                 self.w.unsigned();
                 let r = self.w.reg().try_claim_armed(&payee, &self.pools[p].pool, &Bytes::from_slice(&e, wasm(ex)), &s);
                 if let (Ok(Ok(out)), Some(a)) = (r, arm) {
                     self.g.arms[p] = None;
-                    self.on_claim(p, &out, ex, &payee, before, healthy, true);
+                    self.on_claim(p, &out, ex, &payee, &pre, true);
                     // 4. bond_is_conserved: the bond went to the finder or to the protocol, nowhere else.
                     let to_finder = self.w.bal(&self.w.xlm, &a.finder) - finder_before.unwrap();
                     let to_owner = self.w.bal(&self.w.xlm, &self.w.owner) - owner_before;
@@ -245,6 +326,10 @@ impl World {
                         "bond_is_conserved: bond {} split {to_finder} / {to_owner}",
                         a.bond
                     );
+                    // 6. real_exploit_on_a_healthy_pool_is_paid: and never slashed for it.
+                    if ex < 2 && pre.healthy && pre.live {
+                        assert_eq!(to_finder, a.bond, "real_exploit_on_a_healthy_pool_is_paid: the finder was slashed");
+                    }
                 }
             }
             Op::Expire { pool } => {
@@ -314,6 +399,32 @@ impl World {
                 let n = 128u8.wrapping_add(self.g.n);
                 let _ = self.w.run_for_real(EXPLOIT_COMET, &self.pools[pool as usize].pool, n);
             }
+            Op::Swap { pool, pct } => {
+                let sp = &self.pools[pool as usize].pool;
+                let (a, b) = (self.w.a.clone(), self.w.b.clone());
+                let tb = soroban_sdk::token::TokenClient::new(&e, &b);
+                let b0 = tb.balance(&self.trader.who);
+                let amt = (self.w.comet(sp).get_balance(&a) / 3 * pct as i128 / 100).max(1);
+                if self.trader.swap(&self.w, sp, &a, amt, &b) {
+                    let back = tb.balance(&self.trader.who) - b0;
+                    if back > 0 {
+                        assert!(self.trader.swap(&self.w, sp, &b, back, &a), "the way back of a round trip");
+                    }
+                    self.g.stats[6] += 1;
+                }
+            }
+            Op::Donate { pool, tok, pct } => {
+                let sp = self.pools[pool as usize].pool.clone();
+                let t = if tok == 0 { self.w.a.clone() } else { self.w.b.clone() };
+                let amt = (self.w.comet(&sp).get_balance(&t) * pct as i128 / 100).max(1);
+                self.w.donate(&t, &sp, amt);
+            }
+            Op::Gulp { pool, tok } => {
+                let sp = self.pools[pool as usize].pool.clone();
+                let t = if tok == 0 { self.w.a.clone() } else { self.w.b.clone() };
+                self.w.unsigned();
+                let _ = self.w.comet(&sp).try_gulp(&t);
+            }
             Op::Advance(n) => self.w.advance(n as u32),
         }
         self.g.stats[0] += 1;
@@ -329,14 +440,14 @@ proptest! {
     #![proptest_config(ProptestConfig { cases: cases(), max_shrink_iters: 64, ..ProptestConfig::default() })]
 
     #[test]
-    fn sm_registry_lifecycle_holds_the_five_invariants(ops in prop::collection::vec(op(), 4..24)) {
+    fn sm_registry_lifecycle_holds_the_six_invariants(ops in prop::collection::vec(op(), 4..24)) {
         let mut world = World::new();
         world.check();
         for o in &ops {
             world.step(o);
         }
         let s = world.g.stats;
-        std::println!("[sm] steps {} paid {} not-paid {} arms {} withdrawals {}", s[0], s[1], s[2], s[4], s[5]);
+        std::println!("[sm] steps {} paid {} not-paid {} arms {} withdrawals {} round-trips {}", s[0], s[1], s[2], s[4], s[5], s[6]);
     }
 }
 
@@ -352,6 +463,9 @@ fn sm_fixed_walk_through_every_branch() {
         CopierClaim { pool: 0, who: 2 },
         Advance(1),
         CopierClaim { pool: 0, who: 2 },
+        // F7: anyone lifts pool 0's value 3.2% with a donation of B booked by gulp, more than the attack takes.
+        Donate { pool: 0, tok: 1, pct: 4 },
+        Gulp { pool: 0, tok: 1 },
         ClaimSealed { pool: 0, who: 1 },
         Arm { pool: 1, who: 0, ex: 2 },
         Advance(1),
@@ -363,6 +477,11 @@ fn sm_fixed_walk_through_every_branch() {
         Advance(3),
         Arm { pool: 1, who: 0, ex: 0 },
         Thief { pool: 1 },
+        // F7 under an arm: a fee-paying round trip (refused: frozen), 15% of A left without gulp (the attack's own
+        // gulp would book it inside the frame), and the open ratchet.
+        Swap { pool: 1, pct: 100 },
+        Donate { pool: 1, tok: 0, pct: 15 },
+        Ratchet { pool: 1 },
         Advance(1),
         ClaimArmed { pool: 1 },
         RequestWithdraw { pool: 0 },
@@ -371,6 +490,7 @@ fn sm_fixed_walk_through_every_branch() {
         Register { pool: 0 },
         Ratchet { pool: 0 },
         Thief { pool: 0 },
+        Swap { pool: 0, pct: 50 },
         Commit { pool: 0, who: 0, ex: 2 },
         Advance(1),
         ClaimSealed { pool: 0, who: 0 },
@@ -385,6 +505,17 @@ fn sm_fixed_walk_through_every_branch() {
         world.step(o);
     }
     let s = world.g.stats;
-    std::println!("[sm-fixed] steps {} paid {} not-paid {} arms {} withdrawals {}", s[0], s[1], s[2], s[4], s[5]);
-    assert!(s[1] >= 2 && s[2] >= 3 && s[4] >= 3 && s[5] >= 2, "the fixed walk reaches every branch: {s:?}");
+    std::println!(
+        "[sm-fixed] steps {} paid {} not-paid {} arms {} withdrawals {} round-trips {}",
+        s[0],
+        s[1],
+        s[2],
+        s[4],
+        s[5],
+        s[6]
+    );
+    assert!(
+        s[1] >= 2 && s[2] >= 3 && s[4] >= 3 && s[5] >= 2 && s[6] >= 1,
+        "the fixed walk reaches every branch: {s:?}"
+    );
 }
