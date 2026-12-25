@@ -666,7 +666,8 @@ impl Registry {
         }
         // A pool held under its last registration's Guard (a payout, found broken, the owner) stays held under a
         // new one: a new Guard records `Nobody`, and a target like Comet has no getter for its freeze, so an arm
-        // could otherwise lift that freeze. The owner holds through the new Guard first (or releases the old).
+        // could otherwise lift that freeze. The owner holds through the new Guard first (or releases through the
+        // old one while it still has the role), registers, and releases when the pool is safe again.
         if let Some(old) = env.storage().persistent().get::<_, Address>(&Key::LastGuard(pool.clone())) {
             if old != guard
                 && GuardClient::new(&env, &old).frozen_by() != FrozenBy::Nobody

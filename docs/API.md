@@ -135,7 +135,8 @@ around the Guard (after taking the role back) is not recorded; on a target with 
 sees it, on Comet the owner should `hold` through the Guard instead (or after handing the role back). Tests: rows
 23 (`attack/src/rows_f.rs`), invariant 7 of the state machine. A pool registered again with a new Guard (after `withdraw`) while
 the Guard of its last registration still records a hold is refused with `Frozen` too, until the owner holds it
-through the new Guard (`hold`) or releases it through the old one: a new Guard starts at `Nobody`.
+through the new Guard (`hold`; then `register`, and `release` once the pool is safe) or releases it through the old
+Guard while that one still has the role: a new Guard starts at `Nobody`.
 
 ### The arm bond rises (finding F12)
 
@@ -154,9 +155,9 @@ It reads `sandbox.launcher()` and stores it.
 | Function | Auth | Returns | What it does |
 |---|---|---|---|
 | `new_guard(owner, target, freeze: Vec<Call>, unfreeze: Vec<Call>, role: Symbol, salt: BytesN<32>)` | `owner` | Guard address | Deploys a Guard on `target` with this Registry as pauser and this kit's Sandbox as thawer. Deploy salt = sha256(owner XDR ‖ salt). Event `guard_deployed`. |
-| `register(pool, guard, verifier, token, terms: Terms)` | the protocol (the Guard's owner) | - | Checks the terms, that `token` is a Stellar Asset Contract, that `guard` is one of this Registry's Guards (and runs the Guard Wasm), that it targets `pool`, that its owner is this kit's protocol, that it holds the role now (`pauser() == registry`), and if `bond > 0` that it can unfreeze. Pins the Wasm hashes of verifier, pool and Guard. Moves `terms.bounty` of `token` from the protocol into escrow. Event `registered`. |
+| `register(pool, guard, verifier, token, terms: Terms)` | the protocol (the Guard's owner) | - | Checks the terms, that `token` is a Stellar Asset Contract, that `guard` is one of this Registry's Guards (and runs the Guard Wasm), that it targets `pool`, that its owner is this kit's protocol, that it holds the role now (`pauser() == registry`), and if `bond > 0` that it can unfreeze. Refuses a new Guard with `Frozen` (29) while the Guard of the pool's last registration still records a hold (hold through the new Guard first). Pins the Wasm hashes of verifier, pool and Guard. Moves `terms.bounty` of `token` from the protocol into escrow. Event `registered`. |
 | `request_withdraw(pool)` | owner | first ledger `withdraw` may run | Starts the notice period. Claims keep paying. Event `withdraw_requested`. |
-| `withdraw(pool)` | owner | amount returned | Returns the escrow and deletes the registration. Refused while armed (21); without a paid claim only after the notice (10, 11); after a pin change only a full notice after the ledger the change was recorded (27), even after a payout; a change no claim or `bump` has recorded yet also refuses with 27 (call `bump` to record it). Event `withdrawn`. |
+| `withdraw(pool)` | owner | amount returned | Returns the escrow and deletes the registration (it remembers the Guard, for the check in `register`). Refused while armed (21); without a paid claim only after the notice (10, 11); after a pin change only a full notice after the ledger the change was recorded (27), even after a payout; a change no claim or `bump` has recorded yet also refuses with 27 (call `bump` to record it). Event `withdrawn`. |
 
 ### Finder side
 
