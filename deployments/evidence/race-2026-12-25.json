@@ -1,0 +1,587 @@
+{
+  "about": "The same pre-signed thief (the attack Wasm run for real through the Runner, signed before anything else) sent in the same moment as the finder's reveal, alternating which is sent first. freezeFirst: the finder armed (bond posted, pool frozen) a ledger before the reveal. baseline: a plain sealed claim with no arm (only the commitment hash recorded a ledger before). Each trial is a fresh protected Comet pool.",
+  "date": "2026-12-25T22:54:46.426Z",
+  "commit": "bf01d67967f10a5a5848ffc60993f428feab43a9",
+  "bountyXlm": 5,
+  "freezeFirst": {
+    "tally": {
+      "trials": 16,
+      "finder": 16,
+      "thief": 0,
+      "neither": 0
+    },
+    "trials": [
+      {
+        "trial": 1,
+        "sentFirst": "claim",
+        "claim": {
+          "hash": "33da9cc7f12ad14b28362924892337dbde86a080b1f40fcd83ddc8d0a3ccaeb7",
+          "ledger": 6442969,
+          "ok": true
+        },
+        "thief": {
+          "hash": "d784839d99ebdc0defce9c88d2f382f7da0a04e78ff4ccd087a0cc121d05cb3d",
+          "ledger": 6442969,
+          "ok": false,
+          "error": "failed on-chain (txFailed: trapped): Error(Contract, #14)"
+        },
+        "poolUnchanged": true,
+        "winner": "finder"
+      },
+      {
+        "trial": 2,
+        "sentFirst": "thief",
+        "claim": {
+          "hash": "03399b26e1ca674015c2831a18e8190471fe6a75a2595f29d767620a7d369d6d",
+          "ledger": 6442974,
+          "ok": true
+        },
+        "thief": {
+          "hash": "3019e362dc5e05b9155c5102a1d9fbc01b29516039f1612679c78b31da76a830",
+          "ledger": 6442974,
+          "ok": false,
+          "error": "failed on-chain (txFailed: trapped): Error(Contract, #14)"
+        },
+        "poolUnchanged": true,
+        "winner": "finder"
+      },
+      {
+        "trial": 3,
+        "sentFirst": "claim",
+        "claim": {
+          "hash": "25660129a66e15068416938f6aa21ded979b94637725066da749eb26afb00167",
+          "ledger": 6442979,
+          "ok": true
+        },
+        "thief": {
+          "hash": "07b52c711e1666c3ced6eba02b8c7c4049d763ba3cf0113eb9014c77f65504ac",
+          "ledger": 6442979,
+          "ok": false,
+          "error": "failed on-chain (txFailed: trapped): Error(Contract, #14)"
+        },
+        "poolUnchanged": true,
+        "winner": "finder"
+      },
+      {
+        "trial": 4,
+        "sentFirst": "thief",
+        "claim": {
+          "hash": "24bb8e233f04e829394061209b050f508074017f388dfc2d52523ab0559816fe",
+          "ledger": 6442985,
+          "ok": true
+        },
+        "thief": {
+          "hash": "5b81cbcdcf5c45fc4adaf19ff468bacd9c37f5f139c319744251ff718d3d3c04",
+          "ledger": 6442984,
+          "ok": false,
+          "error": "failed on-chain (txFailed: trapped): Error(Contract, #14)"
+        },
+        "poolUnchanged": true,
+        "winner": "finder"
+      },
+      {
+        "trial": 5,
+        "sentFirst": "claim",
+        "claim": {
+          "hash": "4dca2a27e19d1cf2e171370b9801effd18df124bcd34dfc46cee809441ac7de1",
+          "ledger": 6442990,
+          "ok": true
+        },
+        "thief": {
+          "hash": "d1d9b1cf0b036de06e8ab2c33e3b522e222fbdc1ad485451b62d1fcd1cd37aea",
+          "ledger": 6442990,
+          "ok": false,
+          "error": "failed on-chain (txFailed: trapped): Error(Contract, #14)"
+        },
+        "poolUnchanged": true,
+        "winner": "finder"
+      },
+      {
+        "trial": 6,
+        "sentFirst": "thief",
+        "claim": {
+          "hash": "adc87fae4f1e968034167dbe9478a33c2b86e30705ac0451d86f6b9c5e2c75a5",
+          "ledger": 6442995,
+          "ok": true
+        },
+        "thief": {
+          "hash": "9210897df6cdc80456653d380264e0a1827c91db01cce65d6b1dd64119299860",
+          "ledger": 6442995,
+          "ok": false,
+          "error": "failed on-chain (txFailed: trapped): Error(Contract, #14)"
+        },
+        "poolUnchanged": true,
+        "winner": "finder"
+      },
+      {
+        "trial": 7,
+        "sentFirst": "claim",
+        "claim": {
+          "hash": "d5a1802af4485fd128758affde914803b98c2ab1305d851a7acc2f1a85225659",
+          "ledger": 6443000,
+          "ok": true
+        },
+        "thief": {
+          "hash": "77d5fd3273f12d4ae89e4cf81701c7e46a6e627c439e48a96f5d263037db498b",
+          "ledger": 6443000,
+          "ok": false,
+          "error": "failed on-chain (txFailed: trapped): Error(Contract, #14)"
+        },
+        "poolUnchanged": true,
+        "winner": "finder"
+      },
+      {
+        "trial": 8,
+        "sentFirst": "thief",
+        "claim": {
+          "hash": "038d76d320c4208db120b73693862b780cbb5174a9b571d98e0e5e9c72b776d4",
+          "ledger": 6443005,
+          "ok": true
+        },
+        "thief": {
+          "hash": "0610c7be0d69d67a5e841f7d65a0f49c3f99f4a94444fe242119124861d9851a",
+          "ledger": 6443005,
+          "ok": false,
+          "error": "failed on-chain (txFailed: trapped): Error(Contract, #14)"
+        },
+        "poolUnchanged": true,
+        "winner": "finder"
+      },
+      {
+        "trial": 9,
+        "sentFirst": "claim",
+        "claim": {
+          "hash": "9d009f7501db2b9f2f35d0f04884f70edbb8a419a50b114e8d96c20aabd54e47",
+          "ledger": 6443010,
+          "ok": true
+        },
+        "thief": {
+          "hash": "8c558da8fa754cba1a6d65d4c64090878434b9f286539a56ad0846ee3d57fcde",
+          "ledger": 6443010,
+          "ok": false,
+          "error": "failed on-chain (txFailed: trapped): Error(Contract, #14)"
+        },
+        "poolUnchanged": true,
+        "winner": "finder"
+      },
+      {
+        "trial": 10,
+        "sentFirst": "thief",
+        "claim": {
+          "hash": "1f23af16c94968be20262e5743da3be7cc17267e9d26108483bec25f6e6f992d",
+          "ledger": 6443015,
+          "ok": true
+        },
+        "thief": {
+          "hash": "bbe553046007bd3e0904c1ee01a253d8a80d2989ed0c0a47233d32ba39765762",
+          "ledger": 6443015,
+          "ok": false,
+          "error": "failed on-chain (txFailed: trapped): Error(Contract, #14)"
+        },
+        "poolUnchanged": true,
+        "winner": "finder"
+      },
+      {
+        "trial": 11,
+        "sentFirst": "claim",
+        "claim": {
+          "hash": "a24667fd442a049d183fc2bf28aba1ee4407b063c761b66e99b338c85a94e59a",
+          "ledger": 6443020,
+          "ok": true
+        },
+        "thief": {
+          "hash": "11491770db087aeee6044353ea9693cf888ee46ca1db78dd35bc675cff75e2cf",
+          "ledger": 6443020,
+          "ok": false,
+          "error": "failed on-chain (txFailed: trapped): Error(Contract, #14)"
+        },
+        "poolUnchanged": true,
+        "winner": "finder"
+      },
+      {
+        "trial": 12,
+        "sentFirst": "thief",
+        "claim": {
+          "hash": "5c1ede726d07688f5a13a673d2682944e2164b438d92e16666a13cd39c38e8c5",
+          "ledger": 6443025,
+          "ok": true
+        },
+        "thief": {
+          "hash": "9ce5141087c0e36d677c83602a6d7b0ed0d7e89156b29dc0f06e8761bede0205",
+          "ledger": 6443025,
+          "ok": false,
+          "error": "failed on-chain (txFailed: trapped): Error(Contract, #14)"
+        },
+        "poolUnchanged": true,
+        "winner": "finder"
+      },
+      {
+        "trial": 13,
+        "sentFirst": "claim",
+        "claim": {
+          "hash": "dd77260a42da25cb26d2042257f9fee425cf230cd28c1e935256787c416d2632",
+          "ledger": 6443030,
+          "ok": true
+        },
+        "thief": {
+          "hash": "ebe5324fe33dc2ccb72e8dacd76f2aa0a579e1ce70e4afb0b825edf39b54d947",
+          "ledger": 6443030,
+          "ok": false,
+          "error": "failed on-chain (txFailed: trapped): Error(Contract, #14)"
+        },
+        "poolUnchanged": true,
+        "winner": "finder"
+      },
+      {
+        "trial": 14,
+        "sentFirst": "thief",
+        "claim": {
+          "hash": "526ff068f87a25af6a81fa0f6e81d11c3dfc50b98dbe45caa584730051938433",
+          "ledger": 6443035,
+          "ok": true
+        },
+        "thief": {
+          "hash": "15de62ed7f212914a0e9221b8183992e629c904b5dc4211a79172536083fa36f",
+          "ledger": 6443035,
+          "ok": false,
+          "error": "failed on-chain (txFailed: trapped): Error(Contract, #14)"
+        },
+        "poolUnchanged": true,
+        "winner": "finder"
+      },
+      {
+        "trial": 15,
+        "sentFirst": "claim",
+        "claim": {
+          "hash": "acadc9af5a0b35a8dd16d72e6ecb50983ed854f214efd2da4a415543a288c1da",
+          "ledger": 6443040,
+          "ok": true
+        },
+        "thief": {
+          "hash": "417906b377c1aee5f1558abcf8013fa7ad43220f9a8bb5a7cc787bdd0de6b787",
+          "ledger": 6443040,
+          "ok": false,
+          "error": "failed on-chain (txFailed: trapped): Error(Contract, #14)"
+        },
+        "poolUnchanged": true,
+        "winner": "finder"
+      },
+      {
+        "trial": 16,
+        "sentFirst": "thief",
+        "claim": {
+          "hash": "979634e15447ecae463347b83d26a8e0532c11a0245eb189b2965ee756aae78b",
+          "ledger": 6443045,
+          "ok": true
+        },
+        "thief": {
+          "hash": "247051f2a8f72c92d7c1c7cf3e1d25bd030ba67515f589811edb2105d7ce08da",
+          "ledger": 6443045,
+          "ok": false,
+          "error": "failed on-chain (txFailed: trapped): Error(Contract, #14)"
+        },
+        "poolUnchanged": true,
+        "winner": "finder"
+      }
+    ]
+  },
+  "baseline": {
+    "tally": {
+      "trials": 16,
+      "finder": 5,
+      "thief": 11,
+      "neither": 0
+    },
+    "trials": [
+      {
+        "trial": 1,
+        "sentFirst": "claim",
+        "claim": {
+          "hash": "abd97ee333348a612ae286f84f2541fad67baa018e8804dea852e053a55653a4",
+          "ledger": 6443050,
+          "ok": true,
+          "outcome": "The pool was already broken before the attack ran, so it was frozen and nothing was paid. (code 1003)"
+        },
+        "thief": {
+          "hash": "48377bdb02c29c867c94e33f86a161a4c69f49b3182b63dc4460c6536ed3f73e",
+          "ledger": 6443050,
+          "ok": true
+        },
+        "poolUnchanged": false,
+        "winner": "THIEF"
+      },
+      {
+        "trial": 2,
+        "sentFirst": "thief",
+        "claim": {
+          "hash": "d5a485e1a674a63e5127180d984ab3454181cec32a35bae70facefcec70b51a1",
+          "ledger": 6443055,
+          "ok": true,
+          "outcome": "The pool was already broken before the attack ran, so it was frozen and nothing was paid. (code 1003)"
+        },
+        "thief": {
+          "hash": "2d9588ecb4182a74385c0d7e159b060e447a6a3efe5fde9438c5ce44e1307362",
+          "ledger": 6443055,
+          "ok": true
+        },
+        "poolUnchanged": false,
+        "winner": "THIEF"
+      },
+      {
+        "trial": 3,
+        "sentFirst": "claim",
+        "claim": {
+          "hash": "bcd4744ea4b11716b10ce39d21a7ceeb593b0aa42c8778dc00d1e67b60caf6b6",
+          "ledger": 6443060,
+          "ok": true,
+          "outcome": "The pool was already broken before the attack ran, so it was frozen and nothing was paid. (code 1003)"
+        },
+        "thief": {
+          "hash": "fb38ca8366e87d9437e2477ca3a2333d3b88b12d68eb186a8292d0d478a8e85b",
+          "ledger": 6443060,
+          "ok": true
+        },
+        "poolUnchanged": false,
+        "winner": "THIEF"
+      },
+      {
+        "trial": 4,
+        "sentFirst": "thief",
+        "claim": {
+          "hash": "73e71ab8ebaa0b1d191befe2018f07512eebc4a24f4911cc463fc3ca8c62ea0b",
+          "ledger": 6443065,
+          "ok": true,
+          "outcome": "The pool was already broken before the attack ran, so it was frozen and nothing was paid. (code 1003)"
+        },
+        "thief": {
+          "hash": "8050a48860a77b9964e8fb45d1970b00ab353e7710b2ffff930d228bf6912c38",
+          "ledger": 6443065,
+          "ok": true
+        },
+        "poolUnchanged": false,
+        "winner": "THIEF"
+      },
+      {
+        "trial": 5,
+        "sentFirst": "claim",
+        "claim": {
+          "hash": "b145c84e803d68e0c6f2618dafe6c0c155083a9b48aa89be9ccaca36830402a0",
+          "ledger": 6443070,
+          "ok": true,
+          "outcome": "Paid 1.21 XLM for a 2.41% loss; the pool is frozen. (code 100241)"
+        },
+        "thief": {
+          "hash": "c348044a8f881602cae0735e494d8158cf9a36dad73df06c06c454027abe1562",
+          "ledger": 6443070,
+          "ok": false,
+          "error": "failed on-chain (txFailed: trapped): Error(Contract, #14)"
+        },
+        "poolUnchanged": true,
+        "winner": "finder"
+      },
+      {
+        "trial": 6,
+        "sentFirst": "thief",
+        "claim": {
+          "hash": "715a8d3097be9126c27e622c6f76e9f737cbbda447c2ec8dd5c45f2afba19d4d",
+          "ledger": 6443075,
+          "ok": true,
+          "outcome": "The pool was already broken before the attack ran, so it was frozen and nothing was paid. (code 1003)"
+        },
+        "thief": {
+          "hash": "9454a7741c81c0e48cd799f00db637db4b6fb8b066af6cb238e83cfac4e81624",
+          "ledger": 6443075,
+          "ok": true
+        },
+        "poolUnchanged": false,
+        "winner": "THIEF"
+      },
+      {
+        "trial": 7,
+        "sentFirst": "claim",
+        "claim": {
+          "hash": "7017eb38232780ef1863a6eadef7f873110d53afeceb05d565534cb1a64123ea",
+          "ledger": 6443080,
+          "ok": true,
+          "outcome": "The pool was already broken before the attack ran, so it was frozen and nothing was paid. (code 1003)"
+        },
+        "thief": {
+          "hash": "dcbad6d298fc38c53a1181e0f87e566c96f57f40b3e2cfa7755eb22774dc6aee",
+          "ledger": 6443080,
+          "ok": true
+        },
+        "poolUnchanged": false,
+        "winner": "THIEF"
+      },
+      {
+        "trial": 8,
+        "sentFirst": "thief",
+        "claim": {
+          "hash": "1e231eb58be6338fd4fae1398759d7e233b844890766b9169a7cd1c7174dad92",
+          "ledger": 6443085,
+          "ok": true,
+          "outcome": "Paid 1.21 XLM for a 2.41% loss; the pool is frozen. (code 100241)"
+        },
+        "thief": {
+          "hash": "63c9bfe575c36ce6eff41f8df30450a552868ded9d57b0b7ffc5869c0fa90ca7",
+          "ledger": 6443085,
+          "ok": false,
+          "error": "failed on-chain (txFailed: trapped): Error(Contract, #14)"
+        },
+        "poolUnchanged": true,
+        "winner": "finder"
+      },
+      {
+        "trial": 9,
+        "sentFirst": "claim",
+        "claim": {
+          "hash": "3644ba223662db31f1417ef1be97eebbe13d987b24675a3aef1087ff076f9681",
+          "ledger": 6443090,
+          "ok": true,
+          "outcome": "Paid 1.21 XLM for a 2.41% loss; the pool is frozen. (code 100241)"
+        },
+        "thief": {
+          "hash": "e1cb05666c363ad773f9aa2e67617900229ea9babe280cacf9605dce4b0765ab",
+          "ledger": 6443090,
+          "ok": false,
+          "error": "failed on-chain (txFailed: trapped): Error(Contract, #14)"
+        },
+        "poolUnchanged": true,
+        "winner": "finder"
+      },
+      {
+        "trial": 10,
+        "sentFirst": "thief",
+        "claim": {
+          "hash": "4833be498d1adb4bd5573a752b27a32e9a877f762e0f787f99441f601e6ceeda",
+          "ledger": 6443095,
+          "ok": true,
+          "outcome": "The pool was already broken before the attack ran, so it was frozen and nothing was paid. (code 1003)"
+        },
+        "thief": {
+          "hash": "3615c63d3db9bc1b8f3a7718c258445afcc8c006ee469cea818f2eaad2c5f110",
+          "ledger": 6443095,
+          "ok": true
+        },
+        "poolUnchanged": false,
+        "winner": "THIEF"
+      },
+      {
+        "trial": 11,
+        "sentFirst": "claim",
+        "claim": {
+          "hash": "2863e24bbebf961ab8c00d4d5a82f0b5d0de84c9ae077604d14162305c200c41",
+          "ledger": 6443100,
+          "ok": true,
+          "outcome": "The pool was already broken before the attack ran, so it was frozen and nothing was paid. (code 1003)"
+        },
+        "thief": {
+          "hash": "55bda73a73588b97a27023122a146c427ba3a9ffd7921521b74a80c52b6b6060",
+          "ledger": 6443100,
+          "ok": true
+        },
+        "poolUnchanged": false,
+        "winner": "THIEF"
+      },
+      {
+        "trial": 12,
+        "sentFirst": "thief",
+        "claim": {
+          "hash": "d9d759cc436eb87300b9502c25e4352458358cdb02c091e05c4f9ce1b0afc313",
+          "ledger": 6443105,
+          "ok": true,
+          "outcome": "The pool was already broken before the attack ran, so it was frozen and nothing was paid. (code 1003)"
+        },
+        "thief": {
+          "hash": "5406a1aa8dfc9dffe7aa22804e824b4aecf42253fdead09811c89ba812a9e74a",
+          "ledger": 6443105,
+          "ok": true
+        },
+        "poolUnchanged": false,
+        "winner": "THIEF"
+      },
+      {
+        "trial": 13,
+        "sentFirst": "claim",
+        "claim": {
+          "hash": "2c5011304725407160e3aa0e6f8b759cbee848d30d07bc3ef7c2de7c838c8a26",
+          "ledger": 6443110,
+          "ok": true,
+          "outcome": "The pool was already broken before the attack ran, so it was frozen and nothing was paid. (code 1003)"
+        },
+        "thief": {
+          "hash": "11a3d8e1452cf4dd67a5c3a10abcd2f76a1db19455c508b7e0b66802eb85eea5",
+          "ledger": 6443110,
+          "ok": true
+        },
+        "poolUnchanged": false,
+        "winner": "THIEF"
+      },
+      {
+        "trial": 14,
+        "sentFirst": "thief",
+        "claim": {
+          "hash": "c7ca710c8d0cec922602609cba2c03c80d0291442db56c06b0d400a712957ed9",
+          "ledger": 6443115,
+          "ok": true,
+          "outcome": "The pool was already broken before the attack ran, so it was frozen and nothing was paid. (code 1003)"
+        },
+        "thief": {
+          "hash": "a0d8955e0bccf44b324afc0f769b0076eac2fba6e3d529a97146a0e898ca4f63",
+          "ledger": 6443115,
+          "ok": true
+        },
+        "poolUnchanged": false,
+        "winner": "THIEF"
+      },
+      {
+        "trial": 15,
+        "sentFirst": "claim",
+        "claim": {
+          "hash": "f9937ed3c19373187baea3042032ef6b95c9b3cae048151d195979519566918f",
+          "ledger": 6443120,
+          "ok": true,
+          "outcome": "Paid 1.21 XLM for a 2.41% loss; the pool is frozen. (code 100241)"
+        },
+        "thief": {
+          "hash": "086126a3ac12df4ef157ec5d03bda70addd7e6b6f09d78dc1f3b8ad9ea4efee7",
+          "ledger": 6443120,
+          "ok": false,
+          "error": "failed on-chain (txFailed: trapped): Error(Contract, #14)"
+        },
+        "poolUnchanged": true,
+        "winner": "finder"
+      },
+      {
+        "trial": 16,
+        "sentFirst": "thief",
+        "claim": {
+          "hash": "89528a53e050920c4f932da67ddbdf78cc3b728462bf5f7cad97fd5c29a029f6",
+          "ledger": 6443125,
+          "ok": true,
+          "outcome": "Paid 1.21 XLM for a 2.41% loss; the pool is frozen. (code 100241)"
+        },
+        "thief": {
+          "hash": "c7812ab3e78804e4d33a89467f6f23320fa3ca25f76474ec8ba8206cf68cdee9",
+          "ledger": 6443125,
+          "ok": false,
+          "error": "failed on-chain (txFailed: trapped): Error(Contract, #14)"
+        },
+        "poolUnchanged": true,
+        "winner": "finder"
+      }
+    ]
+  },
+  "timings": {
+    "keys": 1.2,
+    "wasm": 0,
+    "stack": 38.4,
+    "twin": 19.9,
+    "freezeToResult": 16.1,
+    "protect": 25.6,
+    "oneround": 24.7,
+    "race": 404.7,
+    "baseline": 400.4,
+    "total": 914.9
+  }
+}
