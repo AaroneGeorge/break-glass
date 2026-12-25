@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Contract, Keypair, nativeToScVal, scValToNative, xdr } from "@stellar/stellar-sdk";
-import { jsonSafe, classify, cursorLedger, decodeRpcEvent, eventFilters, formatEvent, postWebhook, retentionRange, watchEvents, webhookBody, type WatchScope } from "../src/index.js";
+import { jsonSafe, classify, cursorLedger, decodeRpcEvent, eventFilters, formatEvent, postWebhook, retentionRange, watchEvents, webhookBody, type WatchScope, type WatchedEvent } from "../src/index.js";
 
 const REG = "CCOIXE5EVAVOEOIALBF6HYVRGYTPGTWUJPWLE5OCX2TE2LGG66RRO7U7";
 const OZREG = "CDYD44WGZ6KQZBENOD5FOQBN6HJGADQHMPXNA7REWJMUTWPWIVVJZFOS";
@@ -208,4 +208,24 @@ test("postWebhook POSTs the event as JSON and retries; webhookBody has the field
   assert.deepEqual(bodies[0], JSON.parse(JSON.stringify(webhookBody(e))));
   const bad = await postWebhook("http://x", e, { fetch: (async () => { throw new Error("ECONNREFUSED"); }) as any, sleep: async () => {} });
   assert.match(bad!, /ECONNREFUSED/);
+});
+
+test("recorded getEvents (pair-28 arm and armed claim, raw XDR): armed, freeze_held(Arm), freeze_held(Proven), disarmed, claimed", async () => {
+  const { fixture } = await import("./helpers.js");
+  const f = fixture("watch-events.json");
+  const sc: WatchScope = { registries: [f.registry], pools: [f.pool], guards: { [f.guard]: f.pool } };
+  const got: (WatchedEvent | undefined)[] = [];
+  for (const e of f.events) got.push(await classify(e, sc));
+  assert.deepEqual(got.map((e) => [e?.event, e?.source === "guard" ? e?.fields.by : e?.fields.reason ?? e?.fields.result]).sort(), [
+    ["armed", undefined],
+    ["claimed", "Proven"],
+    ["disarmed", "Proven"],
+    ["freeze_held", "Arm"],
+    ["freeze_held", "Proven"],
+  ]);
+  const c = got.find((e) => e?.event === "claimed")!;
+  assert.deepEqual([c.fields.paid, c.fields.loss_bps, c.fields.kind, c.fields.frozen], ["120500000", 241, "Armed", true]);
+  assert.ok(got.every((e) => e?.pool === f.pool && /^[0-9a-f]{64}$/.test(e?.txHash ?? "")));
+  // Another pool, or a Guard that is not this pool's: nothing kept.
+  assert.ok((await Promise.all(f.events.map((e: any) => classify(e, { ...sc, pools: [GUARD], guards: {} })))).every((e) => e === undefined));
 });
