@@ -1,0 +1,75 @@
+// The recorded run shown at 0 s. It is bundled into the page at build time, so it needs no network call.
+// Source, in order: the repo's deployments/canonical.json (track D3: the final code's dated canonical run), else
+// src/data/recorded-e0.json (an E0 browser run on the spike's contracts, labelled as spike code).
+import e0Recorded from "./data/recorded-e0.json";
+
+export type RecordedRun = {
+  code: string;
+  codeNote: string;
+  date: string;
+  time?: string;
+  explorer: string;
+  pair: { protected: string; twin: string };
+  twin: { before: number; after: number; thiefProfit: number; tx?: string };
+  simulated?: { before: number; after: number };
+  protected: { before: number; after: number; frozen: boolean };
+  claim: { tx?: string; armTx?: string; lossBps: number; paid: string; code?: number; frozen?: boolean; event?: any };
+  terms: { bountyXlm: number; bondXlm: number; fullAtBps: number };
+  steal?: { tx?: string; error?: string };
+  waits?: { freezeToResultMs?: number };
+};
+
+const bundled = import.meta.glob("../../deployments/canonical.json", { eager: true, import: "default" }) as Record<string, any>;
+
+const num = (v: any) => (v === undefined || v === null ? undefined : Number(v));
+const pick = (o: any, ...names: string[]) => names.map((n) => n.split(".").reduce((v, k) => v?.[k], o)).find((v) => v !== undefined && v !== null);
+/** Token amounts may come as display numbers or as 7-decimal integer strings. */
+const amount = (v: any) => {
+  const n = num(v);
+  if (n === undefined) return undefined;
+  return typeof v === "string" && /^\d{8,}$/.test(v) ? n / 1e7 : n;
+};
+
+/**
+ * Map track D3's canonical.json onto the page's shape. Its field names are not frozen yet; anything this cannot
+ * read makes it fall back to the E0 recording rather than show a half-filled panel.
+ */
+export function normalizeCanonical(raw: any): RecordedRun | undefined {
+  if (!raw) return undefined;
+  const lossBps = num(pick(raw, "claim.lossBps", "claim.loss_bps", "claimed.loss_bps", "events.claimed.loss_bps"));
+  const paid = pick(raw, "claim.paid", "claimed.paid", "events.claimed.paid");
+  const twinAfter = amount(pick(raw, "twin.after", "balances.twin.after", "balances.twinAfter"));
+  const protAfter = amount(pick(raw, "protected.after", "balances.protected.after", "balances.protectedAfter"));
+  if (lossBps === undefined || paid === undefined || twinAfter === undefined || protAfter === undefined) return undefined;
+  return {
+    code: "final",
+    codeNote: `final code${pick(raw, "commit") ? `, commit ${String(pick(raw, "commit")).slice(0, 8)}` : ""}`,
+    date: String(pick(raw, "date", "runDate", "ranAt") ?? "").slice(0, 10),
+    explorer: "https://stellar.expert/explorer/testnet",
+    pair: { protected: pick(raw, "protected.pool", "pair.protected", "pool"), twin: pick(raw, "twin.pool", "pair.twin", "twin") },
+    twin: {
+      before: amount(pick(raw, "twin.before", "balances.twin.before")) ?? 1000,
+      after: twinAfter,
+      thiefProfit: amount(pick(raw, "twin.thiefProfit", "thief.profit")) ?? Number(((amount(pick(raw, "twin.before")) ?? 1000) - twinAfter).toFixed(2)),
+      tx: pick(raw, "twin.tx", "hashes.twinAttack", "hashes.twin"),
+    },
+    simulated: undefined,
+    protected: { before: amount(pick(raw, "protected.before", "balances.protected.before")) ?? 1000, after: protAfter, frozen: pick(raw, "protected.frozen", "claim.frozen") !== false },
+    claim: {
+      tx: pick(raw, "claim.tx", "hashes.claim", "hashes.claimArmed"),
+      armTx: pick(raw, "claim.armTx", "hashes.arm"),
+      lossBps,
+      paid: String(paid),
+      code: num(pick(raw, "claim.code", "claimed.code")),
+      frozen: pick(raw, "claim.frozen", "claimed.frozen"),
+      event: pick(raw, "claim.event", "events.claimed"),
+    },
+    terms: { bountyXlm: num(pick(raw, "terms.bountyXlm")) ?? 50, bondXlm: num(pick(raw, "terms.bondXlm")) ?? 5, fullAtBps: num(pick(raw, "terms.fullAtBps", "terms.full_at_bps")) ?? 1000 },
+    steal: { tx: pick(raw, "steal.tx", "hashes.thief", "hashes.steal"), error: pick(raw, "steal.error") ?? "Error(Contract, #14)" },
+  };
+}
+
+export function recordedRun(): RecordedRun {
+  const canonical = normalizeCanonical(Object.values(bundled)[0]);
+  return canonical ?? (e0Recorded as unknown as RecordedRun);
+}

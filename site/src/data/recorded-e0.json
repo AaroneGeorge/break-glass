@@ -1,0 +1,72 @@
+{
+  "kind": "recorded",
+  "code": "spike round 3",
+  "codeNote": "spike code from 20 Dec; the final code's canonical run replaces this",
+  "date": "2026-12-25",
+  "time": "11:42 UTC",
+  "explorer": "https://stellar.expert/explorer/testnet",
+  "pair": {
+    "protected": "CC7X5UAPSJGMYACTQ7GHAVQAWWUNXDOHJH4X23EDOYEHSJ2KKDZHBCPO",
+    "twin": "CDPGF7TZHNUNZ3SRSKFH6R4LDJJBSYYTCSTJIIU3J6CMIXVCJKQ5UZS2"
+  },
+  "twin": {
+    "before": 1000,
+    "after": 885.443047,
+    "thiefProfit": 114.56,
+    "tx": "119184889d63bfaec96110eaed62a1a51fb150402517a1668d13be9a37d12301"
+  },
+  "simulated": {
+    "before": 1000,
+    "after": 885.443047
+  },
+  "protected": {
+    "before": 1000,
+    "after": 1000,
+    "frozen": true
+  },
+  "claim": {
+    "tx": "0c17ebe38b068476d57ac265e02a1aebdd059b96bd3ccba67e4101d430afdc5d",
+    "armTx": "00c2a47eb5368a037c09897f5147ace974874f159f37a4da78b0eed8fbbf5602",
+    "outcome": [
+      "Paid",
+      "120500000",
+      241,
+      true
+    ],
+    "lossBps": 241,
+    "paid": "120500000",
+    "code": 100241,
+    "frozen": true,
+    "event": {
+      "contract": "CBIXTIOMU42ZG2Q3A22MXEXL7B7BS4PP4APPGTPTGUKJ4UB72KZ2LHJO",
+      "name": "claimed",
+      "topics": [
+        "CC7X5UAPSJGMYACTQ7GHAVQAWWUNXDOHJH4X23EDOYEHSJ2KKDZHBCPO",
+        "GA7WJ5MIS7KOE4LNWZFBZCYSTALGEVAEX23NLUY3YXF67GWJRINCTDNO"
+      ],
+      "data": {
+        "armed": true,
+        "code": 100241,
+        "frozen": true,
+        "loss_bps": 241,
+        "paid": "120500000"
+      }
+    }
+  },
+  "terms": {
+    "bountyXlm": 50,
+    "bondXlm": 5,
+    "fullAtBps": 1000
+  },
+  "steal": {
+    "tx": "a7469873003a07043b65a148eb8b8d19a6e8a78e1d1c88e351a8ecd7b68b021a",
+    "error": "Error(Contract, #14)"
+  },
+  "waits": {
+    "freezeToResultMs": 13938,
+    "armMs": 3161,
+    "ledgerWaitMs": 5302,
+    "claimMs": 3854,
+    "twinMs": 5139
+  }
+}

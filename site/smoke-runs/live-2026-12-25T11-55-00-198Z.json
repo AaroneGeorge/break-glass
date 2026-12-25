@@ -1,0 +1,56 @@
+{
+  "clicks": [
+    "attack",
+    "freeze",
+    "steal"
+  ],
+  "phase": "ready",
+  "timings": {
+    "pickMs": 624,
+    "friendbotMs": 2285,
+    "createThiefMs": 4611,
+    "setupMs": 6926,
+    "twinMs": 5108,
+    "armMs": 2038,
+    "ledgerWaitMs": 5510,
+    "claimMs": 5717,
+    "freezeToResultMs": 14533,
+    "stealMs": 11609
+  },
+  "errors": [],
+  "health": {
+    "state": "OK",
+    "latest": 6435199,
+    "minTtl": 199741,
+    "detail": "Testnet ledger 6435199; demo contracts live for about 12 more days."
+  },
+  "pair": "e0-my2x9s27-7",
+  "twin": {
+    "hash": "2cc9c2b0d31b8f62b6c29307ad17c8e91b37c3966992296ed7bf434e4a0a0c4e",
+    "after": 885.443047
+  },
+  "claim": {
+    "hash": "d29e59a3230e30a4aac4b3e9764af2c93f358f0ac2b38511a3ae30ed061f4b05",
+    "value": [
+      "Paid",
+      "120500000",
+      241,
+      true
+    ],
+    "event": {
+      "armed": true,
+      "code": 100241,
+      "frozen": true,
+      "loss_bps": 241,
+      "paid": "120500000"
+    },
+    "frozen": true,
+    "protA": 1000
+  },
+  "steal": {
+    "ok": false,
+    "hash": "3405f8bc0947d6e73102384daac9585ecb1cd9788fbedaa38097ba0c1ea7520e",
+    "error": "failed on-chain: Error(Contract, #14)",
+    "simError": "Error(Contract, #14)"
+  }
+}

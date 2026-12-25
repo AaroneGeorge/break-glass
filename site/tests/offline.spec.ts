@@ -1,0 +1,51 @@
+// E3 (b): the recorded run works with every network call blocked. Only the page's own static files load; every
+// request to another host (RPC, Friendbot, explorer, fonts CDN if any) is aborted and counted.
+import { test, expect } from "@playwright/test";
+import { watchPage } from "./helpers";
+
+test("recorded run renders at 0 s with all network calls blocked", async ({ page, baseURL }) => {
+  const origin = new URL(baseURL!).origin;
+  const problems = watchPage(page);
+  const blocked: string[] = [];
+  await page.route("**/*", (route) => {
+    const url = route.request().url();
+    if (url.startsWith(origin)) return route.continue();
+    blocked.push(url);
+    return route.abort("internetdisconnected");
+  });
+  await page.goto("./");
+  // Recorded numbers are on screen without any network answer.
+  await expect(page.locator("#mode-line")).toContainText("Recorded run");
+  await expect(page.locator("#left-num")).toHaveText("885.44");
+  await expect(page.locator("#right-num")).toHaveText("1,000.00");
+  await expect(page.locator("#pool-right")).toHaveAttribute("data-state", "frozen");
+  await expect(page.locator("#result")).toBeVisible();
+  await expect(page.locator("#r-why")).toContainText("2.4%");
+  await expect(page.locator("#r-paid")).toContainText("12.05 of 50 XLM");
+  await expect(page.locator("#steal")).toBeVisible();
+  await expect(page.locator("#steal-text")).toContainText("Error(Contract, #14)");
+  // The health banner says the network is unreachable and points at the recorded run.
+  await expect(page.locator("#health")).toHaveAttribute("data-state", "RPC_DOWN", { timeout: 20_000 });
+  await expect(page.locator("#health-text")).toContainText("recorded run below needs no network");
+  // The label on the claim screen.
+  await expect(page.locator("#ours-label")).toContainText("Comet's real code, the exploited version");
+  await expect(page.locator("#ours-label")).toContainText("ours, written to break it on purpose");
+  // No jargon before "How it works" (card's walkthrough rule).
+  const above = await page.evaluate(() => {
+    const how = document.querySelector(".how")!;
+    let text = "";
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const n = walker.currentNode as Text;
+      if (how.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) break;
+      if (n.parentElement?.closest("details, script, style, #health, footer")) continue;
+      text += n.textContent + " ";
+    }
+    return text;
+  });
+  for (const w of ["sandbox", "verdict", "rollback", "sealed", "guard", "verifier", "registry", "bps", " LP "]) expect(above.toLowerCase(), `jargon "${w}" above How it works`).not.toContain(w.toLowerCase());
+  await page.screenshot({ path: "test-results/offline-recorded.png", fullPage: true });
+  console.log(`blocked ${blocked.length} external requests: ${[...new Set(blocked.map((u) => new URL(u).host))].join(", ")}`);
+  expect(problems, problems.join("\n")).toEqual([]);
+  expect(blocked.length).toBeGreaterThan(0); // the health check tried, and was blocked
+});

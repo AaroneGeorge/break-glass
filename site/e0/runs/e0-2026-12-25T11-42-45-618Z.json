@@ -1,0 +1,211 @@
+{
+  "steps": [
+    {
+      "name": "load deployment",
+      "ms": 12,
+      "ok": true,
+      "source": "spike round 3 (E0)",
+      "pairs": 8,
+      "rpc": "https://soroban-testnet.stellar.org"
+    },
+    {
+      "name": "health",
+      "ms": 1609,
+      "ok": true,
+      "state": "OK",
+      "latest": 6435053,
+      "minTtl": 199887,
+      "detail": "Testnet ledger 6435053; demo contracts live for about 12 more days."
+    },
+    {
+      "name": "friendbot (finder)",
+      "ms": 7654,
+      "ok": true
+    },
+    {
+      "name": "create thief account (classic tx)",
+      "ms": 2863,
+      "ok": true,
+      "hash": "6b6293ea70920b89750701d61d26cf1e098792cea96c8d4acf0ee313e032a478"
+    },
+    {
+      "name": "pick an untouched spare pair",
+      "ms": 314,
+      "ok": true,
+      "pair": "e0-my2wwa72-0",
+      "twinA": 1000,
+      "protA": 1000
+    },
+    {
+      "name": "fetch exploit wasm",
+      "ms": 11,
+      "ok": true,
+      "bytes": 2772
+    },
+    {
+      "name": "click 1: attack on the unprotected twin",
+      "ms": 5139,
+      "ok": true,
+      "hash": "119184889d63bfaec96110eaed62a1a51fb150402517a1668d13be9a37d12301",
+      "ledger": 6435057
+    },
+    {
+      "name": "read twin after",
+      "ms": 311,
+      "ok": true,
+      "twinA": 885.443047,
+      "twinB": 100000,
+      "thiefProfit": 114.5569529999998
+    },
+    {
+      "name": "click 2a: simulate thief on protected (before freeze)",
+      "ms": 1004,
+      "ok": true,
+      "simulatedBefore": 1000,
+      "simulatedAfter": 885.443047
+    },
+    {
+      "name": "click 2b: arm (bond, freeze)",
+      "ms": 3161,
+      "ok": true,
+      "hash": "00c2a47eb5368a037c09897f5147ace974874f159f37a4da78b0eed8fbbf5602",
+      "ledger": 6435058,
+      "until": 6435064,
+      "events": [
+        "transfer",
+        "armed_ev"
+      ]
+    },
+    {
+      "name": "frozen probe after arm",
+      "ms": 614,
+      "ok": true,
+      "frozen": true,
+      "error": "Error(Contract, #14)"
+    },
+    {
+      "name": "wait one ledger",
+      "ms": 5302,
+      "ok": true,
+      "ledger": 6435059
+    },
+    {
+      "name": "click 2c: claim_armed (padded)",
+      "ms": 3854,
+      "ok": true,
+      "hash": "0c17ebe38b068476d57ac265e02a1aebdd059b96bd3ccba67e4101d430afdc5d",
+      "ledger": 6435060,
+      "value": [
+        "Paid",
+        "120500000",
+        241,
+        true
+      ],
+      "simWriteBytes": 1640,
+      "writePad": 3104,
+      "events": [
+        {
+          "contract": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+          "name": "transfer",
+          "topics": [
+            "CBIXTIOMU42ZG2Q3A22MXEXL7B7BS4PP4APPGTPTGUKJ4UB72KZ2LHJO",
+            "GA7WJ5MIS7KOE4LNWZFBZCYSTALGEVAEX23NLUY3YXF67GWJRINCTDNO",
+            "native"
+          ],
+          "data": "120500000"
+        },
+        {
+          "contract": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+          "name": "transfer",
+          "topics": [
+            "CBIXTIOMU42ZG2Q3A22MXEXL7B7BS4PP4APPGTPTGUKJ4UB72KZ2LHJO",
+            "GA7WJ5MIS7KOE4LNWZFBZCYSTALGEVAEX23NLUY3YXF67GWJRINCTDNO",
+            "native"
+          ],
+          "data": "50000000"
+        },
+        {
+          "contract": "CBIXTIOMU42ZG2Q3A22MXEXL7B7BS4PP4APPGTPTGUKJ4UB72KZ2LHJO",
+          "name": "disarmed",
+          "topics": [
+            "CC7X5UAPSJGMYACTQ7GHAVQAWWUNXDOHJH4X23EDOYEHSJ2KKDZHBCPO"
+          ],
+          "data": {
+            "bond": "50000000",
+            "bond_to": "GA7WJ5MIS7KOE4LNWZFBZCYSTALGEVAEX23NLUY3YXF67GWJRINCTDNO",
+            "unfrozen": false
+          }
+        },
+        {
+          "contract": "CBIXTIOMU42ZG2Q3A22MXEXL7B7BS4PP4APPGTPTGUKJ4UB72KZ2LHJO",
+          "name": "claimed",
+          "topics": [
+            "CC7X5UAPSJGMYACTQ7GHAVQAWWUNXDOHJH4X23EDOYEHSJ2KKDZHBCPO",
+            "GA7WJ5MIS7KOE4LNWZFBZCYSTALGEVAEX23NLUY3YXF67GWJRINCTDNO"
+          ],
+          "data": {
+            "armed": true,
+            "code": 100241,
+            "frozen": true,
+            "loss_bps": 241,
+            "paid": "120500000"
+          }
+        }
+      ]
+    },
+    {
+      "name": "read pair after claim",
+      "ms": 310,
+      "ok": true,
+      "protA": 1000,
+      "protB": 100000,
+      "paid": true,
+      "armed": false
+    },
+    {
+      "name": "frozen probe after claim",
+      "ms": 908,
+      "ok": true,
+      "frozen": true,
+      "error": "Error(Contract, #14)"
+    },
+    {
+      "name": "click 3: thief sends the same attack on the frozen pool",
+      "ms": 3967,
+      "ok": false,
+      "hash": "a7469873003a07043b65a148eb8b8d19a6e8a78e1d1c88e351a8ecd7b68b021a",
+      "error": "failed on-chain: Error(Contract, #14)",
+      "simError": "Error(Contract, #14)"
+    }
+  ],
+  "ok": true,
+  "started": "2026-12-25T11:42:08.523Z",
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.8219.4 Safari/537.36",
+  "keys": {
+    "finder": "GA7WJ5MIS7KOE4LNWZFBZCYSTALGEVAEX23NLUY3YXF67GWJRINCTDNO",
+    "thief": "GDUMNY5OKEPYZYKO432W4UXQTLUX5YPI6CSDVZU6Z2ZU6ZODWW54JPSP"
+  },
+  "pair": {
+    "id": "e0-my2wwa72-0",
+    "protected": "CC7X5UAPSJGMYACTQ7GHAVQAWWUNXDOHJH4X23EDOYEHSJ2KKDZHBCPO",
+    "guard": "CBJQZ4VUNDJ6VWVTEXWODFYPWKUUMPNMO7UOOO47MM4JRKF535DWSXLD",
+    "verifier": "CAMHNFBIMER7J4QQ5B5UOJNT22DIC5VUGYBHKYFV2SUA5KN24E2LMG7J",
+    "twin": "CDPGF7TZHNUNZ3SRSKFH6R4LDJJBSYYTCSTJIIU3J6CMIXVCJKQ5UZS2",
+    "twinSalt": "775abc4a0b9a27bc31602804c65ca1a9b4a485fd59c27573566d71cb2c57f1eb",
+    "stealSalt": "458826980d25565e3e8a8ae997aa43ccb29bcb84831386ddc9738641b13ddee6"
+  },
+  "freezeToResultMs": 13938,
+  "summary": {
+    "twin": "119184889d63bfaec96110eaed62a1a51fb150402517a1668d13be9a37d12301",
+    "arm": "00c2a47eb5368a037c09897f5147ace974874f159f37a4da78b0eed8fbbf5602",
+    "claim": "0c17ebe38b068476d57ac265e02a1aebdd059b96bd3ccba67e4101d430afdc5d",
+    "steal": "a7469873003a07043b65a148eb8b8d19a6e8a78e1d1c88e351a8ecd7b68b021a",
+    "outcome": [
+      "Paid",
+      "120500000",
+      241,
+      true
+    ]
+  },
+  "done": true
+}

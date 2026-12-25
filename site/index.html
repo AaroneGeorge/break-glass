@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Break Glass: prove the bug, freeze the pool, get paid by the damage</title>
+  <meta name="description" content="Comet's August 2026 bug, replayed on Stellar testnet twice. One pool has no protection and empties. The other freezes first, and pays the finder by the damage. Nobody's funds move." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='26' height='26' rx='5' fill='%23e5484d'/%3E%3Cpath d='M9 22 16 9l7 13M12 17h8' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <div id="health" class="health" data-state="checking" role="status" aria-live="polite">
+    <span class="dot"></span><span id="health-text">Checking Stellar testnet…</span>
+    <span id="health-source" class="health-source"></span>
+  </div>
+
+  <header class="hero wrap">
+    <p class="incidents" id="incidents">
+      <strong>Stellar DeFi, 2026:</strong>
+      <span>YieldBlox, about $10M (Feb). <em class="no">Not covered: it took several blocks.</em></span>
+      <span class="hot">Comet, $717,518 (Aug). <em class="yes">Replayed below.</em></span>
+      <span>Six Aquarius pools, about $119,600 (Dec). <em class="no">Not shown.</em></span>
+    </p>
+    <h1>Prove the bug. Freeze the pool. Get paid by the damage.<br /><span class="muted">Nobody's money moves.</span></h1>
+    <p class="lede">
+      Anyone may press the button, because pressing it costs a <b>5 XLM deposit</b>. If the attack is real, the pool
+      freezes, the finder gets the deposit back and a reward sized by the damage the attack would have done. If it
+      is not real, the pool owners keep the deposit and the pool reopens.
+    </p>
+    <p class="lede small">
+      Today a bug is reported to a person, and someone presses stop afterwards. Here the stop comes first, in the same
+      step as the proof.
+    </p>
+  </header>
+
+  <main class="wrap">
+    <section class="stage" aria-labelledby="stage-title">
+      <div class="stage-head">
+        <h2 id="stage-title">The same attack, two pools</h2>
+        <p class="mode" id="mode-line"></p>
+      </div>
+      <p class="labels" id="ours-label">
+        Both pools run <b>Comet's real code, the exploited version</b> (commit <code>ef4cbfad</code>), deployed by us on
+        testnet with our test tokens. The attack is <b>ours, written to break it on purpose</b>. Testnet XLM has no
+        value. Nobody at Comet, Blend or DeFindex has seen this.
+      </p>
+
+      <div class="pools">
+        <article class="pool" id="pool-left" data-state="idle">
+          <div class="pool-tag">No protection</div>
+          <div class="pool-num"><span class="num" id="left-num">1,000.00</span><span class="unit">TUSDC</span></div>
+          <div class="pool-sub" id="left-sub">in the pool</div>
+          <div class="pool-note" id="left-note"></div>
+          <button class="btn btn-danger" id="btn-attack" disabled>Run the August attack</button>
+          <p class="pool-foot">The real attacker repeated this attack for 53 minutes.</p>
+        </article>
+
+        <article class="pool protected" id="pool-right" data-state="idle">
+          <div class="pool-tag">50 XLM reward locked</div>
+          <div class="pool-num"><span class="num" id="right-num">1,000.00</span><span class="unit">TUSDC</span></div>
+          <div class="pool-sub" id="right-sub">in the pool</div>
+          <div class="pool-note" id="right-note"></div>
+          <button class="btn btn-primary" id="btn-freeze" disabled>Freeze and claim</button>
+          <button class="btn btn-ghost" id="btn-steal" disabled>Now try to steal it</button>
+        </article>
+      </div>
+
+      <ol class="progress" id="progress" aria-label="Progress">
+        <li data-step="freeze">Freezing the pool</li>
+        <li data-step="wait">Waiting one block</li>
+        <li data-step="copy">Running the attack on a throwaway copy</li>
+        <li data-step="result">Result</li>
+      </ol>
+      <p class="timer" id="timer"></p>
+      <p class="status-line" id="stage-line" aria-live="polite"></p>
+
+      <div class="result" id="result" hidden>
+        <h3 id="result-title">Result</h3>
+        <ul class="facts">
+          <li><span class="k">Pool</span><span class="v" id="r-frozen">FROZEN. Trading is stopped; owners of the pool can still withdraw.</span></li>
+          <li><span class="k">The attack</span><span class="v" id="r-copy"></span></li>
+          <li><span class="k">Why 2.4%</span><span class="v" id="r-why"></span></li>
+          <li><span class="k">Reward</span><span class="v" id="r-paid"></span></li>
+        </ul>
+        <div class="steal" id="steal" hidden>
+          <div class="steal-head">Thief: refused</div>
+          <p id="steal-text"></p>
+        </div>
+        <p class="links" id="r-links"></p>
+        <details>
+          <summary>Details: the decoded event and raw result</summary>
+          <pre id="r-raw"></pre>
+        </details>
+      </div>
+    </section>
+
+    <section class="live" aria-labelledby="live-title">
+      <div class="live-head">
+        <h2 id="live-title">Try it live</h2>
+        <button class="btn btn-primary" id="btn-live">Try it live on testnet</button>
+      </div>
+      <p class="muted">
+        The page makes two throwaway testnet keys in your browser, "finder" and "thief", and funds them from
+        Friendbot. They never leave this tab. Then it picks a fresh pair of pools made in advance. Three clicks: the
+        attack on the left, "Freeze and claim" on the right, then the thief.
+      </p>
+      <div class="live-status" id="live-status" hidden>
+        <div class="kv"><span>Finder</span><code id="k-finder">-</code></div>
+        <div class="kv"><span>Thief</span><code id="k-thief">-</code></div>
+        <div class="kv"><span>Pools</span><code id="k-pair">-</code></div>
+        <p class="status-line" id="live-line"></p>
+      </div>
+      <details class="settings">
+        <summary>Settings: use your own funded key, or another RPC</summary>
+        <label>Funded testnet secret key (used as the finder; the thief is made from it; stays in this tab)
+          <input id="in-secret" type="password" autocomplete="off" spellcheck="false" placeholder="S…" />
+        </label>
+        <label>Testnet RPC address
+          <input id="in-rpc" type="url" spellcheck="false" />
+        </label>
+        <button class="btn btn-ghost" id="btn-save">Save</button>
+        <span class="muted" id="settings-msg"></span>
+      </details>
+    </section>
+
+    <section class="how" aria-labelledby="how-title">
+      <h2 id="how-title">How it works</h2>
+      <ol class="steps">
+        <li><b>The pool hands over one narrow role.</b> A Comet pool has a controller that can only freeze or unfreeze
+          it and pass the role on. The team gives that role to a <i>Guard</i> contract, registers the pool with a
+          <i>verifier</i> and locks a bounty in the <i>Registry</i>. The Guard lets the Registry only freeze, and the
+          team keeps every other power.</li>
+        <li><b>Arm: deposit and freeze at once.</b> The finder sends a hash of the attack and a 5 XLM bond. The pool
+          freezes in that transaction. Nothing about the attack is public yet.</li>
+        <li><b>Claim: the attack runs where it cannot stick.</b> One ledger later the finder reveals the attack. The
+          <i>Sandbox</i> lifts the freeze, runs the attack against the live pool, asks the verifier how much one
+          pool share is now worth, puts the freeze back, and then always fails. Failing rolls back everything the
+          attack did. Only the failure code survives, and it carries the measured loss.</li>
+        <li><b>Paid by the damage.</b> The Registry reads the loss out of that code, in basis points of the value of
+          one LP share, and pays <code>bounty × min(loss, full_at) / full_at</code>. Here 241 bps against "full at
+          1,000 bps" pays 24.1% of 50 XLM: 12.05 XLM. The bond goes back to the finder, and the pool stays frozen for
+          the team.</li>
+        <li><b>A thief who copies the attack hits a frozen pool.</b> Comet itself refuses the swap with its own error
+          #14, "frozen: only withdrawals". In 16 measured races on testnet the thief lost 16 (spike run, 20 Dec 2026).</li>
+        <li><b>Why value per share, not the token count.</b> After this attack the pool's records match its holdings
+          again, so a "records equal holdings" check passes on a drained pool. The verifier measures V = (TUSDC^0.2 ×
+          TBLND^0.8) / LP supply, which ordinary trading never lowers.</li>
+        <li><b>Pinned code.</b> The Registry stores the code hash of the pool, the verifier and the Guard. If any of
+          them changes, even through Protocol 28's shared code references, claims are refused and the escrow is held
+          for its notice period.</li>
+      </ol>
+    </section>
+
+    <section class="limits" aria-labelledby="limits-title">
+      <h2 id="limits-title">Limits</h2>
+      <ul>
+        <li>Single-transaction attacks only. YieldBlox (February) took several blocks and would not have been covered.</li>
+        <li>The finder brings the attack's capital (here 2,000 test TUSDC, sent in advance). There is no flash loan inside the throwaway run.</li>
+        <li>A failed claim makes the attack public and unfreezes the pool; the finder loses the deposit.</li>
+        <li>Anyone with the deposit can stop a pool's trading for the arm window (6 ledgers here). The deposit, window and cooldown price that.</li>
+        <li>The pools, tokens, sizes and attack are ours. Comet's code is unmodified but not byte-identical to the mainnet build.</li>
+        <li>Unaudited. Testnet only. No protocol team has been contacted.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="wrap foot">
+    <p>Second integration: an unmodified DeFindex vault, as a drill. The claim pauses one strategy; users are unaffected.</p>
+    <p>We attacked it ourselves: the attack report is in the repository (<code>docs/attack-report.md</code>).</p>
+    <p>Prior art: HoneyPause (the same base design), ProofOfHack, Veil, Validus.</p>
+    <p>Run it yourself: <code>./run.sh</code>. Rebuild every contract: <code>./deploy.sh</code>.</p>
+    <p class="muted" id="foot-ids"></p>
+  </footer>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
