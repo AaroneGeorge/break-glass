@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // bg: the Break Glass command line, on the SDK. Testnet only. Run it as cli/bg <command> in the repo (it builds the
-// SDK first), or as `bg` / `npx bg` from the SDK package (its `bin`).
+// SDK first), or as `break-glass` / `npx break-glass` from the SDK package (its `bin`; `bg` itself is a shell builtin).
 //
 // Keys: `--source <name>` (a stellar CLI identity, read with `stellar keys secret`) or `--source env:VAR` (a secret
 // key in that environment variable); `--as` is the same as `--source <name>`. Secrets are never printed. keepalive,
@@ -44,9 +44,19 @@ import {
 } from "../../sdk/src/index.js";
 import { deploymentKeys, deploymentPath, fetchPrebuilt, hasTool, identity, loadDeployment, repoRoot, sha256Hex, wasmSource } from "../../sdk/src/node/index.js";
 
+const ROOT = repoRoot();
+/** In the repo (cli/bg), or installed from the package (repoRoot falls back to the working directory). */
+const IN_REPO = existsSync(join(ROOT, "Cargo.toml")) && existsSync(join(ROOT, "contracts"));
+/** Where fetched Wasm (and a deployment fetched by URL) is kept: the repo itself, else a cache directory. */
+const CACHE = IN_REPO ? ROOT : join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "break-glass");
+/** The deployment file `npm pack` bundled into the package (dist/deployments/testnet.json; this file is dist/cli/src/bg.js). */
+const BUNDLED = join(dirname(fileURLToPath(import.meta.url)), "../../deployments/testnet.json");
+/** How to run this CLI, for the hints it prints: `bg` is a shell builtin, so the package's command is `break-glass`. */
+const BIN = IN_REPO ? "cli/bg" : "break-glass";
+
 const HELP = `bg: Break Glass on Stellar testnet
 
-Usage: bg <command> [options]       (in the repo: cli/bg <command>)
+Usage: ${BIN} <command> [options]
 
 Finder:
   list [--pairs]                         registered pools of every kit (or the spare pairs, Comet and OZ vault) and their state
@@ -142,13 +152,6 @@ const { values: o, positionals } = parseArgs({
   },
 });
 
-const ROOT = repoRoot();
-/** In the repo (cli/bg), or installed from the package (repoRoot falls back to the working directory). */
-const IN_REPO = existsSync(join(ROOT, "Cargo.toml")) && existsSync(join(ROOT, "contracts"));
-/** Where fetched Wasm (and a deployment fetched by URL) is kept: the repo itself, else a cache directory. */
-const CACHE = IN_REPO ? ROOT : join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "break-glass");
-/** The deployment file `npm pack` bundled into the package (dist/deployments/testnet.json; this file is dist/cli/src/bg.js). */
-const BUNDLED = join(dirname(fileURLToPath(import.meta.url)), "../../deployments/testnet.json");
 const [cmd, arg] = positionals;
 const out = (human: string, data: unknown) => console.log(o.json ? toJson(data, 2) : human);
 const fail = (msg: string, code = 1): never => {
@@ -350,7 +353,7 @@ async function main() {
         [
           `pool ${pool} (${kind === "vault" ? "OZ vault" : kind}; registry ${bg.registryId})`,
           `  ${reg.paid ? "PAID" : "open"}; escrow ${units(reg.escrow)} of bounty ${units(reg.terms.bounty)}; full at ${reg.terms.full_at_bps} bps, floor ${reg.terms.min_loss_bps} bps; bond ${units(reg.terms.bond)}${bondNow !== undefined && bondNow !== reg.terms.bond ? ` (the next arm costs ${units(bondNow)}: ${reg.strikes} strikes)` : ""}, window ${reg.terms.arm_window}`,
-          `  pins ${pins ? "intact" : "CHANGED (claims pay nothing)"}; ${state}${by && by !== "Nobody" ? ` (held by ${by}${by === "Arm" ? "" : by === "Grace" ? ": a grace hold after a slashed or expired arm; the owner can release it, anyone can end it after the grace period (cli/bg end-grace)" : ": no arm starts, only the owner lifts it"})` : ""}; ${book ? `TUSDC ${units(bals[0])} (total_assets ${units(book.totalAssets)}, ${units(book.totalSupply)} shares)` : `TUSDC ${units(bals[0])}, TBLND ${units(bals[1])}`}`,
+          `  pins ${pins ? "intact" : "CHANGED (claims pay nothing)"}; ${state}${by && by !== "Nobody" ? ` (held by ${by}${by === "Arm" ? "" : by === "Grace" ? ": a grace hold after a slashed or expired arm; the owner can release it, anyone can end it after the grace period (${BIN} end-grace)" : ": no arm starts, only the owner lifts it"})` : ""}; ${book ? `TUSDC ${units(bals[0])} (total_assets ${units(book.totalAssets)}, ${units(book.totalSupply)} shares)` : `TUSDC ${units(bals[0])}, TBLND ${units(bals[1])}`}`,
           `  ${arm ? `ARMED by ${arm.finder} at ${arm.at}, until ${arm.until} (now ${latest})` : "not armed"}`,
           `  guard ${reg.guard}, verifier ${reg.verifier}`,
         ].join("\n"),
@@ -406,7 +409,7 @@ async function main() {
         const p = await bg.probe(pool, w.bytes);
         const bondBack = [1003, 1006, 1007, 1009].includes(p.outcome.code);
         if (!p.outcome.paid && !bondBack)
-          fail(`arm: the probe says a reveal would not pay on ${pool} (${p.outcome.code}: ${explainOutcome(p.outcome)}), and under an arm that loses the bond. Check the exploit and its capital (cli/bg probe, cli/bg fund-exploit), or pass --no-probe to arm anyway.`);
+          fail(`arm: the probe says a reveal would not pay on ${pool} (${p.outcome.code}: ${explainOutcome(p.outcome)}), and under an arm that loses the bond. Check the exploit and its capital (${BIN} probe, ${BIN} fund-exploit), or pass --no-probe to arm anyway.`);
       }
       const commitment = bytesToHex(bg.commitment(payee, pool, w.bytes, salt));
       const file = join(CLAIMS(), `${pool.slice(0, 8)}-${commitment.slice(0, 8)}.json`);
@@ -418,16 +421,16 @@ async function main() {
       const r = await guarded(() =>
         bg.arm(finder, { pool, payee, wasm: w.bytes, salt }, { allowPinChange: o["allow-pin-change"] }).catch((e) => {
           if (e instanceof PinCheckError) writeClaimFile(file, { ...base, status: "not sent", error: e.message });
-          else writeClaimFile(file, { ...base, status: "unconfirmed", error: String(e?.message ?? e), note: `the arm may still have landed: check cli/bg status ${pool}; this file keeps the salt` });
+          else writeClaimFile(file, { ...base, status: "unconfirmed", error: String(e?.message ?? e), note: `the arm may still have landed: check ${BIN} status ${pool}; this file keeps the salt` });
           throw e;
         }),
       );
-      if (!r.ok) writeClaimFile(file, { ...base, status: "unconfirmed", error: r.error, armTx: r.hash, note: `the arm may still have landed: check cli/bg status ${pool}; this file keeps the salt` });
+      if (!r.ok) writeClaimFile(file, { ...base, status: "unconfirmed", error: r.error, armTx: r.hash, note: `the arm may still have landed: check ${BIN} status ${pool}; this file keeps the salt` });
       check(r, "arm");
       if (bytesToHex(r.commitment) !== commitment) fail(`arm: the SDK committed ${bytesToHex(r.commitment)}, expected ${commitment}`);
       const claim = { ...base, status: "armed", armTx: r.hash, armedAt: r.ledger, until: r.until };
       writeClaimFile(file, claim);
-      return out(`armed ${pool} until ledger ${r.until}: frozen now, bond posted\n  tx ${tx(bg, r)}\n  claim file ${file} (keep it: the reveal needs the salt)\n  reveal: cli/bg claim ${pool} --claim-file ${file}`, { ok: true, ...claim, claimFile: file });
+      return out(`armed ${pool} until ledger ${r.until}: frozen now, bond posted\n  tx ${tx(bg, r)}\n  claim file ${file} (keep it: the reveal needs the salt)\n  reveal: ${BIN} claim ${pool} --claim-file ${file}`, { ok: true, ...claim, claimFile: file });
     }
 
     case "claim": {
@@ -463,7 +466,7 @@ async function main() {
       check(r!, "claim");
       const oc = r!.outcome!;
       return out(
-        `${explainOutcome(oc)}\n  ${r!.claimed ? `claimed event: kind ${r!.claimed.kind}, code ${r!.claimed.code} (${describeCode(r!.claimed.code).name}), paid ${units(r!.claimed.paid)}, frozen ${r!.claimed.frozen}` : "no claimed event"}${r!.disarmed ? `\n  disarmed: ${r!.disarmed.reason}, bond ${units(r!.disarmed.bond)} to ${r!.disarmed.bondTo}${r!.disarmed.reason === "Slashed" && !r!.disarmed.unfrozen ? `; the pool stays frozen: a grace hold if the freeze was the arm's (the owner can release it; anyone can end it after the grace period: cli/bg end-grace ${pool})` : ""}` : ""}\n  tx ${tx(bg, r!)}${r!.pad ? `\n  write bytes: simulated ${r!.pad.simWriteBytes} + pad ${r!.pad.pad}` : ""}`,
+        `${explainOutcome(oc)}\n  ${r!.claimed ? `claimed event: kind ${r!.claimed.kind}, code ${r!.claimed.code} (${describeCode(r!.claimed.code).name}), paid ${units(r!.claimed.paid)}, frozen ${r!.claimed.frozen}` : "no claimed event"}${r!.disarmed ? `\n  disarmed: ${r!.disarmed.reason}, bond ${units(r!.disarmed.bond)} to ${r!.disarmed.bondTo}${r!.disarmed.reason === "Slashed" && !r!.disarmed.unfrozen ? `; the pool stays frozen: a grace hold if the freeze was the arm's (the owner can release it; anyone can end it after the grace period: ${BIN} end-grace ${pool})` : ""}` : ""}\n  tx ${tx(bg, r!)}${r!.pad ? `\n  write bytes: simulated ${r!.pad.simWriteBytes} + pad ${r!.pad.pad}` : ""}`,
         { ok: true, outcome: oc, claimed: r!.claimed, disarmed: r!.disarmed, tx: r!.hash, commitTx, pad: r!.pad, feeCharged: r!.feeCharged },
       );
     }
@@ -475,7 +478,7 @@ async function main() {
       const dz = r.disarmed;
       const where = dz?.reason === "Expired" ? "to the protocol" : `back to the finder (${dz?.reason ?? "?"})`;
       const by = dz?.unfrozen ? undefined : await bg.frozenBy((await bg.registration(arg!))?.guard ?? "").catch(() => undefined);
-      const freeze = dz?.unfrozen ? "the arm's freeze lifted" : by === "Grace" ? `the arm's freeze is a grace hold now (the owner can release it; anyone can end it after the grace period: cli/bg end-grace ${arg})` : "the pool stays frozen (a hold, or the owner's role)";
+      const freeze = dz?.unfrozen ? "the arm's freeze lifted" : by === "Grace" ? `the arm's freeze is a grace hold now (the owner can release it; anyone can end it after the grace period: ${BIN} end-grace ${arg})` : "the pool stays frozen (a hold, or the owner's role)";
       return out(`expired: bond ${units(r.value as bigint)} ${where}; ${freeze}; tx ${tx(bg, r)}`, { ok: true, bond: units(r.value as bigint), disarmed: dz, tx: r.hash });
     }
 

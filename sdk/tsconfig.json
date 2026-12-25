@@ -2,7 +2,8 @@
   // Node build of the SDK, the bg CLI and the scripts. Output: dist/<same tree as the repo>.
   // Files outside sdk/ (cli/, scripts/) resolve the SDK's dependencies through `paths`; at run time the compiled files
   // live under sdk/dist/ and find them in sdk/node_modules. The SDK itself imports only from sdk/ (its bindings are
-  // copied into src/bindings/), so the package (`npm pack`: dist/sdk/src only) is self-contained.
+  // copied into src/bindings/), so the package is self-contained: `npm pack` ships dist/sdk/src, the CLI
+  // (dist/cli/src, the `break-glass` bin; it imports only ../../sdk/src) and a copy of deployments/testnet.json.
   "compilerOptions": {
     "target": "ES2022",
     "module": "NodeNext",
