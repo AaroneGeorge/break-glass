@@ -394,8 +394,9 @@ vault): `query_asset()` (must be a Stellar Asset Contract, 3 `NotSac`), `decimal
 `decimals() - asset.decimals()`, at most 10, 4 `BadOffset`), `total_assets()` and the asset's `balance(vault)` (the
 vault must hold what it counts, 5 `NotIdle`), its own share `balance` (the canary, 6 `NoCanary` if zero), and in
 `reading`: `total_supply()`, `total_assets()`, the asset's `balance(vault)` and the canary's `balance`. **Which
-vaults:** only those whose `total_assets` is backed by their own balance of the asset (`total_assets <=
-asset.balance(vault)`); a vault that deploys capital elsewhere is refused, and one that starts doing so after
+vaults:** only those whose `total_assets` is their own balance of the asset, as OZ's default is (the constructor
+checks `total_assets <= asset.balance(vault)`; a vault that keeps a lower count of its own is read by that count, so
+a theft that leaves the count alone is not paid); a vault that deploys capital elsewhere is refused, and one that starts doing so after
 registration reads `ok = false` (a claim gets 1003 and pays nothing; one that moves capital out inside a claim's
 frame reads no fall, 1006). Fail closed has a cost for such a vault: anyone's claim freezes it (1003, or 1006 under
 an arm: bond back, `Proven` hold), so do not register one. It works on OZ's own example vault unmodified (`test-fixtures/oz-stock-vault`,

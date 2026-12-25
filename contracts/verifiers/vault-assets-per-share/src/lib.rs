@@ -5,7 +5,9 @@
 //! (`test-fixtures/oz-stock-vault`), for `contracts/examples/oz-vault` and for `contracts/examples/oz-role-vault`.
 //! Written from the template (`contracts/verifiers/comet-value-per-share`, `docs/verifier-template.md`):
 //!
-//! - **Which vaults.** Only vaults whose `total_assets` is backed by the asset balance the vault holds:
+//! - **Which vaults.** Only vaults whose `total_assets` is the asset balance the vault holds, as OZ's default
+//!   `total_assets` is. A vault that keeps a count of its own below its balance is read by that count, so a theft
+//!   that leaves the count alone reads no fall (1006, nothing paid). The constructor checks
 //!   `total_assets <= asset.balance(vault)`. Vaults that deploy capital (strategies, lending, off-vault assets) are
 //!   not supported: redeeming at their NAV out of the idle balance lowers the idle balance per share, which this
 //!   verifier would read as a loss. The constructor refuses such a vault (`NotIdle`, 5), and a vault that starts
