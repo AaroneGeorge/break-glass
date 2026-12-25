@@ -27,34 +27,38 @@ The pool code is Comet's own, built at the commit that was exploited. The pools,
 
 ## Proof on testnet
 
-Deployment of 25 December 2026 (ids in [deployments/testnet.json](deployments/testnet.json)) and one live run of the
-web page on it ([site/smoke-runs/live-2026-12-25T13-21-15-867Z.json](site/smoke-runs/live-2026-12-25T13-21-15-867Z.json)).
+Deployment of 25 December 2026, from commit `89ac8c1` (ids in [deployments/testnet.json](deployments/testnet.json)),
+and one live run of the web page on it ([site/smoke-runs/live-2026-12-25T14-31-36-198Z.json](site/smoke-runs/live-2026-12-25T14-31-36-198Z.json)).
 
 | Step of the live run | On testnet |
 |---|---|
-| The attack run for real on the unprotected pool `CAOHNTSK...`: 1,000 -> 885.44 | [tx 5d599e2e...](https://stellar.expert/explorer/testnet/tx/5d599e2ead5fca725e25b3d0abc4175432862abc25803e6bb03c31f5ed4cb3e7) |
-| The claim on the protected pool `CCJKDBWV...`: paid 12.05 XLM, 241 basis points, frozen | [tx 5fa3848b...](https://stellar.expert/explorer/testnet/tx/5fa3848b186dfddc5a314c90e3d82ab0916a9fbf9f78f0c6701af271ffcbc03f) |
-| A thief sends the same attack, signed before the freeze: fails with Comet's own `Error(Contract, #14)` | [tx 542949a3...](https://stellar.expert/explorer/testnet/tx/542949a31454284ee11e4f2be3d18a77f7aae1d3dfc18166bfc6ea63f804e3e6) |
+| The attack run for real on the unprotected pool `CDVGZ645...`: 1,000 -> 885.44 | [tx 8e931d61...](https://stellar.expert/explorer/testnet/tx/8e931d612d99ede310d8fba464756a79930b0209bf519c58a3f75712ff9248fb) |
+| The claim on the protected pool `CBSKWHKB...`: paid 12.05 XLM, 241 basis points, frozen | [tx 2484ac13...](https://stellar.expert/explorer/testnet/tx/2484ac13c317e0c41b4cea8830a7a2ca644b56fcb352966401668dc565c0a65d) |
+| A thief sends the same attack, signed before the freeze: fails with Comet's own `Error(Contract, #14)` | [tx a9f9e6c0...](https://stellar.expert/explorer/testnet/tx/a9f9e6c097b29c59cb738107aee6c451e69671071d178e42693cfc9c71492ef0) |
 
 | Pool or contract | Id |
 |---|---|
-| Unprotected pool of that run | [CAOHNTSK4RDFB6VIQHQEHHHVZQTDKPZAUGUDJOXHI6XSK5EE2ZGFM67Z](https://stellar.expert/explorer/testnet/contract/CAOHNTSK4RDFB6VIQHQEHHHVZQTDKPZAUGUDJOXHI6XSK5EE2ZGFM67Z) |
-| Protected pool of that run | [CCJKDBWVTT64G3WZMEVEMIZ7MQICUSDCELLNR5TLTNKFBZ3H74DFRK3V](https://stellar.expert/explorer/testnet/contract/CCJKDBWVTT64G3WZMEVEMIZ7MQICUSDCELLNR5TLTNKFBZ3H74DFRK3V) |
-| Registry | [CAIWGDV2MHLHUH6HGRA7BJVRA5EQGX6SRDUDLT2HNBH6JVI2VY5LJSEX](https://stellar.expert/explorer/testnet/contract/CAIWGDV2MHLHUH6HGRA7BJVRA5EQGX6SRDUDLT2HNBH6JVI2VY5LJSEX) |
-| Sandbox | [CADNT33TXPPLFJSAN5X4ZUCIUJ43SQXS7HMXKDCF7UCDMWVBVYHJIUGC](https://stellar.expert/explorer/testnet/contract/CADNT33TXPPLFJSAN5X4ZUCIUJ43SQXS7HMXKDCF7UCDMWVBVYHJIUGC) |
-| Launcher | [CA57BVKAUURXTS5OIQWHCUCRW25W2OYUQHOQGG34OKUIKWC7KRJDVP5S](https://stellar.expert/explorer/testnet/contract/CA57BVKAUURXTS5OIQWHCUCRW25W2OYUQHOQGG34OKUIKWC7KRJDVP5S) |
-| KitFactory | [CCAZA26ZOQMASVBQXPY4TTA2J6HMHM7AFH32QSG444H7EP56AEGHRUFG](https://stellar.expert/explorer/testnet/contract/CCAZA26ZOQMASVBQXPY4TTA2J6HMHM7AFH32QSG444H7EP56AEGHRUFG) |
-| CometKit (makes the demo pools) | [CCRHEY6C3QLB2F2KT2OTQE2PS3PGVC6TBFI5ESDH5FCPZOF6RXXAAJPW](https://stellar.expert/explorer/testnet/contract/CCRHEY6C3QLB2F2KT2OTQE2PS3PGVC6TBFI5ESDH5FCPZOF6RXXAAJPW) |
+| Unprotected pool of that run | [CDVGZ645TC3OADSQTZAUYZTAKYJGC2OFZMJD7BZQ27BM5WLC7U7DTNXF](https://stellar.expert/explorer/testnet/contract/CDVGZ645TC3OADSQTZAUYZTAKYJGC2OFZMJD7BZQ27BM5WLC7U7DTNXF) |
+| Protected pool of that run | [CBSKWHKBIEB2GO6MBQLLYXIVQEGGG33FKX4E47DUWV7YWSIF7UGEJNSD](https://stellar.expert/explorer/testnet/contract/CBSKWHKBIEB2GO6MBQLLYXIVQEGGG33FKX4E47DUWV7YWSIF7UGEJNSD) |
+| Registry | [CCV5RXGN2LXCWOSLJ3HUUYA6PYRZD4LVM3WABL5NTQHKTUMYIGTCSGL2](https://stellar.expert/explorer/testnet/contract/CCV5RXGN2LXCWOSLJ3HUUYA6PYRZD4LVM3WABL5NTQHKTUMYIGTCSGL2) |
+| Sandbox | [CCXFMBGWG42VM6LDVPUSGP27B244UFZSLYKFAITMQ6DJ3X2UGSUIA66S](https://stellar.expert/explorer/testnet/contract/CCXFMBGWG42VM6LDVPUSGP27B244UFZSLYKFAITMQ6DJ3X2UGSUIA66S) |
+| Launcher | [CCPWKRL5B2266YUB5ETPHVIJ76RETZZJDBCFBXNAUXKA2YGSVEY32FQW](https://stellar.expert/explorer/testnet/contract/CCPWKRL5B2266YUB5ETPHVIJ76RETZZJDBCFBXNAUXKA2YGSVEY32FQW) |
+| KitFactory | [CBMQZ3EWHZKGQIZM5RLNR7GMC3EPYWGTTUZS6T5BBCY2EMOVEJNKXSPS](https://stellar.expert/explorer/testnet/contract/CBMQZ3EWHZKGQIZM5RLNR7GMC3EPYWGTTUZS6T5BBCY2EMOVEJNKXSPS) |
+| CometKit (makes the demo pools) | [CBO7YO5F4WSUCHDP3CBK5O7MCGZ62MLEG5LYEM7NLB7BAIVKLUWLAIUY](https://stellar.expert/explorer/testnet/contract/CBO7YO5F4WSUCHDP3CBK5O7MCGZ62MLEG5LYEM7NLB7BAIVKLUWLAIUY) |
 
 Deploy transactions:
-[Launcher](https://stellar.expert/explorer/testnet/tx/7a778aee846c4552b05549145fcb5e2875f5fbb1cdb0b9c98a7fb68f7f43542e),
-[KitFactory](https://stellar.expert/explorer/testnet/tx/87a2e0756bc1552b1f7f0975dffa7cb5ec7f35b97d96cc840b5e65bd449f8491),
-[Registry and Sandbox kit](https://stellar.expert/explorer/testnet/tx/dc0f8c200658ce1bacc7f935cae476958b0322779aa01b6cda2bb89a35aa666a),
-[CometKit](https://stellar.expert/explorer/testnet/tx/212993ba41b3639faf9033c18331331280f97c7c3cb4ff8eef0e881a343ee7b4),
-[Runner](https://stellar.expert/explorer/testnet/tx/761566cf51a8e7a53190078052e7ae99dee6b0758155fd13ef154a7bac829577).
+[Launcher](https://stellar.expert/explorer/testnet/tx/605f7e9d02935856e79422c08c4c685f364e2ce39773c8af11efdfc3ccf44858),
+[KitFactory](https://stellar.expert/explorer/testnet/tx/f4bd7a9bfd7b81500a709170c21d56427fc8f12b7f0106b73571068a3dff6fe3),
+[Registry and Sandbox kit](https://stellar.expert/explorer/testnet/tx/8e7e1a3fe4da4b96c23e4c31a4eaf139cdfaa3e01664bb7da27de46d4f1b43c2),
+[CometKit](https://stellar.expert/explorer/testnet/tx/3060d34c5498f7d8f472311891277d4b8a71343466dbe8779ec8f5eee200b744),
+[Runner](https://stellar.expert/explorer/testnet/tx/29d40e8aabcb6fe2c6a468a02a2877e40a1a9b86fff95f4ffbfe52edb37a18b0).
+The deployment has 30 spare pairs for site visitors, every entry extended to the maximum TTL (live until
+ledger 9547418, about 180 days), and cost 1805.67 testnet XLM
+(125.67 in fees, of which 102.63 TTL rent, and 1570 in escrow).
 
-Three more live runs on the same deployment are in [site/smoke-runs/](site/smoke-runs/) (the files dated 13-17,
-13-19-06 and 13-19-50). The arm transaction is not recorded in these files.
+Two "Make my own pair" runs on the same deployment are in [site/smoke-runs/](site/smoke-runs/)
+(`own-2026-12-25T14-32-35-816Z.json` and `own-fallback-2026-12-25T14-33-31-481Z.json`); the older files there are from
+earlier deployments. The arm transaction is not recorded in these files.
 
 ### Canonical run
 
@@ -145,7 +149,7 @@ Installed by npm: `@stellar/stellar-sdk` 17.4.0.
 | `./run.sh --full` | Also the DeFindex drill |
 | `./run.sh --tests` | Also the contract tests (`cargo test`) first |
 
-**Time:** `run.sh` takes about two minutes with a warm cache or `--prebuilt` (144 s measured from a clean clone) and about four minutes when it compiles everything (228 s). A first run also compiles Comet and our contracts, so allow a few minutes
+**Time:** `run.sh` takes about two minutes with a warm cache or `--prebuilt` (119 s and 117 s measured on 25 Dec 2026; 144 s for `--prebuilt` from a clean clone) and about four minutes when it compiles everything (228 s). A first run also compiles Comet and our contracts, so allow a few minutes
 more. `--race` takes longer. Friendbot limits requests; if you see HTTP 429, wait a few minutes and run again.
 
 Each run writes `target/runs/run-<time>.json` and `.md` with every transaction, fee and explorer link. Keys are
@@ -234,8 +238,9 @@ Documentation: [architecture](docs/architecture.md), [API](docs/API.md), [integr
 ## Attack suite
 
 We attacked the contracts ourselves: 20 rows of attacks, a state machine and fuzzers. The suite **found six real bugs
-during the build (F1 to F6); all are fixed** and each has a test that guards it. The last recorded run passed all 20
-rows, 75 of 75 tests and 5 of 5 testnet rows: [docs/attack-report.md](docs/attack-report.md). It is our own testing,
+during the build (F1 to F6); all are fixed** and each has a test that guards it. The last recorded run (run 2, commit
+`f85206b`, 25 Dec 2026) passed all 20 rows, 75 of 75 tests and 5 of 5 testnet rows:
+[docs/attack-report.md](docs/attack-report.md). It is our own testing,
 not an audit.
 
 | Bug | In short |
