@@ -1,0 +1,258 @@
+//! Shared types for Break Glass: the Sandbox code table (parsed in one place, [`decode_loss`]), the terms a
+//! protocol offers, the claim outcome, and the client traits each contract uses to call the others. No contract
+//! lives here.
+//!
+//! Call graph of one claim:
+//!
+//! ```text
+//! finder ──► Registry ──try_──► Sandbox ──try_──► Verifier.reading   (before)
+//!                │                 ├──try_──► Guard.thaw              (armed claims only)
+//!                │                 ├──try_──► Launcher.launch ──► exploit Wasm
+//!                │                 ├──try_──► exploit.exploit(pool)
+//!                │                 ├──try_──► Verifier.reading        (after)
+//!                │                 └── always fails with one u32 code: everything above is rolled back
+//!                ├──► Guard.pause (freeze), token.transfer (payout)
+//!                └──► events
+//! ```
+#![no_std]
+// `#[contractclient]` generates one method per trait function plus the `Env`; Comet's `init` and
+// `swap_exact_amount_in` exceed clippy's default argument count, and the generated code cannot carry an allow.
+#![allow(clippy::too_many_arguments)]
+use soroban_sdk::{contractclient, contracttype, Address, Bytes, BytesN, Env, String, Symbol, Val, Vec};
+
+/// The Sandbox fails with exactly one of these codes, so every effect of the exploit is undone. Codes 1002 to
+/// 1008 are fixed outcomes; a proven exploit fails with `LOSS_BASE + bps`, where bps (1..=10000) is the loss in
+/// the verifier's own unit. Everything else is unknown and pays nothing. The Registry adds 1007 and 1009 itself.
+///
+/// | code              | meaning                                                         | pays |
+/// |-------------------|-----------------------------------------------------------------|------|
+/// | 1002              | not proven: the verifier still reads `ok` after the exploit     | no   |
+/// | 1003              | already broken before the exploit ran (freezes, pays nothing)   | no   |
+/// | 1004              | the verifier failed (error, bad return)                         | no   |
+/// | 1005              | inline Wasm could not be uploaded or deployed                   | no   |
+/// | 1006              | the verifier reads broken, but its value did not fall           | no   |
+/// | 1007              | Registry only: proven, but under the registration's floor       | no   |
+/// | 1008              | armed claim: the Guard could not lift the freeze in the frame   | no   |
+/// | 1009              | Registry only: a pinned code hash changed since `register`      | no   |
+/// | 100_001..=110_000 | proven, loss = code - 100_000 basis points                      | yes  |
+/// | anything else     | unknown (includes 0: Ok, a host error or a non-contract error)  | no   |
+pub mod code {
+    pub const NOT_PROVEN: u32 = 1002;
+    pub const ALREADY_BROKEN: u32 = 1003;
+    pub const VERIFIER_FAILED: u32 = 1004;
+    pub const DEPLOY_FAILED: u32 = 1005;
+    pub const PROVEN_NO_LOSS: u32 = 1006;
+    pub const BELOW_FLOOR: u32 = 1007;
+    pub const THAW_FAILED: u32 = 1008;
+    pub const PIN_CHANGED: u32 = 1009;
+    pub const LOSS_BASE: u32 = 100_000;
+    pub const MAX_BPS: u32 = 10_000;
+}
+
+/// The one parser of Sandbox codes: `Some(bps)` only for a proven loss of 1..=10000 basis points.
+pub fn decode_loss(c: u32) -> Option<u32> {
+    if c > code::LOSS_BASE && c <= code::LOSS_BASE + code::MAX_BPS {
+        Some(c - code::LOSS_BASE)
+    } else {
+        None
+    }
+}
+
+/// The code the Sandbox fails with for a measured loss. `bps` must already be in 1..=10000.
+pub fn encode_loss(bps: u32) -> u32 {
+    code::LOSS_BASE + bps
+}
+
+/// Loss in basis points between two readings of the protected value, rounded up (any real loss is at least
+/// 1 bp) and clamped to 0..=10000. Safe for any i128 inputs; a non-positive `before` gives 0 (nothing to lose),
+/// and `after <= 0` is a total loss.
+pub fn loss_bps(before: i128, after: i128) -> u32 {
+    if before <= 0 || after >= before {
+        return 0;
+    }
+    if after <= 0 {
+        return code::MAX_BPS;
+    }
+    // 0 < after < before, so `lost` is in 1..before and cannot overflow.
+    let (mut lost, mut base) = (before - after, before);
+    if before > i128::MAX / code::MAX_BPS as i128 {
+        // Scale both down by the same factor (chosen by `before` only, so the result stays monotonic in `after`).
+        lost >>= 14;
+        base >>= 14;
+    }
+    let scaled = lost * code::MAX_BPS as i128;
+    let mut bps = scaled / base;
+    if bps * base < scaled {
+        bps += 1; // round up
+    }
+    if bps == 0 {
+        bps = 1; // a real loss lost to scaling still counts
+    }
+    if bps >= code::MAX_BPS as i128 {
+        code::MAX_BPS
+    } else {
+        bps as u32
+    }
+}
+
+/// Largest bounty the Registry accepts, so `bounty * 10000` can never overflow.
+pub const MAX_BOUNTY: i128 = i128::MAX / code::MAX_BPS as i128;
+
+/// Payout for a proven loss: `bounty * min(bps, full_at_bps) / full_at_bps`. Never more than `bounty`, monotonic
+/// in `bps`, and 0 for any input the Registry would refuse (bounty out of range, full_at outside 1..=10000).
+pub fn payout(bounty: i128, bps: u32, full_at_bps: u32) -> i128 {
+    if bounty <= 0 || bounty > MAX_BOUNTY || full_at_bps == 0 || full_at_bps > code::MAX_BPS {
+        return 0;
+    }
+    let b = if bps > full_at_bps { full_at_bps } else { bps };
+    bounty * b as i128 / full_at_bps as i128
+}
+
+/// Most calls in one Guard call list (freeze or unfreeze).
+pub const MAX_CALLS: u32 = 4;
+/// Most arguments in one Guard call.
+pub const MAX_ARGS: u32 = 4;
+
+/// What a verifier returns: is the protocol's invariant intact, and the value it protects (for a pool: value per
+/// LP share). The Sandbox compares `value` before and after the exploit.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Reading {
+    pub ok: bool,
+    pub value: i128,
+}
+
+/// What a claim returns. `Paid(amount, loss_bps, frozen)`: `frozen` is false only if the freeze call failed (the
+/// role was taken back after `register`); the bounty is still paid. `NotPaid(code)` carries the code table value.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Outcome {
+    Paid(i128, u32, bool),
+    NotPaid(u32),
+}
+
+/// What a protocol offers for one pool. Loss is measured in the verifier's unit (for Comet: basis points of LP
+/// value per share), so `full_at_bps` and `min_loss_bps` are set in that unit.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Terms {
+    /// Escrowed at `register`, in a Stellar Asset Contract token. MIN_BOUNTY..=MAX_BOUNTY.
+    pub bounty: i128,
+    /// Loss at which the whole bounty is paid. 1..=10000.
+    pub full_at_bps: u32,
+    /// Smallest loss that pays. At least 10 and at most `full_at_bps`.
+    pub min_loss_bps: u32,
+    /// Ledgers between `request_withdraw` and `withdraw`. 2..=535,680.
+    pub notice_ledgers: u32,
+    /// Bond a finder posts to `arm` (freeze first). 0 disables arming.
+    pub bond: i128,
+    /// Ledgers an arm stays open. 1..=17,280 when `bond` > 0.
+    pub arm_window: u32,
+    /// sha256 of the protocol's bounty terms document.
+    pub doc_hash: BytesN<32>,
+    /// Where that document is published. At most 256 bytes.
+    pub doc_url: String,
+}
+
+/// One call a Guard makes on its target. An argument equal to the symbol `__self` is replaced by the Guard's own
+/// address at call time (for interfaces such as DeFindex `rescue(strategy, caller)`).
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Call {
+    pub func: Symbol,
+    pub args: Vec<Val>,
+}
+
+#[contractclient(name = "ReadingVerifierClient")]
+pub trait ReadingVerifierIface {
+    fn reading(env: Env, pool: Address) -> Reading;
+}
+
+#[contractclient(name = "ExploitClient")]
+pub trait ExploitIface {
+    fn exploit(env: Env, pool: Address);
+}
+
+#[contractclient(name = "LauncherClient")]
+pub trait LauncherIface {
+    /// Upload `wasm` and deploy it at `address_for(caller, sha256(wasm))`. Needs `caller`'s authorization.
+    fn launch(env: Env, caller: Address, wasm: Bytes) -> Address;
+    fn address_for(env: Env, caller: Address, wasm_hash: BytesN<32>) -> Address;
+}
+
+#[contractclient(name = "SandboxClient")]
+pub trait SandboxIface {
+    fn run(env: Env, pool: Address, verifier: Address, exploit: Address) -> Result<(), soroban_sdk::Error>;
+    fn run_inline(env: Env, pool: Address, verifier: Address, wasm: Bytes) -> Result<(), soroban_sdk::Error>;
+    fn run_armed(
+        env: Env,
+        pool: Address,
+        verifier: Address,
+        guard: Address,
+        wasm: Bytes,
+    ) -> Result<(), soroban_sdk::Error>;
+    fn launcher(env: Env) -> Address;
+    fn exploit_address(env: Env, wasm_hash: BytesN<32>) -> Address;
+}
+
+#[contractclient(name = "GuardClient")]
+pub trait GuardIface {
+    fn owner(env: Env) -> Address;
+    fn registry(env: Env) -> Address;
+    fn sandbox(env: Env) -> Address;
+    fn target(env: Env) -> Address;
+    fn armed(env: Env) -> bool;
+    fn can_unfreeze(env: Env) -> bool;
+    fn pauser(env: Env) -> Option<Address>;
+    fn pause(env: Env);
+    fn unpause(env: Env);
+    fn thaw(env: Env);
+    fn refreeze(env: Env);
+}
+
+/// The two Registry calls a pool kit makes while spawning a protected pool.
+#[contractclient(name = "RegistrySetupClient")]
+pub trait RegistrySetupIface {
+    fn new_guard(
+        env: Env,
+        owner: Address,
+        target: Address,
+        freeze: Vec<Call>,
+        unfreeze: Vec<Call>,
+        role: Symbol,
+        salt: BytesN<32>,
+    ) -> Address;
+    fn register(env: Env, pool: Address, guard: Address, verifier: Address, token: Address, terms: Terms);
+}
+
+/// The part of Comet's public interface (CometDEX/comet-contracts-v1, AGPL-3.0) that our verifier, exploit and
+/// kit call. Declared here from the published ABI only; no Comet source is copied into this repository.
+#[contractclient(name = "CometClient")]
+pub trait CometIface {
+    fn init(
+        env: Env,
+        controller: Address,
+        tokens: Vec<Address>,
+        weights: Vec<i128>,
+        balances: Vec<i128>,
+        swap_fee: i128,
+    );
+    fn get_tokens(env: Env) -> Vec<Address>;
+    fn get_balance(env: Env, token: Address) -> i128;
+    fn get_total_supply(env: Env) -> i128;
+    fn get_controller(env: Env) -> Address;
+    fn gulp(env: Env, t: Address);
+    fn set_controller(env: Env, manager: Address);
+    fn set_freeze_status(env: Env, val: bool);
+    fn swap_exact_amount_in(
+        env: Env,
+        token_in: Address,
+        token_amount_in: i128,
+        token_out: Address,
+        min_amount_out: i128,
+        max_price: i128,
+        user: Address,
+    ) -> (i128, i128);
+    fn join_pool(env: Env, pool_amount_out: i128, max_amounts_in: Vec<i128>, user: Address);
+    fn exit_pool(env: Env, pool_amount_in: i128, min_amounts_out: Vec<i128>, user: Address);
+}

@@ -1,0 +1,15 @@
+[package]
+name = "bg-drill-floor-verifier"
+description = "TEST FIXTURE, never deploy as product: DeFindex drill tripwire: safe while the vault holds at least a floor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+bg-iface = { workspace = true }

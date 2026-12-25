@@ -1,0 +1,487 @@
+== fetch and build Comet ef4cbfad (AGPL-3.0, kept out of this repository in .cache/)
+comet: cached target/comet/comet_ef4cbfad.wasm (d851d8f9b0e4a7cd...)
+== build
+    Finished `release` profile [optimized] target(s) in 1.74s
+    Finished `release` profile [optimized] target(s) in 2.12s
+    Finished `release` profile [optimized] target(s) in 2.66s
+    Finished `release` profile [optimized] target(s) in 1.79s
+    Finished `release` profile [optimized] target(s) in 4.08s
+    Finished `release` profile [optimized] target(s) in 3.70s
+warning: unused dependency `bg-iface`
+  --> contracts/exploit-ctor-spoof/Cargo.toml:13:1
+   |
+13 | bg-iface = { workspace = true }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `bg-iface`
+warning: `bg-exploit-ctor-spoof` (manifest) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 3.16s
+    Finished `release` profile [optimized] target(s) in 1.22s
+    Finished `release` profile [optimized] target(s) in 1.21s
+    Finished `release` profile [optimized] target(s) in 1.17s
+    Finished `release` profile [optimized] target(s) in 0.56s
+    Finished `release` profile [optimized] target(s) in 0.64s
+    Finished `release` profile [optimized] target(s) in 0.56s
+    Finished `release` profile [optimized] target(s) in 1.41s
+    Finished `release` profile [optimized] target(s) in 0.30s
+    Finished `release` profile [optimized] target(s) in 0.36s
+warning: unused dependency `bg-iface`
+  --> contracts/launcher/Cargo.toml:13:1
+   |
+13 | bg-iface = { workspace = true }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `bg-iface`
+warning: `bg-launcher` (manifest) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 0.59s
+warning: unused dependency `bg-iface`
+  --> contracts/pool/Cargo.toml:13:1
+   |
+13 | bg-iface = { workspace = true }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `bg-iface`
+warning: `bg-pool` (manifest) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 0.33s
+    Finished `release` profile [optimized] target(s) in 0.73s
+    Finished `release` profile [optimized] target(s) in 0.43s
+    Finished `release` profile [optimized] target(s) in 0.38s
+    Finished `release` profile [optimized] target(s) in 0.26s
+    Finished `release` profile [optimized] target(s) in 0.51s
+    Finished `release` profile [optimized] target(s) in 0.42s
+    Finished `release` profile [optimized] target(s) in 0.19s
+    Finished `release` profile [optimized] target(s) in 0.15s
+    Finished `release` profile [optimized] target(s) in 0.17s
+    Finished `release` profile [optimized] target(s) in 0.19s
+    Finished `release` profile [optimized] target(s) in 0.17s
+    Finished `release` profile [optimized] target(s) in 0.13s
+    Finished `release` profile [optimized] target(s) in 0.17s
+== unit and property tests
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 20.33s
+test result: ok. 48 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 81.88s
+== testnet identities
+== round 1 (T1-T6)
+RPC https://soroban-testnet.stellar.org
+XLM SAC CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC
+Deposit 100 XLM per pool, bounty 50 XLM per pool
+
+   0.1   owner     upload pool (4005 B)                         ok a3b73dd13e4391903ac383b3cf99b693098715fc4aeefd2950f2d7ef9 87aca60450fe6f6e020e6401962d8152a74bdef228ffce808fb22be16df07163 7134 ms
+   0.2   owner     upload verifier (706 B)                      ok 167ebefe3e39bea641ef4d289a716947abda038fc4d68f774d46ccbf7 16b141d980ea437a226d7ebd5b9e90cb7e6f74d898529976de8fcc8f29df97e3 5142 ms
+   0.3   owner     upload launcher (459 B)                      ok ab5ecb0d488b5f382990fef4b73c3e45215cae43dcb41c70930d71c0d e80688b432046027861a0c1adb218ddbb1955c402058900617487a55389bb5a4 5057 ms
+   0.4   owner     upload sandbox (2515 B)                      ok 92469fb1e02d0ac53d5797f76b201cf9670a0a3d7d78bbe5b0234921f 32548abdef69df41198efa6fff832d4b5bea4108925a9aa6e9022db5764c9079 5087 ms
+   0.5   owner     upload registry (6387 B)                     ok 718041275e6995eed8ab9853fb56783bd4a4579b27fc54aa641b95b2c 17ba03f97b36087f39ae7410d4220dfd9b38933ad6334c064feea9afac4ef21f 5110 ms
+   0.6   owner     upload exploit_good (792 B)                  ok b97e4a7007169cc837d91c76f947ce175867fdf4cb6df578bdab03d23 ed8358abb01bec4b729f38ece46192e105508fa72eb917c80d6908e9161f4f03 5045 ms
+   0.7   owner     upload exploit_harmless (517 B)              ok 1d90c61662227dea01eb9da2614a26f41a53974cfbe6fb4eba2c47977 98fe5293cb0aad89203715052eca51a1ca030cad79167f0b3a50f14edbf3096a 5065 ms
+   0.8   owner     upload exploit_spoof (2215 B)                ok 9b5e431e44ae0be92b5309dc4d6b4d4e472c007b839bcb6bdad1647b9 e48fa41d4eeaceb818823bdb6616d84f382e6a00ff142660ccc4380375aa8c85 5089 ms
+   0.9   owner     upload exploit_attacker (1176 B)             ok d808115c6504da745902f97ec7bcfeb8a43b35a2b707e69241cbdc5db 93b100c67ae32cf37461fdce3bab1a491e7859bb653238a11aa247395a0171cc 5086 ms
+   0.10  owner     upload exploit_ctor_spoof (538 B)            ok 3818c11ae399d4e5f9d51367ee6a7685195593ee044147ab6d27b5014 c43263588978d6dae902fd2b2c975aa368d3988d3d942e11aed8c611bc87fb55 5066 ms
+   0.11  owner     deploy verifier                              ok "CDLGKIJJG6GWPR5BHW4CLPPTGWK2R6VHPJGRQNUGEIKT6KJIAUIZK7NL 6c5f19736a661c73788ff0fa471f7aab9a417370219e2b5f02cc832c61a0d600 4069 ms
+   0.12  owner     deploy launcher                              ok "CCTSNF7ZZI7F77HSYCTCQCCVO2Y2R5EUJPCVUFZFLJ3R23K3FBMRHLX2 24832225f81b781d7e4f837bd206b3628cbe6863fa16cf6dbc5977411a54d1d7 5355 ms
+   0.13  owner     deploy sandbox                               ok "CCKUU7PQH2Z2225MD6PONXXXDIQOK3UKQ7QKYQLIAJG2VMXXOI56NPYS cb999682abbd9d5420f57ec1869259fd6b8d799dc6a905f07b5ec49fe9bb1be0 5345 ms
+   0.14  owner     deploy registry                              ok "CCOKYVDIOCFXBVVA3FFQI65YJAIU3FXEMDDYUX57MW4YF6L4CDMZF6CM 143a5360160af2a694c86941284c833ec68606c01a994ad313cb0df7f728fa7c 5365 ms
+   0.15  owner     deploy exploit_good                          ok "CD2W3SVQ5VCXWSXXTX3YEF3CLDDSU55BC6MGDIZ6WMHJGWECHVE7F6WK 4db55969882c822cddd4ff9386a51a923d6de5ddabd452eba36b14064eb5f7fa 4059 ms
+   0.16  owner     deploy exploit_harmless                      ok "CDHSDP2AVSDZJLGFL7VE2KUT7XDFU6GKHESDBDWZ2EOW6W2NL43N4ZX5 f8aa2ad7a0bfa917b24101a728bcbe945ce6f84062acd71101333ebdb528faa8 5435 ms
+   0.17  owner     deploy exploit_spoof:helper                  ok "CBZ2AJZY3HPLK7EHFBQ3MVGFAPJJOUV7EBHYLYCPAEHOQYG66VGTUKKH 8ccafd851f18ce94a9365af2170f4ea131af6e3368767d1d680a98db9bd47393 5609 ms
+   0.18  owner     deploy exploit_spoof:1 direct 1001           ok "CD33OJEQ6H7NRB6UMHXX52AOXC2X4F6DYA2LSTG3EKVNNEDGPGHBACCY dfeb91ba0b410ff9593135fc8a87adb798da9d6491fbf47f70271cb13172ab71 4302 ms
+   0.19  owner     deploy exploit_spoof:2 nested 1001           ok "CBLURMT4FPARAJCPJ72JKISOWN5LHWYQIJYEIX7PC5K2DWC4SEQD2QOG 2d943c123642a536e6153569623b45a0481664b98765844a045e3759b115c1bb 5528 ms
+   0.20  owner     deploy exploit_spoof:3 re-enter sandbox      ok "CBNBV4P6HHAPMWM7XPKM2JKMSNXMQJOEOBM64D4TNIUJQP4BDL2DWVCU 50a584db195bdfc249d4b10f9248c81923e466beea882eb8176822c675f44027 4478 ms
+   0.21  owner     deploy exploit_spoof:4 re-enter registry     ok "CAC3OPNOAHMDPN5FTSV5TSLXTBWDLMYIGIDMSUWCKVNXQOV7O2UGKLTW cff1adf4c5ed471dfa8b7da38ecee1523405d3e96960bf056daf2d716e73e06b 4859 ms
+   0.22  owner     deploy exploit_spoof:5 drain then 1001       ok "CBAAEBSZ7CWWGYGOM7R2QP36RJ6LRV6FMA7NCY5RYVQLUEBMPUPKSYGO acbb9841270d6e63d4b1ff70be92af7dc027afd3ffe9bda672fc09a738f2e5f9 4570 ms
+   0.23  owner     deploy exploit_spoof:6 burn budget           ok "CB77YAYIPY7WPZ4AAT6WWNWCNZGBPHSACLJCDUNGN4CD75TTXW7TZKEK 52739aaa832c5124a6a37c27b6b8f263ee15283713a7106def04c27c23828486 5952 ms
+   0.24  owner     deploy exploit_attacker                      ok "CB63MRM36Y6KG336G5YB2BVSJ7DO5SHLE5IQJRAMNQNB3BODP76ZHNAL b4ed88924ab73a57602c33c624c738501c6a3543b31a1eeeea1fd1fae534941a 4542 ms
+   1.0a  owner     deploy pool:A                                ok "CCRVFJDNQVHMZIZUJYZJ2Q4GLMGWNHNQP7V6PIW4WGXLHVULWSKPNY7C 46f23b8553fb9cac27263b53c982397b6d19b7b9ec3831919954b96c48411c27 4753 ms
+   1.0b  owner     pool A.set_pauser(registry)                  ok null                                                      9c9943f9f49455314ee6e07ed9e9ccb6c3dfca74dc20aa33882ad0b74f38cc83 4475 ms
+   1.0c  alice     pool A.deposit(alice, 100)                   ok null                                                      32ae5e8aade2dc827468eb596f650e55f2198f8b4dcb3d6cc766f9161ca32a8a 4923 ms
+   1.0d  owner     registry.register(pool A, bounty 50)         ok null                                                      37d08683eabf1bbc20854966504e4ed4b68e5bb79ca4dbb72e814496a92ce2b1 5978 ms
+   1.1a  owner     deploy pool:B                                ok "CC26GWKTNJOY5H4JLKNKZQGYPFXPATAQWGCFLO4CS7XT2DKAGNTHXMTU 340018cba9d7885c1ddbdb3d2205c0ffafa34b601f84cf973b5354d089ca56ea 4323 ms
+   1.1b  owner     pool B.set_pauser(registry)                  ok null                                                      0891510a44ae1b2463046dbfd47e592c3692b9c37c8ccb3b176d091814f26030 5525 ms
+   1.1c  alice     pool B.deposit(alice, 100)                   ok null                                                      742684af67a74e53d26c9c15cd4864e0e849495e8a720b46605743f3e3e53dad 4199 ms
+   1.1d  owner     registry.register(pool B, bounty 50)         ok null                                                      2cdce66815b4292121953c6ff5d05a017518d430535c2be32e19e3953f47c51a 5666 ms
+   1.2a  owner     deploy pool:C                                ok "CB3P3IKK4N3Q7IMM7S4SJ6I2HEO73X5U37XVTGX27SHP5HDCYZIKLOZV 1a23cd801199822fc457c517387faa416aaf3a1058f3a70a2efa1f5d783c2dc9 4151 ms
+   1.2b  owner     pool C.set_pauser(registry)                  ok null                                                      f94ba61495d142db2b042085a174f8c1b37674b1cfb86333c8c5410d1d7f7ffb 5377 ms
+   1.2c  alice     pool C.deposit(alice, 100)                   ok null                                                      425171732597e9b17f3bdee75f30e5835b0fd1b92fc63c675ed9f97c116be50e 5423 ms
+   1.2d  owner     registry.register(pool C, bounty 50)         ok null                                                      ac567360f028c299d782ba2e289b6b03707a3ae50b884e3e869f23b3eb973c48 4149 ms
+
+T2: claims that must not pay
+   2     whitehat  claim(A, spoof 5) WITHOUT write-bytes pad    REFUSED on-chain FAILED                                      be77039449251f3c9b3394d2d5356a73502315466e0e4d3769e82b98fca0cb2b 5370 ms
+   PASS T3 simulated footprint/resources are NOT enough after a rolled-back write: on-chain FAILED: resource_limit_exceeded, byte-write over declared
+   2     whitehat  claim(A, harmless)                           ok ["NotPaid",1002]                                          4dbdf63b675506e573c42945b370a58e4ceca9a51524f449dacf9c1f164b9ebe 4103 ms
+   PASS T2 harmless: outcome ["NotPaid",1002] = NotProven
+   2     whitehat  claim(A, spoof 1: fail with 1001)            ok ["NotPaid",1002]                                          0dfb6281851d849830a4b379dbd83de1ce4f7615d3d85a6f8f781c05833741a2 5217 ms
+   PASS T2 spoof 1: fail with 1001: outcome ["NotPaid",1002] = NotProven
+   2     whitehat  claim(A, spoof 2: nested 1001)               ok ["NotPaid",1002]                                          aca3d131d15aa2236e9794bf638ff42c336aa262632b102993754a6ca9e6de85 5116 ms
+   PASS T2 spoof 2: nested 1001: outcome ["NotPaid",1002] = NotProven
+   2     whitehat  claim(A, spoof 3: re-enter sandbox)          ok ["NotPaid",1002]                                          103926991014ed8bc8f305a5c79a301a07ee80893951f3cca99ea893a16871d6 5158 ms
+   PASS T2 spoof 3: re-enter sandbox: outcome ["NotPaid",1002] = NotProven
+   2     whitehat  claim(A, spoof 4: re-enter registry)         ok ["NotPaid",1002]                                          eb4e4d414f73dd399ddb10de3cbf77a87cf89b5388a943048b15975e3b358f25 5316 ms
+   PASS T2 spoof 4: re-enter registry: outcome ["NotPaid",1002] = NotProven
+   2     whitehat  claim(A, spoof 5: drain then 1001)           ok ["NotPaid",1002]                                          d2193dd9fd9087ff9213008dc05231c04fd3a716c4ef4656f8f7590683d461f0 4620 ms
+   PASS T2 spoof 5: drain then 1001: outcome ["NotPaid",1002] = NotProven
+   2     whitehat  claim(A, spoof 6: burn budget) simulate      REFUSED Error(Budget, ExceededLimit)                         - 968 ms
+   PASS T2 budget burner: simulation refused: Error(Budget, ExceededLimit) (never reaches the chain; if forced, only the claimant pays)
+   PASS T2 pool A not paused: is_paused = false
+   PASS T2 pool A balance: 100 XLM
+   PASS T2 escrow untouched: registry holds 150 XLM
+
+T1: proven exploit
+   3     whitehat  claim(A, good exploit)                       ok ["Paid","500000000"]                                      80a6dd939b7fca4cc08c429e5f2b7f3792669739f3495fc3302e28128cb6de88 4401 ms
+   PASS T1 verdict: ["Paid","500000000"]
+   PASS T1 pool A paused: is_paused = true
+   PASS T1 bounty paid: whitehat +50 XLM before the 0.0017822 XLM fee
+   PASS T1 pool A balance unchanged: 100 XLM, total_deposits 100
+   PASS T1 exploit kept nothing: exploit balance 0
+   PASS T4a exploit as itself, no extra signature: only the whitehat's source-account auth for claim()
+   PASS T3 rw footprint covers rolled-back write: Balance(exploit) in rw footprint: true; ro 10, rw 7
+   PASS T3 rolled-back entry not on ledger: Balance(exploit) entry absent after the tx
+   3     whitehat  claim(A, good) again                         REFUSED Error(Contract, 3)                                   - 608 ms
+   PASS T1 second claim refused: Error(Contract, 3) (AlreadyPaid = 3)
+
+T4b: outside account's auth inside the frame (pool B)
+   4     whitehat  claim(B, attacker exploit) simulate, recorded auth ok ["NotPaid",1002]                                          - 643 ms
+   PASS T4b recording-mode simulation loses the inner auth: simulated outcome ["NotPaid",1002]
+   4     whitehat  claim(B, attacker exploit) + attacker-signed withdraw auth ok ["Paid","500000000"]                                      dd9dfcce46b9d0afdab874982a51c2495c67ec877acde588be85464e9da56560 4059 ms
+   PASS T4b hand-built auth entry (root = pool.withdraw) proves it: ["Paid","500000000"]
+   PASS T4b attacker got nothing: pool B 100 XLM
+   PASS T4b attacker's nonce after the tx: nonce entry ABSENT: consumption was rolled back with the frame
+   4     owner     pool B.unpause()                             ok null                                                      0c0bf5cb0fcd8c1b534d10a84cbcd38785b2c7b0091e4c128809726cf66881f8 2983 ms
+   4     whitehat  pool B.withdraw(attacker, 100) replaying the attacker's signed entry ok null                                                      b8db1df2b76b6929673f8b2f55eeffead8cb0f3c2bf45d087be06c6e6791cd48 5570 ms
+   PASS T4b signed inner auth entry is replayable outside the frame (finding): REPLAYED: tx b8db1df2b76b6929673f8b2f55eeffead8cb0f3c2bf45d087be06c6e6791cd48 moved 100 XLM from pool B to the attacker with the entry signed for the claim
+
+T5: inline exploit (pool C)
+   5     whitehat  claim_inline(C, constructor fails with 1001) ok ["NotPaid",1005]                                          0a61fdca51b57dc6038495e511ff843ca024937765e24e467c4fdf087289f7f6 4126 ms
+   PASS T5 constructor spoof not paid: ["NotPaid",1005] = DeployFailed
+   5     whitehat  claim_inline(C, good exploit 820 B)          ok ["Paid","500000000"]                                      5a8e130b7b364df4bbfde99025017c17e9e39dfa65312b639b682c11bfd97bed 4228 ms
+   PASS T5 inline exploit paid: ["Paid","500000000"]
+   PASS T5 pool C paused, balance unchanged: 100 XLM
+   PASS T5 deployed instance erased: CDBA4QEEHLPMHN32EU2GROA25YBBYVWR6DPO7MQF32IBPIG4II7MCUZ6 has no instance entry
+   PASS T5 uploaded code erased: code 37559d7952ef87bc... not on ledger
+
+30/30 checks passed; out/run-2026-12-20T00-15-44-225Z.md; 260 s
+== round 2 (E1-E6)
+RPC https://soroban-testnet.stellar.org
+XLM SAC CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC
+Sections e1,e4,e3,e5,e6,e2
+
+   0.1   owner     upload pool (4005 B)                         ok a3b73dd13e4391903ac383b3cf99b693098715fc4aeefd2950f2d7ef9 fd0756cb60f6da4eeec16184aeeb5a4137b2966063e067a2c0def43cefd0a46a 3584 ms
+   0.2   owner     upload reading_verifier (1126 B)             ok 7a23d87b2f6b72f1d8231ad1b03b130e8915bbca9133b3e20d6e02e0d 287ee28c1e051e38db1a01c11baa162585246a5b96fd15a6d300f380730de8d4 5243 ms
+   0.3   owner     upload launcher (459 B)                      ok ab5ecb0d488b5f382990fef4b73c3e45215cae43dcb41c70930d71c0d 3cb74e80606491375240ab93c3069ef50389b1dd4c7efa5a3a97935679d51d3a 5114 ms
+   0.4   owner     upload sandbox2 (4201 B)                     ok f2b0dc31043a78cca396da4f7766034b6dd8320236c261751128ab55c c21026d4a860cb0e18a8a322f01d25a4ac02f0e4bd591be51fee4f88829ecb45 5189 ms
+   0.5   owner     upload registry2 (14641 B)                   ok 95f282a24fa7897db92ca6bd812f6f983dfe1151c387fc651f17f8b7b 8b432d69bc272e98900d709e854f78809b2d4c5217f1f8e43bc2bce3ed6938be 5135 ms
+   0.6   owner     upload guard (4591 B)                        ok 946de01f56ccc7d1d4bff18e7224e1b16b3a51d92a4e01190c25c6e42 fb2abcc327973699eecc9e9e4da2a3fa3879bf7a99e662aa4de8dc2c472695e1 5037 ms
+   0.7   owner     upload demokit (3198 B)                      ok 558dd72b9c6851d74de64e4c0dfa6cf419ded7e4d7176e89b67f0cd65 e5a3042bcc90bbcdd2d6fd23a53c73a5684a79e83bd729a77798e15161706655 5050 ms
+   0.8   owner     upload runner (674 B)                        ok 0452a6773514df4595ab2ae41b2eda1bc28e67fbbf0baa11b7bed35f9 df751bb257b97e9b7116b2cd4c307774c7df085b7800e9e928999c22c932d5d4 5031 ms
+   0.9   owner     upload exploit_good (792 B)                  ok b97e4a7007169cc837d91c76f947ce175867fdf4cb6df578bdab03d23 f7eae509e6af98b795c9ea56cdb260e681fce97fde3a5e95888d21c74a63f3e7 5049 ms
+   0.10  owner     upload exploit_skim (1143 B)                 ok 559913aaa2ac971499625cbd5e1e85fbbe31bc96850733291ecb3926f c729d17fc920ed36d676c152c0a2a808346062d520a81962ef61965db4307847 5039 ms
+   0.11  owner     upload exploit_harmless (517 B)              ok 1d90c61662227dea01eb9da2614a26f41a53974cfbe6fb4eba2c47977 9200fee89dc65911a144854bb4016e932fd5400ad2c9fcace04dd4dba8304e90 5058 ms
+   0.12  owner     upload sandbox_fake (1257 B)                 ok 6d72373ea4d050c84f476220a92d64e61339132f21dd46447a6e13cb0 b45f5083863dd9b98e962c6d11842744d0f151bf6ddc50abccfde50c07df2fce 5045 ms
+   0.13  owner     upload floor_verifier (1856 B)               ok bc04393919e6663053c3d4c422b68645eeb94152c841fce42fdd3ed19 c7658401f9ae6203245a08505a79d44085285ee1991015e87a591fce8439cbb2 5031 ms
+   0.14  owner     upload exploit_vault (2635 B)                ok fdfe4cb54d348d8753677a12f63ac4a9bb9c661f2161a085f518d25dd c954d4576113264010f5345efbdf19444ca40fc9b5e08b5513f6dc4e9ea4018e 5048 ms
+   0.20  owner     deploy reading_verifier                      ok "CDKIAZI5I2IQB4VUZRQQHW3O24NCE2W6XLVO4CEDXX66266DN6JXQZWZ d2d8b3abbff41f99ef7843b735445e6de004f470424a7f86524e2b33eb50553c 4035 ms
+   0.21  owner     deploy launcher                              ok "CAC4GWYAVNGFHRIWHC4WM5BQLETRPWAGXL3VGLA73DEQIE7R6TUM32JP 6385956012c4efe7ffb0c8543a8ede1c826d691a04255b75eadec6de99f36a08 5327 ms
+   0.22  owner     deploy sandbox2                              ok "CD3RIVJHN3A3N7Z3PHJDTHDTZQDQOKUDW5IXLEOGEQS57YFFPAAT6HO4 cf7a5eaed817f58ac91c8dec82ff845f081b0a954e585bf0f5db4ccb394b3e05 5333 ms
+   0.23  owner     deploy registry2                             ok "CBOOJEWUORBNXHD6IDAFZUZFEUQNZMJJWG7HUCHWRHWJVTWHH47HZ6GG 20926c449f03516f582d9fea883716aa110e444bdd3760c07f7ace0f499fb3a2 5315 ms
+   0.24  owner     deploy demokit                               ok "CBLTBJ5FXK4S2QEQ3A4YZJUJDOR2X4FQJNRMZYPVTQMJW3PVAFPKYYFZ 58f7b05cd88a505e65a54e8ee5e7e296622f380389334e00a437197d943cb3a4 4034 ms
+   0.25  owner     deploy runner                                ok "CDVG63CEPV7JNEK5QVII2JOSYSUMNYZO62SJ7ISQLT2VLMOSBS6P5WIS 3bfbdf2dfe87af01c0e61690a973f9077dff4b3b9ca3d5ba8fbecbf9e16c4521 5312 ms
+
+E1: loss-sized verdict (two pools, two exploits)
+   1.1   owner     demokit.spawn(pool D)                        ok {"guard":"CBQQCKKCDK2LANWZRVXQSNDIBPTPHNERMDTZJO74PQOTV35 8309c2b1c53e06ecde2f2bcf71ef2bd5a9e8cb2583a1b3c3838a9361b102d83b 5363 ms
+   1.2   owner     demokit.spawn(pool E)                        ok {"guard":"CA3EAP75BEH2RUWUERFKLEYDS3RUWGNU7OIK3E2TIFGWUCD 17ca3bababd13fb91a443234bfc573907dbd6363d884d90da410fda18277bd38 5351 ms
+   1.3   whitehat  claim_inline(D, skim 5%)                     ok ["Paid","25000000",500,true]                              d996efe5ea519303ee90c3dd75deb89923e3d950e224de93d98e2c7f8e567fae 4099 ms
+   1.4   whitehat  claim_inline(E, drain 100%)                  ok ["Paid","500000000",10000,true]                           d04c327c035fb9248b5b87b070c9d39be9fd529a2ac5ed820e21df4c81c3685e 4179 ms
+   PASS E1 pool D: 5% loss pays bounty x 500/10000: ["Paid","25000000",500,true]; whitehat +2.5 XLM before fee
+   PASS E1 pool E: 100% loss pays the full bounty: ["Paid","500000000",10000,true]; whitehat +50 XLM
+   PASS E1 two claims, two amounts: 2.5 XLM vs 50 XLM
+   PASS E1 pool D frozen, balance unchanged: paused, 100 XLM
+   PASS E1 pool E frozen, balance unchanged: paused, 100 XLM
+   PASS E1 escrow D keeps the rest: escrow 47.5 XLM
+   1.5   owner     demokit.spawn(pool F)                        ok {"guard":"CBKM4O3QUYZWGTWUMX3UMG33HBMLMF4KGRXRGGUE3WCU5TY 0177f771a1456a4f5f58b18ae0537a792058de972465f7600a1401b69c485b6c 4135 ms
+   1.6   owner     deploy sandbox_fake:exploit failing with 110000 ok "CBA7YYS7SLVVPM24NWKIWFEM4U7TP5A5BEWFAPXNYAWVMCTKME7E4BAM 08cd5d4226fb52b8091895c228debefc8981d7ba512a12db03e70bed01a8c357 5331 ms
+   1.7   owner     deploy exploit_harmless                      ok "CCVP4EPNKQHGXUGAFWQJLU3JZPAINXIAVBJM3YMNLGNCABXQC2AEEQ66 c0377d82e51cb5b541f29d74718ea25cef971c9f9c7c6acb2f14994f7de12f31 5322 ms
+   1.8   whitehat  claim(F, harmless)                           ok ["NotPaid",1002]                                          1ede8a0a5ff41a4568acef7f63e807cee84cfd4fad8274839bf42e0f33632799 3759 ms
+   PASS E1 harmless: not paid: ["NotPaid",1002] = NotProven
+   1.8   whitehat  claim(F, exploit fails with 110000)          ok ["NotPaid",1002]                                          b70bccb3682f4993fc92877669b16e8bed67f8fb84e57b3598a59664d0017bd8 5053 ms
+   PASS E1 exploit fails with 110000: not paid: ["NotPaid",1002] = NotProven
+   PASS E1 pool F live, escrow untouched: not paused, registry 97 XLM
+
+E4: registration bound to the pool admin, pauser check, notice withdrawal, failing pause
+   4.1   owner     deploy pool:Q                                ok "CA54QIV5KWGH466FYDIIETQ62ILCIVC5VO46DLU532RSEAQILYF5SGVD 674496b114ee3618143828bda86b91103ac9d1a545cfd7d7dfb830897e8ad9ec 4035 ms
+   4.2   owner     register(Q) before Q.set_pauser(registry)    REFUSED Error(Contract, 5)                                   - 599 ms
+   PASS E4 pauser must be the Registry: Error(Contract, 5) (NotPauser = 5)
+   4.3   owner     Q.set_pauser(registry)                       ok null                                                      c6959ec9bfbe162a307ea377d9577d14aee1f0c98f9abe5cf2fdac3fee3f05be 4047 ms
+   4.4   copier    register(Q) by a squatter                    REFUSED on-chain FAILED                                      040a221d44579218ba1fae276275a71cab48aecd40d4ac1e6f48b9b14cee4083 4056 ms
+   PASS E4 squatter cannot register someone else's pool: on-chain FAILED (tx 040a221d44579218ba1fae276275a71cab48aecd40d4ac1e6f48b9b14cee4083): register needs Q.admin()'s signature
+   4.5   owner     register(Q) by Q's admin                     ok null                                                      18be49ec456702cce8e19e7e6a330a12e3c019f3e4f79d9da8edff44423fea75 5326 ms
+   4.6   owner     request_withdraw(Q)                          ok 6340456                                                   419026a167f6f8015c0be7fc1a2298f2348a90c5e63abbf0ed8a4b8d988500cf 5326 ms
+   4.7   owner     withdraw(Q) before the notice ends           REFUSED Error(Contract, 11)                                  - 598 ms
+   PASS E4 withdraw refused during notice: Error(Contract, 11) (NoticeNotOver = 11), available at ledger 6340456
+   4.8   owner     withdraw(Q) after the notice                 ok "500000000"                                               fed1812f1de70086f766ed0a142a50251749c746eb9baed0780d8b798987f493 4027 ms
+   PASS E4 escrow back to the owner after notice: returned 50 XLM
+   4.9   whitehat  claim(Q) after withdrawal (simulate)         REFUSED Error(Contract, 1)                                   - 588 ms
+   PASS E4 no claim after withdrawal: Error(Contract, 1) (NotRegistered = 1)
+   4.10  owner     demokit.spawn(pool G)                        ok {"guard":"CCF3GY7MHCIDWR6AKZ6JWGZ6542HPOYBTJ7JWKDDCH57YG3 7ce6c4df059340edd6851001eabc81499fecaf242a4e96547a7045f6b8bd51df 4084 ms
+   4.11  owner     G.set_pauser(owner): wiring changed after register ok null                                                      b8e8442ca24c7853309a9beac16c2b324ad15a4a3ff6660f0d17ee64d9fff771 4042 ms
+   4.12  whitehat  claim_inline(G, drain 100%)                  ok ["Paid","500000000",10000,false]                          ad3ec9bca33b3ad8d38de7cc8856edcc65227b83101e6e8e78eb445ecf989adf 5351 ms
+   PASS E4 failing pause: still paid, frozen = false: ["Paid","500000000",10000,false]
+   PASS E4 failing pause: pool G not paused: is_paused = false (the Claimed event records frozen=false)
+
+E3: same exploit, unprotected twin (for real) vs protected pool (through Break Glass)
+   3.1   owner     demokit.spawn(protected pool P)              ok {"guard":"CDU2QIHTFNY7P7PNWEGUBYD4VVTV4HLIVHLMB3LGR47QSTZ 4940c9fc0d82aabcf2c8c1fff0f425aedc068d979064c58b35f17de695d70604 2791 ms
+   3.2   owner     deploy pool:twin T (not registered)          ok "CA3KKG5DIKGWNCSCRP5KSVPYFMKNIEW3S5IBNZQUECOWCV2WEXCOKPME 98f3d8cd3ddc9b5d2f4c66a237a2dd3d47d5214d361c0ed9365c9de95fd0586f 5309 ms
+   3.3   alice     T.deposit(alice, 100)                        ok null                                                      6749850cb0cb7fa5c5313690e556defec8c6f18449f8b959e6e37444ebe68778 5319 ms
+   3.4   thief     runner.run(drain wasm, T): the exploit for real ok "CCSMPHDHPBEX3SQBGGM5L2RCZD242ST37QKBJZZD2DCIY6G7QNC35AK3 ea8a0759bb41f8e82fb50971e4d0678280c78e1566a8a4f6e03ad2140b95dd4d 4035 ms
+   3.5   whitehat  registry.commit(hash)                        ok 6340465                                                   f6034f806b06776f7c21fab786d87f7bd52b23fc63d894e8cb7ee6c960efae94 4022 ms
+   3.6   whitehat  claim_sealed(P, same drain wasm)             ok ["Paid","500000000",10000,true]                           4fdce8ccd60926dacf7d91c3747acb6d91cd2bdc271c212e9f6bab396b3c3d39 4063 ms
+   PASS E3 twin T drained for real: T 100 -> 0 XLM, tx ea8a0759bb41f8e82fb50971e4d0678280c78e1566a8a4f6e03ad2140b95dd4d
+   PASS E3 protected P frozen, paid, balance unchanged: P 100 -> 100 XLM, paused, whitehat +50 XLM, tx 4fdce8ccd60926dacf7d91c3747acb6d91cd2bdc271c212e9f6bab396b3c3d39
+
+E5: copier and same-ledger thief
+   5.1   owner     demokit.spawn(pool C)                        ok {"guard":"CDWV7CM7MEFDLOMQA24HQQ64D3EHPL4GFOLZP2IK4V25XPC 4264c3d8abe4632b90595de1ffcbd0a25b8301bca6c7ab64eadac77a6b5e46d2 7938 ms
+   5.2   whitehat  registry.commit(hash)                        ok 6340470                                                   ab095ed165cd0d799ca25e67172b48d4695bc0af709a5db9776e77b20235d933 4036 ms
+   PASS E5 client commitment = contract commitment: 572a1f145c954302...
+   5.3   copier    claim_sealed(payee = copier, same wasm + salt) REFUSED Error(Contract, 12)                                  - 591 ms
+   PASS E5 copier cannot redirect the payee: Error(Contract, 12) (NoCommitment = 12)
+   5.4   copier    copier commits his own hash                  ok 6340472                                                   e6521ba71b8e401ee67d485daa4ce1a7d9e547823683b81cfad9878a0fe288f2 2740 ms
+   5.5   copier    copier claims in the same ledger (simulate)  REFUSED Error(Contract, 13)                                  - 590 ms
+   PASS E5 a fresh commitment is too young: Error(Contract, 13) (CommitTooYoung = 13, or 12 if simulated before the commit's ledger closed)
+   5.6   copier    copier submits the whitehat's reveal unchanged ok ["Paid","500000000",10000,true]                           7b45575fc527157fe528afd26a11c727d7e5f8d9a3cb6e7ee5a6a7f21286eed4 2775 ms
+   PASS E5 resubmitted reveal pays the committed whitehat: whitehat +50 XLM, copier -0.002366 XLM (fee only)
+   5.7   copier    copier's own claim one ledger later (simulate) REFUSED Error(Contract, 3)                                   - 588 ms
+   PASS E5 copier's own sealed claim comes too late: Error(Contract, 3) (AlreadyPaid = 3)
+   5.8.1 owner     demokit.spawn(race pool R1)                  ok {"guard":"CALI72X3WXQ4ACKT5MWKEOLOWA3CVIFGE5IOWG7FDTHBUFC b415e6508e0ac0979d5e0f4b5aa5757a22cea60c20f574581f7d791aa68bd2b3 2763 ms
+   5.9.1 whitehat  registry.commit(hash)                        ok 6340475                                                   c768f4aeac1b962caae0db0813c33ccd9c888ea1c66d87cae71cce757cb3f2ac 5315 ms
+   race 1: claim L6340477#8 ["Paid","100000000",10000,true]; thief L6340477#15 on-chain FAILED; pool left 20 XLM -> whitehat (frozen first)
+   PASS E5 race 1: exactly one wins: claim L6340477#8 / thief L6340477#15: whitehat (frozen first)
+   5.8.2 owner     demokit.spawn(race pool R2)                  ok {"guard":"CBGYZZWUBXLRJGYIL7MKFTTQ3PEAWXEFCLV3FGSWBVYADCL 2c690cf05b31e8ba6692d6de552becdc3fee74da2d2ca90ef48a736af2f90240 4058 ms
+   5.9.2 whitehat  registry.commit(hash)                        ok 6340479                                                   a85fb80d378aaa75e972ac34cb2ecd072c3a56b05581e0cbeb56bdd363331965 5307 ms
+   race 2: claim L6340481#20 ["Paid","100000000",10000,true]; thief L6340481#23 on-chain FAILED; pool left 20 XLM -> whitehat (frozen first)
+   PASS E5 race 2: exactly one wins: claim L6340481#20 / thief L6340481#23: whitehat (frozen first)
+   5.8.3 owner     demokit.spawn(race pool R3)                  ok {"guard":"CBJXFEHU7ZWJSOUE63FUPH5DSH5MOMINTDOKJEEDTHNAUZE de994bb3a616ce230736ac06d3099282adc3bd67bf99c53c7664e50721da94a7 4058 ms
+   5.9.3 whitehat  registry.commit(hash)                        ok 6340483                                                   6313267f24d6c9d412902e1d49e8003635ad65bf69c12e17a583cbc8e1cd3f59 5321 ms
+   race 3: claim L6340485#14 ["NotPaid",1003]; thief L6340485#8 drained; pool left 0 XLM -> thief (drained first)
+   PASS E5 race 3: exactly one wins: claim L6340485#14 / thief L6340485#8: thief (drained first)
+   5.8.4 owner     demokit.spawn(race pool R4)                  ok {"guard":"CBFYL5QXDBDUZ4CHZMSHFKA6EU53BFZNSSAGMYI37QBW4H6 ceca4eae8862a3162e7d0c335b35697ba94f63ed461a76cfcb84f24fd76f789e 4061 ms
+   5.9.4 whitehat  registry.commit(hash)                        ok 6340487                                                   9b07ecf2f0c43724f32d638b67290ae3646ebe97fa12d3d646f29ce303031419 5315 ms
+   race 4: claim L6340489#10 ["Paid","100000000",10000,true]; thief L6340489#21 on-chain FAILED; pool left 20 XLM -> whitehat (frozen first)
+   PASS E5 race 4: exactly one wins: claim L6340489#10 / thief L6340489#21: whitehat (frozen first)
+   5.8.5 owner     demokit.spawn(race pool R5)                  ok {"guard":"CA6LKJ66WCYUBCW6637ZMPHR2NWYXOY72WFS5BFQPG6B3NQ c0bbc0b80919f476956aa1d3dea642b1d70ad54dc1b34c12c84616dd1c975ee7 4058 ms
+   5.9.5 whitehat  registry.commit(hash)                        ok 6340491                                                   8326a87247436cd955483887c76d713c9d327cef0864d3b643bd51ef3d1bcb43 5319 ms
+   race 5: claim L6340493#15 ["Paid","100000000",10000,true]; thief L6340493#17 on-chain FAILED; pool left 20 XLM -> whitehat (frozen first)
+   PASS E5 race 5: exactly one wins: claim L6340493#15 / thief L6340493#17: whitehat (frozen first)
+   5.8.6 owner     demokit.spawn(race pool R6)                  ok {"guard":"CAKOU2WHCBANJ4ULBFKYYR4H6FF47SE4FTGOY6VN6KUPEDY 9c9e1a353fd86fa21c765665985f48cfcf3b23b484e943d7ed5b55963f229147 4056 ms
+   5.9.6 whitehat  registry.commit(hash)                        ok 6340495                                                   b9d7c5b5e1478b0dcddec140332d0e71b192ef903059a5fd4ebefb885a2fb0d0 5315 ms
+   race 6: claim L6340497#14 ["Paid","100000000",10000,true]; thief L6340497#17 on-chain FAILED; pool left 20 XLM -> whitehat (frozen first)
+   PASS E5 race 6: exactly one wins: claim L6340497#14 / thief L6340497#17: whitehat (frozen first)
+
+E6: inline exploit at 16 KB and 64 KB (sealed, paid), and a 100 KB probe
+   6.16384 owner     demokit.spawn(pool for 16 KB)                ok {"guard":"CDA6AVFCVTMWLLQA7EFVVXXORKQSVEMSII55YHKCUATN46R f7b62f1e3541a4db84e596c802b3f49785286f7390bbf06a7cc1d052e94ce4a2 4061 ms
+   6.16384c whitehat  registry.commit(hash)                        ok 6340499                                                   060c96b411cede3738e79f61b2ffad8cf1fedb0d012815e32fd30386a796d553 5321 ms
+   6.16384s whitehat  claim_sealed(16 KB drain wasm)               ok ["Paid","500000000",10000,true]                           596f59ac5fa0649eb3152737aa131c7262d141ffbf2a89a62335d962505914b0 5213 ms
+   PASS E6 16 KB inline exploit paid, code erased: ["Paid","500000000",10000,true]; 23137058 instr, tx 18120 B, fee 63304 stroops
+   6.65536 owner     demokit.spawn(pool for 64 KB)                ok {"guard":"CAWOUDBOVGGPIACHYAWOEBGEB5CAHQ75UJZ2AEVRNALIGUN 2773a671ff72af185afe2632ac24fff80c85002580a68cf794d1c82dfcc10c30 4056 ms
+   6.65536c whitehat  registry.commit(hash)                        ok 6340503                                                   58cc525677bafce9a62ec675b02f1c5473fff5f329dc1e3f99ed723bb512ba67 4022 ms
+   6.65536s whitehat  claim_sealed(64 KB drain wasm)               ok ["Paid","500000000",10000,true]                           2cb833b2f9e069e40d1299f916a50a5318b5c6e0ed627659fd70bd184af48d4d 5403 ms
+   PASS E6 64 KB inline exploit paid, code erased: ["Paid","500000000",10000,true]; 67360371 instr, tx 67272 B, fee 183707 stroops
+   6.100 owner     demokit.spawn(pool for 100 KB)               ok {"guard":"CASJERDDMIUHDFYK4C7OS75SL4VNTWXNOJ4ZM4EDOQJAGLO 05132e96bd641a5a464a90729f3e624a260e0f02d76bbfd612cf26a698c4eae5 4082 ms
+   6.100c whitehat  registry.commit(hash)                        ok 6340507                                                   38f28ee4b62ee7fb5a0b2b9c9571a30a80dcee244bf0b1687350fd09e0c430b1 4035 ms
+   6.100s whitehat  claim_sealed(100 KB drain wasm)              ok ["Paid","500000000",10000,true]                           4e095bb7bf77028b9b33b86bd450d25bca873a70cfa0d2c1d91193f02acbebcf 10859 ms
+   PASS E6 100 KB inline exploit fits through claim_sealed: ["Paid","500000000",10000,true]; 100524715 instr, tx 104136 B, fee 274008 stroops
+   6.64i owner     demokit.spawn(pool for 64 KB claim_inline)   ok {"guard":"CDXVHHKVRYVGJNK7FYQITFM6Z2L6NB7HCBTSC74MEOBW3B4 adb8eb3a37abebda9246e2bccc66fdc6d13754f64a78ec1a3fc7b99e2a949fd5 2774 ms
+   PASS E6 claim_inline carries the Wasm twice (args + auth entry): 64 KB via claim_inline = 132816 B > 132,096 B tx limit (not sent); same Wasm via claim_sealed = 67272 B
+   PASS E6 DemoKit: pool + guard + deposit + registration in one tx: 6304873 instr, write 2524 B, rw 8, fee 3854424 stroops, tx 8309c2b1c53e06ecde2f2bcf71ef2bd5a9e8cb2583a1b3c3838a9361b102d83b
+
+E2: DeFindex testnet vault, Guard as EmergencyManager
+   2.1   owner     DeFindex factory.create_defindex_vault       ok "CCLBXBICICLD3ROJGPZ2JFXSXR575VHRXBVXRQZWRD33254IS33X6LH5 e3a185f7f688728f42c01f95f47a866ac8ccc8a8def630112841cdd24b235050 4066 ms
+   2.2   owner     vault.deposit(100 XLM, invest=false)         ok [["1000000000"],"1000000000",null]                        289eb5bf2d60e3e9d02f3688b619046057d3ba98a65a427d439152d7e13de26a 4057 ms
+   2.3   owner     registry.new_guard(vault, freeze = [rescue(strategy, self)]) ok "CCFU4LLY7T7WDYSQJUBWVSURA26DCSNAIC2NHXAUKVBEGQXM23IEPXA6 c47b27b2d8bdf798a30b18583f2351a1af4ab091627c3ecbf00d47cd36295002 5315 ms
+   PASS E2 guard not armed before the vault grants the role: armed = false
+   2.4   owner     vault.set_emergency_manager(guard) (Manager) ok null                                                      02009ddce16cae8572789b421578ee540df403eb1d17476360c9f2b0b07dfa44 4043 ms
+   PASS E2 guard armed: vault.get_emergency_manager() == guard: armed = true, pauser = registry
+   2.5   owner     deploy floor_verifier:floor 105 XLM          ok "CAO2UK6EV47LJ4PXYC3UMFZ7F5WIWZMRGUPMCOXBFYDF5XVZYNHO5TTY 6cbc4ca6d18c45efceac30e7691c6f9069d475261a9295ea87f0c57fcb40914a 4021 ms
+   2.6   owner     deploy exploit_vault                         ok "CBASS3JMQSIQWTHFNYQCLPKKAW6QANSA45XSP7KJEPXVRLPEB4EEWSH2 5c4b7bada30a32c32cc8b055f017ec8c77f7669bb5a80cc1bc29c90730b46257 5310 ms
+   2.7   whitehat  exploit.fund(10 XLM into the vault)          ok null                                                      e363147dafab9af0fae5c170f73af0f837e70591629ee9f829c47eea732742c2 5357 ms
+   2.8   owner     registry.register(vault, guard, tripwire, 20 XLM) ok null                                                      2bc4936ca09c7e81e7385d009501e4d8f81da9cd213f1339c88d96aa67374227 4057 ms
+   2.9   whitehat  claim(vault, own-deposit withdrawal)         ok ["Paid","18200000",910,true]                              216f7565bd8110521cab826619bb248b8e665460d0ec7a10af2b1c54c9e23184 4074 ms
+   PASS E2 claim paid and frozen through the real EmergencyManager role: ["Paid","18200000",910,true]
+   PASS E2 DeFindex strategy paused by rescue(): get_assets()[0].strategies[0].paused = true
+   PASS E2 vault balance and exploit shares unchanged (rolled back): vault 110 XLM, exploit shares 100000000
+   2.10  owner     vault.withdraw(10% of owner's shares) after the freeze ok ["99999900"]                                              f88f68c21bb67e607b39d5ccd65f9e4ce6c72c747ac47784380161fa9752e3da 6633 ms
+   PASS E2 depositors can still withdraw after the freeze: withdrew 9.99999 XLM
+
+40/40 round-2 checks passed; out/run2-2026-12-20T00-24-28-713Z.md; 521 s
+== round 3 (D1-D3, attack rows)
+RPC https://soroban-testnet.stellar.org
+Sections d1,d2,d3,a
+
+   0.3.1 owner     upload registry3 (21603 B)                   ok 1cd84cce8f58c57747a7cabf598a8a9be8a7fd62a95e49a96413158c5 e9985f493388f1cbbdaaf3ed072c6dc714bfb243a3c7c3ea729c4ef483596253 4494 ms
+   0.4   owner     deploy launcher                              ok "CDDKA72RG5EHFXTS3NQASYZZLWYDITPK4GPW37QYOQGDM7623FDQGOZV 31063cbc8015dae782767dd3afe559acdee263b6bc0048769d89e166b1d20e46 6651 ms
+   0.5   owner     deploy kit_factory                           ok "CC67J3AOTGKX2FET2CZXELMW6XFVCUPIILZ5HG2WSGWFLS4Y62VAH36I 78eea063588c6c46fade58394424d7e6d2cb9218ce08dd9605dbef70cd4ec11e 5367 ms
+   0.6   owner     factory.deploy_kit(owner)                    ok {"protocol":"GCA77SMCV6G3HQE4VCRQ3FEIMTHWYIBRRXR47TIAB4DO bc7fcc66924a4ea73f84396c5fdfff4541376cf943ef2fcbaa8652cf2de54178 5378 ms
+   0.7   owner     deploy cometkit                              ok "CD5XQHFEQTSFNQTORVVNCW2ZXMZY7KZOQ56W4NFOR5QMAA23WPC3GTKL 28e178e6824535d425833518ccfde504e8ed5540c857675dad99d0a5c6af30ce 4076 ms
+   0.8   owner     deploy runner                                ok "CA3WGB6D24JMMQLKXC3K4AJZRM3LN3PJUD2NOLVNB4YTT64BELIM4SRR ff8a9c90466de5072df411d8365fa924b7b24de95163f21198200983e571fc13 5373 ms
+   0.9   owner     fund the exploit's inline address with 2,000 TUSDC (stands in for the flash loan) ok null                                                      5b394e099a5d755093768a091ad82b4eb4f708a5ddc612d56e6e2e7191afbe93 5365 ms
+
+D1: Comet same-token swap, twin vs protected
+   1.1   owner     deploy Comet pool T (unprotected twin)       ok "CAURKEKQ3FRHDFFYHOMHOVLOYLNICA4MH2I62QQETUSDQ7ZJTXY7ERAP f86d6383c1f9d40b2cdb6da95a9b3d0f68391d9e06df84f57309995e43ef7039 5365 ms
+   1.2   owner     comet.init(owner, [TUSDC, TBLND], 20/80, 1,000 / 100,000, 0.3%) ok null                                                      e29c95cd2a0d8e6c28d63d13135796c6133822f968853c707089e6d43245e14e 4134 ms
+   1.3   owner     deploy Comet pool P (protected)              ok "CCN3OCZ4KVKLVPFTGI6XYZDB2CVVLLICKYVMUUNIM2VNKIL2IJXQ37K6 1778859a12dc54bdbd375f77b302c656765da50391ea6a654f01643309b9d9bd 5356 ms
+   1.4   owner     comet.init(owner, [TUSDC, TBLND], 20/80, 1,000 / 100,000, 0.3%) ok null                                                      41ae953cdda33cc5cd9685e5581059d190118a485cb3c3ce7a6e4bda4774e12f 4386 ms
+   1.5   owner     registry.new_guard(owner, P, [set_freeze_status(true)], [..(false)], get_controller()==self) ok "CBDRYPFWLO2HRKY5AO4JM5MLFCJ6AXHUEB5HJCUJCYG7E4SEHQSEDR35 7fa5c035ec4eae5429809365614c97b0f0896006cbe7fb9091f6ea2d0b614d18 5364 ms
+   1.6   owner     comet.set_controller(guard) (Comet's own call) ok null                                                      e96a67068ca0dbd8f34a3665b5853d0ac7fe05df10f0bdfd3fb0b4eb63d787e3 5355 ms
+   1.7   owner     deploy comet_verifier                        ok "CCQGGMIV3AGE5D4TSNPCEEC7EYTSYVHDUQZIHDF2CCXDWA7HWZDHFPJE f9344ea6bbf4482d8a413806e725210ab6eb60330fa0a2346675af00e071c014 5366 ms
+   1.8   owner     registry.register(P, guard, verifier, XLM, 50 XLM, full at 10%) ok null                                                      be10b01555f73b1574b287b7be557b99bf9a543b6a4a12d4082f30399afc9ecd 4085 ms
+   PASS D1 Guard is P's controller (Comet get_controller): CBDRYPFWLO2HRKY5AO4JM5MLFCJ6AXHUEB5HJCUJCYG7E4SEHQSEDR35
+   PASS D1 Guard armed per Comet's own getter: armed() = true
+   1.9   owner     fund the thief's exploit address with 2,000 TUSDC ok null                                                      4fb5b502bf025665eb9b87bc60543f7af5ad8ca32f780c606014ec5582795c0e 4057 ms
+   1.10  thief     runner.run(exploit_comet, T) FOR REAL        ok "CCI6DSTUX6Q2VUUACQPRROFUTLYTAVNJEXI3325VQS655KFHZOBMRCYO 4580694a2fada11b6c61ca30da69affa8f1cbfefb1aef6c45df8a6cff8c0febc 4450 ms
+   PASS D1 twin T loses TUSDC for real, keeps TBLND: TUSDC 1000 -> 885.443047 (-114.56), TBLND unchanged
+   PASS D1 the thief is ahead: +114.56 TUSDC
+   1.11  whitehat  registry.commit(hash)                        ok 6340543                                                   6d7243fb8ed898ea97fe906d8629aa28689b1cc74fc98def5dd4f8a6b6d8f4eb 8174 ms
+   1.12  whitehat  registry.claim_sealed(whitehat, P, exploit_comet) ok ["Paid","120500000",241,true]                             2f6c395bad9e929624690da14083eb4bb6af3242faf0649a4057bf65106e3448 3161 ms
+   PASS D1 paid by loss, frozen: ["Paid","120500000",241,true] = 241 bps of LP value; payout 50 XLM x 241/1000
+   PASS D1 whitehat received the payout: +12.05 XLM before the fee
+   PASS D1 P's balances unchanged (drain only in the erased frame): TUSDC 1000, TBLND 100000
+   PASS D1 P frozen through Comet's own set_freeze_status: swap simulation: Error(Contract, #14) ErrFreezeOnlyWithdrawals
+   1.13  thief     runner.run(exploit_comet, P) after the freeze REFUSED Error(Contract, 14)                                  - 612 ms
+   PASS D1 the freeze blocks the exploit path: Error(Contract, 14)
+   1.14  owner     comet.exit_pool(10% of LP) on the frozen pool ok null                                                      b4cedb0688b7b735a6fb480e06f38a2f379640affa27d17c904784360bf1c504 4082 ms
+   PASS D1 LPs can still withdraw from the frozen pool: P TUSDC now 900
+   2.0   owner     fund CometKit for 19 pools (TUSDC)           ok null                                                      30656e88f01b00df56b5034d744a396f2cc6ff0715e9dc676421f94e8dca7c4d 2766 ms
+   2.0   owner     fund CometKit for 19 pools (TBLND)           ok null                                                      f4c1d590aedc203317e9817424e8d851055a51722ee463f8b209cff2b9486506 5349 ms
+
+D2: freeze first (16 races, then not-proven and expiry)
+   2.1   owner     fund the thief's exploit address with 2,000 TUSDC ok null                                                      c351547610841e65f725df75c608b1bb996b1b55ae3ed8bd08b0ddcf04a5976f 5349 ms
+   2.2.1 owner     cometkit.spawn(pool, bond 5 XLM)             ok {"guard":"CB2UUON6KRRW5RHSMUT6RBDT6V466R5VAREI2T4DHPBRAMI 17480ccc2ce8a07157ba30f626422eba0430e2fdcaa9772420cb2fa4cdf69c8d 5451 ms
+   2.3.1 alice     registry.arm(finder, Q, commitment)  [bond 5 XLM, freeze now] ok 6340560                                                   fa18ebceea43ba4597584adb8bede4387c7479069b2ce63bc0d7d72cc99bd121 7964 ms
+   PASS D2 arm froze the pool at once: swap simulation: #14
+   PASS D2 arm took the bond: 5 XLM
+   2.4   whitehat  claim_armed WITHOUT the write-byte pad (row 11) REFUSED on-chain FAILED                                      2eba8fd07dfa389794697468710149f6652e0a0575ef257df84e906065716298 4169 ms
+   PASS A11 unpadded claim_armed fails on-chain (write bytes under-counted by simulation): on-chain FAILED 2eba8fd07dfa389794697468710149f6652e0a0575ef257df84e906065716298
+   race 1: claim L6340557#19 ["Paid","120500000",241,true]; thief L6340557#16 on-chain FAILED -> whitehat
+   PASS D2 race 1: whitehat paid, thief failed on-chain, pool unchanged and still frozen: claim ["Paid","120500000",241,true]; thief on-chain FAILED
+   2.2.2 owner     cometkit.spawn(pool, bond 5 XLM)             ok {"guard":"CBJ3KZJQ4GO4QBRIS7OTI3JHQXSENVJE5SMLYFVQ5VELUR6 4f9848bbd5f42335ded2d44cfc2e0d9cb7385633f99f769143ec2cdc6a54f254 8056 ms
+   2.3.2 alice     registry.arm(finder, Q, commitment)  [bond 5 XLM, freeze now] ok 6340567                                                   8a28871342e0e7bc7340ce01d4161fe279375a0fed7ff295d720c4c774cf3c80 7952 ms
+   race 2: claim L6340564#18 ["Paid","120500000",241,true]; thief L6340564#20 on-chain FAILED -> whitehat
+   PASS D2 race 2: whitehat paid, thief failed on-chain, pool unchanged and still frozen: claim ["Paid","120500000",241,true]; thief on-chain FAILED
+   2.2.3 owner     cometkit.spawn(pool, bond 5 XLM)             ok {"guard":"CBSSBJIRK3LIIPWYHOBJVWXLN7J34Q5BOYAMDR5E5CPH6H7 b827d595a5fd312f9fb8f9f8a2d235c79af1e7dac9716bd98779436ffc229f6e 8032 ms
+   2.3.3 alice     registry.arm(finder, Q, commitment)  [bond 5 XLM, freeze now] ok 6340573                                                   312ff55d4f49dd39d2dde424fc432d151988332bb0a910a43e7474dd48b1211a 2784 ms
+   race 3: claim L6340570#19 ["Paid","120500000",241,true]; thief L6340570#7 on-chain FAILED -> whitehat
+   PASS D2 race 3: whitehat paid, thief failed on-chain, pool unchanged and still frozen: claim ["Paid","120500000",241,true]; thief on-chain FAILED
+   2.2.4 owner     cometkit.spawn(pool, bond 5 XLM)             ok {"guard":"CAI4XQHKOJL7VVAAIODVO3DKKSH4VHQB7C3Y25OO55HMTYQ 0ab7a90565977d4b171806fcd5040dcc0e5e75e6d7c4f50f9406974acf9c28be 8004 ms
+   2.3.4 alice     registry.arm(finder, Q, commitment)  [bond 5 XLM, freeze now] ok 6340579                                                   8ae57c82c7a9352f84a730e08d656f2e2456de5485ff67ed31027e2ffd6c224b 2783 ms
+   race 4: claim L6340576#16 ["Paid","120500000",241,true]; thief L6340575#16 on-chain FAILED -> whitehat
+   PASS D2 race 4: whitehat paid, thief failed on-chain, pool unchanged and still frozen: claim ["Paid","120500000",241,true]; thief on-chain FAILED
+   2.2.5 owner     cometkit.spawn(pool, bond 5 XLM)             ok {"guard":"CBODWLDY3BGSUFZRJX2CZJZ7WSEIXWSOGJZAGI4BALKA7KQ 69a12ccb1bf8e75bba864e38fe45a48f95cd7847c8369f82b9a81088c6ed38ee 6976 ms
+   2.3.5 alice     registry.arm(finder, Q, commitment)  [bond 5 XLM, freeze now] ok 6340585                                                   74ea9f58651fb3b268f53b0aed2ac0fd96547ca68ebf7454fed57ca98122a375 4072 ms
+   race 5: claim L6340582#6 ["Paid","120500000",241,true]; thief L6340582#11 on-chain FAILED -> whitehat
+   PASS D2 race 5: whitehat paid, thief failed on-chain, pool unchanged and still frozen: claim ["Paid","120500000",241,true]; thief on-chain FAILED
+   2.2.6 owner     cometkit.spawn(pool, bond 5 XLM)             ok {"guard":"CDWN75OYN5TJUWACHDF6C242KSKFTFUN2DADPQE47AEOPKD a62bbc21c193feabf1f12852ac0fbfa20329ea6546efa93ff418e32176116346 2885 ms
+   2.3.6 alice     registry.arm(finder, Q, commitment)  [bond 5 XLM, freeze now] ok 6340590                                                   d7b9809208d383742293658c417b5f3c139e0383311a26c1f428909524690361 4084 ms
+   race 6: claim L6340587#9 ["Paid","120500000",241,true]; thief L6340587#10 on-chain FAILED -> whitehat
+   PASS D2 race 6: whitehat paid, thief failed on-chain, pool unchanged and still frozen: claim ["Paid","120500000",241,true]; thief on-chain FAILED
+   2.2.7 owner     cometkit.spawn(pool, bond 5 XLM)             ok {"guard":"CDXXHSFEYSB6MP7ZLA7SE3ELZG4TM5TXZXB6PPPOHNRUIZ3 98bd0619fe41e529cb8eafb7a17d72d6d0f06cd2adef8657ff9e7fa4ad4a8d48 8294 ms
+   2.3.7 alice     registry.arm(finder, Q, commitment)  [bond 5 XLM, freeze now] ok 6340596                                                   71f57bcab5d17f85c106b4b49946329a032a209969c9430edef7360fbbda76d9 2786 ms
+   race 7: claim L6340593#9 ["Paid","120500000",241,true]; thief L6340593#12 on-chain FAILED -> whitehat
+   PASS D2 race 7: whitehat paid, thief failed on-chain, pool unchanged and still frozen: claim ["Paid","120500000",241,true]; thief on-chain FAILED
+   2.2.8 owner     cometkit.spawn(pool, bond 5 XLM)             ok {"guard":"CADBNDBYEYMS5RO53A76ES2UGRVFHYUQLNXNBU6QQYYT632 410f6c15314a5a376a6b6bcc3a42dbec94f8e2aa20f5b048679d48373dd87d0b 8029 ms
+   2.3.8 alice     registry.arm(finder, Q, commitment)  [bond 5 XLM, freeze now] ok 6340603                                                   d924611a1f309645d1f5f77fd6012ffb13615854788670be455e36ef2147612e 8170 ms
+   race 8: claim L6340599#12 ["Paid","120500000",241,true]; thief L6340599#17 on-chain FAILED -> whitehat
+   PASS D2 race 8: whitehat paid, thief failed on-chain, pool unchanged and still frozen: claim ["Paid","120500000",241,true]; thief on-chain FAILED
+   2.2.9 owner     cometkit.spawn(pool, bond 5 XLM)             ok {"guard":"CDWTWP4APPJLCMKJ2NS4FQL3QQU4YJZBG7LLCSX2ZEEEPLS e93e4a54a8ececc470a41caa822f08bb7525fde098f935370053979a9d3a6e96 2835 ms
+   2.3.9 alice     registry.arm(finder, Q, commitment)  [bond 5 XLM, freeze now] ok 6340607                                                   a991de4d5bec9a94094792b7086a0352c43b1c3da8df626b300b400a6e4f5956 2782 ms
+   race 9: claim L6340604#16 ["Paid","120500000",241,true]; thief L6340604#21 on-chain FAILED -> whitehat
+   PASS D2 race 9: whitehat paid, thief failed on-chain, pool unchanged and still frozen: claim ["Paid","120500000",241,true]; thief on-chain FAILED
+   2.2.10 owner     cometkit.spawn(pool, bond 5 XLM)             ok {"guard":"CAAQQQSP5JQ2V2VRPVGAXRHEV3XW5A4H2ITQAM2FVMPHXEQ 52cac713585847872a6012eb85706b0c84ff7a2a3581fe7a774f01877314882a 2855 ms
+   2.3.10 alice     registry.arm(finder, Q, commitment)  [bond 5 XLM, freeze now] ok 6340612                                                   b53c6e6a4ac060a1f90b82d488edaf9e4f735d994e339b26b57ea59927435bb3 4062 ms
+   race 10: claim L6340609#9 ["Paid","120500000",241,true]; thief L6340609#7 on-chain FAILED -> whitehat
+   PASS D2 race 10: whitehat paid, thief failed on-chain, pool unchanged and still frozen: claim ["Paid","120500000",241,true]; thief on-chain FAILED
+   2.2.11 owner     cometkit.spawn(pool, bond 5 XLM)             ok {"guard":"CCPQIMIYFUOS3NTFYSCM625XE3PFNYK4YVKBG7CSJQW3FQC 5491d4df3706b13a5f0b29bcd7c797c4ce79aba7d9aa99a52c3de9a404bca420 8060 ms
+   2.3.11 alice     registry.arm(finder, Q, commitment)  [bond 5 XLM, freeze now] ok 6340618                                                   06673f5e8737d2d2d975c703475eb39a5fc27b8fda7d349f97dcbd2c531220cc 2779 ms
+   race 11: claim L6340615#26 ["Paid","120500000",241,true]; thief L6340615#19 on-chain FAILED -> whitehat
+   PASS D2 race 11: whitehat paid, thief failed on-chain, pool unchanged and still frozen: claim ["Paid","120500000",241,true]; thief on-chain FAILED
+   2.2.12 owner     cometkit.spawn(pool, bond 5 XLM)             ok {"guard":"CAYTXEGP25CHFSGOPNQ6DUX2BJGZUAFB626KDWEV5M6R7TI 898114b0aa454bddb10362090ebda31877c3ae21a8d52a61416558ad5c587f91 7179 ms
+   2.3.12 alice     registry.arm(finder, Q, commitment)  [bond 5 XLM, freeze now] ok 6340624                                                   3c39c10de2b4e4dcdf79fd314eb2336607b1db8040468bec5913bdee483d3c98 4068 ms
+   race 12: claim L6340620#18 ["Paid","120500000",241,true]; thief L6340620#7 on-chain FAILED -> whitehat
+   PASS D2 race 12: whitehat paid, thief failed on-chain, pool unchanged and still frozen: claim ["Paid","120500000",241,true]; thief on-chain FAILED
+   2.2.13 owner     cometkit.spawn(pool, bond 5 XLM)             ok {"guard":"CB2G22YAKIW2ANHN546AWMNV4CXNJ6KV7XIEYQSWXBPYXSK aed2342a1c7a52c943589bf79250fb07adca04111ae3399414c80d6df48580ea 6965 ms
+   2.3.13 alice     registry.arm(finder, Q, commitment)  [bond 5 XLM, freeze now] ok 6340629                                                   8800750a17afe1005eb21987c6452dff55f608eef30aa0cc285719c385dd0436 4081 ms
+   race 13: claim L6340626#18 ["Paid","120500000",241,true]; thief L6340626#7 on-chain FAILED -> whitehat
+   PASS D2 race 13: whitehat paid, thief failed on-chain, pool unchanged and still frozen: claim ["Paid","120500000",241,true]; thief on-chain FAILED
+   2.2.14 owner     cometkit.spawn(pool, bond 5 XLM)             ok {"guard":"CBF6MQ5REZU7ABHN2SFEIA5HS2Q75H6QBZQSZIXX4E4WZEK 67dc7b93dcf60673b03523de81d258b78e5cb8ebc05bafb9cd1deb8dc49180c9 6954 ms
+   2.3.14 alice     registry.arm(finder, Q, commitment)  [bond 5 XLM, freeze now] ok 6340635                                                   5cceda7cc8f53e13adfa2878c38760933ecece61e4f339f51d25cf2591d24f94 2774 ms
+   race 14: claim L6340632#14 ["Paid","120500000",241,true]; thief L6340632#13 on-chain FAILED -> whitehat
+   PASS D2 race 14: whitehat paid, thief failed on-chain, pool unchanged and still frozen: claim ["Paid","120500000",241,true]; thief on-chain FAILED
+   2.2.15 owner     cometkit.spawn(pool, bond 5 XLM)             ok {"guard":"CD4T2NKK54MOHLGQQXMQXOEUWTX2G7IJP2KO3FLOG7H4Z7E 73c17fd60b20baa4f355a88e6e83785be3e2f098c2d6372af9862b3a681d8ab1 6729 ms
+   2.3.15 alice     registry.arm(finder, Q, commitment)  [bond 5 XLM, freeze now] ok 6340641                                                   4816ed5b96356f670dfb4c73886020b5bb100a4a7f0838c2e53ae44893405708 4070 ms
+   race 15: claim L6340638#17 ["Paid","120500000",241,true]; thief L6340638#16 on-chain FAILED -> whitehat
+   PASS D2 race 15: whitehat paid, thief failed on-chain, pool unchanged and still frozen: claim ["Paid","120500000",241,true]; thief on-chain FAILED
+   2.2.16 owner     cometkit.spawn(pool, bond 5 XLM)             ok {"guard":"CCZUNUHZMBDONULKRA4BFDVJYZXLC6FKCZ3I73OCOP2XEOC 3389aa98bae649fc4977c83ebc18e4059562384bec8bda2f3333a9236b861213 2836 ms
+   2.3.16 alice     registry.arm(finder, Q, commitment)  [bond 5 XLM, freeze now] ok 6340646                                                   a7c16c3226bb7d997cd24fd978ea0dc4b339e864edfe360e57327f45d060ad83 4071 ms
+   race 16: claim L6340643#18 ["Paid","120500000",241,true]; thief L6340643#12 on-chain FAILED -> whitehat
+   PASS D2 race 16: whitehat paid, thief failed on-chain, pool unchanged and still frozen: claim ["Paid","120500000",241,true]; thief on-chain FAILED
+   PASS D2 thief wins 0 of 16: whitehat 16, thief 0
+   2.6   owner     cometkit.spawn(pool, bond 5 XLM)             ok {"guard":"CCXFJAD6K67VW2X7NWVSWRQA3F7NUWQJKCIBXN6GDF52SFO 79fa413139559d8371c66d980a1ff88133b994b1229f61e97710b94eac2a54ea 6704 ms
+   2.7   alice     registry.arm(finder, R, commitment of a harmless Wasm) ok 6340652                                                   2c4e6d6581fad6b3d1f9381bd753868a9859bcf890482f35f6e9954f3c18ce26 5359 ms
+   2.8   whitehat  registry.claim_armed(harmless)               ok ["NotPaid",1002]                                          e78d8a09ff754800182e61f794e0d144cc81cc62b10130bf9fd4c941cccc0e45 2805 ms
+   PASS D2 not proven: NotPaid(1002), bond to the protocol, unfrozen: ["NotPaid",1002]; owner +5 XLM; swaps work again
+   2.9   owner     cometkit.spawn(pool, bond 5 XLM)             ok {"guard":"CCN6TSPXICMWYOPI6HNLGQGRB5E6LHILJWGSPMOWKFNYW4R c4a47525f1b21592287af8fdb7278a8b82a521baa468d4f9c11f536044be495c 4138 ms
+   2.10  alice     registry.arm(finder, S, commitment) and never reveal ok 6340656                                                   77fc5bf05f1762d80ad59c1f3be96b0e9d54050c3145a6db18cd1e81ef638f21 5415 ms
+   2.11  thief     registry.expire(S) (anyone)                  ok "50000000"                                                18308c3fabc9524c3dc74a6d1102257b3d2f727a3a705c59047cdd199ebad0a2 4055 ms
+   PASS D2 expired: bond to the protocol, unfrozen: expire -> "50000000"
+
+D3: per-protocol kits, code-hash pins through a shared reference, SAC-only bounty
+   3.1   alice     factory.deploy_kit(alice)                    ok {"protocol":"GDJX72POMVFL3IIZTH3LWKF7TKI5S2P7QX5FL72MAXQS 9d3573ee26fa26151897c312eb9a913f6d95a97a1b71fb2dfd3720885294a869 4054 ms
+   PASS D3 two protocols, two kits, factory records who asked: owner kit CBIXTIOMU42ZG2Q3A22MXEXL7B7BS4PP4APPGTPTGUKJ4UB72KZ2LHJO; alice kit CBLCNNLBTOXP43DXMNMSM7FBTCCEDA3T4OQWPJWPWFZHRIQJWCIRB6WU
+   3.2   owner     deploy Comet pool U (verifier behind a shared reference) ok "CCHLHRDS2UUEJW6CG64T563BHUSNZ75X4MRPE52Y6NSVFVKQIR6P3XUG 48ba30cbf8d9c1fa7bc82833a3150083c8d36a96a06b62dd7dffc41483aec514 4043 ms
+   3.3   owner     comet.init(owner, [TUSDC, TBLND], 20/80, 1,000 / 100,000, 0.3%) ok null                                                      49bd7eb7d6e61d548c11b7007e8d77a2b7dc3cb5cf212b22ccdcd3fbd18bd075 5341 ms
+   3.4   owner     deploy ref_publisher                         ok "CAQPZTAQFSO4F5MMYR7TDHZLIKW64XBDHX3SY33ACFHANTRUEM4XSCEZ a5b4e563ae09315c13798c18f73b93f464e60c19417f31655ad2df7024155d63 5342 ms
+   3.5   owner     ref_publisher.publish('comet-verifier', CometVerifier hash) ok null                                                      805610852b1957f45450459256803e53b5fdc99324aaa2f1dddd897a96acb9ff 4047 ms
+   3.6   owner     ref_publisher.deploy(tag) -> verifier running the referenced code ok "CAIFESAC2MZOC6IOSLWQDM7EQEPN46HMDZUEPMFT6VJDL4RGVTTGZKBI a1cdde1e821d914c72660eb1f04b954adc1fe5477bf6c3dd930cc60252a6a6ba 5347 ms
+   3.7   owner     registry.new_guard(owner, U, ...)            ok "CCX5CMJWVXXEO5IFX5CX4SCCRD43D7373XXBQE43JMYLPANZDLW4VOCM 7e844985c3325a27dc45fc7c115a3f6a090cbcc07295807f157eec009ead079d 5344 ms
+   3.8   owner     comet.set_controller(guard)                  ok null                                                      5ede038b587ffd966192c86baad602236a2fe89cc53c294dfd3b7ea297687bf2 5333 ms
+   3.9   owner     registry.register(U, guard, verifier-behind-ref, XLM) ok null                                                      a43e490002eff988bdb6e002738120fdc146e0721fdd2c3ea0b5197752deade5 4068 ms
+   PASS D3 pins stored at register: verifier 0d6fa29b4101… (resolved through the reference), pool d851d8f9b0e4…, guard 95d9e0de30b0…
+   PASS D3 pins_ok before the swap: true
+   3.10  owner     ref_publisher.publish('comet-verifier', VerifierOk hash)  [swap, no upgrade call] ok null                                                      25433677eef2d0aff7b9906288063aea9767c1aedcc935d78db5367a9f4e3171 4041 ms
+   PASS D3 pins_ok after the swap: false
+   3.11  whitehat  registry.commit(hash)                        ok 6340669                                                   503e81abe55ad0a0d3943847259c5168a0622b0243b5c312c5a08d74282635ce 4045 ms
+   3.12  whitehat  registry.claim_sealed(U, exploit_comet) after the swap ok ["NotPaid",1009]                                          1f92f942920202330ed4f6e880fa4bf1bf80f94395ed21057faee2123c7f979a 5344 ms
+   PASS D3 claim refused: NotPaid(1009) PinChanged, registration marked changed: ["NotPaid",1009]; changed_at 6340671
+   3.13  owner     deploy Comet pool U2 (non-SAC token test)    ok "CDGKIDVRJS4JHP6MVSOZZMEO6GBKPXPFFUOPRN6DVORVWUZDTOBOD6NF 7c63d5024217c1b00da8163ecd863517787cb611b14f595848c6284af1a2e1fc 4040 ms
+   3.14  owner     comet.init(owner, [TUSDC, TBLND], 20/80, 1,000 / 100,000, 0.3%) ok null                                                      650e488d47f20a7c2f8d88190d7440b62b38cca6ae2f9efa1a952fa869f572c6 5380 ms
+   3.15  owner     deploy comet_verifier                        ok "CAGFXJIMAIHQF3SZUB3KOA46XICAKOKYYJN6AU2C575C5YAWSI5UKPUZ ce074742b5aaf58583abb5439b0e25f2a60312871fc80976f551886580588903 4060 ms
+   3.16  owner     registry.register(..., token = a Wasm SEP-41 token) REFUSED Error(Contract, 15)                                  - 594 ms
+   PASS D3 non-SAC bounty token refused (NotSac #15): Error(Contract, 15)
+
+A: on-chain budget burner (row 3)
+   4.1   owner     cometkit.spawn(pool, bond 0 XLM)             ok {"guard":"CD6EBSSXXCZIEQKDCAN5DGXMOHA24IYCCFFIY4OWMBTEA77 b512a2a0785ccfaf7447295e346d34f3a291f0cb6b9c136787b04438369acfd1 5401 ms
+   4.2   owner     deploy exploit_harmless                      ok "CCV3OMYIN63XAJDZZIRRZ36WZCVMZE5MFRP5CSK6UTTXG366RVRZ3CCW 01dfed6055dd02048a444344c4e0bd64fa76ad4f3fec6ceeb9c627ecad8865d0 4036 ms
+   4.3   owner     deploy exploit_spoof:mode 6 (CPU burner)     ok "CBVG5MPF6OQEYTSRB6OUWYIA6FPVGJB437NJLGC6I7JQFRQR7SS3OSL4 e0fc033c0ffa3e7580ef7f881489579d05a506d29ed6347df204b0861aed9c06 5326 ms
+   4.4   whitehat  claim(Z, burner) with a hand-built footprint, 100M instructions REFUSED on-chain FAILED                                      87dea1d38373a9d4f643638dcedc2693787a958795a4fcff7e68d3a0c1034012 3164 ms
+   PASS A3 burner fails whole on-chain; only the claimant pays; nothing frozen or paid: on-chain FAILED; whitehat paid 34296 stroops; escrow unchanged; pool live
+
+39/39 round-3 checks passed; out/run3-2026-12-20T00-37-28-925Z.md; 779 s
+== attack suite
+row  | attack                             | unit-tests     | testnet     
+-----|------------------------------------|----------------|-------------
+1    | Spoofed verdict                    | PASS 2/2       | -           
+2    | Re-entry                           | PASS 1/1       | -           
+3    | Budget burn on-chain               | PASS 1/1       | PASS 1/1    
+4    | Copier race (freeze first)         | PASS 3/3       | PASS 21/21  
+5    | Squatting                          | PASS 2/2       | -           
+6    | Verifier swap (pins)               | PASS 2/2       | PASS 6/6    
+7    | Notice-period abuse                | PASS 1/1       | -           
+8    | u32 overflow in notice_ledgers     | PASS 2/2       | -           
+9    | 1-bp griefing (floor, min bounty)  | PASS 3/3       | -           
+10   | Auth replay                        | PASS 1/1       | -           
+11   | Write-byte under-count             | -              | PASS 1/1    
+D1   | Comet replay                       | PASS 4/4       | PASS 10/10  
+D2   | Freeze first                       | PASS 6/6       | PASS 21/21  
+D3   | Per-protocol kit, pins, SAC-only   | PASS 3/3       | PASS 6/6    
+
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.95s
+testnet rows from out/run3-2026-12-20T00-37-28-925Z.json
+== all green
+exit 0

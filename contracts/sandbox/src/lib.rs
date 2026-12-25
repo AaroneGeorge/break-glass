@@ -1,0 +1,132 @@
+//! Sandbox: runs an exploit between two readings of the protocol's verifier and ALWAYS fails, so the host rolls
+//! back everything the frame did. The only thing that leaves is one u32 code (table in `bg_iface::code`).
+//!
+//! Rules this contract keeps, each with a test:
+//! 1. `run`, `run_inline` and `run_armed` never return `Ok`. Every path ends in `fail(code)`.
+//! 2. Every call into code it does not control (verifier, launcher, exploit, Guard) is a `try_` call, so no
+//!    callee's error code can become this frame's code.
+//! 3. The verifier is read before the exploit; a broken reading gives `ALREADY_BROKEN` (1003) without running it.
+//!
+//! **Hostile callers.** These functions are open to anyone (the SDK's probe simulates `run_inline` directly), and
+//! that is safe because of rule 1: whoever calls, the frame fails and the host undoes the thaw, the exploit, the
+//! deploy and every transfer inside it. A caller learns the code and nothing else; the Registry pays only on a
+//! code from the Sandbox address it stores. `run_armed` asks the Guard to `thaw`, which only this Sandbox may call,
+//! and that thaw cannot outlast the failed frame. Test: `sandbox_hostile_outer_caller_changes_nothing`.
+#![no_std]
+use bg_iface::{
+    code, encode_loss, loss_bps, ExploitClient, GuardClient, LauncherClient, Reading, ReadingVerifierClient,
+};
+use soroban_sdk::{contract, contractimpl, contracttype, Address, Bytes, BytesN, Env, Error};
+
+const TTL_THRESHOLD: u32 = 120_960;
+const TTL_EXTEND: u32 = 518_400;
+
+#[contracttype]
+enum Key {
+    Launcher,
+}
+
+#[contract]
+pub struct Sandbox;
+
+fn fail(c: u32) -> Result<(), Error> {
+    Err(Error::from_contract_error(c))
+}
+
+fn launcher(env: &Env) -> Address {
+    env.storage().instance().get(&Key::Launcher).unwrap()
+}
+
+fn read(env: &Env, pool: &Address, verifier: &Address) -> Option<Reading> {
+    match ReadingVerifierClient::new(env, verifier).try_reading(pool) {
+        Ok(Ok(r)) => Some(r),
+        _ => None,
+    }
+}
+
+fn before(env: &Env, pool: &Address, verifier: &Address) -> Result<i128, u32> {
+    match read(env, pool, verifier) {
+        Some(Reading { ok: true, value }) => Ok(value),
+        Some(_) => Err(code::ALREADY_BROKEN),
+        None => Err(code::VERIFIER_FAILED),
+    }
+}
+
+fn verdict(env: &Env, pool: &Address, verifier: &Address, v0: i128) -> u32 {
+    match read(env, pool, verifier) {
+        Some(Reading { ok: true, .. }) => code::NOT_PROVEN,
+        Some(Reading { ok: false, value }) => match loss_bps(v0, value) {
+            0 => code::PROVEN_NO_LOSS,
+            bps => encode_loss(bps),
+        },
+        None => code::VERIFIER_FAILED,
+    }
+}
+
+fn launch(env: &Env, wasm: &Bytes) -> Option<Address> {
+    match LauncherClient::new(env, &launcher(env)).try_launch(&env.current_contract_address(), wasm) {
+        Ok(Ok(a)) => Some(a),
+        _ => None,
+    }
+}
+
+#[contractimpl]
+impl Sandbox {
+    pub fn __constructor(env: Env, launcher: Address) {
+        env.storage().instance().set(&Key::Launcher, &launcher);
+        env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_EXTEND);
+    }
+
+    /// Claim by address: the exploit contract is already deployed.
+    pub fn run(env: Env, pool: Address, verifier: Address, exploit: Address) -> Result<(), Error> {
+        let v0 = match before(&env, &pool, &verifier) {
+            Ok(v) => v,
+            Err(c) => return fail(c),
+        };
+        let _ = ExploitClient::new(&env, &exploit).try_exploit(&pool);
+        fail(verdict(&env, &pool, &verifier, v0))
+    }
+
+    /// Inline claim: the exploit Wasm rides in the transaction and is deployed inside this frame.
+    pub fn run_inline(env: Env, pool: Address, verifier: Address, wasm: Bytes) -> Result<(), Error> {
+        let v0 = match before(&env, &pool, &verifier) {
+            Ok(v) => v,
+            Err(c) => return fail(c),
+        };
+        let Some(exploit) = launch(&env, &wasm) else {
+            return fail(code::DEPLOY_FAILED);
+        };
+        let _ = ExploitClient::new(&env, &exploit).try_exploit(&pool);
+        fail(verdict(&env, &pool, &verifier, v0))
+    }
+
+    /// Freeze-first proof on a pool already frozen by `arm`: thaw (in this frame only), exploit, measure,
+    /// refreeze, then fail with the code.
+    pub fn run_armed(env: Env, pool: Address, verifier: Address, guard: Address, wasm: Bytes) -> Result<(), Error> {
+        let v0 = match before(&env, &pool, &verifier) {
+            Ok(v) => v,
+            Err(c) => return fail(c),
+        };
+        let g = GuardClient::new(&env, &guard);
+        if !matches!(g.try_thaw(), Ok(Ok(()))) {
+            return fail(code::THAW_FAILED);
+        }
+        let Some(exploit) = launch(&env, &wasm) else {
+            return fail(code::DEPLOY_FAILED);
+        };
+        let _ = ExploitClient::new(&env, &exploit).try_exploit(&pool);
+        let c = verdict(&env, &pool, &verifier, v0);
+        let _ = g.try_refreeze(); // cosmetic: the whole frame is rolled back anyway
+        fail(c)
+    }
+
+    pub fn launcher(env: Env) -> Address {
+        launcher(&env)
+    }
+
+    /// Where an inline exploit with this Wasm hash runs during a claim through this Sandbox. Fund it with the
+    /// exploit's capital before claiming (the funding itself is never consumed: the frame is rolled back).
+    pub fn exploit_address(env: Env, wasm_hash: BytesN<32>) -> Address {
+        LauncherClient::new(&env, &launcher(&env)).address_for(&env.current_contract_address(), &wasm_hash)
+    }
+}

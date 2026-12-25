@@ -1,0 +1,874 @@
+//! Break Glass Registry. One per protocol, deployed by the KitFactory together with its own Sandbox. It holds the
+//! protocol's bounty in escrow and settles claims. It has no admin and no upgrade function.
+//!
+//! **Claims are sealed.** A finder first fixes the payee with a commitment hash, so a copier who resubmits or
+//! re-targets the claim gains nothing. Three ways to claim, each paying the committed payee:
+//! - `commit` then `claim_sealed` (inline): the exploit Wasm rides in the claim and is deployed inside the frame.
+//! - `commit` then `claim_sealed_at` (by address): for an exploit that needs setup state (already deployed).
+//! - `arm` then `claim_armed` (freeze first): `arm` posts a bond and freezes the pool at once, with only the
+//!   hash public; the reveal proves the exploit inside the freeze. Default where the role can also unfreeze.
+//!
+//! **Settlement.** The Sandbox always fails with one u32 code; `bg_iface::decode_loss` is the only parser.
+//! - Proven, loss >= `min_loss_bps`: pay `bounty * min(loss, full_at) / full_at` and freeze. One payout per
+//!   registration. If the freeze call fails the bounty is still paid and `frozen = false` is reported.
+//! - Proven but under the floor: `NotPaid(1007)`; nothing paid, frozen or used up.
+//! - Found broken (1003, the verifier already reads broken before the exploit runs): freeze, pay nothing. Any
+//!   finder can report a broken pool with a do-nothing sealed claim.
+//! - Anything else: nothing happens (an armed claim is slashed: bond to the protocol, pool unfrozen).
+//!
+//! **Pins.** `register` stores `Address::executable()` of the verifier, the pool and the Guard; every claim and
+//! arm compares them again. `executable()` resolves Protocol 28 executable references, so a swap behind a shared
+//! reference shows as a changed hash. On a change: the claim is refused (`NotPaid(1009)`), the registration is
+//! marked `changed_at`, new arms are refused and the escrow is held for a full notice period from the change.
+//! Under an open arm, a pin change returns the bond to the finder and leaves the pool frozen.
+//!
+//! **TTL.** Every state-changing call extends this contract's instance, the entries it touches and (on register,
+//! arm, claim and `bump`) the Sandbox, Launcher, Guard, verifier and pool instances, so nothing archives while
+//! the registration is in use.
+#![no_std]
+use bg_iface::{code, decode_loss, payout, Call, GuardClient, Outcome, SandboxClient, Terms, MAX_BOUNTY};
+use soroban_sdk::{
+    contract, contracterror, contractevent, contractimpl, contracttype, panic_with_error, token,
+    xdr::{ScErrorType, ToXdr},
+    Address, Bytes, BytesN, ContractExecutable, ConversionError, Env, Error, Executable, InvokeError, Symbol, Vec,
+};
+
+pub const MIN_NOTICE_LEDGERS: u32 = 2;
+/// About 31 days of 5-second ledgers.
+pub const MAX_NOTICE_LEDGERS: u32 = 535_680;
+/// 1 unit of a 7-decimal token.
+pub const MIN_BOUNTY: i128 = 10_000_000;
+/// Smallest minimum-loss floor a registration may choose (0.1% of the protected value).
+pub const MIN_LOSS_FLOOR_BPS: u32 = 10;
+/// A commitment must be revealed within this many ledgers (about one day).
+pub const MAX_COMMIT_AGE: u32 = 17_280;
+pub const MAX_ARM_WINDOW: u32 = 17_280;
+/// Ledgers between the end of one arm and the next on the same pool.
+pub const ARM_COOLDOWN: u32 = 2;
+pub const MAX_DOC_URL: u32 = 256;
+pub const MAX_PAGE: u32 = 50;
+const TTL_THRESHOLD: u32 = 120_960;
+const TTL_EXTEND: u32 = 518_400;
+
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum RegistryError {
+    NotRegistered = 1,
+    AlreadyRegistered = 2,
+    AlreadyPaid = 3,
+    BadBounty = 4,
+    NotPauser = 5,
+    NotGuard = 6,
+    GuardTargetMismatch = 7,
+    BadFullAt = 8,
+    BadNotice = 9,
+    NoWithdrawRequest = 10,
+    NoticeNotOver = 11,
+    NoCommitment = 12,
+    CommitTooYoung = 13,
+    CommitTooOld = 14,
+    NotSac = 15,
+    NotWasm = 16,
+    NotProtocol = 17,
+    BadMinLoss = 18,
+    BadBond = 19,
+    ArmingDisabled = 20,
+    Armed = 21,
+    NotArmed = 22,
+    ArmCooldown = 23,
+    ArmExpired = 24,
+    ArmNotExpired = 25,
+    PinChanged = 26,
+    ChangeNoticeNotOver = 27,
+    BadDocUrl = 28,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Pins {
+    pub verifier: BytesN<32>,
+    pub pool: BytesN<32>,
+    pub guard: BytesN<32>,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ArmState {
+    pub finder: Address,
+    pub hash: BytesN<32>,
+    pub at: u32,
+    pub until: u32,
+    pub bond: i128,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CommitState {
+    pub by: Address,
+    pub at: u32,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Registration {
+    pub owner: Address,
+    pub guard: Address,
+    pub verifier: Address,
+    pub token: Address,
+    pub terms: Terms,
+    pub escrow: i128,
+    pub withdraw_at: Option<u32>,
+    pub paid: bool,
+    pub pins: Pins,
+    pub changed_at: Option<u32>,
+    pub next_arm_at: u32,
+}
+
+#[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ClaimKind {
+    Inline,
+    ByAddress,
+    Armed,
+}
+
+/// Why an arm ended and where its bond went.
+#[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DisarmReason {
+    /// Proven and paid: bond back to the finder, pool stays frozen.
+    Proven,
+    /// Already broken before the exploit: bond back to the finder, pool stays frozen.
+    FoundBroken,
+    /// A pinned code hash changed under the arm: bond back to the finder, pool stays frozen.
+    PinChanged,
+    /// Revealed but not proven (or under the floor): bond to the protocol, pool unfrozen.
+    Slashed,
+    /// Not revealed within the window: bond to the protocol, pool unfrozen.
+    Expired,
+}
+
+#[contracttype]
+enum Key {
+    Protocol,
+    Sandbox,
+    Launcher,
+    GuardWasm,
+    PoolCount,
+    Guard(Address),
+    Reg(Address),
+    Listed(Address),
+    PoolAt(u32),
+    Commit(Address, BytesN<32>),
+    Slot(Address, Address),
+    Arm(Address),
+}
+
+#[contractevent]
+pub struct GuardDeployed {
+    #[topic]
+    pub target: Address,
+    pub guard: Address,
+    pub owner: Address,
+}
+
+#[contractevent]
+pub struct Registered {
+    #[topic]
+    pub pool: Address,
+    pub guard: Address,
+    pub verifier: Address,
+    pub token: Address,
+    pub terms: Terms,
+    pub pins: Pins,
+}
+
+#[contractevent]
+pub struct Armed {
+    #[topic]
+    pub pool: Address,
+    #[topic]
+    pub finder: Address,
+    pub hash: BytesN<32>,
+    pub until: u32,
+    pub bond: i128,
+}
+
+/// Published for every settled claim, paid or not. `code` is the code table value (`bg_iface::code`).
+#[contractevent]
+pub struct Claimed {
+    #[topic]
+    pub pool: Address,
+    #[topic]
+    pub payee: Address,
+    pub kind: ClaimKind,
+    pub code: u32,
+    pub loss_bps: u32,
+    pub paid: i128,
+    pub frozen: bool,
+}
+
+#[contractevent]
+pub struct Disarmed {
+    #[topic]
+    pub pool: Address,
+    pub reason: DisarmReason,
+    pub bond_to: Address,
+    pub bond: i128,
+    pub unfrozen: bool,
+}
+
+#[contractevent]
+pub struct PinsChanged {
+    #[topic]
+    pub pool: Address,
+    pub at_ledger: u32,
+}
+
+#[contractevent]
+pub struct WithdrawRequested {
+    #[topic]
+    pub pool: Address,
+    pub at_ledger: u32,
+}
+
+#[contractevent]
+pub struct Withdrawn {
+    #[topic]
+    pub pool: Address,
+    pub amount: i128,
+}
+
+#[contract]
+pub struct Registry;
+
+// ---------------------------------------------------------------- storage and TTL
+
+fn bump_instance(env: &Env) {
+    env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_EXTEND);
+}
+
+fn keep(env: &Env, k: &Key) {
+    env.storage().persistent().extend_ttl(k, TTL_THRESHOLD, TTL_EXTEND);
+}
+
+fn inst<T: soroban_sdk::TryFromVal<Env, soroban_sdk::Val>>(env: &Env, k: Key) -> T {
+    env.storage().instance().get(&k).unwrap()
+}
+
+fn find(env: &Env, pool: &Address) -> Option<Registration> {
+    env.storage().persistent().get(&Key::Reg(pool.clone()))
+}
+
+fn load(env: &Env, pool: &Address) -> Registration {
+    let r = find(env, pool).unwrap_or_else(|| panic_with_error!(env, RegistryError::NotRegistered));
+    keep(env, &Key::Reg(pool.clone()));
+    r
+}
+
+fn save(env: &Env, pool: &Address, r: &Registration) {
+    let k = Key::Reg(pool.clone());
+    env.storage().persistent().set(&k, r);
+    keep(env, &k);
+}
+
+fn live(env: &Env, pool: &Address) -> Registration {
+    let r = load(env, pool);
+    if r.paid {
+        panic_with_error!(env, RegistryError::AlreadyPaid);
+    }
+    r
+}
+
+/// Extend the instance and code TTL of every contract a claim on `pool` runs.
+fn keep_contracts(env: &Env, pool: &Address, r: &Registration) {
+    let d = env.deployer();
+    for a in
+        [inst::<Address>(env, Key::Sandbox), inst::<Address>(env, Key::Launcher), r.guard.clone(), r.verifier.clone()]
+    {
+        d.extend_ttl(a, TTL_THRESHOLD, TTL_EXTEND);
+    }
+    d.extend_ttl(pool.clone(), TTL_THRESHOLD, TTL_EXTEND);
+}
+
+fn get_arm(env: &Env, pool: &Address) -> Option<ArmState> {
+    env.storage().persistent().get(&Key::Arm(pool.clone()))
+}
+
+fn not_armed(env: &Env, pool: &Address) {
+    if get_arm(env, pool).is_some() {
+        panic_with_error!(env, RegistryError::Armed);
+    }
+}
+
+fn sandbox(env: &Env) -> SandboxClient<'_> {
+    SandboxClient::new(env, &inst::<Address>(env, Key::Sandbox))
+}
+
+// ---------------------------------------------------------------- pins
+
+fn wasm_hash(env: &Env, a: &Address) -> BytesN<32> {
+    match a.executable() {
+        Some(Executable::Wasm(h)) => h,
+        _ => panic_with_error!(env, RegistryError::NotWasm),
+    }
+}
+
+/// Current code hashes; `None` if any of them is no longer Wasm (deleted, archived or replaced by something else).
+fn current_pins(pool: &Address, r: &Registration) -> Option<Pins> {
+    let h = |a: &Address| match a.executable() {
+        Some(Executable::Wasm(h)) => Some(h),
+        _ => None,
+    };
+    Some(Pins { verifier: h(&r.verifier)?, pool: h(pool)?, guard: h(&r.guard)? })
+}
+
+fn pins_hold(pool: &Address, r: &Registration) -> bool {
+    current_pins(pool, r).as_ref() == Some(&r.pins)
+}
+
+/// Record a pin change (the first detection starts the change notice) and publish it.
+fn mark_changed(env: &Env, pool: &Address, r: &mut Registration) {
+    if r.changed_at.is_none() {
+        let now = env.ledger().sequence();
+        r.changed_at = Some(now);
+        PinsChanged { pool: pool.clone(), at_ledger: now }.publish(env);
+    }
+}
+
+// ---------------------------------------------------------------- settlement
+
+type SandboxResult = Result<Result<(), ConversionError>, Result<Error, InvokeError>>;
+
+/// The contract code of the Sandbox's failure; 0 for Ok or any non-contract error.
+fn code_of(r: SandboxResult) -> u32 {
+    match r {
+        Err(Ok(e)) if e.is_type(ScErrorType::Contract) => e.get_code(),
+        Err(Err(InvokeError::Contract(c))) => c,
+        _ => 0,
+    }
+}
+
+fn pay(env: &Env, tok: &Address, to: &Address, amount: i128) {
+    if amount > 0 {
+        token::TokenClient::new(env, tok).transfer(&env.current_contract_address(), to, &amount);
+    }
+}
+
+fn try_freeze(env: &Env, guard: &Address) -> bool {
+    matches!(GuardClient::new(env, guard).try_pause(), Ok(Ok(())))
+}
+
+/// End an open arm. The bond goes to the finder (`Proven`, `FoundBroken`, `PinChanged`) or to the protocol
+/// (`Slashed`, `Expired`); the latter two also ask the Guard to lift the freeze (a `try_` call).
+fn disarm(env: &Env, pool: &Address, r: &mut Registration, reason: DisarmReason) {
+    let Some(arm) = get_arm(env, pool) else { return };
+    env.storage().persistent().remove(&Key::Arm(pool.clone()));
+    let back = matches!(reason, DisarmReason::Proven | DisarmReason::FoundBroken | DisarmReason::PinChanged);
+    let to = if back { arm.finder.clone() } else { r.owner.clone() };
+    pay(env, &r.token, &to, arm.bond);
+    let unfrozen = !back && matches!(GuardClient::new(env, &r.guard).try_unpause(), Ok(Ok(())));
+    r.next_arm_at = env.ledger().sequence().saturating_add(ARM_COOLDOWN);
+    Disarmed { pool: pool.clone(), reason, bond_to: to, bond: arm.bond, unfrozen }.publish(env);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn claimed(
+    env: &Env,
+    pool: &Address,
+    payee: &Address,
+    kind: ClaimKind,
+    code: u32,
+    loss_bps: u32,
+    paid: i128,
+    frozen: bool,
+) {
+    Claimed { pool: pool.clone(), payee: payee.clone(), kind, code, loss_bps, paid, frozen }.publish(env);
+}
+
+/// Parse the Sandbox code (with `bg_iface::decode_loss`, the only parser) and act on it.
+fn settle(
+    env: &Env,
+    pool: Address,
+    mut reg: Registration,
+    payee: Address,
+    r: SandboxResult,
+    kind: ClaimKind,
+) -> Outcome {
+    let armed = kind == ClaimKind::Armed;
+    let raw = code_of(r);
+    let proven = decode_loss(raw);
+    if let Some(bps) = proven {
+        if bps >= reg.terms.min_loss_bps {
+            let amount = payout(reg.terms.bounty, bps, reg.terms.full_at_bps);
+            // Armed: frozen by `arm` already; the thaw happened only inside the erased frame.
+            let frozen = armed || try_freeze(env, &reg.guard);
+            pay(env, &reg.token, &payee, amount);
+            reg.escrow -= amount;
+            reg.paid = true;
+            if armed {
+                disarm(env, &pool, &mut reg, DisarmReason::Proven);
+            }
+            save(env, &pool, &reg);
+            claimed(env, &pool, &payee, kind, raw, bps, amount, frozen);
+            return Outcome::Paid(amount, bps, frozen);
+        }
+    }
+    let out = if proven.is_some() { code::BELOW_FLOOR } else { raw };
+    let broken = raw == code::ALREADY_BROKEN;
+    let frozen = if armed {
+        disarm(env, &pool, &mut reg, if broken { DisarmReason::FoundBroken } else { DisarmReason::Slashed });
+        save(env, &pool, &reg);
+        broken
+    } else {
+        broken && try_freeze(env, &reg.guard)
+    };
+    claimed(env, &pool, &payee, kind, out, proven.unwrap_or(0), 0, frozen);
+    Outcome::NotPaid(out)
+}
+
+/// Before a sealed claim: on a pin change, record it and return the refusal.
+fn refuse_if_changed(
+    env: &Env,
+    pool: &Address,
+    reg: &mut Registration,
+    payee: &Address,
+    kind: ClaimKind,
+) -> Option<Outcome> {
+    if pins_hold(pool, reg) {
+        return None;
+    }
+    mark_changed(env, pool, reg);
+    save(env, pool, reg);
+    claimed(env, pool, payee, kind, code::PIN_CHANGED, 0, 0, false);
+    Some(Outcome::NotPaid(code::PIN_CHANGED))
+}
+
+// ---------------------------------------------------------------- commitments
+
+fn tagged(env: &Env, tag: &[u8], payee: &Address, pool: &Address, what: Bytes, salt: &BytesN<32>) -> BytesN<32> {
+    let mut pre = Bytes::from_slice(env, tag);
+    pre.append(&payee.clone().to_xdr(env));
+    pre.append(&pool.clone().to_xdr(env));
+    pre.append(&what);
+    pre.append(&Bytes::from(salt.clone()));
+    env.crypto().sha256(&pre).to_bytes()
+}
+
+/// Commitment for an inline or armed claim: sha256("bg1/wasm" || payee || pool || sha256(wasm) || salt).
+fn commitment(env: &Env, payee: &Address, pool: &Address, wasm: &Bytes, salt: &BytesN<32>) -> BytesN<32> {
+    tagged(env, b"bg1/wasm", payee, pool, Bytes::from(env.crypto().sha256(wasm).to_bytes()), salt)
+}
+
+/// Commitment for a claim by address: sha256("bg1/addr" || payee || pool || exploit || salt).
+fn commitment_at(env: &Env, payee: &Address, pool: &Address, exploit: &Address, salt: &BytesN<32>) -> BytesN<32> {
+    tagged(env, b"bg1/addr", payee, pool, exploit.clone().to_xdr(env), salt)
+}
+
+/// Consume a commitment: it must exist, be at least one ledger old and at most `MAX_COMMIT_AGE`.
+fn take_commit(env: &Env, pool: &Address, hash: BytesN<32>) {
+    let t = env.storage().temporary();
+    let k = Key::Commit(pool.clone(), hash.clone());
+    let c: CommitState = t.get(&k).unwrap_or_else(|| panic_with_error!(env, RegistryError::NoCommitment));
+    let now = env.ledger().sequence();
+    if c.at >= now {
+        panic_with_error!(env, RegistryError::CommitTooYoung);
+    }
+    if now - c.at > MAX_COMMIT_AGE {
+        panic_with_error!(env, RegistryError::CommitTooOld);
+    }
+    t.remove(&k);
+    let slot = Key::Slot(pool.clone(), c.by);
+    if t.get::<_, BytesN<32>>(&slot) == Some(hash) {
+        t.remove(&slot);
+    }
+}
+
+fn check_terms(env: &Env, t: &Terms) {
+    if t.bounty < MIN_BOUNTY || t.bounty > MAX_BOUNTY {
+        panic_with_error!(env, RegistryError::BadBounty);
+    }
+    if t.full_at_bps == 0 || t.full_at_bps > code::MAX_BPS {
+        panic_with_error!(env, RegistryError::BadFullAt);
+    }
+    if t.min_loss_bps < MIN_LOSS_FLOOR_BPS || t.min_loss_bps > t.full_at_bps {
+        panic_with_error!(env, RegistryError::BadMinLoss);
+    }
+    if t.notice_ledgers < MIN_NOTICE_LEDGERS || t.notice_ledgers > MAX_NOTICE_LEDGERS {
+        panic_with_error!(env, RegistryError::BadNotice);
+    }
+    if t.bond < 0 || t.bond > MAX_BOUNTY || (t.bond > 0 && (t.arm_window == 0 || t.arm_window > MAX_ARM_WINDOW)) {
+        panic_with_error!(env, RegistryError::BadBond);
+    }
+    if t.doc_url.len() > MAX_DOC_URL {
+        panic_with_error!(env, RegistryError::BadDocUrl);
+    }
+}
+
+#[contractimpl]
+impl Registry {
+    pub fn __constructor(env: Env, protocol: Address, sandbox: Address, guard_wasm: BytesN<32>) {
+        let launcher = SandboxClient::new(&env, &sandbox).launcher();
+        let s = env.storage().instance();
+        s.set(&Key::Protocol, &protocol);
+        s.set(&Key::Sandbox, &sandbox);
+        s.set(&Key::Launcher, &launcher);
+        s.set(&Key::GuardWasm, &guard_wasm);
+        s.set(&Key::PoolCount, &0u32);
+        bump_instance(&env);
+    }
+
+    // ------------------------------------------------------------ protocol side
+
+    /// Deploy a Guard on `target` whose pauser is this Registry and whose thaw belongs to this Registry's Sandbox.
+    /// Needs `owner`'s authorization; the deploy salt is derived from `owner` and `salt`.
+    pub fn new_guard(
+        env: Env,
+        owner: Address,
+        target: Address,
+        freeze: Vec<Call>,
+        unfreeze: Vec<Call>,
+        role: Symbol,
+        salt: BytesN<32>,
+    ) -> Address {
+        owner.require_auth();
+        bump_instance(&env);
+        let wasm: BytesN<32> = inst(&env, Key::GuardWasm);
+        let sb: Address = inst(&env, Key::Sandbox);
+        let mut pre = owner.clone().to_xdr(&env);
+        pre.append(&Bytes::from(salt));
+        let s = env.crypto().sha256(&pre).to_bytes();
+        let guard = env.deployer().with_current_contract(s).deploy_contract(
+            ContractExecutable::Wasm(wasm),
+            (owner.clone(), target.clone(), env.current_contract_address(), sb, freeze, unfreeze, role),
+        );
+        let k = Key::Guard(guard.clone());
+        env.storage().persistent().set(&k, &true);
+        keep(&env, &k);
+        GuardDeployed { target, guard: guard.clone(), owner }.publish(&env);
+        guard
+    }
+
+    /// Register `pool` and escrow `terms.bounty` of `token` (a Stellar Asset Contract) from the protocol.
+    /// `guard` must be a Guard of this Registry on `pool`, owned by the protocol, and must hold the role now.
+    pub fn register(env: Env, pool: Address, guard: Address, verifier: Address, token: Address, terms: Terms) {
+        bump_instance(&env);
+        check_terms(&env, &terms);
+        if token.executable() != Some(Executable::StellarAsset) {
+            panic_with_error!(&env, RegistryError::NotSac);
+        }
+        let k = Key::Reg(pool.clone());
+        if env.storage().persistent().has(&k) {
+            panic_with_error!(&env, RegistryError::AlreadyRegistered);
+        }
+        let guard_wasm: BytesN<32> = inst(&env, Key::GuardWasm);
+        if !env.storage().persistent().has(&Key::Guard(guard.clone())) || wasm_hash(&env, &guard) != guard_wasm {
+            panic_with_error!(&env, RegistryError::NotGuard);
+        }
+        let g = GuardClient::new(&env, &guard);
+        if g.target() != pool {
+            panic_with_error!(&env, RegistryError::GuardTargetMismatch);
+        }
+        let owner = g.owner();
+        if owner != inst::<Address>(&env, Key::Protocol) {
+            panic_with_error!(&env, RegistryError::NotProtocol);
+        }
+        owner.require_auth();
+        if g.pauser() != Some(env.current_contract_address()) {
+            panic_with_error!(&env, RegistryError::NotPauser);
+        }
+        if terms.bond > 0 && !g.can_unfreeze() {
+            panic_with_error!(&env, RegistryError::ArmingDisabled);
+        }
+        let pins =
+            Pins { verifier: wasm_hash(&env, &verifier), pool: wasm_hash(&env, &pool), guard: wasm_hash(&env, &guard) };
+        token::TokenClient::new(&env, &token).transfer(&owner, env.current_contract_address(), &terms.bounty);
+        let reg = Registration {
+            owner,
+            guard: guard.clone(),
+            verifier: verifier.clone(),
+            token: token.clone(),
+            terms: terms.clone(),
+            escrow: terms.bounty,
+            withdraw_at: None,
+            paid: false,
+            pins: pins.clone(),
+            changed_at: None,
+            next_arm_at: 0,
+        };
+        save(&env, &pool, &reg);
+        keep(&env, &Key::Guard(guard.clone()));
+        keep_contracts(&env, &pool, &reg);
+        let listed = Key::Listed(pool.clone());
+        if !env.storage().persistent().has(&listed) {
+            let n: u32 = inst(&env, Key::PoolCount);
+            env.storage().persistent().set(&Key::PoolAt(n), &pool);
+            keep(&env, &Key::PoolAt(n));
+            env.storage().persistent().set(&listed, &true);
+            env.storage().instance().set(&Key::PoolCount, &(n + 1));
+        }
+        keep(&env, &listed);
+        Registered { pool, guard, verifier, token, terms, pins }.publish(&env);
+    }
+
+    /// Start the notice period; returns the first ledger at which `withdraw` succeeds. Claims keep paying until
+    /// `withdraw` runs.
+    pub fn request_withdraw(env: Env, pool: Address) -> u32 {
+        bump_instance(&env);
+        let mut reg = load(&env, &pool);
+        reg.owner.require_auth();
+        // notice_ledgers <= MAX_NOTICE_LEDGERS, but keep the sum checked anyway.
+        let at = env.ledger().sequence().saturating_add(reg.terms.notice_ledgers);
+        reg.withdraw_at = Some(at);
+        save(&env, &pool, &reg);
+        WithdrawRequested { pool, at_ledger: at }.publish(&env);
+        at
+    }
+
+    /// Return the escrow to the protocol and end the registration. Not while armed. Without a paid claim, only
+    /// after the notice period. After a pin change, not before a full notice period from the change, even after
+    /// a paid claim.
+    pub fn withdraw(env: Env, pool: Address) -> i128 {
+        bump_instance(&env);
+        let reg = load(&env, &pool);
+        reg.owner.require_auth();
+        not_armed(&env, &pool);
+        let now = env.ledger().sequence();
+        if let Some(c) = reg.changed_at {
+            if now < c.saturating_add(reg.terms.notice_ledgers) {
+                panic_with_error!(&env, RegistryError::ChangeNoticeNotOver);
+            }
+        }
+        if !reg.paid {
+            match reg.withdraw_at {
+                None => panic_with_error!(&env, RegistryError::NoWithdrawRequest),
+                Some(at) if now < at => panic_with_error!(&env, RegistryError::NoticeNotOver),
+                _ => {}
+            }
+        }
+        pay(&env, &reg.token, &reg.owner, reg.escrow);
+        env.storage().persistent().remove(&Key::Reg(pool.clone()));
+        Withdrawn { pool, amount: reg.escrow }.publish(&env);
+        reg.escrow
+    }
+
+    // ------------------------------------------------------------ finder side
+
+    /// Record a commitment `hash` for a sealed claim on `pool`; returns the ledger it was first recorded at.
+    /// Needs `by`'s authorization. One open commitment per account and pool: a new one replaces the old one, so
+    /// an account cannot fill the Registry with commitments. Reveal at least one ledger later and within
+    /// `MAX_COMMIT_AGE` ledgers.
+    pub fn commit(env: Env, by: Address, pool: Address, hash: BytesN<32>) -> u32 {
+        by.require_auth();
+        bump_instance(&env);
+        live(&env, &pool);
+        let t = env.storage().temporary();
+        let slot = Key::Slot(pool.clone(), by.clone());
+        if let Some(old) = t.get::<_, BytesN<32>>(&slot) {
+            let ok = Key::Commit(pool.clone(), old.clone());
+            if old != hash && t.get::<_, CommitState>(&ok).map(|c| c.by == by).unwrap_or(false) {
+                t.remove(&ok);
+            }
+        }
+        let ck = Key::Commit(pool.clone(), hash.clone());
+        let at = match t.get::<_, CommitState>(&ck) {
+            Some(c) => c.at,
+            None => {
+                let now = env.ledger().sequence();
+                t.set(&ck, &CommitState { by: by.clone(), at: now });
+                now
+            }
+        };
+        t.extend_ttl(&ck, MAX_COMMIT_AGE, MAX_COMMIT_AGE);
+        t.set(&slot, &hash);
+        t.extend_ttl(&slot, MAX_COMMIT_AGE, MAX_COMMIT_AGE);
+        at
+    }
+
+    /// Sealed inline claim on an unarmed pool. Anyone may submit it; the bounty goes to the committed `payee`.
+    /// Freezes after the proof (or on "found broken").
+    pub fn claim_sealed(env: Env, payee: Address, pool: Address, wasm: Bytes, salt: BytesN<32>) -> Outcome {
+        bump_instance(&env);
+        let mut reg = live(&env, &pool);
+        not_armed(&env, &pool);
+        take_commit(&env, &pool, commitment(&env, &payee, &pool, &wasm, &salt));
+        if let Some(o) = refuse_if_changed(&env, &pool, &mut reg, &payee, ClaimKind::Inline) {
+            return o;
+        }
+        keep_contracts(&env, &pool, &reg);
+        let r = sandbox(&env).try_run_inline(&pool, &reg.verifier, &wasm);
+        settle(&env, pool, reg, payee, r, ClaimKind::Inline)
+    }
+
+    /// Sealed claim with an exploit contract that is already deployed (for exploits that need setup state).
+    pub fn claim_sealed_at(env: Env, payee: Address, pool: Address, exploit: Address, salt: BytesN<32>) -> Outcome {
+        bump_instance(&env);
+        let mut reg = live(&env, &pool);
+        not_armed(&env, &pool);
+        take_commit(&env, &pool, commitment_at(&env, &payee, &pool, &exploit, &salt));
+        if let Some(o) = refuse_if_changed(&env, &pool, &mut reg, &payee, ClaimKind::ByAddress) {
+            return o;
+        }
+        keep_contracts(&env, &pool, &reg);
+        let r = sandbox(&env).try_run(&pool, &reg.verifier, &exploit);
+        settle(&env, pool, reg, payee, r, ClaimKind::ByAddress)
+    }
+
+    /// Freeze first: post the bond and freeze `pool` now. `hash` is the inline commitment
+    /// (`commitment(payee, pool, wasm, salt)`); the exploit itself is not public yet. Reveal with `claim_armed`
+    /// within `arm_window` ledgers. Returns the last ledger of the window.
+    pub fn arm(env: Env, finder: Address, pool: Address, hash: BytesN<32>) -> u32 {
+        finder.require_auth();
+        bump_instance(&env);
+        let reg = live(&env, &pool);
+        not_armed(&env, &pool);
+        if reg.terms.bond == 0 {
+            panic_with_error!(&env, RegistryError::ArmingDisabled);
+        }
+        let now = env.ledger().sequence();
+        if now < reg.next_arm_at {
+            panic_with_error!(&env, RegistryError::ArmCooldown);
+        }
+        if !pins_hold(&pool, &reg) {
+            panic_with_error!(&env, RegistryError::PinChanged);
+        }
+        keep_contracts(&env, &pool, &reg);
+        token::TokenClient::new(&env, &reg.token).transfer(&finder, env.current_contract_address(), &reg.terms.bond);
+        GuardClient::new(&env, &reg.guard).pause(); // plain call: if the freeze fails, nothing happens at all
+        let until = now.saturating_add(reg.terms.arm_window);
+        let ak = Key::Arm(pool.clone());
+        env.storage()
+            .persistent()
+            .set(&ak, &ArmState { finder: finder.clone(), hash: hash.clone(), at: now, until, bond: reg.terms.bond });
+        keep(&env, &ak);
+        Armed { pool, finder, hash, until, bond: reg.terms.bond }.publish(&env);
+        until
+    }
+
+    /// Reveal an armed claim. Anyone may submit it; the bounty goes to the committed `payee`, the bond back to the
+    /// finder. Any result other than a proven loss above the floor slashes the bond and lifts the freeze, except
+    /// "already broken" and a pin change, which keep the freeze and return the bond.
+    pub fn claim_armed(env: Env, payee: Address, pool: Address, wasm: Bytes, salt: BytesN<32>) -> Outcome {
+        bump_instance(&env);
+        let mut reg = live(&env, &pool);
+        let arm = get_arm(&env, &pool).unwrap_or_else(|| panic_with_error!(&env, RegistryError::NotArmed));
+        if commitment(&env, &payee, &pool, &wasm, &salt) != arm.hash {
+            panic_with_error!(&env, RegistryError::NoCommitment);
+        }
+        let now = env.ledger().sequence();
+        if now <= arm.at {
+            panic_with_error!(&env, RegistryError::CommitTooYoung);
+        }
+        if now > arm.until {
+            panic_with_error!(&env, RegistryError::ArmExpired);
+        }
+        if !pins_hold(&pool, &reg) {
+            mark_changed(&env, &pool, &mut reg);
+            disarm(&env, &pool, &mut reg, DisarmReason::PinChanged);
+            save(&env, &pool, &reg);
+            claimed(&env, &pool, &payee, ClaimKind::Armed, code::PIN_CHANGED, 0, 0, true);
+            return Outcome::NotPaid(code::PIN_CHANGED);
+        }
+        keep_contracts(&env, &pool, &reg);
+        let r = sandbox(&env).try_run_armed(&pool, &reg.verifier, &reg.guard, &wasm);
+        settle(&env, pool, reg, payee, r, ClaimKind::Armed)
+    }
+
+    /// No reveal in time: anyone may end the arm after its window. The bond goes to the protocol and the freeze
+    /// is lifted. Returns the bond.
+    pub fn expire(env: Env, pool: Address) -> i128 {
+        bump_instance(&env);
+        let mut reg = load(&env, &pool);
+        let arm = get_arm(&env, &pool).unwrap_or_else(|| panic_with_error!(&env, RegistryError::NotArmed));
+        if env.ledger().sequence() <= arm.until {
+            panic_with_error!(&env, RegistryError::ArmNotExpired);
+        }
+        disarm(&env, &pool, &mut reg, DisarmReason::Expired);
+        save(&env, &pool, &reg);
+        arm.bond
+    }
+
+    /// Keep-alive, open to anyone: extend the TTL of this Registry, the registration of `pool` and every contract
+    /// a claim on it runs.
+    pub fn bump(env: Env, pool: Address) {
+        bump_instance(&env);
+        let reg = load(&env, &pool);
+        keep(&env, &Key::Guard(reg.guard.clone()));
+        if get_arm(&env, &pool).is_some() {
+            keep(&env, &Key::Arm(pool.clone()));
+        }
+        keep_contracts(&env, &pool, &reg);
+    }
+
+    // ------------------------------------------------------------ views
+
+    pub fn commitment(env: Env, payee: Address, pool: Address, wasm: Bytes, salt: BytesN<32>) -> BytesN<32> {
+        commitment(&env, &payee, &pool, &wasm, &salt)
+    }
+
+    pub fn commitment_at(env: Env, payee: Address, pool: Address, exploit: Address, salt: BytesN<32>) -> BytesN<32> {
+        commitment_at(&env, &payee, &pool, &exploit, &salt)
+    }
+
+    /// The registration of `pool`, if any (also after a payout, until `withdraw`).
+    pub fn registration(env: Env, pool: Address) -> Option<Registration> {
+        find(&env, &pool)
+    }
+
+    /// The open arm on `pool`, if any.
+    pub fn arm_of(env: Env, pool: Address) -> Option<ArmState> {
+        get_arm(&env, &pool)
+    }
+
+    pub fn commit_of(env: Env, pool: Address, hash: BytesN<32>) -> Option<CommitState> {
+        env.storage().temporary().get(&Key::Commit(pool, hash))
+    }
+
+    /// True while every pinned code hash still matches.
+    pub fn pins_ok(env: Env, pool: Address) -> bool {
+        pins_hold(&pool, &load(&env, &pool))
+    }
+
+    /// Every pool ever registered here, in order (`registration` is `None` once withdrawn). At most 50 per page.
+    pub fn pools(env: Env, start: u32, limit: u32) -> Vec<Address> {
+        let n: u32 = inst(&env, Key::PoolCount);
+        let end = n.min(start.saturating_add(limit.min(MAX_PAGE)));
+        let mut out = Vec::new(&env);
+        for i in start..end {
+            if let Some(p) = env.storage().persistent().get(&Key::PoolAt(i)) {
+                out.push_back(p);
+            }
+        }
+        out
+    }
+
+    pub fn pool_count(env: Env) -> u32 {
+        inst(&env, Key::PoolCount)
+    }
+
+    /// Where an inline exploit with this Wasm hash runs during a claim here; fund it with the exploit's capital.
+    pub fn exploit_address(env: Env, wasm_hash: BytesN<32>) -> Address {
+        sandbox(&env).exploit_address(&wasm_hash)
+    }
+
+    pub fn protocol(env: Env) -> Address {
+        inst(&env, Key::Protocol)
+    }
+
+    pub fn sandbox(env: Env) -> Address {
+        inst(&env, Key::Sandbox)
+    }
+
+    pub fn launcher(env: Env) -> Address {
+        inst(&env, Key::Launcher)
+    }
+
+    pub fn guard_wasm(env: Env) -> BytesN<32> {
+        inst(&env, Key::GuardWasm)
+    }
+
+    pub fn is_guard(env: Env, addr: Address) -> bool {
+        env.storage().persistent().has(&Key::Guard(addr))
+    }
+}

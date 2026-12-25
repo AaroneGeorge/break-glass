@@ -1,0 +1,15 @@
+[package]
+name = "bg-toy-pool"
+description = "TEST FIXTURE, never deploy as product: a deposit pool with a deliberate withdraw bug, pausable by one pauser"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+

@@ -1,0 +1,7 @@
+# Toolchain for our contracts and tests. Comet's own build uses rustc 1.77.2 explicitly
+# (scripts/fetch-comet.sh passes +1.77.2, which overrides this file).
+[toolchain]
+channel = "1.100.1"
+targets = ["wasm32v1-none"]
+components = ["clippy", "rustfmt"]
+profile = "minimal"

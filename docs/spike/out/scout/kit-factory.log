@@ -1,0 +1,142 @@
+[INFO] Validating CLI arguments...
+[INFO] Getting detector names...
+[INFO] Compiling detectors...
+ℹ️  CARGO_BUILD_RUSTFLAGS=--remap-path-prefix=~/.cargo/registry/src= SOROBAN_SDK_BUILD_SYSTEM_SUPPORTS_SPEC_SHAKING_V2=1 STELLAR_CLI_VERSION=30.0.1 cargo rustc --manifest-path=contracts/kit-factory/Cargo.toml --crate-type=cdylib --target=wasm32v1-none --release --no-default-features
+   Compiling bg-kit-factory v0.1.0 (./spike-bg/contracts/kit-factory)
+warning: Use the latest version of Soroban
+  |
+  = help: The latest Soroban version is "30.1.0", and your version is "30.0.0"
+  = note: `#[warn(soroban_version)]` on by default
+
+warning: Failed to load vulnerability database: parse error: error parsing ~/.cargo/advisory-db/crates/wasmtime/RUSTSEC-2026-0095.md: parse error: TOML parse error at line 10, column 8
+            |
+         10 | cvss = "CVSS:4.0/AV:N/AC:L/AT:P/PR:L/UI:N/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H"
+            |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+         unsupported CVSS version: 4.0
+
+warning: Unsafe usage of `unwrap`
+  --> contracts/kit-factory/src/lib.rs:57:40
+   |
+57 |         let sandbox_wasm: BytesN<32> = s.get(&Key::SandboxWasm).unwrap();
+   |                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: Consider pattern matching or using `if let` instead of `unwrap`
+   = note: `#[warn(unsafe_unwrap)]` on by default
+
+warning: Unsafe usage of `unwrap`
+  --> contracts/kit-factory/src/lib.rs:58:41
+   |
+58 |         let registry_wasm: BytesN<32> = s.get(&Key::RegistryWasm).unwrap();
+   |                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: Consider pattern matching or using `if let` instead of `unwrap`
+
+warning: Unsafe usage of `unwrap`
+  --> contracts/kit-factory/src/lib.rs:59:38
+   |
+59 |         let guard_wasm: BytesN<32> = s.get(&Key::GuardWasm).unwrap();
+   |                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: Consider pattern matching or using `if let` instead of `unwrap`
+
+warning: Unsafe usage of `unwrap`
+  --> contracts/kit-factory/src/lib.rs:60:33
+   |
+60 |         let launcher: Address = s.get(&Key::Launcher).unwrap();
+   |                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: Consider pattern matching or using `if let` instead of `unwrap`
+
+warning: '^' It is not an exponential operator. It is a bitwise XOR.
+  --> contracts/kit-factory/src/lib.rs:67:9
+   |
+67 |         s2[31] ^= 1;
+   |         ^^^^^^^^^^^
+   |
+   = help: If you want to use XOR, use bitxor(). If you want to raise a number use .checked_pow() or .pow() 
+   = note: `#[warn(incorrect_exponentiation)]` on by default
+
+warning: Consider emiting an event when storage is modified
+  --> contracts/kit-factory/src/lib.rs:54:5
+   |
+54 |     pub fn deploy_kit(env: Env, protocol: Address, salt: BytesN<32>) -> Kit {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: 
+   = note: `#[warn(storage_change_events)]` on by default
+
+warning: `bg-kit-factory` (lib) generated 8 warnings
+    Finished `release` profile [optimized] target(s) in 4.80s
+ℹ️  Build Summary:
+    Wasm File: target/scout-stellar/wasm32v1-none/release/bg_kit_factory.wasm (4188 bytes)
+    Wasm Hash: 5216644fb1d0dd6ba3aa1e0ff85e1cdb17877c95b8a6323825f7491ee90f3bec
+    Wasm Size: 4188 bytes
+    Exported Functions: 3 found
+      • __constructor
+      • deploy_kit
+      • kit
+✅ Build Complete
+
+[0m[1m[33mwarning[0m[0m[1m: [ENHANCEMENT] Use the latest version of Soroban[0m
+[0m  [0m[0m[1m[38;5;12m|[0m
+[0m  [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: The latest Soroban version is "30.1.0", and your version is "30.0.0"[0m
+[0m  [0m[0m[1m[38;5;12m= [0m[0m[1mnote[0m[0m: `#[warn(soroban_version)]` on by default[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [MEDIUM] Unsafe usage of `unwrap`[0m
+[0m  [0m[0m[1m[38;5;12m--> [0m[0mcontracts/kit-factory/src/lib.rs:57:40[0m
+[0m   [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m57[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m        let sandbox_wasm: BytesN<32> = s.get(&Key::SandboxWasm).unwrap();[0m
+[0m   [0m[0m[1m[38;5;12m|[0m[0m                                        [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m   [0m[0m[1m[38;5;12m|[0m
+[0m   [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: Consider pattern matching or using `if let` instead of `unwrap`[0m
+[0m   [0m[0m[1m[38;5;12m= [0m[0m[1mnote[0m[0m: `#[warn(unsafe_unwrap)]` on by default[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [MEDIUM] Unsafe usage of `unwrap`[0m
+[0m  [0m[0m[1m[38;5;12m--> [0m[0mcontracts/kit-factory/src/lib.rs:58:41[0m
+[0m   [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m58[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m        let registry_wasm: BytesN<32> = s.get(&Key::RegistryWasm).unwrap();[0m
+[0m   [0m[0m[1m[38;5;12m|[0m[0m                                         [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m   [0m[0m[1m[38;5;12m|[0m
+[0m   [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: Consider pattern matching or using `if let` instead of `unwrap`[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [MEDIUM] Unsafe usage of `unwrap`[0m
+[0m  [0m[0m[1m[38;5;12m--> [0m[0mcontracts/kit-factory/src/lib.rs:59:38[0m
+[0m   [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m59[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m        let guard_wasm: BytesN<32> = s.get(&Key::GuardWasm).unwrap();[0m
+[0m   [0m[0m[1m[38;5;12m|[0m[0m                                      [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m   [0m[0m[1m[38;5;12m|[0m
+[0m   [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: Consider pattern matching or using `if let` instead of `unwrap`[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [MEDIUM] Unsafe usage of `unwrap`[0m
+[0m  [0m[0m[1m[38;5;12m--> [0m[0mcontracts/kit-factory/src/lib.rs:60:33[0m
+[0m   [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m60[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m        let launcher: Address = s.get(&Key::Launcher).unwrap();[0m
+[0m   [0m[0m[1m[38;5;12m|[0m[0m                                 [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m   [0m[0m[1m[38;5;12m|[0m
+[0m   [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: Consider pattern matching or using `if let` instead of `unwrap`[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [CRITICAL] '^' It is not an exponential operator. It is a bitwise XOR.[0m
+[0m  [0m[0m[1m[38;5;12m--> [0m[0mcontracts/kit-factory/src/lib.rs:67:9[0m
+[0m   [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m67[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m        s2[31] ^= 1;[0m
+[0m   [0m[0m[1m[38;5;12m|[0m[0m         [0m[0m[1m[33m^^^^^^^^^^^[0m
+[0m   [0m[0m[1m[38;5;12m|[0m
+[0m   [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: If you want to use XOR, use bitxor(). If you want to raise a number use .checked_pow() or .pow() [0m
+[0m   [0m[0m[1m[38;5;12m= [0m[0m[1mnote[0m[0m: `#[warn(incorrect_exponentiation)]` on by default[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [ENHANCEMENT] Consider emiting an event when storage is modified[0m
+[0m  [0m[0m[1m[38;5;12m--> [0m[0mcontracts/kit-factory/src/lib.rs:54:5[0m
+[0m   [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m54[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m    pub fn deploy_kit(env: Env, protocol: Address, salt: BytesN<32>) -> Kit {[0m
+[0m   [0m[0m[1m[38;5;12m|[0m[0m     [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m   [0m[0m[1m[38;5;12m|[0m
+[0m   [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: [0m
+[0m   [0m[0m[1m[38;5;12m= [0m[0m[1mnote[0m[0m: `#[warn(storage_change_events)]` on by default[0m
+
+Summary:
++----------------+----------+----------+--------+-------+-------------+
+| [32mCrate         [39;49m | [32mStatus  [39;49m | [32mCritical[39;49m | [32mMedium[39;49m | [32mMinor[39;49m | [32mEnhancement[39;49m | 
++----------------+----------+----------+--------+-------+-------------+
+| [mbg_kit_factory[39;49m | [mAnalyzed[39;49m | [m1       [39;49m | [m4     [39;49m | [m0    [39;49m | [m2          [39;49m | 
++----------------+----------+----------+--------+-------+-------------+
+[32mout/scout/kit-factory.md successfully generated.[39;49m

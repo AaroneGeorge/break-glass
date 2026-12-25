@@ -1,0 +1,190 @@
+== fetch and build Comet ef4cbfad (AGPL-3.0, kept out of this repository in .cache/)
+comet: cached target/comet/comet_ef4cbfad.wasm (d851d8f9b0e4a7cd...)
+== build
+    Finished `release` profile [optimized] target(s) in 0.24s
+    Finished `release` profile [optimized] target(s) in 0.13s
+    Finished `release` profile [optimized] target(s) in 0.12s
+    Finished `release` profile [optimized] target(s) in 0.14s
+    Finished `release` profile [optimized] target(s) in 0.14s
+    Finished `release` profile [optimized] target(s) in 0.15s
+warning: unused dependency `bg-iface`
+  --> contracts/exploit-ctor-spoof/Cargo.toml:13:1
+   |
+13 | bg-iface = { workspace = true }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `bg-iface`
+warning: `bg-exploit-ctor-spoof` (manifest) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 0.14s
+    Finished `release` profile [optimized] target(s) in 0.15s
+    Finished `release` profile [optimized] target(s) in 0.14s
+    Finished `release` profile [optimized] target(s) in 0.16s
+    Finished `release` profile [optimized] target(s) in 0.18s
+    Finished `release` profile [optimized] target(s) in 0.21s
+    Finished `release` profile [optimized] target(s) in 0.16s
+    Finished `release` profile [optimized] target(s) in 0.17s
+    Finished `release` profile [optimized] target(s) in 0.17s
+    Finished `release` profile [optimized] target(s) in 0.15s
+warning: unused dependency `bg-iface`
+  --> contracts/launcher/Cargo.toml:13:1
+   |
+13 | bg-iface = { workspace = true }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `bg-iface`
+warning: `bg-launcher` (manifest) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 0.15s
+warning: unused dependency `bg-iface`
+  --> contracts/pool/Cargo.toml:13:1
+   |
+13 | bg-iface = { workspace = true }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `bg-iface`
+warning: `bg-pool` (manifest) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 0.17s
+    Finished `release` profile [optimized] target(s) in 0.14s
+    Finished `release` profile [optimized] target(s) in 0.14s
+    Finished `release` profile [optimized] target(s) in 0.13s
+    Finished `release` profile [optimized] target(s) in 0.12s
+    Finished `release` profile [optimized] target(s) in 0.13s
+    Finished `release` profile [optimized] target(s) in 0.15s
+    Finished `release` profile [optimized] target(s) in 0.16s
+    Finished `release` profile [optimized] target(s) in 0.16s
+    Finished `release` profile [optimized] target(s) in 0.17s
+    Finished `release` profile [optimized] target(s) in 0.15s
+    Finished `release` profile [optimized] target(s) in 0.14s
+    Finished `release` profile [optimized] target(s) in 0.14s
+    Finished `release` profile [optimized] target(s) in 0.14s
+== unit and property tests
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.88s
+test result: ok. 48 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 51.11s
+== testnet identities
+== round 3 (D1-D3, attack rows)
+RPC https://soroban-testnet.stellar.org
+Sections d1,d2,d3,a
+
+   0.4   owner     deploy launcher                              ok "CAXKWV55JIBWL6KA5XX7NOMFPNQKTIDMB74PJQSCBIB4AWLGQ4HAJJ4N ff6e720f321912991931c686454fc97016cd619a8ee1ab69d2a56d908208d522 6718 ms
+   0.5   owner     deploy kit_factory                           ok "CDOWKYTE3RPCY4WAYLHTC7CTVD462GU644BTLY2MCX3FIPB3JTK2NVPZ a970f7d44bb9d2630ed4b9d4a1a17f5393143593155f389902ae654e9a966546 4098 ms
+   0.6   owner     factory.deploy_kit(owner)                    ok {"protocol":"GCA77SMCV6G3HQE4VCRQ3FEIMTHWYIBRRXR47TIAB4DO 95aa05a099f447a85d1b9083301a5fcc79848d1546068648c92643036c4042a5 5429 ms
+   0.7   owner     deploy cometkit                              ok "CAYF2V2GOBDQWTCRRKEGP5E4QKBX3BNWQMKPC2IGLTA5NUQ2X7DI4ICG 2c889dd162ad0558f573cbd25dae30507dc23163578fb41f5fc586324f50fe75 5378 ms
+   0.8   owner     deploy runner                                ok "CBGKN6BHOQ6NZLP73ZUETCHVDGFSIMGZCCT73SLUQOHGIZC2D2Q5FODM 0ef0b6a2eaa1c8bd895f29083e2489c0508f2ee8d4b80feef665abc0daadd4ce 4154 ms
+   0.9   owner     fund the exploit's inline address with 2,000 TUSDC (stands in for the flash loan) ok null                                                      83280ddd8dde8d76769c428eaf8e857c175722bd8fc1a59876d8a8f913d1dfe6 5382 ms
+
+D1: Comet same-token swap, twin vs protected
+   1.1   owner     deploy Comet pool T (unprotected twin)       ok "CANYXULSAHEV7PFTTCJMSSPXBEY2EZWZRCTVHME3AEAHXRP2C2T5T57P d8310acc52fee470abe6384785cecc8d177d558cf0311cee32e605010a309c3a 5388 ms
+   1.2   owner     comet.init(owner, [TUSDC, TBLND], 20/80, 1,000 / 100,000, 0.3%) ok null                                                      4f0564442d6cadf248010eda00755518be64a6aefcbeeaa047d8aa44cf62107c 4131 ms
+   1.3   owner     deploy Comet pool P (protected)              ok "CBTCUZGNSHIOT2BTZG5ZIMDFT4H6J4VEXNM6TXD5IQWVTRWZS7W7QKU2 27cc0cbe5f0198672c78b52d14aa9f3e4a0918bddbd0a27a38f51477b4fc6c97 5390 ms
+   1.4   owner     comet.init(owner, [TUSDC, TBLND], 20/80, 1,000 / 100,000, 0.3%) ok null                                                      7832a20d04683ec3337c7ad1a372b401dad1062327057e81b76a065e6cb3af7c 5425 ms
+   1.5   owner     registry.new_guard(owner, P, [set_freeze_status(true)], [..(false)], get_controller()==self) ok "CB7WAXBTLXW6HNQBVH6AIZ4CJU6DO3SQEDXSNFGSFKCVOPLVZFJYCEMY 4d761145a7ec8642a94f64fe6f53a0f814bcd00aad06517a99dcf0ed9a24cf2d 4101 ms
+   1.6   owner     comet.set_controller(guard) (Comet's own call) ok null                                                      f9aa11c0fe4d69012757629f0396fe2a8ce710cc66a055acf36dac1fd21a49ec 5390 ms
+   1.7   owner     deploy comet_verifier                        ok "CCB433QFGHP3JWIOLCEYYUXMHJS2IE42PDR4LDPPJFEG7N6CB5J576R5 4e0b3574baf5ce678fa55c71e0f5e3392fb46f92aedca24dd3b19ea4f2cc065f 5392 ms
+   1.8   owner     registry.register(P, guard, verifier, XLM, 50 XLM, full at 10%) ok null                                                      7e90d21de2556cfe6d9bb9de3d0a2879b6ff4983205186ecb4c4d832db2ed98c 5406 ms
+   PASS D1 Guard is P's controller (Comet get_controller): CB7WAXBTLXW6HNQBVH6AIZ4CJU6DO3SQEDXSNFGSFKCVOPLVZFJYCEMY
+   PASS D1 Guard armed per Comet's own getter: armed() = true
+   1.9   owner     fund the thief's exploit address with 2,000 TUSDC ok null                                                      6805e650f64dd51256706056a79c3954fc300262441b0a30674e6f48009d48c4 2789 ms
+   1.10  thief     runner.run(exploit_comet, T) FOR REAL        ok "CAQPKRZEIUE7YUDDUR3CNQJ4ZI7SGQRKGJ4GKOOLVQRKG6IK752RSICJ 15c8bd46c9c7b04bfeec85c08162e1cac46ef3c75647d2003e3520ded52d164e 4477 ms
+   PASS D1 twin T loses TUSDC for real, keeps TBLND: TUSDC 1000 -> 885.443047 (-114.56), TBLND unchanged
+   PASS D1 the thief is ahead: +114.56 TUSDC
+   1.11  whitehat  registry.commit(hash)                        ok 6340733                                                   d37dcab69240284eba78f9079ddc3e41b7df390bb74d4f32d47ab84d80c5949d 7966 ms
+   1.12  whitehat  registry.claim_sealed(whitehat, P, exploit_comet) ok ["Paid","120500000",241,true]                             b230ff0e368ed693141705ae83276b83ddb8fc8d52b46aa9940e800be62223de 7066 ms
+   PASS D1 paid by loss, frozen: ["Paid","120500000",241,true] = 241 bps of LP value; payout 50 XLM x 241/1000
+   PASS D1 whitehat received the payout: +12.05 XLM before the fee
+   PASS D1 P's balances unchanged (drain only in the erased frame): TUSDC 1000, TBLND 100000
+   PASS D1 P frozen through Comet's own set_freeze_status: swap simulation: Error(Contract, #14) ErrFreezeOnlyWithdrawals
+   1.13  thief     runner.run(exploit_comet, P) after the freeze REFUSED Error(Contract, 14)                                  - 616 ms
+   PASS D1 the freeze blocks the exploit path: Error(Contract, 14)
+   1.14  owner     comet.exit_pool(10% of LP) on the frozen pool ok null                                                      196c5bc4d0a727097107bff606b98ad2998cee00243ab4de938c7692d36a31d4 4093 ms
+   PASS D1 LPs can still withdraw from the frozen pool: P TUSDC now 900
+   2.0   owner     fund CometKit for 6 pools (TUSDC)            ok null                                                      f473d866306b3a4c3f9f71e86e7e336caad35df4bec668d17a5b6cecd49ac6ad 4075 ms
+   2.0   owner     fund CometKit for 6 pools (TBLND)            ok null                                                      feeb7ecef4342ffedc3a162435ef7077ec9680f9152a6610ef0b676a306f72f6 5375 ms
+
+D2: freeze first (3 races, then not-proven and expiry)
+   2.1   owner     fund the thief's exploit address with 2,000 TUSDC ok null                                                      d6b38153e32b7ceaf92639e780470864ba163cf3382367a37303a46e5a862883 4080 ms
+   2.2.1 owner     cometkit.spawn(pool, bond 5 XLM)             ok {"guard":"CAKB7VLGUA6FGJEMPZX3ELN4EJYMAETB5VZZ3Q53JSUPHIG a2f6c2d4dae26b5d40b482006c6a36a9052d7f9870ec4205fc5c7447c8daa106 5474 ms
+   2.3.1 alice     registry.arm(finder, Q, commitment)  [bond 5 XLM, freeze now] ok 6340750                                                   7a41e98f4c4f230fd973f2ef3e10878edcbf99253cb1540e8df698386739257f 2811 ms
+   PASS D2 arm froze the pool at once: swap simulation: #14
+   PASS D2 arm took the bond: 5 XLM
+   2.4   whitehat  claim_armed WITHOUT the write-byte pad (row 11) REFUSED on-chain FAILED                                      84db94a37727d04e26bb2a144d9da943ce2216bb09e27694fbdc31b65d8e80df 5472 ms
+   PASS A11 unpadded claim_armed fails on-chain (write bytes under-counted by simulation): on-chain FAILED 84db94a37727d04e26bb2a144d9da943ce2216bb09e27694fbdc31b65d8e80df
+   race 1: claim L6340747#18 ["Paid","120500000",241,true]; thief L6340747#15 on-chain FAILED -> whitehat
+   PASS D2 race 1: whitehat paid, thief failed on-chain, pool unchanged and still frozen: claim ["Paid","120500000",241,true]; thief on-chain FAILED
+   2.2.2 owner     cometkit.spawn(pool, bond 5 XLM)             ok {"guard":"CDHJ4DX2UMBYHDGJT573MPWH3GA2L5ETY6VCQJB2IB3BM7C 23e1c43b64f023a54bf59876e9f6a583d76b53918e1e2908dca415117dfdafdb 2867 ms
+   2.3.2 alice     registry.arm(finder, Q, commitment)  [bond 5 XLM, freeze now] ok 6340755                                                   3a589e57ae6164dfd032450dcbdb4609b267190fbee2b6a00b54bcd5a02de332 4096 ms
+   race 2: claim L6340752#8 ["Paid","120500000",241,true]; thief L6340752#5 on-chain FAILED -> whitehat
+   PASS D2 race 2: whitehat paid, thief failed on-chain, pool unchanged and still frozen: claim ["Paid","120500000",241,true]; thief on-chain FAILED
+   2.2.3 owner     cometkit.spawn(pool, bond 5 XLM)             ok {"guard":"CDBZOG67WT452KQXBYLAMAVMJ7V32DORIKIGPGSO2SEKOTT 21e42cb8e87577ea03a3a04d5e52f62aa1d533665a8179a7f4fff5137a1fc437 2866 ms
+   2.3.3 alice     registry.arm(finder, Q, commitment)  [bond 5 XLM, freeze now] ok 6340760                                                   475b96ab3125948a39b601e5fdfc9a57be33fe31fa90fc6d2e5db4f8c2bdf27a 2801 ms
+   race 3: claim L6340756#4 ["Paid","120500000",241,true]; thief L6340756#5 on-chain FAILED -> whitehat
+   PASS D2 race 3: whitehat paid, thief failed on-chain, pool unchanged and still frozen: claim ["Paid","120500000",241,true]; thief on-chain FAILED
+   PASS D2 thief wins 0 of 3: whitehat 3, thief 0
+   2.6   owner     cometkit.spawn(pool, bond 5 XLM)             ok {"guard":"CDNCTF5ECVPQUPEGFIFIG4LA2NF77YR27Z4FN73L2QPHAII 7b8e632f0ba0f583db0b16281000d4f67d74642c9046fccbc539cca5f52638d0 8031 ms
+   2.7   alice     registry.arm(finder, R, commitment of a harmless Wasm) ok 6340765                                                   4f7c2685ead775d2d57502eedf1e8a242f33ab0d13f5f37ff5acb67284c17452 4099 ms
+   2.8   whitehat  registry.claim_armed(harmless)               ok ["NotPaid",1002]                                          cdd72e9cc7e1c66cb515f4e59fed0099379ca12953cacec974db78b44fbf1610 4132 ms
+   PASS D2 not proven: NotPaid(1002), bond to the protocol, unfrozen: ["NotPaid",1002]; owner +5 XLM; swaps work again
+   2.9   owner     cometkit.spawn(pool, bond 5 XLM)             ok {"guard":"CD5DTUUBGTDHKGZKDP3MMMPM5YDNRK42K2SFI3S4PALQA72 38a6e296382e68e24b4b512d0699788896684a9ce778be642583ab6ceecfdded 4148 ms
+   2.10  alice     registry.arm(finder, S, commitment) and never reveal ok 6340769                                                   148c01d94073d5fdc32dcf081097b68789d360193ad59110400a274743e594eb 4096 ms
+   2.11  thief     registry.expire(S) (anyone)                  ok "50000000"                                                a99e6126a9a3b55227121906d492a90e0450d00c03655ca6a5616a2f80e2b4fe 4089 ms
+   PASS D2 expired: bond to the protocol, unfrozen: expire -> "50000000"
+
+D3: per-protocol kits, code-hash pins through a shared reference, SAC-only bounty
+   3.1   alice     factory.deploy_kit(alice)                    ok {"protocol":"GDJX72POMVFL3IIZTH3LWKF7TKI5S2P7QX5FL72MAXQS 4a555851337759991157d8b7157262eb965ff2bbf1f0786e850606933862f67a 4085 ms
+   PASS D3 two protocols, two kits, factory records who asked: owner kit CBSX6WVRUM2MTACVAEOEOEP4XEVWEXRJKWCGCXNKRMEIYK2IY3AEQUKX; alice kit CDAE7ADKWK2JELO2YZOXBIXXFLA5FWIJE5QTHKOIAUDD63HLRWCI43YK
+   3.2   owner     deploy Comet pool U (verifier behind a shared reference) ok "CAC45XGZ3G2NEHHLE4576DWSMGZDEK7AI27IVZEQCWM4DS2PU24DJY3I 30d6191723c66b8c84b3c03b39e67fdb37c99b0678863c437a943d5726f0314e 4071 ms
+   3.3   owner     comet.init(owner, [TUSDC, TBLND], 20/80, 1,000 / 100,000, 0.3%) ok null                                                      f815886cd8de52fd9016c86323e2d7fa2ddb0af013f0b0bbc0491e7d7ccdb48c 5383 ms
+   3.4   owner     deploy ref_publisher                         ok "CAF2TV6J36RIORSSZQJXNKHBLXUD7SG35ILLEWW6RBH2PBILVIFP5IAP 0ac5a8bf1f77a1b2af1735d80a96c91338605a1ecc63f56ad3188b5d5c6142e8 4070 ms
+   3.5   owner     ref_publisher.publish('comet-verifier', CometVerifier hash) ok null                                                      71a49d26fa137afd00a7c7a6f3bca55ccea7bbe3791596756e18d25e1a678af0 5369 ms
+   3.6   owner     ref_publisher.deploy(tag) -> verifier running the referenced code ok "CB2EBPJSERUE2G6YPYCQ3IJMJKOZ5N6VUKCSFOECREDIEISPAY6V6KLW 8dcc9973e4e36d7ca2a6e4129fdc084ee7d92cb5251e5c1d1ed8434ebd272211 5400 ms
+   3.7   owner     registry.new_guard(owner, U, ...)            ok "CCYFJ67LPX2DGX7TJWCAZPGBMXR6FXS745RY5XGCL3VRYEUK6COCQ3VD b8b77dbb721baef153fccc1085e6f58c049bd6739ede9e4af5dd92aed97a9272 5372 ms
+   3.8   owner     comet.set_controller(guard)                  ok null                                                      a577a7d78986760de0966e3c527ab792f5956501ad55584c630f418ed09bf027 4081 ms
+   3.9   owner     registry.register(U, guard, verifier-behind-ref, XLM) ok null                                                      a63de4b593fb71773a25d14c17b63d28bb42ac4b1b5a1463fcfb3bcd6c3c3f19 5397 ms
+   PASS D3 pins stored at register: verifier 0d6fa29b4101… (resolved through the reference), pool d851d8f9b0e4…, guard 95d9e0de30b0…
+   PASS D3 pins_ok before the swap: true
+   3.10  owner     ref_publisher.publish('comet-verifier', VerifierOk hash)  [swap, no upgrade call] ok null                                                      6224955d116a7d9799694e55a7fac74d3ef71ec0b41443c93f7480b30352de3f 4079 ms
+   PASS D3 pins_ok after the swap: false
+   3.11  whitehat  registry.commit(hash)                        ok 6340782                                                   948451ee98d57d7d465f1945ed5e405945c7c75a571900e8203dc84eb0ba0858 4073 ms
+   3.12  whitehat  registry.claim_sealed(U, exploit_comet) after the swap ok ["NotPaid",1009]                                          638daa1e7c1c7a9e16055db08b9a7c2f0c56a01548027e1aa43d01efa6298a86 2806 ms
+   PASS D3 claim refused: NotPaid(1009) PinChanged, registration marked changed: ["NotPaid",1009]; changed_at 6340784
+   3.13  owner     deploy Comet pool U2 (non-SAC token test)    ok "CA3LMFAR7PRXUSLJ7QRQHEJQG3QHIKTFQ4VRGQDJ7TMXQJKC35FAJCIS 75d6a7c8ec6e1886849ec00cf5a6e1455348f9f51b7e570a10f75b15fa66f3d4 5365 ms
+   3.14  owner     comet.init(owner, [TUSDC, TBLND], 20/80, 1,000 / 100,000, 0.3%) ok null                                                      a2afa099c6d46ea0c6a97e1b94b13071fddf94cf7369489add243809a4a0a40e 4089 ms
+   3.15  owner     deploy comet_verifier                        ok "CCU3PQ5SHBFNPFGD2UH3Z4YKKDUCLMJG55UXQULJKMB33GHFREQF2G5N 174d0218644cc0fe2837da44875918cc9b132d6a63564084a981e3f43bcc15ef 5387 ms
+   3.16  owner     registry.register(..., token = a Wasm SEP-41 token) REFUSED Error(Contract, 15)                                  - 600 ms
+   PASS D3 non-SAC bounty token refused (NotSac #15): Error(Contract, 15)
+
+A: on-chain budget burner (row 3)
+   4.1   owner     cometkit.spawn(pool, bond 0 XLM)             ok {"guard":"CCDOHJZKIR543UDXIMXM42STD2ZMSML4YBZQDQIFLC5PXJP a79a9edc0e6e0d5af91e5a82b0356784f60310057f821108971229b95ff3042e 4144 ms
+   4.2   owner     deploy exploit_harmless                      ok "CBCJRQP6EIGJGV7KZKXCZWIU7NK22QQORKUMMJ4FMALAOSRMBG5O7ECG 58536f8639c30347f34798a3e526d007d592eab1440b5bb8091cfd674354b215 5374 ms
+   4.3   owner     deploy exploit_spoof:mode 6 (CPU burner)     ok "CA4KSKOC5TDVMWM57FIQPB5O27ON367VVO2L574MBFSRBDPTOFF6P4CJ 21517770950709b7c21046763d0499509b884433dfa91aaa1a39986ea38b10df 5366 ms
+   4.4   whitehat  claim(Z, burner) with a hand-built footprint, 100M instructions REFUSED on-chain FAILED                                      b292c465be9978d8e08e9866d17e6e362efd22469e61ebcef25378799f8c17e3 1887 ms
+   PASS A3 burner fails whole on-chain; only the claimant pays; nothing frozen or paid: on-chain FAILED; whitehat paid 34296 stroops; escrow unchanged; pool live
+
+26/26 round-3 checks passed; out/run3-2026-12-20T00-46-53-484Z.md; 388 s
+== attack suite
+row  | attack                             | unit-tests     | testnet     
+-----|------------------------------------|----------------|-------------
+1    | Spoofed verdict                    | PASS 2/2       | -           
+2    | Re-entry                           | PASS 1/1       | -           
+3    | Budget burn on-chain               | PASS 1/1       | PASS 1/1    
+4    | Copier race (freeze first)         | PASS 3/3       | PASS 8/8    
+5    | Squatting                          | PASS 2/2       | -           
+6    | Verifier swap (pins)               | PASS 2/2       | PASS 6/6    
+7    | Notice-period abuse                | PASS 1/1       | -           
+8    | u32 overflow in notice_ledgers     | PASS 2/2       | -           
+9    | 1-bp griefing (floor, min bounty)  | PASS 3/3       | -           
+10   | Auth replay                        | PASS 1/1       | -           
+11   | Write-byte under-count             | -              | PASS 1/1    
+D1   | Comet replay                       | PASS 4/4       | PASS 10/10  
+D2   | Freeze first                       | PASS 6/6       | PASS 8/8    
+D3   | Per-protocol kit, pins, SAC-only   | PASS 3/3       | PASS 6/6    
+
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.07s
+testnet rows from out/run3-2026-12-20T00-46-53-484Z.json
+== all green
+
+real	8m0.376s
+user	2m19.323s
+sys	0m7.285s
+exit 0

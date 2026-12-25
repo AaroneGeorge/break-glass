@@ -1,0 +1,13 @@
+[package]
+name = "bg-iface"
+description = "Break Glass shared types, the Sandbox code table and the client traits the contracts use to call each other"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }

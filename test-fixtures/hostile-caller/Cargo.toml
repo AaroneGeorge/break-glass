@@ -1,0 +1,15 @@
+[package]
+name = "bg-hostile-caller"
+description = "TEST FIXTURE, never deploy as product: an outside contract that try_-calls the Sandbox's run_armed with a real Guard"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+bg-iface = { workspace = true }

@@ -1,0 +1,132 @@
+[INFO] Validating CLI arguments...
+[INFO] Getting detector names...
+[INFO] Compiling detectors...
+ℹ️  CARGO_BUILD_RUSTFLAGS=--remap-path-prefix=~/.cargo/registry/src= SOROBAN_SDK_BUILD_SYSTEM_SUPPORTS_SPEC_SHAKING_V2=1 STELLAR_CLI_VERSION=30.0.1 cargo rustc --manifest-path=contracts/guard3/Cargo.toml --crate-type=cdylib --target=wasm32v1-none --release --no-default-features
+   Compiling bg-iface v0.1.0 (./spike-bg/crates/iface)
+   Compiling bg-guard3 v0.1.0 (./spike-bg/contracts/guard3)
+warning: Use the latest version of Soroban
+  |
+  = help: The latest Soroban version is "30.1.0", and your version is "30.0.0"
+  = note: `#[warn(soroban_version)]` on by default
+
+warning: Failed to load vulnerability database: parse error: error parsing ~/.cargo/advisory-db/crates/wasmtime/RUSTSEC-2026-0095.md: parse error: TOML parse error at line 10, column 8
+            |
+         10 | cvss = "CVSS:4.0/AV:N/AC:L/AT:P/PR:L/UI:N/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H"
+            |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+         unsupported CVSS version: 4.0
+
+warning: Unsafe usage of `unwrap`
+  --> contracts/guard3/src/lib.rs:44:5
+   |
+44 |     env.storage().instance().get(&k).unwrap()
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: Consider pattern matching or using `if let` instead of `unwrap`
+   = note: `#[warn(unsafe_unwrap)]` on by default
+
+warning: This storage (vector or map) operation is called without access control
+  --> contracts/guard3/src/lib.rs:54:17
+   |
+54 |             out.push_back(a);
+   |                 ^^^^^^^^^
+   |
+   = note: `#[warn(dos_unexpected_revert_with_storage)]` on by default
+
+warning: Using dynamic types in instance or persistent storage can lead to unnecessary growth or storage-related vulnerabilities.
+   --> contracts/guard3/src/lib.rs:100:9
+    |
+100 |         s.set(&Key::Freeze, &freeze);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dynamic_storage)]` on by default
+
+warning: Using dynamic types in instance or persistent storage can lead to unnecessary growth or storage-related vulnerabilities.
+   --> contracts/guard3/src/lib.rs:101:9
+    |
+101 |         s.set(&Key::Unfreeze, &unfreeze);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: Avoid accepting soroban_sdk::Vec or Map parameters without validating their contents.
+   --> contracts/guard3/src/lib.rs:126:44
+    |
+126 |     pub fn forward(env: Env, func: Symbol, args: Vec<Val>) -> Val {
+    |                                            ^^^^^^^^^^^^^^
+    |
+    = help: Validate `soroban_sdk::Vec<soroban_sdk::Val>` contents or convert them to contract-defined types before using or storing them.
+    = note: `#[warn(avoid_vec_map_input)]` on by default
+
+warning: `bg-guard3` (lib) generated 7 warnings
+    Finished `release` profile [optimized] target(s) in 6.71s
+ℹ️  Build Summary:
+    Wasm File: target/scout-stellar/wasm32v1-none/release/bg_guard3.wasm (5901 bytes)
+    Wasm Hash: 37abbff6ceb635e5d076ba6d9ac3aec10877e5c9e5a9d803cb1f9a756be3635e
+    Wasm Size: 5901 bytes
+    Exported Functions: 14 found
+      • __constructor
+      • admin
+      • armed
+      • can_unfreeze
+      • forward
+      • freeze_calls
+      • pause
+      • pauser
+      • refreeze
+      • sandbox
+      • target
+      • thaw
+      • unfreeze_calls
+      • unpause
+✅ Build Complete
+
+[0m[1m[33mwarning[0m[0m[1m: [ENHANCEMENT] Use the latest version of Soroban[0m
+[0m  [0m[0m[1m[38;5;12m|[0m
+[0m  [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: The latest Soroban version is "30.1.0", and your version is "30.0.0"[0m
+[0m  [0m[0m[1m[38;5;12m= [0m[0m[1mnote[0m[0m: `#[warn(soroban_version)]` on by default[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [MEDIUM] Unsafe usage of `unwrap`[0m
+[0m  [0m[0m[1m[38;5;12m--> [0m[0mcontracts/guard3/src/lib.rs:44:5[0m
+[0m   [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m44[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m    env.storage().instance().get(&k).unwrap()[0m
+[0m   [0m[0m[1m[38;5;12m|[0m[0m     [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m   [0m[0m[1m[38;5;12m|[0m
+[0m   [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: Consider pattern matching or using `if let` instead of `unwrap`[0m
+[0m   [0m[0m[1m[38;5;12m= [0m[0m[1mnote[0m[0m: `#[warn(unsafe_unwrap)]` on by default[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [MEDIUM] This storage (vector or map) operation is called without access control[0m
+[0m  [0m[0m[1m[38;5;12m--> [0m[0mcontracts/guard3/src/lib.rs:54:17[0m
+[0m   [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m54[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m            out.push_back(a);[0m
+[0m   [0m[0m[1m[38;5;12m|[0m[0m                 [0m[0m[1m[33m^^^^^^^^^[0m
+[0m   [0m[0m[1m[38;5;12m|[0m
+[0m   [0m[0m[1m[38;5;12m= [0m[0m[1mnote[0m[0m: `#[warn(dos_unexpected_revert_with_storage)]` on by default[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [MEDIUM] Using dynamic types in instance or persistent storage can lead to unnecessary growth or storage-related vulnerabilities.[0m
+[0m   [0m[0m[1m[38;5;12m--> [0m[0mcontracts/guard3/src/lib.rs:100:9[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m100[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m        s.set(&Key::Freeze, &freeze);[0m
+[0m    [0m[0m[1m[38;5;12m|[0m[0m         [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mnote[0m[0m: `#[warn(dynamic_storage)]` on by default[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [MEDIUM] Using dynamic types in instance or persistent storage can lead to unnecessary growth or storage-related vulnerabilities.[0m
+[0m   [0m[0m[1m[38;5;12m--> [0m[0mcontracts/guard3/src/lib.rs:101:9[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m101[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m        s.set(&Key::Unfreeze, &unfreeze);[0m
+[0m    [0m[0m[1m[38;5;12m|[0m[0m         [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [MEDIUM] Avoid accepting soroban_sdk::Vec or Map parameters without validating their contents.[0m
+[0m   [0m[0m[1m[38;5;12m--> [0m[0mcontracts/guard3/src/lib.rs:126:44[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m126[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m    pub fn forward(env: Env, func: Symbol, args: Vec<Val>) -> Val {[0m
+[0m    [0m[0m[1m[38;5;12m|[0m[0m                                            [0m[0m[1m[33m^^^^^^^^^^^^^^[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: Validate `soroban_sdk::Vec<soroban_sdk::Val>` contents or convert them to contract-defined types before using or storing them.[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mnote[0m[0m: `#[warn(avoid_vec_map_input)]` on by default[0m
+
+Summary:
++-----------+----------+----------+--------+-------+-------------+
+| [32mCrate    [39;49m | [32mStatus  [39;49m | [32mCritical[39;49m | [32mMedium[39;49m | [32mMinor[39;49m | [32mEnhancement[39;49m | 
++-----------+----------+----------+--------+-------+-------------+
+| [mbg_guard3[39;49m | [mAnalyzed[39;49m | [m0       [39;49m | [m5     [39;49m | [m0    [39;49m | [m1          [39;49m | 
++-----------+----------+----------+--------+-------+-------------+
+[32mout/scout/guard3.md successfully generated.[39;49m

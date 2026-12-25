@@ -1,0 +1,60 @@
+[INFO] Validating CLI arguments...
+[INFO] Getting detector names...
+[INFO] Compiling detectors...
+ℹ️  CARGO_BUILD_RUSTFLAGS=--remap-path-prefix=~/.cargo/registry/src= SOROBAN_SDK_BUILD_SYSTEM_SUPPORTS_SPEC_SHAKING_V2=1 STELLAR_CLI_VERSION=30.0.1 cargo rustc --manifest-path=contracts/sandbox3/Cargo.toml --crate-type=cdylib --target=wasm32v1-none --release --no-default-features
+   Compiling bg-iface v0.1.0 (./spike-bg/crates/iface)
+   Compiling bg-sandbox3 v0.1.0 (./spike-bg/contracts/sandbox3)
+warning: Failed to load vulnerability database: parse error: error parsing ~/.cargo/advisory-db/crates/wasmtime/RUSTSEC-2026-0095.md: parse error: TOML parse error at line 10, column 8
+            |
+         10 | cvss = "CVSS:4.0/AV:N/AC:L/AT:P/PR:L/UI:N/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H"
+            |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+         unsupported CVSS version: 4.0
+
+warning: Use the latest version of Soroban
+  |
+  = help: The latest Soroban version is "30.1.0", and your version is "30.0.0"
+  = note: `#[warn(soroban_version)]` on by default
+
+warning: Unsafe usage of `unwrap`
+  --> contracts/sandbox3/src/lib.rs:56:29
+   |
+56 |     let launcher: Address = env.storage().instance().get(&Key::Launcher).unwrap();
+   |                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: Consider pattern matching or using `if let` instead of `unwrap`
+   = note: `#[warn(unsafe_unwrap)]` on by default
+
+warning: `bg-sandbox3` (lib) generated 3 warnings
+    Finished `release` profile [optimized] target(s) in 6.79s
+ℹ️  Build Summary:
+    Wasm File: target/scout-stellar/wasm32v1-none/release/bg_sandbox3.wasm (5538 bytes)
+    Wasm Hash: 9bf4f6362a0090e3222eb2f0a3397ce92b27caeeecd01e183ca7dcee13c47e4f
+    Wasm Size: 5538 bytes
+    Exported Functions: 4 found
+      • __constructor
+      • run
+      • run_armed
+      • run_inline
+✅ Build Complete
+
+[0m[1m[33mwarning[0m[0m[1m: [ENHANCEMENT] Use the latest version of Soroban[0m
+[0m  [0m[0m[1m[38;5;12m|[0m
+[0m  [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: The latest Soroban version is "30.1.0", and your version is "30.0.0"[0m
+[0m  [0m[0m[1m[38;5;12m= [0m[0m[1mnote[0m[0m: `#[warn(soroban_version)]` on by default[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [MEDIUM] Unsafe usage of `unwrap`[0m
+[0m  [0m[0m[1m[38;5;12m--> [0m[0mcontracts/sandbox3/src/lib.rs:56:29[0m
+[0m   [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m56[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m    let launcher: Address = env.storage().instance().get(&Key::Launcher).unwrap();[0m
+[0m   [0m[0m[1m[38;5;12m|[0m[0m                             [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m   [0m[0m[1m[38;5;12m|[0m
+[0m   [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: Consider pattern matching or using `if let` instead of `unwrap`[0m
+[0m   [0m[0m[1m[38;5;12m= [0m[0m[1mnote[0m[0m: `#[warn(unsafe_unwrap)]` on by default[0m
+
+Summary:
++-------------+----------+----------+--------+-------+-------------+
+| [32mCrate      [39;49m | [32mStatus  [39;49m | [32mCritical[39;49m | [32mMedium[39;49m | [32mMinor[39;49m | [32mEnhancement[39;49m | 
++-------------+----------+----------+--------+-------+-------------+
+| [mbg_sandbox3[39;49m | [mAnalyzed[39;49m | [m0       [39;49m | [m1     [39;49m | [m0    [39;49m | [m1          [39;49m | 
++-------------+----------+----------+--------+-------+-------------+
+[32mout/scout/sandbox3.md successfully generated.[39;49m

@@ -1,0 +1,105 @@
+import { Buffer } from "buffer";
+import { Address } from "@stellar/stellar-sdk";
+import {
+  AssembledTransaction,
+  Client as ContractClient,
+  ClientOptions as ContractClientOptions,
+  MethodOptions,
+  Result,
+  Spec as ContractSpec,
+} from "@stellar/stellar-sdk/contract";
+import type {
+  u32,
+  i32,
+  u64,
+  i64,
+  u128,
+  i128,
+  u256,
+  i256,
+  Option,
+  Timepoint,
+  Duration,
+} from "@stellar/stellar-sdk/contract";
+export * from "@stellar/stellar-sdk";
+export * as contract from "@stellar/stellar-sdk/contract";
+export * as rpc from "@stellar/stellar-sdk/rpc";
+
+if (typeof window !== "undefined") {
+  //@ts-ignore Buffer exists
+  window.Buffer = window.Buffer || Buffer;
+}
+
+
+
+
+
+export interface Client {
+  /**
+   * Construct and simulate a run transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Claim by address: the exploit contract is already deployed.
+   */
+  run: ({pool, verifier, exploit}: {pool: string, verifier: string, exploit: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a launcher transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  launcher: (options?: MethodOptions) => Promise<AssembledTransaction<string>>
+
+  /**
+   * Construct and simulate a run_armed transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Freeze-first proof on a pool already frozen by `arm`: thaw (in this frame only), exploit, measure,
+   * refreeze, then fail with the code.
+   */
+  run_armed: ({pool, verifier, guard, wasm}: {pool: string, verifier: string, guard: string, wasm: Buffer}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a run_inline transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Inline claim: the exploit Wasm rides in the transaction and is deployed inside this frame.
+   */
+  run_inline: ({pool, verifier, wasm}: {pool: string, verifier: string, wasm: Buffer}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a exploit_address transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Where an inline exploit with this Wasm hash runs during a claim through this Sandbox. Fund it with the
+   * exploit's capital before claiming (the funding itself is never consumed: the frame is rolled back).
+   */
+  exploit_address: ({wasm_hash}: {wasm_hash: Buffer}, options?: MethodOptions) => Promise<AssembledTransaction<string>>
+
+}
+export class Client extends ContractClient {
+  static async deploy<T = Client>(
+        /** Constructor/Initialization Args for the contract's `__constructor` method */
+        {launcher}: {launcher: string},
+    /** Options for initializing a Client as well as for calling a method, with extras specific to deploying. */
+    options: MethodOptions &
+      Omit<ContractClientOptions, "contractId"> & {
+        /** The hash of the Wasm blob, which must already be installed on-chain. */
+        wasmHash: Buffer | string;
+        /** Salt used to generate the contract's ID. Passed through to {@link Operation.createCustomContract}. Default: random. */
+        salt?: Buffer | Uint8Array;
+        /** The format used to decode `wasmHash`, if it's provided as a string. */
+        format?: "hex" | "base64";
+      }
+  ): Promise<AssembledTransaction<T>> {
+    return ContractClient.deploy({launcher}, options)
+  }
+  constructor(public readonly options: ContractClientOptions) {
+    super(
+      new ContractSpec([ "AAAAAAAAADtDbGFpbSBieSBhZGRyZXNzOiB0aGUgZXhwbG9pdCBjb250cmFjdCBpcyBhbHJlYWR5IGRlcGxveWVkLgAAAAADcnVuAAAAAAMAAAAAAAAABHBvb2wAAAATAAAAAAAAAAh2ZXJpZmllcgAAABMAAAAAAAAAB2V4cGxvaXQAAAAAEwAAAAEAAAPpAAAAAgAAAAM=",
+        "AAAAAAAAAAAAAAAIbGF1bmNoZXIAAAAAAAAAAQAAABM=",
+        "AAAAAAAAAIVGcmVlemUtZmlyc3QgcHJvb2Ygb24gYSBwb29sIGFscmVhZHkgZnJvemVuIGJ5IGBhcm1gOiB0aGF3IChpbiB0aGlzIGZyYW1lIG9ubHkpLCBleHBsb2l0LCBtZWFzdXJlLApyZWZyZWV6ZSwgdGhlbiBmYWlsIHdpdGggdGhlIGNvZGUuAAAAAAAACXJ1bl9hcm1lZAAAAAAAAAQAAAAAAAAABHBvb2wAAAATAAAAAAAAAAh2ZXJpZmllcgAAABMAAAAAAAAABWd1YXJkAAAAAAAAEwAAAAAAAAAEd2FzbQAAAA4AAAABAAAD6QAAAAIAAAAD",
+        "AAAAAAAAAFpJbmxpbmUgY2xhaW06IHRoZSBleHBsb2l0IFdhc20gcmlkZXMgaW4gdGhlIHRyYW5zYWN0aW9uIGFuZCBpcyBkZXBsb3llZCBpbnNpZGUgdGhpcyBmcmFtZS4AAAAAAApydW5faW5saW5lAAAAAAADAAAAAAAAAARwb29sAAAAEwAAAAAAAAAIdmVyaWZpZXIAAAATAAAAAAAAAAR3YXNtAAAADgAAAAEAAAPpAAAAAgAAAAM=",
+        "AAAAAAAAAAAAAAANX19jb25zdHJ1Y3RvcgAAAAAAAAEAAAAAAAAACGxhdW5jaGVyAAAAEwAAAAA=",
+        "AAAAAAAAAMpXaGVyZSBhbiBpbmxpbmUgZXhwbG9pdCB3aXRoIHRoaXMgV2FzbSBoYXNoIHJ1bnMgZHVyaW5nIGEgY2xhaW0gdGhyb3VnaCB0aGlzIFNhbmRib3guIEZ1bmQgaXQgd2l0aCB0aGUKZXhwbG9pdCdzIGNhcGl0YWwgYmVmb3JlIGNsYWltaW5nICh0aGUgZnVuZGluZyBpdHNlbGYgaXMgbmV2ZXIgY29uc3VtZWQ6IHRoZSBmcmFtZSBpcyByb2xsZWQgYmFjaykuAAAAAAAPZXhwbG9pdF9hZGRyZXNzAAAAAAEAAAAAAAAACXdhc21faGFzaAAAAAAAA+4AAAAgAAAAAQAAABM=" ]),
+      options
+    )
+  }
+  public readonly fromJSON = {
+    run: this.txFromJSON<Result<void>>,
+        launcher: this.txFromJSON<string>,
+        run_armed: this.txFromJSON<Result<void>>,
+        run_inline: this.txFromJSON<Result<void>>,
+        exploit_address: this.txFromJSON<string>
+  }
+}

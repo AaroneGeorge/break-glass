@@ -1,0 +1,16 @@
+[package]
+name = "bg-tests"
+description = "Break Glass contract tests against the built Wasm: claim flows, auth matrix, spoofs, pins, verifier conformance"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+doctest = false
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+bg-iface = { workspace = true }
+bg-testkit = { workspace = true }
+proptest = "1"

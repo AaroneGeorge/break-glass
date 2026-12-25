@@ -1,0 +1,16 @@
+[package]
+name = "bg-attack"
+description = "Break Glass attack suite: one or more tests per attack row, against the built Wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+doctest = false
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+bg-iface = { workspace = true }
+bg-testkit = { workspace = true }
+proptest = "1"

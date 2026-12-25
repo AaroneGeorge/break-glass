@@ -1,0 +1,15 @@
+[package]
+name = "bg-cometkit"
+description = "Break Glass CometKit (demo): protected Comet pools, unprotected twins and an attack runner for twins"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+bg-iface = { workspace = true }

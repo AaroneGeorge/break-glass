@@ -1,0 +1,720 @@
+{
+  "ids": {
+    "xlm": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "verifier": "CC6UKY7DZ6HWQRZ5PMCWAYRAIBBPFDXU4EMNKHG62YXK4UVYWDX2VVCB",
+    "launcher": "CA5B2EKZ6PKYLI62U3GUCZPSTB4LNBFIWOSKKKTNJY2GLCSTREG4SYUQ",
+    "sandbox": "CBA4OHFMAZ7EGSYP6HEJHBD2QFAQZBJ5MUOPEM27FUFZQG5NMVBFDCC3",
+    "registry": "CCLWQCRDN4GY6IPQYVXAQHCL2VDVHJ2A54HOA2DE7JQDJGO3GLB5HOEQ",
+    "demokit": "CCBN65TDDMIBI27SBBAW6XF3EOENPZTGUKIRSM7GVO63EGKYGICVNWYH",
+    "runner": "CA5LORWIOQYOHDQQHM5USWANB5AXNVDTEHFAFIEM6PQKPI64DBPALZ44",
+    "defindex": {
+      "factory": "CDSCWE4GLNBYYTES2OCYDFQA2LLY4RBIAX6ZI32VSUXD7GO6HRPO4A32",
+      "strategy": "CDVLOSPJPQOTB6ZCWO5VSGTOLGMKTXSFWYTUP572GTPNOWX4F76X3HPM",
+      "vault": "CCF2JVTEMSVREWYCBBFNFOJOAZ4PBRY7KBZ3PRRKW5M4N5VAATLRJNPK",
+      "guard": "CDUSE65XQCVXB63HSUSTRA7IPGKFUXJKKT56ICMOTV4CHEDWPZTAJSHA",
+      "floorVerifier": "CDFDOCBGMK3SBTBTB4NLDN43A3HFGMTQBMLABLQ2CYEMYDJA54NELULP",
+      "exploit": "CA5GS4UZ5X5JNBTCI3Q4IRSXRNPTYPBQXHAMMC5TJVA2LJESVTZP5TVB"
+    }
+  },
+  "rows": [
+    {
+      "step": "0.1",
+      "actor": "owner",
+      "call": "upload pool (4005 B)",
+      "outcome": "ok a3b73dd13e4391903ac383b3cf99b693098715fc4aeefd2950f2d7ef9e84df81",
+      "hash": "1be887cef1855672dea7cb2a7f788eeade2b7fb2c7856e67719fa7d79e86ba11",
+      "ms": 3963,
+      "metrics": {
+        "instructions": 4615492,
+        "diskReadBytes": 0,
+        "writeBytes": 0,
+        "ro": 1,
+        "rw": 0,
+        "resourceFee": "16382",
+        "txBytes": 4256,
+        "latestLedgerAtSim": 6315256,
+        "simWriteBytes": 0,
+        "writePad": 0,
+        "feeCharged": "11455"
+      },
+      "ledger": 6315257
+    },
+    {
+      "step": "0.2",
+      "actor": "owner",
+      "call": "upload reading_verifier (1126 B)",
+      "outcome": "ok 7a23d87b2f6b72f1d8231ad1b03b130e8915bbca9133b3e20d6e02e0de5c0357",
+      "hash": "0b942020d6ec889e5943cb21fc2dcca50d708e18bffb54d4164810547a023715",
+      "ms": 5099,
+      "metrics": {
+        "instructions": 2092693,
+        "diskReadBytes": 0,
+        "writeBytes": 0,
+        "ro": 1,
+        "rw": 0,
+        "resourceFee": "9139",
+        "txBytes": 1376,
+        "latestLedgerAtSim": 6315257,
+        "simWriteBytes": 0,
+        "writePad": 0,
+        "feeCharged": "4420"
+      },
+      "ledger": 6315258
+    },
+    {
+      "step": "0.3",
+      "actor": "owner",
+      "call": "upload launcher (459 B)",
+      "outcome": "ok ab5ecb0d488b5f382990fef4b73c3e45215cae43dcb41c70930d71c0d70fe4e1",
+      "hash": "8482f7135bad9b9fa2fdeca083b9bbb2b2556a5e5b62b88eea7fa6d596dac04a",
+      "ms": 5097,
+      "metrics": {
+        "instructions": 1499611,
+        "diskReadBytes": 0,
+        "writeBytes": 0,
+        "ro": 1,
+        "rw": 0,
+        "resourceFee": "7505",
+        "txBytes": 708,
+        "latestLedgerAtSim": 6315258,
+        "simWriteBytes": 0,
+        "writePad": 0,
+        "feeCharged": "2787"
+      },
+      "ledger": 6315259
+    },
+    {
+      "step": "0.4",
+      "actor": "owner",
+      "call": "upload sandbox2 (4201 B)",
+      "outcome": "ok f2b0dc31043a78cca396da4f7766034b6dd8320236c261751128ab55c5b681aa",
+      "hash": "41dea0e18f07d081e836ccb559d08595c79612f3558502bb7a1cce689ae5d521",
+      "ms": 5118,
+      "metrics": {
+        "instructions": 4787127,
+        "diskReadBytes": 0,
+        "writeBytes": 0,
+        "ro": 1,
+        "rw": 0,
+        "resourceFee": "16903",
+        "txBytes": 4452,
+        "latestLedgerAtSim": 6315259,
+        "simWriteBytes": 0,
+        "writePad": 0,
+        "feeCharged": "11934"
+      },
+      "ledger": 6315260
+    },
+    {
+      "step": "0.5",
+      "actor": "owner",
+      "call": "upload registry2 (14641 B)",
+      "outcome": "ok 95f282a24fa7897db92ca6bd812f6f983dfe1151c387fc651f17f8b7b63c2611",
+      "hash": "dc68e940d4ba9ae47b850558b45d717bb6ede9084d1d7f24d21eb14633043430",
+      "ms": 5113,
+      "metrics": {
+        "instructions": 13935217,
+        "diskReadBytes": 0,
+        "writeBytes": 0,
+        "ro": 1,
+        "rw": 0,
+        "resourceFee": "44678",
+        "txBytes": 14892,
+        "latestLedgerAtSim": 6315260,
+        "simWriteBytes": 0,
+        "writePad": 0,
+        "feeCharged": "37435"
+      },
+      "ledger": 6315261
+    },
+    {
+      "step": "0.6",
+      "actor": "owner",
+      "call": "upload guard (4220 B)",
+      "outcome": "ok 099a57ba91e482100e09fe29fd664df302f684d4abe247d2a2fe4e5c9d44d550",
+      "hash": "34a91e5e9feabc1f7ada80debd72d5741a294d54148ed9c0db80f9a673eacf69",
+      "ms": 5079,
+      "metrics": {
+        "instructions": 4803747,
+        "diskReadBytes": 0,
+        "writeBytes": 0,
+        "ro": 1,
+        "rw": 0,
+        "resourceFee": "16947",
+        "txBytes": 4468,
+        "latestLedgerAtSim": 6315261,
+        "simWriteBytes": 0,
+        "writePad": 0,
+        "feeCharged": "11974"
+      },
+      "ledger": 6315262
+    },
+    {
+      "step": "0.7",
+      "actor": "owner",
+      "call": "upload demokit (3198 B)",
+      "outcome": "ok 558dd72b9c6851d74de64e4c0dfa6cf419ded7e4d7176e89b67f0cd65b6857fc",
+      "hash": "d83ebbe450454478003c8a2eb866b4d6901d38a8a51bf561c5ccdd0fd3d29ab2",
+      "ms": 5065,
+      "metrics": {
+        "instructions": 3908342,
+        "diskReadBytes": 0,
+        "writeBytes": 0,
+        "ro": 1,
+        "rw": 0,
+        "resourceFee": "14233",
+        "txBytes": 3448,
+        "latestLedgerAtSim": 6315262,
+        "simWriteBytes": 0,
+        "writePad": 0,
+        "feeCharged": "9482"
+      },
+      "ledger": 6315263
+    },
+    {
+      "step": "0.8",
+      "actor": "owner",
+      "call": "upload runner (674 B)",
+      "outcome": "ok 0452a6773514df4595ab2ae41b2eda1bc28e67fbbf0baa11b7bed35f93a7e73c",
+      "hash": "b5ed31fd764204ff7e007608b7f90d40ae13036e9831a967eb1a8bd939156a5b",
+      "ms": 5061,
+      "metrics": {
+        "instructions": 1688108,
+        "diskReadBytes": 0,
+        "writeBytes": 0,
+        "ro": 1,
+        "rw": 0,
+        "resourceFee": "8033",
+        "txBytes": 924,
+        "latestLedgerAtSim": 6315263,
+        "simWriteBytes": 0,
+        "writePad": 0,
+        "feeCharged": "3315"
+      },
+      "ledger": 6315264
+    },
+    {
+      "step": "0.9",
+      "actor": "owner",
+      "call": "upload exploit_good (792 B)",
+      "outcome": "ok b97e4a7007169cc837d91c76f947ce175867fdf4cb6df578bdab03d23143a21f",
+      "hash": "f46df470f901a78bdd617a0b78d8ac4d3d7a1049ece58c91bfde19fc031bef0b",
+      "ms": 5059,
+      "metrics": {
+        "instructions": 1791357,
+        "diskReadBytes": 0,
+        "writeBytes": 0,
+        "ro": 1,
+        "rw": 0,
+        "resourceFee": "8317",
+        "txBytes": 1040,
+        "latestLedgerAtSim": 6315264,
+        "simWriteBytes": 0,
+        "writePad": 0,
+        "feeCharged": "3599"
+      },
+      "ledger": 6315265
+    },
+    {
+      "step": "0.10",
+      "actor": "owner",
+      "call": "upload exploit_skim (1143 B)",
+      "outcome": "ok 559913aaa2ac971499625cbd5e1e85fbbe31bc96850733291ecb3926fdfdf113",
+      "hash": "6ae7dcec07be73354fbd5386cd16a6aaede2f659c1aa2c5f8121a4af9daa3ce8",
+      "ms": 5065,
+      "metrics": {
+        "instructions": 2098976,
+        "diskReadBytes": 0,
+        "writeBytes": 0,
+        "ro": 1,
+        "rw": 0,
+        "resourceFee": "9175",
+        "txBytes": 1392,
+        "latestLedgerAtSim": 6315265,
+        "simWriteBytes": 0,
+        "writePad": 0,
+        "feeCharged": "4457"
+      },
+      "ledger": 6315266
+    },
+    {
+      "step": "0.11",
+      "actor": "owner",
+      "call": "upload exploit_harmless (517 B)",
+      "outcome": "ok 1d90c61662227dea01eb9da2614a26f41a53974cfbe6fb4eba2c4797735d474a",
+      "hash": "b5c678f8b41669e4f7289c2352e86ca7d082571ee2e31f9dae458882e49c6fd0",
+      "ms": 5061,
+      "metrics": {
+        "instructions": 1559091,
+        "diskReadBytes": 0,
+        "writeBytes": 0,
+        "ro": 1,
+        "rw": 0,
+        "resourceFee": "7654",
+        "txBytes": 768,
+        "latestLedgerAtSim": 6315266,
+        "simWriteBytes": 0,
+        "writePad": 0,
+        "feeCharged": "2936"
+      },
+      "ledger": 6315267
+    },
+    {
+      "step": "0.12",
+      "actor": "owner",
+      "call": "upload sandbox_fake (1257 B)",
+      "outcome": "ok 6d72373ea4d050c84f476220a92d64e61339132f21dd46447a6e13cb0684eb38",
+      "hash": "f71cf8dff7da7d7b7fdf77b39b62dac1e83761928a56cab93f629170b696f930",
+      "ms": 3769,
+      "metrics": {
+        "instructions": 2207487,
+        "diskReadBytes": 0,
+        "writeBytes": 0,
+        "ro": 1,
+        "rw": 0,
+        "resourceFee": "9461",
+        "txBytes": 1508,
+        "latestLedgerAtSim": 6315267,
+        "simWriteBytes": 0,
+        "writePad": 0,
+        "feeCharged": "4743"
+      },
+      "ledger": 6315268
+    },
+    {
+      "step": "0.13",
+      "actor": "owner",
+      "call": "upload floor_verifier (1856 B)",
+      "outcome": "ok bc04393919e6663053c3d4c422b68645eeb94152c841fce42fdd3ed190ba9e00",
+      "hash": "5f1b3e1f1ec9ea6a03c3e0353e591687a28923254efc256d0e57c003317b8a36",
+      "ms": 5078,
+      "metrics": {
+        "instructions": 2732225,
+        "diskReadBytes": 0,
+        "writeBytes": 0,
+        "ro": 1,
+        "rw": 0,
+        "resourceFee": "10918",
+        "txBytes": 2104,
+        "latestLedgerAtSim": 6315268,
+        "simWriteBytes": 0,
+        "writePad": 0,
+        "feeCharged": "6200"
+      },
+      "ledger": 6315269
+    },
+    {
+      "step": "0.14",
+      "actor": "owner",
+      "call": "upload exploit_vault (2635 B)",
+      "outcome": "ok fdfe4cb54d348d8753677a12f63ac4a9bb9c661f2161a085f518d25dd59abaca",
+      "hash": "472090ea0912c8693d02f740af6ffa60625f5f20b4cff5d1ad93d1a6f4bf9e85",
+      "ms": 5370,
+      "metrics": {
+        "instructions": 3322429,
+        "diskReadBytes": 0,
+        "writeBytes": 2736,
+        "ro": 0,
+        "rw": 1,
+        "resourceFee": "20603170",
+        "txBytes": 2884,
+        "latestLedgerAtSim": 6315269,
+        "simWriteBytes": 2736,
+        "writePad": 0,
+        "feeCharged": "17913065"
+      },
+      "ledger": 6315270
+    },
+    {
+      "step": "0.20",
+      "actor": "owner",
+      "call": "deploy reading_verifier",
+      "outcome": "ok \"CC6UKY7DZ6HWQRZ5PMCWAYRAIBBPFDXU4EMNKHG62YXK4UVYWDX2VVCB\"",
+      "hash": "850d29b1eb966cfe5cc3ae668ed01d2ca67242c940ef29822629f98fb5828336",
+      "ms": 5380,
+      "metrics": {
+        "instructions": 630944,
+        "diskReadBytes": 0,
+        "writeBytes": 104,
+        "ro": 1,
+        "rw": 1,
+        "resourceFee": "82324",
+        "txBytes": 536,
+        "latestLedgerAtSim": 6315270,
+        "simWriteBytes": 104,
+        "writePad": 0,
+        "feeCharged": "67933"
+      },
+      "ledger": 6315271
+    },
+    {
+      "step": "0.21",
+      "actor": "owner",
+      "call": "deploy launcher",
+      "outcome": "ok \"CA5B2EKZ6PKYLI62U3GUCZPSTB4LNBFIWOSKKKTNJY2GLCSTREG4SYUQ\"",
+      "hash": "b9ce44162acb8f485f2e0c4d4aa2ca6a3af55bc948a3deee229c9ead3b759121",
+      "ms": 5352,
+      "metrics": {
+        "instructions": 574758,
+        "diskReadBytes": 0,
+        "writeBytes": 104,
+        "ro": 1,
+        "rw": 1,
+        "resourceFee": "82307",
+        "txBytes": 536,
+        "latestLedgerAtSim": 6315271,
+        "simWriteBytes": 104,
+        "writePad": 0,
+        "feeCharged": "67916"
+      },
+      "ledger": 6315272
+    },
+    {
+      "step": "0.22",
+      "actor": "owner",
+      "call": "deploy sandbox2",
+      "outcome": "ok \"CBA4OHFMAZ7EGSYP6HEJHBD2QFAQZBJ5MUOPEM27FUFZQG5NMVBFDCC3\"",
+      "hash": "df65b514158ddcd0b2cc0bb500feca54dc96f2316195ff08115335f0762e0251",
+      "ms": 4062,
+      "metrics": {
+        "instructions": 673736,
+        "diskReadBytes": 0,
+        "writeBytes": 176,
+        "ro": 1,
+        "rw": 1,
+        "resourceFee": "132872",
+        "txBytes": 616,
+        "latestLedgerAtSim": 6315272,
+        "simWriteBytes": 176,
+        "writePad": 0,
+        "feeCharged": "111916"
+      },
+      "ledger": 6315273
+    },
+    {
+      "step": "0.23",
+      "actor": "owner",
+      "call": "deploy registry2",
+      "outcome": "ok \"CCLWQCRDN4GY6IPQYVXAQHCL2VDVHJ2A54HOA2DE7JQDJGO3GLB5HOEQ\"",
+      "hash": "909613855cd9d44246c7e9184a32525b18baff36cfed8b8ade434349bf34d262",
+      "ms": 5356,
+      "metrics": {
+        "instructions": 1053052,
+        "diskReadBytes": 0,
+        "writeBytes": 248,
+        "ro": 1,
+        "rw": 1,
+        "resourceFee": "753110",
+        "txBytes": 696,
+        "latestLedgerAtSim": 6315273,
+        "simWriteBytes": 248,
+        "writePad": 0,
+        "feeCharged": "651295"
+      },
+      "ledger": 6315274
+    },
+    {
+      "step": "0.24",
+      "actor": "owner",
+      "call": "deploy demokit",
+      "outcome": "ok \"CCBN65TDDMIBI27SBBAW6XF3EOENPZTGUKIRSM7GVO63EGKYGICVNWYH\"",
+      "hash": "f6142b7d6ee8f50ba64b39d264abcbef2467af43e9c97e57a61d4fb37b55a0df",
+      "ms": 5355,
+      "metrics": {
+        "instructions": 786471,
+        "diskReadBytes": 0,
+        "writeBytes": 312,
+        "ro": 1,
+        "rw": 1,
+        "resourceFee": "228375",
+        "txBytes": 776,
+        "latestLedgerAtSim": 6315274,
+        "simWriteBytes": 312,
+        "writePad": 0,
+        "feeCharged": "195020"
+      },
+      "ledger": 6315275
+    },
+    {
+      "step": "0.25",
+      "actor": "owner",
+      "call": "deploy runner",
+      "outcome": "ok \"CA5LORWIOQYOHDQQHM5USWANB5AXNVDTEHFAFIEM6PQKPI64DBPALZ44\"",
+      "hash": "0be6877de70aed5c207a5a1da952a451a5a9cb0a6feeb5ebf2ff7d21966fab18",
+      "ms": 5366,
+      "metrics": {
+        "instructions": 600934,
+        "diskReadBytes": 0,
+        "writeBytes": 104,
+        "ro": 1,
+        "rw": 1,
+        "resourceFee": "82315",
+        "txBytes": 536,
+        "latestLedgerAtSim": 6315275,
+        "simWriteBytes": 104,
+        "writePad": 0,
+        "feeCharged": "67924"
+      },
+      "ledger": 6315276
+    },
+    {
+      "step": "2.1",
+      "actor": "owner",
+      "call": "DeFindex factory.create_defindex_vault",
+      "outcome": "ok \"CCF2JVTEMSVREWYCBBFNFOJOAZ4PBRY7KBZ3PRRKW5M4N5VAATLRJNPK\"",
+      "hash": "c2fd9966ed35939e8d24e765f947dc35ccaf999ca228d2c0ceaa4c9455df0cab",
+      "ms": 4096,
+      "metrics": {
+        "instructions": 3042673,
+        "diskReadBytes": 0,
+        "writeBytes": 2132,
+        "ro": 4,
+        "rw": 3,
+        "resourceFee": "2577443",
+        "txBytes": 1216,
+        "latestLedgerAtSim": 6315276,
+        "simWriteBytes": 1720,
+        "writePad": 412,
+        "feeCharged": "2221090"
+      },
+      "ledger": 6315277
+    },
+    {
+      "step": "2.2",
+      "actor": "owner",
+      "call": "vault.deposit(100 XLM, invest=false)",
+      "outcome": "ok [[\"1000000000\"],\"1000000000\",null]",
+      "hash": "8ef6a8dfdc3b0d71b072f786710decbbb4bf284cc584957180299bd7ae12275f",
+      "ms": 5386,
+      "metrics": {
+        "instructions": 2418731,
+        "diskReadBytes": 144,
+        "writeBytes": 3444,
+        "ro": 5,
+        "rw": 6,
+        "resourceFee": "10164562",
+        "txBytes": 1540,
+        "latestLedgerAtSim": 6315277,
+        "simWriteBytes": 2136,
+        "writePad": 1308,
+        "feeCharged": "8819659"
+      },
+      "ledger": 6315278
+    },
+    {
+      "step": "2.3",
+      "actor": "owner",
+      "call": "registry.new_guard(vault, freeze = [rescue(strategy, self)])",
+      "outcome": "ok \"CDUSE65XQCVXB63HSUSTRA7IPGKFUXJKKT56ICMOTV4CHEDWPZTAJSHA\"",
+      "hash": "76693cfa441ddaf79eb38bddc70cdf8944c015714909eea5d8bc185d7e4666a3",
+      "ms": 5361,
+      "metrics": {
+        "instructions": 1549328,
+        "diskReadBytes": 0,
+        "writeBytes": 780,
+        "ro": 3,
+        "rw": 2,
+        "resourceFee": "559024",
+        "txBytes": 948,
+        "latestLedgerAtSim": 6315278,
+        "simWriteBytes": 780,
+        "writePad": 0,
+        "feeCharged": "482808"
+      },
+      "ledger": 6315279
+    },
+    {
+      "step": "2.4",
+      "actor": "owner",
+      "call": "vault.set_emergency_manager(guard) (Manager)",
+      "outcome": "ok null",
+      "hash": "51adef53c8d80aef65b3f2c99388bb83aa55d8e9e2c8afbfd2a9886017582beb",
+      "ms": 4064,
+      "metrics": {
+        "instructions": 1012245,
+        "diskReadBytes": 0,
+        "writeBytes": 2428,
+        "ro": 1,
+        "rw": 1,
+        "resourceFee": "29122",
+        "txBytes": 520,
+        "latestLedgerAtSim": 6315279,
+        "simWriteBytes": 1212,
+        "writePad": 1216,
+        "feeCharged": "4870"
+      },
+      "ledger": 6315280
+    },
+    {
+      "step": "2.5",
+      "actor": "owner",
+      "call": "deploy floor_verifier:floor 105 XLM",
+      "outcome": "ok \"CDFDOCBGMK3SBTBTB4NLDN43A3HFGMTQBMLABLQ2CYEMYDJA54NELULP\"",
+      "hash": "df36af84982d8693af4b6a9f885de645c8f8bae23998bb7b356d4d2ab852c0c1",
+      "ms": 4068,
+      "metrics": {
+        "instructions": 698661,
+        "diskReadBytes": 0,
+        "writeBytes": 224,
+        "ro": 1,
+        "rw": 1,
+        "resourceFee": "166537",
+        "txBytes": 656,
+        "latestLedgerAtSim": 6315280,
+        "simWriteBytes": 224,
+        "writePad": 0,
+        "feeCharged": "141206"
+      },
+      "ledger": 6315281
+    },
+    {
+      "step": "2.6",
+      "actor": "owner",
+      "call": "deploy exploit_vault",
+      "outcome": "ok \"CA5GS4UZ5X5JNBTCI3Q4IRSXRNPTYPBQXHAMMC5TJVA2LJESVTZP5TVB\"",
+      "hash": "58b54bfc063bd1c3db1e7403898606b4be0dec177f27d9a37b5c747565396f08",
+      "ms": 4061,
+      "metrics": {
+        "instructions": 740253,
+        "diskReadBytes": 0,
+        "writeBytes": 176,
+        "ro": 1,
+        "rw": 1,
+        "resourceFee": "132892",
+        "txBytes": 616,
+        "latestLedgerAtSim": 6315281,
+        "simWriteBytes": 176,
+        "writePad": 0,
+        "feeCharged": "111936"
+      },
+      "ledger": 6315282
+    },
+    {
+      "step": "2.7",
+      "actor": "whitehat",
+      "call": "exploit.fund(10 XLM into the vault)",
+      "outcome": "ok null",
+      "hash": "bd35e6b2170159927267cfa7ad38579d5544432a206293ab8f3b75cafc4348cb",
+      "ms": 5379,
+      "metrics": {
+        "instructions": 2973114,
+        "diskReadBytes": 144,
+        "writeBytes": 4048,
+        "ro": 7,
+        "rw": 6,
+        "resourceFee": "2442073",
+        "txBytes": 1588,
+        "latestLedgerAtSim": 6315282,
+        "simWriteBytes": 2208,
+        "writePad": 1840,
+        "feeCharged": "2104710"
+      },
+      "ledger": 6315283
+    },
+    {
+      "step": "2.8",
+      "actor": "owner",
+      "call": "registry.register(vault, guard, tripwire, 20 XLM)",
+      "outcome": "ok null",
+      "hash": "5360418e48d417bb4d75b934983968f4cd3a7ec2a89fb5e46d16a05015b66d21",
+      "ms": 5585,
+      "metrics": {
+        "instructions": 3064453,
+        "diskReadBytes": 144,
+        "writeBytes": 1048,
+        "ro": 8,
+        "rw": 3,
+        "resourceFee": "2315832",
+        "txBytes": 1552,
+        "latestLedgerAtSim": 6315283,
+        "simWriteBytes": 904,
+        "writePad": 144,
+        "feeCharged": "1993645"
+      },
+      "ledger": 6315284
+    },
+    {
+      "step": "2.9",
+      "actor": "whitehat",
+      "call": "claim(vault, own-deposit withdrawal)",
+      "outcome": "ok [\"Paid\",\"18200000\",910,true]",
+      "hash": "6147f64c1d02a169f325285d1a67bbaea55e626472c107d641544796e135463e",
+      "ms": 7994,
+      "metrics": {
+        "instructions": 8251849,
+        "diskReadBytes": 144,
+        "writeBytes": 5344,
+        "ro": 15,
+        "rw": 8,
+        "resourceFee": "46312",
+        "txBytes": 2028,
+        "latestLedgerAtSim": 6315284,
+        "simWriteBytes": 2376,
+        "writePad": 2968,
+        "feeCharged": "22591"
+      },
+      "ledger": 6315286
+    },
+    {
+      "step": "2.10",
+      "actor": "owner",
+      "call": "vault.withdraw(10% of owner's shares) after the freeze",
+      "outcome": "ok [\"99999900\"]",
+      "hash": "78afff416839bf9558be5311d0655e9430a2209de37641ee82b04d20574413a2",
+      "ms": 6661,
+      "metrics": {
+        "instructions": 2374317,
+        "diskReadBytes": 144,
+        "writeBytes": 3976,
+        "ro": 5,
+        "rw": 5,
+        "resourceFee": "39736",
+        "txBytes": 1224,
+        "latestLedgerAtSim": 6315287,
+        "simWriteBytes": 1988,
+        "writePad": 1988,
+        "feeCharged": "15483"
+      },
+      "ledger": 6315288
+    }
+  ],
+  "checks": [
+    {
+      "test": "E2",
+      "what": "guard not armed before the vault grants the role",
+      "pass": true,
+      "detail": "armed = false"
+    },
+    {
+      "test": "E2",
+      "what": "guard armed: vault.get_emergency_manager() == guard",
+      "pass": true,
+      "detail": "armed = true, pauser = registry"
+    },
+    {
+      "test": "E2",
+      "what": "claim paid and frozen through the real EmergencyManager role",
+      "pass": true,
+      "detail": "[\"Paid\",\"18200000\",910,true]"
+    },
+    {
+      "test": "E2",
+      "what": "DeFindex strategy paused by rescue()",
+      "pass": true,
+      "detail": "get_assets()[0].strategies[0].paused = true"
+    },
+    {
+      "test": "E2",
+      "what": "vault balance and exploit shares unchanged (rolled back)",
+      "pass": true,
+      "detail": "vault 110 XLM, exploit shares 100000000"
+    },
+    {
+      "test": "E2",
+      "what": "depositors can still withdraw after the freeze",
+      "pass": true,
+      "detail": "withdrew 9.99999 XLM"
+    }
+  ],
+  "race": []
+}

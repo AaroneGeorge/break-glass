@@ -1,0 +1,35 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.41s
+     Running unittests src/lib.rs (target/debug/build/bg-attack/58d7b2e6992ab5d8/out/bg_attack-58d7b2e6992ab5d8)
+
+running 28 tests
+test d1::d1_one_round_matches_mainnet_round ... ok
+test d1::d1_guard_role_is_controller_only ... ok
+test d2::d2_arm_freezes_at_once_and_takes_the_bond ... ok
+test d2::d2_no_reveal_in_time_expires_slashes_and_unfreezes ... ok
+test d1::d1_twin_loses_funds_for_real ... ok
+test d2::d2_not_proven_slashes_the_bond_and_unfreezes ... ok
+test d1::d1_sealed_claim_freezes_and_pays_by_loss ... ok
+test d3::d3_kits_are_per_protocol ... ok
+test d2::d2_thaw_is_sandbox_only ... ok
+test d2::d2_proven_inside_the_freeze_pays_and_keeps_it ... ok
+test d3::d3_non_sac_bounty_token_is_refused ... ok
+test d3::d3_verifier_swapped_behind_a_shared_reference_is_refused ... ok
+test d2::d2_thief_copying_the_wasm_hits_a_frozen_pool ... ok
+test rows::row01_exploit_failing_with_a_paying_code_is_not_paid ... ok
+test rows::row02_reentry_from_inside_the_frame_gets_nothing ... ok
+test rows::row04_copier_cannot_redirect_or_block_an_armed_claim ... ok
+test rows::row04_thief_running_the_wasm_for_real_fails_16_of_16 ... ok
+test rows::row05_squatter_cannot_register_a_pool_he_does_not_control ... ok
+test rows::row06_pins_are_stored_at_register_and_hold ... ok
+test rows::row08_round2_registry_notice_u32_max_traps_the_owner ... ok
+test rows::row01_registry_pays_only_the_proven_range_above_the_floor ... ok
+test rows::row08_round3_bounds_notice_and_saturates_sums ... ok
+test rows::row09_round2_one_bp_claim_burns_the_registration ... ok
+test rows::row09_arm_spam_costs_the_bond ... ok
+test rows::row07_claims_pay_during_notice_and_early_withdraw_is_refused ... ok
+test rows::row09_round3_floor_refuses_scraps_and_keeps_the_registration ... ok
+test rows::row10_claims_need_no_signature_inside_the_frame ... ok
+test rows::row03_budget_burner_fails_whole_and_changes_nothing ... ok
+
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.07s
+

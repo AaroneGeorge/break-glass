@@ -1,0 +1,122 @@
+[INFO] Validating CLI arguments...
+[INFO] Getting detector names...
+[INFO] Compiling detectors...
+ℹ️  CARGO_BUILD_RUSTFLAGS=--remap-path-prefix=~/.cargo/registry/src= SOROBAN_SDK_BUILD_SYSTEM_SUPPORTS_SPEC_SHAKING_V2=1 STELLAR_CLI_VERSION=30.0.1 cargo rustc --manifest-path=contracts/cometkit/Cargo.toml --crate-type=cdylib --target=wasm32v1-none --release --no-default-features
+   Compiling bg-iface v0.1.0 (./spike-bg/crates/iface)
+   Compiling bg-cometkit v0.1.0 (./spike-bg/contracts/cometkit)
+warning: Failed to load vulnerability database: parse error: error parsing ~/.cargo/advisory-db/crates/wasmtime/RUSTSEC-2026-0095.md: parse error: TOML parse error at line 10, column 8
+            |
+         10 | cvss = "CVSS:4.0/AV:N/AC:L/AT:P/PR:L/UI:N/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H"
+            |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+         unsupported CVSS version: 4.0
+
+warning: Use the latest version of Soroban
+  |
+  = help: The latest Soroban version is "30.1.0", and your version is "30.0.0"
+  = note: `#[warn(soroban_version)]` on by default
+
+warning: '^' It is not an exponential operator. It is a bitwise XOR.
+   --> contracts/cometkit/src/lib.rs:112:9
+    |
+112 |         vsalt[0] ^= 0xff;
+    |         ^^^^^^^^^^^^^^^^
+    |
+    = help: If you want to use XOR, use bitxor(). If you want to raise a number use .checked_pow() or .pow() 
+    = note: `#[warn(incorrect_exponentiation)]` on by default
+
+warning: Unsafe usage of `unwrap`
+  --> contracts/cometkit/src/lib.rs:88:38
+   |
+88 |         let comet_wasm: BytesN<32> = env.storage().instance().get(&Key::CometWasm).unwrap();
+   |                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: Consider pattern matching or using `if let` instead of `unwrap`
+   = note: `#[warn(unsafe_unwrap)]` on by default
+
+warning: Unsafe usage of `unwrap`
+  --> contracts/cometkit/src/lib.rs:89:41
+   |
+89 |         let verifier_wasm: BytesN<32> = env.storage().instance().get(&Key::VerifierWasm).unwrap();
+   |                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: Consider pattern matching or using `if let` instead of `unwrap`
+
+warning: In order to prevent a single transaction from consuming all the gas in a block, unbounded operations must be avoided
+   --> contracts/cometkit/src/lib.rs:97:9
+    |
+ 97 | /         for i in 0..spec.tokens.len() {
+ 98 | |             auths.push_back(InvokerContractAuthEntry::Contract(SubContractInvocation {
+ 99 | |                 context: ContractContext {
+100 | |                     contract: spec.tokens.get_unchecked(i),
+...   |
+105 | |             }));
+106 | |         }
+    | |_________^
+    |
+    = help: This loop seems to do not have a fixed number of iterations
+    = note: `#[warn(dos_unbounded_operation)]` on by default
+
+warning: `bg-cometkit` (lib) generated 6 warnings
+    Finished `release` profile [optimized] target(s) in 6.85s
+ℹ️  Build Summary:
+    Wasm File: target/scout-stellar/wasm32v1-none/release/bg_cometkit.wasm (6254 bytes)
+    Wasm Hash: da95ba235c4688a103d9b9667ec5ce359b480b3f300d675635247ee809f1ed66
+    Wasm Size: 6254 bytes
+    Exported Functions: 2 found
+      • __constructor
+      • spawn
+✅ Build Complete
+
+[0m[1m[33mwarning[0m[0m[1m: [ENHANCEMENT] Use the latest version of Soroban[0m
+[0m  [0m[0m[1m[38;5;12m|[0m
+[0m  [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: The latest Soroban version is "30.1.0", and your version is "30.0.0"[0m
+[0m  [0m[0m[1m[38;5;12m= [0m[0m[1mnote[0m[0m: `#[warn(soroban_version)]` on by default[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [CRITICAL] '^' It is not an exponential operator. It is a bitwise XOR.[0m
+[0m   [0m[0m[1m[38;5;12m--> [0m[0mcontracts/cometkit/src/lib.rs:112:9[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m112[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m        vsalt[0] ^= 0xff;[0m
+[0m    [0m[0m[1m[38;5;12m|[0m[0m         [0m[0m[1m[33m^^^^^^^^^^^^^^^^[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: If you want to use XOR, use bitxor(). If you want to raise a number use .checked_pow() or .pow() [0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mnote[0m[0m: `#[warn(incorrect_exponentiation)]` on by default[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [MEDIUM] Unsafe usage of `unwrap`[0m
+[0m  [0m[0m[1m[38;5;12m--> [0m[0mcontracts/cometkit/src/lib.rs:88:38[0m
+[0m   [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m88[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m        let comet_wasm: BytesN<32> = env.storage().instance().get(&Key::CometWasm).unwrap();[0m
+[0m   [0m[0m[1m[38;5;12m|[0m[0m                                      [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m   [0m[0m[1m[38;5;12m|[0m
+[0m   [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: Consider pattern matching or using `if let` instead of `unwrap`[0m
+[0m   [0m[0m[1m[38;5;12m= [0m[0m[1mnote[0m[0m: `#[warn(unsafe_unwrap)]` on by default[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [MEDIUM] Unsafe usage of `unwrap`[0m
+[0m  [0m[0m[1m[38;5;12m--> [0m[0mcontracts/cometkit/src/lib.rs:89:41[0m
+[0m   [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m89[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m        let verifier_wasm: BytesN<32> = env.storage().instance().get(&Key::VerifierWasm).unwrap();[0m
+[0m   [0m[0m[1m[38;5;12m|[0m[0m                                         [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m   [0m[0m[1m[38;5;12m|[0m
+[0m   [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: Consider pattern matching or using `if let` instead of `unwrap`[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [MEDIUM] In order to prevent a single transaction from consuming all the gas in a block, unbounded operations must be avoided[0m
+[0m   [0m[0m[1m[38;5;12m--> [0m[0mcontracts/cometkit/src/lib.rs:97:9[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m [0m[0m[1m[38;5;12m97[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m[1m[33m/[0m[0m [0m[0m        for i in 0..spec.tokens.len() {[0m
+[0m [0m[0m[1m[38;5;12m98[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m[1m[33m|[0m[0m [0m[0m            auths.push_back(InvokerContractAuthEntry::Contract(SubContractInvocation {[0m
+[0m [0m[0m[1m[38;5;12m99[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m[1m[33m|[0m[0m [0m[0m                context: ContractContext {[0m
+[0m[1m[38;5;12m100[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m[1m[33m|[0m[0m [0m[0m                    contract: spec.tokens.get_unchecked(i),[0m
+[0m[1m[38;5;12m...[0m[0m   [0m[0m[1m[33m|[0m
+[0m[1m[38;5;12m105[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m[1m[33m|[0m[0m [0m[0m            }));[0m
+[0m[1m[38;5;12m106[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m[1m[33m|[0m[0m [0m[0m        }[0m
+[0m    [0m[0m[1m[38;5;12m|[0m[0m [0m[0m[1m[33m|_________^[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: This loop seems to do not have a fixed number of iterations[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mnote[0m[0m: `#[warn(dos_unbounded_operation)]` on by default[0m
+
+Summary:
++-------------+----------+----------+--------+-------+-------------+
+| [32mCrate      [39;49m | [32mStatus  [39;49m | [32mCritical[39;49m | [32mMedium[39;49m | [32mMinor[39;49m | [32mEnhancement[39;49m | 
++-------------+----------+----------+--------+-------+-------------+
+| [mbg_cometkit[39;49m | [mAnalyzed[39;49m | [m1       [39;49m | [m3     [39;49m | [m0    [39;49m | [m1          [39;49m | 
++-------------+----------+----------+--------+-------+-------------+
+[32mout/scout/cometkit.md successfully generated.[39;49m

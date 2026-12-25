@@ -1,0 +1,747 @@
+//! Test world for Break Glass, shared by `bg-tests` and `bg-attack`.
+//!
+//! Every contract runs as its built Wasm (`contractimport!`), so the tests exercise the same bytes that are
+//! deployed. Auth is ENFORCING everywhere: there is no `mock_all_auths`. Each signed call goes through
+//! [`W::sign`] with the exact invocation tree the signer approves ([`Inv`]), as a wallet would sign it, so a call
+//! that needs anyone else's signature fails like it would on-chain.
+//!
+//! Needs `stellar contract build` and `scripts/fetch-comet.sh` first (Comet's Wasm is built from its own
+//! repository and is not part of this one).
+#![allow(clippy::too_many_arguments)]
+extern crate std;
+
+use soroban_sdk::{
+    testutils::{Address as _, EnvTestConfig, Ledger, MockAuth, MockAuthInvoke},
+    token,
+    xdr::{ScErrorType, ToXdr},
+    Address, Bytes, BytesN, Env, Error, IntoVal, InvokeError, String, Symbol, Val, Vec,
+};
+use std::{boxed::Box, println, vec::Vec as StdVec};
+
+pub mod comet {
+    soroban_sdk::contractimport!(file = "../../target/comet/comet_ef4cbfad.wasm");
+}
+pub mod registry {
+    soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_registry.wasm");
+}
+pub mod sandbox {
+    soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_sandbox.wasm");
+}
+pub mod guard {
+    soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_guard.wasm");
+}
+pub mod launcher {
+    soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_launcher.wasm");
+}
+pub mod factory {
+    soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_kit_factory.wasm");
+}
+pub mod cometkit {
+    soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_cometkit.wasm");
+}
+pub mod verifier {
+    soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_verifier_comet.wasm");
+}
+pub mod fake {
+    soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_sandbox_fake.wasm");
+}
+pub mod naive {
+    soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_sandbox_naive.wasm");
+}
+pub mod call {
+    soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_exploit_call.wasm");
+}
+pub mod spoof {
+    soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_exploit_spoof.wasm");
+}
+pub mod refpub {
+    soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_ref_publisher.wasm");
+}
+pub mod runner {
+    soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_runner.wasm");
+}
+pub mod hostile {
+    soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_hostile_caller.wasm");
+}
+pub mod toy_pool {
+    soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_toy_pool.wasm");
+}
+pub mod toy_verifier {
+    soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_toy_verifier.wasm");
+}
+pub mod weak {
+    soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_verifier_weak_records.wasm");
+}
+
+macro_rules! wasm_bytes {
+    ($c:ident, $f:literal) => {
+        pub const $c: &[u8] = include_bytes!(concat!("../../../target/wasm32v1-none/release/", $f, ".wasm"));
+    };
+}
+wasm_bytes!(EXPLOIT_COMET, "bg_exploit_comet");
+wasm_bytes!(EXPLOIT_COMET_ONE, "bg_exploit_comet_one_round");
+wasm_bytes!(HARMLESS, "bg_exploit_harmless");
+wasm_bytes!(VERIFIER_OK, "bg_verifier_ok");
+wasm_bytes!(CTOR_SPOOF, "bg_exploit_ctor_spoof");
+wasm_bytes!(DRAIN, "bg_exploit_drain");
+wasm_bytes!(SKIM, "bg_exploit_skim");
+wasm_bytes!(TO_ACCOUNT, "bg_exploit_to_account");
+wasm_bytes!(GUARD_WASM, "bg_guard");
+
+pub use registry::{ClaimKind, DisarmReason, Outcome, Registration, Terms};
+
+pub const U: i128 = 1_0000000; // one unit of a 7-decimal token
+pub const POOL_A: i128 = 1_000 * U; // "USDC"
+pub const POOL_B: i128 = 100_000 * U; // "BLND"
+pub const CAPITAL: i128 = 2_000 * U;
+pub const BOUNTY: i128 = 500 * U;
+pub const BOND: i128 = 20 * U;
+pub const FULL_AT: u32 = 1_000;
+pub const NOTICE: u32 = 10;
+pub const WINDOW: u32 = 5;
+pub const FLOAT: i128 = 1_000_000 * U;
+
+// ------------------------------------------------------------------------------------------- enforcing auth
+
+/// One invocation a signer approves, with the sub-invocations that need the same signer (owned, so trees can be
+/// built by helpers).
+#[derive(Clone)]
+pub struct Inv {
+    pub contract: Address,
+    pub func: &'static str,
+    pub args: Vec<Val>,
+    pub subs: StdVec<Inv>,
+}
+
+pub fn inv(contract: &Address, func: &'static str, args: Vec<Val>) -> Inv {
+    Inv { contract: contract.clone(), func, args, subs: StdVec::new() }
+}
+
+impl Inv {
+    pub fn sub(mut self, s: Inv) -> Inv {
+        self.subs.push(s);
+        self
+    }
+}
+
+fn leak(i: &Inv) -> MockAuthInvoke<'static> {
+    let subs: StdVec<MockAuthInvoke<'static>> = i.subs.iter().map(leak).collect();
+    MockAuthInvoke {
+        contract: Box::leak(Box::new(i.contract.clone())),
+        fn_name: i.func,
+        args: i.args.clone(),
+        sub_invokes: Box::leak(subs.into_boxed_slice()),
+    }
+}
+
+/// The contract error code of a failed `try_` call (panics on anything else).
+pub fn err<T: core::fmt::Debug, C: core::fmt::Debug>(r: Result<Result<T, C>, Result<Error, InvokeError>>) -> u32 {
+    match r {
+        Err(Ok(e)) if e.is_type(ScErrorType::Contract) => e.get_code(),
+        Err(Err(InvokeError::Contract(c))) => c,
+        other => panic!("expected a contract error, got {:?}", other),
+    }
+}
+
+/// True for an authorization failure (what a call without the right signature gets).
+pub fn auth_err<T: core::fmt::Debug, C: core::fmt::Debug>(r: Result<Result<T, C>, Result<Error, InvokeError>>) -> bool {
+    match r {
+        Err(Ok(e)) => e.is_type(ScErrorType::Auth) || e.is_type(ScErrorType::Context),
+        Err(Err(InvokeError::Abort)) => true,
+        _ => false,
+    }
+}
+
+// ------------------------------------------------------------------------------------------- world
+
+pub struct Spawned {
+    pub pool: Address,
+    pub guard: Address,
+    pub verifier: Address,
+}
+
+pub struct W {
+    pub env: Env,
+    pub issuer: Address,
+    pub xlm: Address,
+    pub a: Address,
+    pub b: Address,
+    pub owner: Address,
+    pub finder: Address,
+    pub whitehat: Address,
+    pub thief: Address,
+    pub launcher: Address,
+    pub factory: Address,
+    pub registry: Address,
+    pub sandbox: Address,
+    pub kit: Address,
+    pub runner: Address,
+    pub comet_hash: BytesN<32>,
+    pub attack_hash: BytesN<32>,
+    pub attack1_hash: BytesN<32>,
+    pub n: u8,
+}
+
+pub fn salt(env: &Env, n: u8) -> BytesN<32> {
+    BytesN::from_array(env, &[n; 32])
+}
+
+impl Default for W {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl W {
+    pub fn new() -> W {
+        let env = Env::new_with_config(EnvTestConfig { capture_snapshot_at_drop: false });
+        env.cost_estimate().budget().reset_unlimited();
+        env.ledger().with_mut(|l| l.sequence_number = 1_000);
+        let issuer = Address::generate(&env);
+        let xlm = env.register_stellar_asset_contract_v2(issuer.clone()).address();
+        let a = env.register_stellar_asset_contract_v2(issuer.clone()).address();
+        let b = env.register_stellar_asset_contract_v2(issuer.clone()).address();
+        let owner = Address::generate(&env);
+        let finder = Address::generate(&env);
+        let whitehat = Address::generate(&env);
+        let thief = Address::generate(&env);
+        let launcher = env.register(launcher::WASM, ());
+        let sb = env.deployer().upload_contract_wasm(sandbox::WASM);
+        let rg = env.deployer().upload_contract_wasm(registry::WASM);
+        let gd = env.deployer().upload_contract_wasm(guard::WASM);
+        let factory = env.register(factory::WASM, (sb, rg, gd, launcher.clone()));
+        let comet_hash = env.deployer().upload_contract_wasm(comet::WASM);
+        let vh = env.deployer().upload_contract_wasm(verifier::WASM);
+        let attack_hash = env.deployer().upload_contract_wasm(EXPLOIT_COMET);
+        let attack1_hash = env.deployer().upload_contract_wasm(EXPLOIT_COMET_ONE);
+        let attacks: Vec<BytesN<32>> = soroban_sdk::vec![&env, attack_hash.clone(), attack1_hash.clone()];
+        let kit = env.register(cometkit::WASM, (comet_hash.clone(), vh, attacks, CAPITAL));
+        let runner = env.register(runner::WASM, ());
+        let placeholder = Address::generate(&env);
+        let mut w = W {
+            env,
+            issuer,
+            xlm,
+            a,
+            b,
+            owner,
+            finder,
+            whitehat,
+            thief,
+            launcher,
+            factory,
+            registry: placeholder.clone(),
+            sandbox: placeholder,
+            kit,
+            runner,
+            comet_hash,
+            attack_hash,
+            attack1_hash,
+            n: 0,
+        };
+        for who in [&w.owner, &w.finder, &w.whitehat, &w.thief] {
+            w.mint(&w.xlm, who, 1_000_000 * U);
+        }
+        w.mint(&w.a, &w.kit, FLOAT);
+        let k = w.deploy_kit(&w.owner.clone(), &salt(&w.env, 200));
+        w.registry = k.registry;
+        w.sandbox = k.sandbox;
+        w
+    }
+
+    /// The default terms of these tests with `bond` (0 = no freeze-first arming).
+    pub fn terms(&self, bond: i128) -> Terms {
+        Terms {
+            bounty: BOUNTY,
+            full_at_bps: FULL_AT,
+            min_loss_bps: 10,
+            notice_ledgers: NOTICE,
+            bond,
+            arm_window: WINDOW,
+            doc_hash: BytesN::from_array(&self.env, &[0xd0; 32]),
+            doc_url: String::from_str(&self.env, "https://example.org/terms.md"),
+        }
+    }
+
+    /// Set the auth for the NEXT call: `who` approves exactly `i` (enforcing mode).
+    pub fn sign(&self, who: &Address, i: Inv) {
+        let invoke: &'static MockAuthInvoke<'static> = Box::leak(Box::new(leak(&i)));
+        let who: &'static Address = Box::leak(Box::new(who.clone()));
+        self.env.mock_auths(&[MockAuth { address: who, invoke }]);
+    }
+
+    /// Several signers for the next call.
+    pub fn sign_all(&self, s: &[(&Address, Inv)]) {
+        let list: StdVec<MockAuth<'static>> = s
+            .iter()
+            .map(|(who, i)| MockAuth {
+                address: Box::leak(Box::new((*who).clone())),
+                invoke: Box::leak(Box::new(leak(i))),
+            })
+            .collect();
+        self.env.mock_auths(&list);
+    }
+
+    /// No signatures at all for the next call.
+    pub fn unsigned(&self) {
+        self.env.set_auths(&[]);
+    }
+
+    pub fn v<T: IntoVal<Env, Vec<Val>>>(&self, args: T) -> Vec<Val> {
+        args.into_val(&self.env)
+    }
+
+    pub fn transfer_inv(&self, tok: &Address, from: &Address, to: &Address, amt: i128) -> Inv {
+        inv(tok, "transfer", self.v((from.clone(), to.clone(), amt)))
+    }
+
+    pub fn mint(&self, t: &Address, to: &Address, amt: i128) {
+        self.sign(&self.issuer, inv(t, "mint", self.v((to.clone(), amt))));
+        token::StellarAssetClient::new(&self.env, t).mint(to, &amt);
+    }
+
+    pub fn bal(&self, t: &Address, who: &Address) -> i128 {
+        token::TokenClient::new(&self.env, t).balance(who)
+    }
+
+    pub fn deploy_kit(&self, protocol: &Address, s: &BytesN<32>) -> factory::Kit {
+        self.sign(protocol, inv(&self.factory, "deploy_kit", self.v((protocol.clone(), s.clone()))));
+        factory::Client::new(&self.env, &self.factory).deploy_kit(protocol, s)
+    }
+
+    pub fn reg(&self) -> registry::Client<'_> {
+        registry::Client::new(&self.env, &self.registry)
+    }
+    pub fn reg_at(&self, r: &Address) -> registry::Client<'_> {
+        registry::Client::new(&self.env, r)
+    }
+    pub fn comet(&self, p: &Address) -> comet::Client<'_> {
+        comet::Client::new(&self.env, p)
+    }
+    pub fn ckit(&self) -> cometkit::Client<'_> {
+        cometkit::Client::new(&self.env, &self.kit)
+    }
+    pub fn guard(&self, g: &Address) -> guard::Client<'_> {
+        guard::Client::new(&self.env, g)
+    }
+
+    pub fn spec(&self) -> cometkit::PoolSpec {
+        let e = &self.env;
+        cometkit::PoolSpec {
+            tokens: soroban_sdk::vec![e, self.a.clone(), self.b.clone()],
+            weights: soroban_sdk::vec![e, 2_000_000i128, 8_000_000i128],
+            vweights: soroban_sdk::vec![e, 1u32, 4u32],
+            balances: soroban_sdk::vec![e, POOL_A, POOL_B],
+            swap_fee: 30_000,
+        }
+    }
+
+    pub fn kit_terms(t: &Terms) -> cometkit::Terms {
+        cometkit::Terms {
+            bounty: t.bounty,
+            full_at_bps: t.full_at_bps,
+            min_loss_bps: t.min_loss_bps,
+            notice_ledgers: t.notice_ledgers,
+            bond: t.bond,
+            arm_window: t.arm_window,
+            doc_hash: t.doc_hash.clone(),
+            doc_url: t.doc_url.clone(),
+        }
+    }
+
+    // ---- addresses the kit and Registry will deploy at (so a signer can approve the exact tree)
+
+    fn derive(&self, owner: &Address, s: &BytesN<32>, tag: u8) -> BytesN<32> {
+        let mut pre = owner.clone().to_xdr(&self.env);
+        pre.append(&Bytes::from(s.clone()));
+        pre.push_back(tag);
+        self.env.crypto().sha256(&pre).to_bytes()
+    }
+    pub fn kit_addr(&self, owner: &Address, s: &BytesN<32>, tag: u8) -> Address {
+        self.env.deployer().with_address(self.kit.clone(), self.derive(owner, s, tag)).deployed_address()
+    }
+    pub fn guard_addr(&self, registry: &Address, owner: &Address, s: &BytesN<32>) -> Address {
+        let mut pre = owner.clone().to_xdr(&self.env);
+        pre.append(&Bytes::from(s.clone()));
+        let h = self.env.crypto().sha256(&pre).to_bytes();
+        self.env.deployer().with_address(registry.clone(), h).deployed_address()
+    }
+
+    pub fn freeze_calls(&self) -> Vec<registry::Call> {
+        let e = &self.env;
+        soroban_sdk::vec![
+            e,
+            registry::Call { func: Symbol::new(e, "set_freeze_status"), args: soroban_sdk::vec![e, true.into_val(e)] }
+        ]
+    }
+    pub fn unfreeze_calls(&self) -> Vec<registry::Call> {
+        let e = &self.env;
+        soroban_sdk::vec![
+            e,
+            registry::Call { func: Symbol::new(e, "set_freeze_status"), args: soroban_sdk::vec![e, false.into_val(e)] }
+        ]
+    }
+    pub fn role(&self) -> Symbol {
+        Symbol::new(&self.env, "get_controller")
+    }
+
+    fn pool_pull(&self, owner: &Address) -> [Inv; 2] {
+        [self.transfer_inv(&self.a, owner, &self.kit, POOL_A), self.transfer_inv(&self.b, owner, &self.kit, POOL_B)]
+    }
+
+    fn protected_subs(&self, owner: &Address, registry: &Address, t: &Terms, s: &BytesN<32>) -> (StdVec<Inv>, Spawned) {
+        let pool = self.kit_addr(owner, s, 0);
+        let verifier = self.kit_addr(owner, s, 1);
+        let guard = self.guard_addr(registry, owner, s);
+        let [pa, pb] = self.pool_pull(owner);
+        let ng = inv(
+            registry,
+            "new_guard",
+            self.v((owner.clone(), pool.clone(), self.freeze_calls(), self.unfreeze_calls(), self.role(), s.clone())),
+        );
+        let rg = inv(
+            registry,
+            "register",
+            self.v((pool.clone(), guard.clone(), verifier.clone(), self.xlm.clone(), t.clone())),
+        )
+        .sub(self.transfer_inv(&self.xlm, owner, registry, t.bounty));
+        (std::vec![pa, pb, ng, rg], Spawned { pool, guard, verifier })
+    }
+
+    /// A protected Comet pool through CometKit (Guard = controller, registered with `t`), signed by the owner.
+    pub fn spawn(&mut self, t: Terms) -> Spawned {
+        self.n += 1;
+        let (owner, registry, s) = (self.owner.clone(), self.registry.clone(), salt(&self.env, self.n));
+        self.mint(&self.a, &owner, POOL_A);
+        self.mint(&self.b, &owner, POOL_B);
+        let (subs, sp) = self.protected_subs(&owner, &registry, &t, &s);
+        let mut root = inv(
+            &self.kit,
+            "spawn",
+            self.v((owner.clone(), registry.clone(), self.spec(), self.xlm.clone(), Self::kit_terms(&t), s.clone())),
+        );
+        root.subs = subs;
+        self.sign(&owner, root);
+        let got = self.ckit().spawn(&owner, &registry, &self.spec(), &self.xlm, &Self::kit_terms(&t), &s);
+        assert_eq!(
+            (got.pool.clone(), got.guard.clone(), got.verifier.clone()),
+            (sp.pool.clone(), sp.guard.clone(), sp.verifier.clone())
+        );
+        sp
+    }
+
+    /// A protected pool and its unprotected twin in one transaction (the site's spare pair).
+    pub fn spawn_pair(&mut self, t: Terms) -> (Spawned, Address) {
+        self.n += 1;
+        let (owner, registry, s) = (self.owner.clone(), self.registry.clone(), salt(&self.env, self.n));
+        self.mint(&self.a, &owner, 2 * POOL_A);
+        self.mint(&self.b, &owner, 2 * POOL_B);
+        let (mut subs, sp) = self.protected_subs(&owner, &registry, &t, &s);
+        subs.extend(self.pool_pull(&owner));
+        let mut root = inv(
+            &self.kit,
+            "spawn_pair",
+            self.v((owner.clone(), registry.clone(), self.spec(), self.xlm.clone(), Self::kit_terms(&t), s.clone())),
+        );
+        root.subs = subs;
+        self.sign(&owner, root);
+        let p = self.ckit().spawn_pair(&owner, &registry, &self.spec(), &self.xlm, &Self::kit_terms(&t), &s);
+        assert_eq!(p.protected.pool, sp.pool);
+        (sp, p.twin)
+    }
+
+    /// An unprotected twin through CometKit: the owner is the controller.
+    pub fn kit_twin(&mut self) -> Address {
+        self.n += 1;
+        let (owner, s) = (self.owner.clone(), salt(&self.env, self.n));
+        self.mint(&self.a, &owner, POOL_A);
+        self.mint(&self.b, &owner, POOL_B);
+        let mut root = inv(&self.kit, "spawn_twin", self.v((owner.clone(), self.spec(), s.clone())));
+        root.subs = self.pool_pull(&owner).to_vec();
+        self.sign(&owner, root);
+        self.ckit().spawn_twin(&owner, &self.spec(), &s)
+    }
+
+    /// A bare Comet pool initialised by the owner (the owner is controller and holds the LP shares).
+    pub fn twin(&mut self) -> Address {
+        self.n += 1;
+        let p = self.env.register(comet::WASM, ());
+        let owner = self.owner.clone();
+        self.mint(&self.a, &owner, POOL_A);
+        self.mint(&self.b, &owner, POOL_B);
+        let s = self.spec();
+        self.sign(
+            &owner,
+            inv(
+                &p,
+                "init",
+                self.v((owner.clone(), s.tokens.clone(), s.weights.clone(), s.balances.clone(), s.swap_fee)),
+            )
+            .sub(self.transfer_inv(&self.a, &owner, &p, POOL_A))
+            .sub(self.transfer_inv(&self.b, &owner, &p, POOL_B)),
+        );
+        self.comet(&p).init(&owner, &s.tokens, &s.weights, &s.balances, &s.swap_fee);
+        p
+    }
+
+    /// The owner deploys a Guard on `pool` in `registry`.
+    pub fn new_guard_in(
+        &self,
+        registry: &Address,
+        owner: &Address,
+        pool: &Address,
+        unfreeze: bool,
+        s: &BytesN<32>,
+    ) -> Address {
+        let un = if unfreeze { self.unfreeze_calls() } else { Vec::new(&self.env) };
+        self.sign(
+            owner,
+            inv(
+                registry,
+                "new_guard",
+                self.v((owner.clone(), pool.clone(), self.freeze_calls(), un.clone(), self.role(), s.clone())),
+            ),
+        );
+        self.reg_at(registry).new_guard(owner, pool, &self.freeze_calls(), &un, &self.role(), s)
+    }
+
+    /// Comet's own `set_controller`, signed by the current controller.
+    pub fn set_controller(&self, pool: &Address, by: &Address, to: &Address) {
+        self.sign(by, inv(pool, "set_controller", self.v((to.clone(),))));
+        self.comet(pool).set_controller(to);
+    }
+
+    /// `register` signed by the protocol owner.
+    pub fn register_in(
+        &self,
+        registry: &Address,
+        pool: &Address,
+        guard: &Address,
+        verifier: &Address,
+        tok: &Address,
+        t: &Terms,
+    ) {
+        self.sign(
+            &self.owner,
+            inv(registry, "register", self.v((pool.clone(), guard.clone(), verifier.clone(), tok.clone(), t.clone())))
+                .sub(self.transfer_inv(tok, &self.owner, registry, t.bounty)),
+        );
+        self.reg_at(registry).register(pool, guard, verifier, tok, t);
+    }
+
+    pub fn try_register_in(
+        &self,
+        registry: &Address,
+        pool: &Address,
+        guard: &Address,
+        verifier: &Address,
+        tok: &Address,
+        t: &Terms,
+    ) -> u32 {
+        self.sign(
+            &self.owner,
+            inv(registry, "register", self.v((pool.clone(), guard.clone(), verifier.clone(), tok.clone(), t.clone())))
+                .sub(self.transfer_inv(tok, &self.owner, registry, t.bounty)),
+        );
+        err(self.reg_at(registry).try_register(pool, guard, verifier, tok, t))
+    }
+
+    pub fn comet_verifier(&self, pool: &Address) -> Address {
+        let e = &self.env;
+        e.register(
+            verifier::WASM,
+            (pool.clone(), soroban_sdk::vec![e, self.a.clone(), self.b.clone()], soroban_sdk::vec![e, 1u32, 4u32]),
+        )
+    }
+
+    /// A Comet pool with a Guard of the main Registry as controller, registered by hand with the verifier
+    /// `verifier_of` returns and bounty token `tok` (XLM if None).
+    pub fn manual(
+        &mut self,
+        verifier_of: impl FnOnce(&W, &Address) -> Address,
+        tok: Option<Address>,
+        t: Terms,
+    ) -> Spawned {
+        let pool = self.twin();
+        let v = verifier_of(self, &pool);
+        self.n += 1;
+        let g =
+            self.new_guard_in(&self.registry, &self.owner, &pool, true, &salt(&self.env, 150u8.wrapping_add(self.n)));
+        self.set_controller(&pool, &self.owner, &g);
+        let tok = tok.unwrap_or(self.xlm.clone());
+        self.register_in(&self.registry, &pool, &g, &v, &tok, &t);
+        Spawned { pool, guard: g, verifier: v }
+    }
+
+    // ---- finder side
+
+    pub fn commitment(&self, payee: &Address, pool: &Address, wasm: &[u8], s: &BytesN<32>) -> BytesN<32> {
+        self.reg().commitment(payee, pool, &Bytes::from_slice(&self.env, wasm), s)
+    }
+
+    pub fn commit(&self, by: &Address, pool: &Address, hash: &BytesN<32>) -> u32 {
+        self.sign(by, inv(&self.registry, "commit", self.v((by.clone(), pool.clone(), hash.clone()))));
+        self.reg().commit(by, pool, hash)
+    }
+
+    pub fn try_commit(&self, by: &Address, pool: &Address, hash: &BytesN<32>) -> u32 {
+        self.sign(by, inv(&self.registry, "commit", self.v((by.clone(), pool.clone(), hash.clone()))));
+        err(self.reg().try_commit(by, pool, hash))
+    }
+
+    /// Commit, wait a ledger, claim inline (no signature needed for the claim itself).
+    pub fn sealed(&self, payee: &Address, pool: &Address, wasm: &[u8], n: u8) -> Outcome {
+        let s = salt(&self.env, n);
+        self.commit(payee, pool, &self.commitment(payee, pool, wasm, &s));
+        self.advance(1);
+        self.unsigned();
+        self.reg().claim_sealed(payee, pool, &Bytes::from_slice(&self.env, wasm), &s)
+    }
+
+    pub fn arm_inv(&self, finder: &Address, pool: &Address, hash: &BytesN<32>, bond: i128) -> Inv {
+        inv(&self.registry, "arm", self.v((finder.clone(), pool.clone(), hash.clone()))).sub(self.transfer_inv(
+            &self.xlm,
+            finder,
+            &self.registry,
+            bond,
+        ))
+    }
+
+    pub fn arm(&self, finder: &Address, pool: &Address, hash: &BytesN<32>) -> u32 {
+        self.sign(finder, self.arm_inv(finder, pool, hash, BOND));
+        self.reg().arm(finder, pool, hash)
+    }
+
+    pub fn try_arm(&self, finder: &Address, pool: &Address, hash: &BytesN<32>) -> u32 {
+        self.sign(finder, self.arm_inv(finder, pool, hash, BOND));
+        err(self.reg().try_arm(finder, pool, hash))
+    }
+
+    /// Arm `pool` for `payee` with `wasm`; returns the salt.
+    pub fn armed(&self, pool: &Address, wasm: &[u8], n: u8) -> BytesN<32> {
+        let s = salt(&self.env, n);
+        self.arm(&self.finder, pool, &self.commitment(&self.whitehat, pool, wasm, &s));
+        s
+    }
+
+    pub fn claim_armed(&self, pool: &Address, wasm: &[u8], s: &BytesN<32>) -> Outcome {
+        self.unsigned();
+        self.reg().claim_armed(&self.whitehat, pool, &Bytes::from_slice(&self.env, wasm), s)
+    }
+
+    pub fn expire(&self, pool: &Address) -> i128 {
+        self.unsigned();
+        self.reg().expire(pool)
+    }
+
+    pub fn request_withdraw(&self, pool: &Address) -> u32 {
+        self.sign(&self.owner, inv(&self.registry, "request_withdraw", self.v((pool.clone(),))));
+        self.reg().request_withdraw(pool)
+    }
+
+    pub fn withdraw(&self, pool: &Address) -> i128 {
+        self.sign(&self.owner, inv(&self.registry, "withdraw", self.v((pool.clone(),))));
+        self.reg().withdraw(pool)
+    }
+
+    pub fn try_withdraw(&self, pool: &Address) -> u32 {
+        self.sign(&self.owner, inv(&self.registry, "withdraw", self.v((pool.clone(),))));
+        err(self.reg().try_withdraw(pool))
+    }
+
+    /// The owner's `forward` through a Guard.
+    pub fn forward(&self, g: &Address, func: &str, args: Vec<Val>) {
+        let f = Symbol::new(&self.env, func);
+        self.sign(&self.owner, inv(g, "forward", self.v((f.clone(), args.clone()))));
+        self.guard(g).forward(&f, &args);
+    }
+
+    pub fn registration(&self, pool: &Address) -> Registration {
+        self.reg().registration(pool).expect("registered")
+    }
+
+    /// Where the Sandbox's Launcher deploys `wasm` during a claim: fund it so the exploit has capital.
+    pub fn inline_addr(&self, wasm: &[u8]) -> Address {
+        let h = self.env.crypto().sha256(&Bytes::from_slice(&self.env, wasm)).to_bytes();
+        self.reg().exploit_address(&h)
+    }
+    pub fn fund_inline(&self, wasm: &[u8]) {
+        let at = self.inline_addr(wasm);
+        self.mint(&self.a, &at, CAPITAL);
+    }
+
+    pub fn runner_addr(&self, s: &BytesN<32>) -> Address {
+        self.env.deployer().with_address(self.runner.clone(), s.clone()).deployed_address()
+    }
+
+    /// Run `wasm` for real against `pool` (what a thief does). Funds the deploy address first.
+    pub fn run_for_real(&self, wasm: &[u8], pool: &Address, n: u8) -> Result<Address, ()> {
+        let s = salt(&self.env, n);
+        self.mint(&self.a, &self.runner_addr(&s), CAPITAL);
+        self.unsigned();
+        match runner::Client::new(&self.env, &self.runner).try_run(&Bytes::from_slice(&self.env, wasm), pool, &s) {
+            Ok(Ok(a)) => Ok(a),
+            _ => Err(()),
+        }
+    }
+
+    pub fn advance(&self, n: u32) {
+        self.env.ledger().with_mut(|l| l.sequence_number += n);
+    }
+
+    pub fn value(&self, sp: &Spawned) -> i128 {
+        verifier::Client::new(&self.env, &sp.verifier).reading(&sp.pool).value
+    }
+
+    /// Comet has no freeze getter: a frozen pool refuses a swap with ErrFreezeOnlyWithdrawals (#14) right after
+    /// the user's own `require_auth`.
+    pub fn frozen(&self, pool: &Address) -> bool {
+        let probe = Address::generate(&self.env);
+        let args = self.v((self.a.clone(), 1i128, self.b.clone(), 0i128, i128::MAX, probe.clone()));
+        self.sign(&probe, inv(pool, "swap_exact_amount_in", args));
+        let r = self.comet(pool).try_swap_exact_amount_in(&self.a, &1, &self.b, &0, &i128::MAX, &probe);
+        matches!(r, Err(Ok(ref er)) if er.is_type(ScErrorType::Contract) && er.get_code() == 14)
+    }
+
+    pub fn report(&self, label: &str) {
+        let r = self.env.cost_estimate().resources();
+        println!(
+            "[cost] {label}: instructions={} mem_bytes={} write_entries={} write_bytes={} disk_read_bytes={}",
+            r.instructions, r.mem_bytes, r.write_entries, r.write_bytes, r.disk_read_bytes
+        );
+    }
+
+    pub fn call_exploit(&self, target: &Address, func: &str, args: Vec<Val>, fail: u32) -> Address {
+        self.env.register(call::WASM, (target.clone(), Symbol::new(&self.env, func), args, fail))
+    }
+
+    pub fn sym(&self, s: &str) -> Val {
+        Symbol::new(&self.env, s).into_val(&self.env)
+    }
+
+    /// A Registry for the owner whose "Sandbox" is `sandbox_like` (a fake or naive Sandbox), with a Comet pool
+    /// registered in it. Returns (registry, pool).
+    pub fn registry_with_sandbox(&mut self, sandbox_like: &Address) -> (Address, Address) {
+        let gh = self.env.deployer().upload_contract_wasm(GUARD_WASM);
+        let reg = self.env.register(registry::WASM, (self.owner.clone(), sandbox_like.clone(), gh));
+        let pool = self.twin();
+        let v = self.comet_verifier(&pool);
+        self.n += 1;
+        let g = self.new_guard_in(&reg, &self.owner, &pool, true, &salt(&self.env, 180u8.wrapping_add(self.n)));
+        self.set_controller(&pool, &self.owner, &g);
+        self.register_in(&reg, &pool, &g, &v, &self.xlm, &self.terms(0));
+        (reg, pool)
+    }
+
+    /// Sealed claim through any Registry (commit, one ledger, claim).
+    pub fn sealed_in(&self, registry: &Address, payee: &Address, pool: &Address, wasm: &[u8], n: u8) -> Outcome {
+        let r = self.reg_at(registry);
+        let s = salt(&self.env, n);
+        let h = r.commitment(payee, pool, &Bytes::from_slice(&self.env, wasm), &s);
+        self.sign(payee, inv(registry, "commit", self.v((payee.clone(), pool.clone(), h.clone()))));
+        r.commit(payee, pool, &h);
+        self.advance(1);
+        self.unsigned();
+        r.claim_sealed(payee, pool, &Bytes::from_slice(&self.env, wasm), &s)
+    }
+}

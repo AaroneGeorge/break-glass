@@ -1,0 +1,1636 @@
+[INFO] Validating CLI arguments...
+[INFO] Getting detector names...
+    Updating git repository `https://github.com/CoinFabrik/scout-audit`
+warning: skipping duplicate packages `assert-violation-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/assert-violation/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/assert-violation/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/assert-violation/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `unprotected-mapping-operation-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unprotected-mapping-operation/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unprotected-mapping-operation/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `dos-unbounded-operation v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/dos-unbounded-operation/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/dos-unbounded-operation/Cargo.toml
+
+warning: skipping duplicate package `dos-unbounded-operation-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/dos-unbounded-operation/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/dos-unbounded-operation/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `divide-before-multiply-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/divide-before-multiply/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/divide-before-multiply/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `vec-could-be-mapping-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/vec-could-be-mapping/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/vec-could-be-mapping/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `iterators-over-indexing-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/iterators-over-indexing/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/iterators-over-indexing/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `vec-could-be-mapping-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/vec-could-be-mapping/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/vec-could-be-mapping/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `set-contract-storage-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/set-contract-storage/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/set-contract-storage/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `unsafe-unwrap-remediated-3 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-unwrap/remediated/remediated-3/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-unwrap/remediated/remediated-3/Cargo.toml
+
+warning: skipping duplicate package `avoid-core-mem-forget v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/avoid-core-mem-forget/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/avoid-core-mem-forget/Cargo.toml
+
+warning: skipping duplicate package `insufficiently-random-values-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/insufficiently-random-values/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/insufficiently-random-values/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/substrate-pallets/unsafe-expect/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/rust/unsafe-expect/Cargo.toml
+
+warning: skipping duplicate packages `iterators-over-indexing v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/iterators-over-indexing/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/substrate-pallets/iterators-over-indexing/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/iterators-over-indexing/Cargo.toml
+
+warning: skipping duplicate package `unused-return-enum v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/unused-return-enum/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/unused-return-enum/Cargo.toml
+
+warning: skipping duplicate packages `integer-overflow-or-underflow-remediated-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/integer-overflow-or-underflow/remediated/remediated-2/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/integer-overflow-or-underflow/remediated/remediated-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/integer-overflow-or-underflow/remediated/remediated-2/Cargo.toml
+
+warning: skipping duplicate package `insufficiently-random-values-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/insufficiently-random-values/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/insufficiently-random-values/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate packages `exploit v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/doc/exploit-examples/ink/reentrancy-1/remediated-2/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/doc/exploit-examples/ink/reentrancy-1/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/doc/exploit-examples/ink/reentrancy-1/vulnerable-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/doc/exploit-examples/ink/reentrancy-1/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `vec-could-be-mapping v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/vec-could-be-mapping/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/vec-could-be-mapping/Cargo.toml
+
+warning: skipping duplicate package `avoid-panic-error v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/substrate-pallets/avoid-panic-error/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/rust/avoid-panic-error/Cargo.toml
+
+warning: skipping duplicate package `divide-before-multiply-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/divide-before-multiply/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/divide-before-multiply/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect-remediated-4 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/remediated/remediated-4/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/remediated/remediated-4/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect-remediated-5 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/remediated/remediated-5/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/remediated/remediated-5/Cargo.toml
+
+warning: skipping duplicate package `dos-unbounded-operation-vulnerable-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/dos-unbounded-operation/vulnerable/vulnerable-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/dos-unbounded-operation/vulnerable/vulnerable-2/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect-remediated-3 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/remediated/remediated-3/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/remediated/remediated-3/Cargo.toml
+
+warning: skipping duplicate packages `avoid-panic-error-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/avoid-panic-error/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/avoid-panic-error/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/avoid-panic-error/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `avoid-core-mem-forget-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/avoid-core-mem-forget/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/avoid-core-mem-forget/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `dos-unbounded-operation-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/dos-unbounded-operation/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/dos-unbounded-operation/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate packages `integer-overflow-or-underflow-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/integer-overflow-or-underflow/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/integer-overflow-or-underflow/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/integer-overflow-or-underflow/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `avoid-core-mem-forget-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/avoid-core-mem-forget/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/avoid-core-mem-forget/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `set-contract-storage v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/set-contract-storage/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/set-contract-storage/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect-vulnerable-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/vulnerable/vulnerable-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/vulnerable/vulnerable-2/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect-vulnerable-3 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/vulnerable/vulnerable-3/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/vulnerable/vulnerable-3/Cargo.toml
+
+warning: skipping duplicate package `insufficiently-random-values v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/insufficiently-random-values/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/insufficiently-random-values/Cargo.toml
+
+warning: skipping duplicate package `set-contract-storage-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/set-contract-storage/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/set-contract-storage/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect-remediated-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/remediated/remediated-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/remediated/remediated-2/Cargo.toml
+
+warning: skipping duplicate package `unsafe-unwrap-remediated-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-unwrap/remediated/remediated-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-unwrap/remediated/remediated-2/Cargo.toml
+
+warning: skipping duplicate packages `integer-overflow-or-underflow-vulnerable-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/integer-overflow-or-underflow/vulnerable/vulnerable-2/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/integer-overflow-or-underflow/vulnerable/vulnerable-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/integer-overflow-or-underflow/vulnerable/vulnerable-2/Cargo.toml
+
+warning: skipping duplicate packages `avoid-panic-error-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/avoid-panic-error/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/avoid-panic-error/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/avoid-panic-error/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate packages `avoid-unsafe-block-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/avoid-unsafe-block/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/avoid-unsafe-block/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/avoid-unsafe-block/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `unused-return-enum-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unused-return-enum/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unused-return-enum/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `unprotected-mapping-operation v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/unprotected-mapping-operation/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/unprotected-mapping-operation/Cargo.toml
+
+warning: skipping duplicate packages `unsafe-expect-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unsafe-expect/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `unsafe-unwrap v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/substrate-pallets/unsafe-unwrap/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/rust/unsafe-unwrap/Cargo.toml
+
+warning: skipping duplicate package `integer-overflow-or-underflow-vulnerable-3 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/integer-overflow-or-underflow/vulnerable/vulnerable-3/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/integer-overflow-or-underflow/vulnerable/vulnerable-3/Cargo.toml
+
+warning: skipping duplicate package `unrestricted-transfer-from v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/unrestricted-transfer-from/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/unrestricted-transfer-from/Cargo.toml
+
+warning: skipping duplicate packages `incorrect-exponentiation-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/incorrect-exponentiation/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/incorrect-exponentiation/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/incorrect-exponentiation/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate packages `integer-overflow-or-underflow-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/integer-overflow-or-underflow/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/integer-overflow-or-underflow/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/integer-overflow-or-underflow/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate packages `integer-overflow-or-underflow v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/integer-overflow-or-underflow/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/substrate-pallets/integer-overflow-or-underflow/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/integer-overflow-or-underflow/Cargo.toml
+
+warning: skipping duplicate packages `unsafe-expect-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unsafe-expect/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `unused-return-enum-remediated-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unused-return-enum/remediated/remediated-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unused-return-enum/remediated/remediated-2/Cargo.toml
+
+warning: skipping duplicate package `unused-return-enum-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unused-return-enum/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unused-return-enum/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate packages `unsafe-unwrap-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-unwrap/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-unwrap/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unsafe-unwrap/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `unprotected-mapping-operation-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unprotected-mapping-operation/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unprotected-mapping-operation/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate packages `incorrect-exponentiation-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/incorrect-exponentiation/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/incorrect-exponentiation/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/incorrect-exponentiation/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate packages `avoid-unsafe-block-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/avoid-unsafe-block/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/avoid-unsafe-block/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/avoid-unsafe-block/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `iterators-over-indexing-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/iterators-over-indexing/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/iterators-over-indexing/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate packages `assert-violation-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/assert-violation/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/assert-violation/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/assert-violation/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate packages `unsafe-unwrap-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-unwrap/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-unwrap/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unsafe-unwrap/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `integer-overflow-or-underflow-remediated-3 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/integer-overflow-or-underflow/remediated/remediated-3/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/integer-overflow-or-underflow/remediated/remediated-3/Cargo.toml
+
+    Updating git repository `https://github.com/CoinFabrik/scout-audit`
+warning: skipping duplicate package `set-contract-storage-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/set-contract-storage/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/set-contract-storage/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate packages `integer-overflow-or-underflow-remediated-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/integer-overflow-or-underflow/remediated/remediated-2/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/integer-overflow-or-underflow/remediated/remediated-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/integer-overflow-or-underflow/remediated/remediated-2/Cargo.toml
+
+warning: skipping duplicate package `set-contract-storage v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/set-contract-storage/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/set-contract-storage/Cargo.toml
+
+warning: skipping duplicate package `unsafe-unwrap-remediated-3 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-unwrap/remediated/remediated-3/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-unwrap/remediated/remediated-3/Cargo.toml
+
+warning: skipping duplicate package `unprotected-mapping-operation-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unprotected-mapping-operation/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unprotected-mapping-operation/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `dos-unbounded-operation-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/dos-unbounded-operation/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/dos-unbounded-operation/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `unsafe-unwrap v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/substrate-pallets/unsafe-unwrap/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/rust/unsafe-unwrap/Cargo.toml
+
+warning: skipping duplicate package `set-contract-storage-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/set-contract-storage/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/set-contract-storage/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `vec-could-be-mapping v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/vec-could-be-mapping/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/vec-could-be-mapping/Cargo.toml
+
+warning: skipping duplicate packages `unsafe-unwrap-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-unwrap/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-unwrap/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unsafe-unwrap/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/substrate-pallets/unsafe-expect/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/rust/unsafe-expect/Cargo.toml
+
+warning: skipping duplicate packages `avoid-panic-error-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/avoid-panic-error/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/avoid-panic-error/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/avoid-panic-error/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `unused-return-enum-remediated-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unused-return-enum/remediated/remediated-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unused-return-enum/remediated/remediated-2/Cargo.toml
+
+warning: skipping duplicate packages `integer-overflow-or-underflow-vulnerable-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/integer-overflow-or-underflow/vulnerable/vulnerable-2/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/integer-overflow-or-underflow/vulnerable/vulnerable-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/integer-overflow-or-underflow/vulnerable/vulnerable-2/Cargo.toml
+
+warning: skipping duplicate package `avoid-core-mem-forget v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/avoid-core-mem-forget/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/avoid-core-mem-forget/Cargo.toml
+
+warning: skipping duplicate package `divide-before-multiply-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/divide-before-multiply/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/divide-before-multiply/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `iterators-over-indexing-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/iterators-over-indexing/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/iterators-over-indexing/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate packages `integer-overflow-or-underflow-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/integer-overflow-or-underflow/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/integer-overflow-or-underflow/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/integer-overflow-or-underflow/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `avoid-core-mem-forget-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/avoid-core-mem-forget/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/avoid-core-mem-forget/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate packages `iterators-over-indexing v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/iterators-over-indexing/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/substrate-pallets/iterators-over-indexing/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/iterators-over-indexing/Cargo.toml
+
+warning: skipping duplicate packages `assert-violation-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/assert-violation/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/assert-violation/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/assert-violation/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `dos-unbounded-operation-vulnerable-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/dos-unbounded-operation/vulnerable/vulnerable-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/dos-unbounded-operation/vulnerable/vulnerable-2/Cargo.toml
+
+warning: skipping duplicate packages `integer-overflow-or-underflow-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/integer-overflow-or-underflow/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/integer-overflow-or-underflow/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/integer-overflow-or-underflow/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `vec-could-be-mapping-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/vec-could-be-mapping/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/vec-could-be-mapping/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate packages `unsafe-expect-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unsafe-expect/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect-remediated-3 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/remediated/remediated-3/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/remediated/remediated-3/Cargo.toml
+
+warning: skipping duplicate package `unsafe-unwrap-remediated-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-unwrap/remediated/remediated-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-unwrap/remediated/remediated-2/Cargo.toml
+
+warning: skipping duplicate package `unprotected-mapping-operation v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/unprotected-mapping-operation/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/unprotected-mapping-operation/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect-remediated-4 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/remediated/remediated-4/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/remediated/remediated-4/Cargo.toml
+
+warning: skipping duplicate package `dos-unbounded-operation v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/dos-unbounded-operation/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/dos-unbounded-operation/Cargo.toml
+
+warning: skipping duplicate packages `unsafe-expect-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unsafe-expect/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect-remediated-5 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/remediated/remediated-5/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/remediated/remediated-5/Cargo.toml
+
+warning: skipping duplicate packages `unsafe-unwrap-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-unwrap/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-unwrap/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unsafe-unwrap/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate packages `integer-overflow-or-underflow v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/integer-overflow-or-underflow/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/substrate-pallets/integer-overflow-or-underflow/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/integer-overflow-or-underflow/Cargo.toml
+
+warning: skipping duplicate package `unused-return-enum-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unused-return-enum/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unused-return-enum/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `insufficiently-random-values-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/insufficiently-random-values/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/insufficiently-random-values/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `integer-overflow-or-underflow-remediated-3 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/integer-overflow-or-underflow/remediated/remediated-3/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/integer-overflow-or-underflow/remediated/remediated-3/Cargo.toml
+
+warning: skipping duplicate packages `exploit v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/doc/exploit-examples/ink/reentrancy-1/remediated-2/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/doc/exploit-examples/ink/reentrancy-1/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/doc/exploit-examples/ink/reentrancy-1/vulnerable-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/doc/exploit-examples/ink/reentrancy-1/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `vec-could-be-mapping-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/vec-could-be-mapping/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/vec-could-be-mapping/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect-vulnerable-3 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/vulnerable/vulnerable-3/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/vulnerable/vulnerable-3/Cargo.toml
+
+warning: skipping duplicate packages `assert-violation-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/assert-violation/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/assert-violation/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/assert-violation/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `dos-unbounded-operation-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/dos-unbounded-operation/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/dos-unbounded-operation/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `unrestricted-transfer-from v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/unrestricted-transfer-from/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/unrestricted-transfer-from/Cargo.toml
+
+warning: skipping duplicate package `insufficiently-random-values v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/insufficiently-random-values/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/insufficiently-random-values/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect-remediated-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/remediated/remediated-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/remediated/remediated-2/Cargo.toml
+
+warning: skipping duplicate package `integer-overflow-or-underflow-vulnerable-3 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/integer-overflow-or-underflow/vulnerable/vulnerable-3/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/integer-overflow-or-underflow/vulnerable/vulnerable-3/Cargo.toml
+
+warning: skipping duplicate package `iterators-over-indexing-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/iterators-over-indexing/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/iterators-over-indexing/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate packages `avoid-panic-error-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/avoid-panic-error/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/avoid-panic-error/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/avoid-panic-error/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `divide-before-multiply-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/divide-before-multiply/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/divide-before-multiply/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate packages `incorrect-exponentiation-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/incorrect-exponentiation/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/incorrect-exponentiation/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/incorrect-exponentiation/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate packages `avoid-unsafe-block-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/avoid-unsafe-block/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/avoid-unsafe-block/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/avoid-unsafe-block/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect-vulnerable-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/vulnerable/vulnerable-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/vulnerable/vulnerable-2/Cargo.toml
+
+warning: skipping duplicate package `unused-return-enum-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unused-return-enum/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unused-return-enum/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `avoid-core-mem-forget-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/avoid-core-mem-forget/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/avoid-core-mem-forget/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate packages `incorrect-exponentiation-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/incorrect-exponentiation/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/incorrect-exponentiation/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/incorrect-exponentiation/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `unprotected-mapping-operation-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unprotected-mapping-operation/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unprotected-mapping-operation/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `insufficiently-random-values-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/insufficiently-random-values/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/insufficiently-random-values/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `unused-return-enum v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/unused-return-enum/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/unused-return-enum/Cargo.toml
+
+warning: skipping duplicate packages `avoid-unsafe-block-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/avoid-unsafe-block/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/avoid-unsafe-block/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/avoid-unsafe-block/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `avoid-panic-error v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/substrate-pallets/avoid-panic-error/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/rust/avoid-panic-error/Cargo.toml
+
+[INFO] Compiling detectors...
+    Updating git repository `https://github.com/CoinFabrik/scout-audit`
+warning: skipping duplicate package `integer-overflow-or-underflow-remediated-3 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/integer-overflow-or-underflow/remediated/remediated-3/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/integer-overflow-or-underflow/remediated/remediated-3/Cargo.toml
+
+warning: skipping duplicate package `dos-unbounded-operation v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/dos-unbounded-operation/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/dos-unbounded-operation/Cargo.toml
+
+warning: skipping duplicate package `vec-could-be-mapping-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/vec-could-be-mapping/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/vec-could-be-mapping/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `iterators-over-indexing-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/iterators-over-indexing/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/iterators-over-indexing/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `unrestricted-transfer-from v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/unrestricted-transfer-from/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/unrestricted-transfer-from/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect-remediated-4 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/remediated/remediated-4/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/remediated/remediated-4/Cargo.toml
+
+warning: skipping duplicate packages `incorrect-exponentiation-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/incorrect-exponentiation/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/incorrect-exponentiation/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/incorrect-exponentiation/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate packages `avoid-unsafe-block-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/avoid-unsafe-block/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/avoid-unsafe-block/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/avoid-unsafe-block/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `divide-before-multiply-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/divide-before-multiply/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/divide-before-multiply/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect-vulnerable-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/vulnerable/vulnerable-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/vulnerable/vulnerable-2/Cargo.toml
+
+warning: skipping duplicate packages `assert-violation-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/assert-violation/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/assert-violation/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/assert-violation/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `insufficiently-random-values-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/insufficiently-random-values/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/insufficiently-random-values/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate packages `iterators-over-indexing v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/iterators-over-indexing/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/substrate-pallets/iterators-over-indexing/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/iterators-over-indexing/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/substrate-pallets/unsafe-expect/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/rust/unsafe-expect/Cargo.toml
+
+warning: skipping duplicate package `unsafe-unwrap-remediated-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-unwrap/remediated/remediated-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-unwrap/remediated/remediated-2/Cargo.toml
+
+warning: skipping duplicate package `iterators-over-indexing-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/iterators-over-indexing/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/iterators-over-indexing/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `dos-unbounded-operation-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/dos-unbounded-operation/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/dos-unbounded-operation/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate packages `assert-violation-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/assert-violation/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/assert-violation/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/assert-violation/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate packages `integer-overflow-or-underflow-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/integer-overflow-or-underflow/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/integer-overflow-or-underflow/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/integer-overflow-or-underflow/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `avoid-core-mem-forget-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/avoid-core-mem-forget/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/avoid-core-mem-forget/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `vec-could-be-mapping v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/vec-could-be-mapping/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/vec-could-be-mapping/Cargo.toml
+
+warning: skipping duplicate package `insufficiently-random-values v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/insufficiently-random-values/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/insufficiently-random-values/Cargo.toml
+
+warning: skipping duplicate package `avoid-panic-error v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/substrate-pallets/avoid-panic-error/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/rust/avoid-panic-error/Cargo.toml
+
+warning: skipping duplicate package `unused-return-enum-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unused-return-enum/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unused-return-enum/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect-vulnerable-3 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/vulnerable/vulnerable-3/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/vulnerable/vulnerable-3/Cargo.toml
+
+warning: skipping duplicate packages `incorrect-exponentiation-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/incorrect-exponentiation/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/incorrect-exponentiation/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/incorrect-exponentiation/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `set-contract-storage-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/set-contract-storage/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/set-contract-storage/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `unsafe-unwrap-remediated-3 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-unwrap/remediated/remediated-3/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-unwrap/remediated/remediated-3/Cargo.toml
+
+warning: skipping duplicate packages `avoid-panic-error-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/avoid-panic-error/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/avoid-panic-error/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/avoid-panic-error/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate packages `unsafe-expect-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unsafe-expect/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `integer-overflow-or-underflow-vulnerable-3 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/integer-overflow-or-underflow/vulnerable/vulnerable-3/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/integer-overflow-or-underflow/vulnerable/vulnerable-3/Cargo.toml
+
+warning: skipping duplicate package `set-contract-storage-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/set-contract-storage/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/set-contract-storage/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate packages `unsafe-expect-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unsafe-expect/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect-remediated-5 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/remediated/remediated-5/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/remediated/remediated-5/Cargo.toml
+
+warning: skipping duplicate package `avoid-core-mem-forget-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/avoid-core-mem-forget/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/avoid-core-mem-forget/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `avoid-core-mem-forget v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/avoid-core-mem-forget/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/avoid-core-mem-forget/Cargo.toml
+
+warning: skipping duplicate packages `avoid-panic-error-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/avoid-panic-error/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/avoid-panic-error/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/avoid-panic-error/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate packages `unsafe-unwrap-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-unwrap/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-unwrap/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unsafe-unwrap/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `set-contract-storage v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/set-contract-storage/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/set-contract-storage/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect-remediated-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/remediated/remediated-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/remediated/remediated-2/Cargo.toml
+
+warning: skipping duplicate packages `integer-overflow-or-underflow-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/integer-overflow-or-underflow/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/integer-overflow-or-underflow/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/integer-overflow-or-underflow/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `unused-return-enum-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unused-return-enum/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unused-return-enum/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `unused-return-enum-remediated-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unused-return-enum/remediated/remediated-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unused-return-enum/remediated/remediated-2/Cargo.toml
+
+warning: skipping duplicate package `unused-return-enum v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/unused-return-enum/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/unused-return-enum/Cargo.toml
+
+warning: skipping duplicate package `dos-unbounded-operation-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/dos-unbounded-operation/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/dos-unbounded-operation/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `divide-before-multiply-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/divide-before-multiply/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/divide-before-multiply/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate packages `exploit v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/doc/exploit-examples/ink/reentrancy-1/remediated-2/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/doc/exploit-examples/ink/reentrancy-1/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/doc/exploit-examples/ink/reentrancy-1/vulnerable-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/doc/exploit-examples/ink/reentrancy-1/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `dos-unbounded-operation-vulnerable-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/dos-unbounded-operation/vulnerable/vulnerable-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/dos-unbounded-operation/vulnerable/vulnerable-2/Cargo.toml
+
+warning: skipping duplicate packages `integer-overflow-or-underflow-remediated-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/integer-overflow-or-underflow/remediated/remediated-2/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/integer-overflow-or-underflow/remediated/remediated-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/integer-overflow-or-underflow/remediated/remediated-2/Cargo.toml
+
+warning: skipping duplicate packages `unsafe-unwrap-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-unwrap/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-unwrap/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unsafe-unwrap/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `vec-could-be-mapping-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/vec-could-be-mapping/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/vec-could-be-mapping/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `unprotected-mapping-operation-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unprotected-mapping-operation/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unprotected-mapping-operation/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `unprotected-mapping-operation v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/unprotected-mapping-operation/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/unprotected-mapping-operation/Cargo.toml
+
+warning: skipping duplicate package `unprotected-mapping-operation-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unprotected-mapping-operation/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unprotected-mapping-operation/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `insufficiently-random-values-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/insufficiently-random-values/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/insufficiently-random-values/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate packages `integer-overflow-or-underflow-vulnerable-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/integer-overflow-or-underflow/vulnerable/vulnerable-2/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/integer-overflow-or-underflow/vulnerable/vulnerable-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/integer-overflow-or-underflow/vulnerable/vulnerable-2/Cargo.toml
+
+warning: skipping duplicate packages `integer-overflow-or-underflow v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/integer-overflow-or-underflow/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/substrate-pallets/integer-overflow-or-underflow/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/integer-overflow-or-underflow/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect-remediated-3 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/remediated/remediated-3/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/remediated/remediated-3/Cargo.toml
+
+warning: skipping duplicate packages `avoid-unsafe-block-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/avoid-unsafe-block/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/avoid-unsafe-block/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/avoid-unsafe-block/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `unsafe-unwrap v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/substrate-pallets/unsafe-unwrap/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/rust/unsafe-unwrap/Cargo.toml
+
+    Updating git repository `https://github.com/CoinFabrik/scout-audit`
+warning: skipping duplicate packages `integer-overflow-or-underflow-vulnerable-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/integer-overflow-or-underflow/vulnerable/vulnerable-2/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/integer-overflow-or-underflow/vulnerable/vulnerable-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/integer-overflow-or-underflow/vulnerable/vulnerable-2/Cargo.toml
+
+warning: skipping duplicate package `unsafe-unwrap-remediated-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-unwrap/remediated/remediated-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-unwrap/remediated/remediated-2/Cargo.toml
+
+warning: skipping duplicate package `insufficiently-random-values-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/insufficiently-random-values/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/insufficiently-random-values/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect-remediated-3 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/remediated/remediated-3/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/remediated/remediated-3/Cargo.toml
+
+warning: skipping duplicate package `set-contract-storage-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/set-contract-storage/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/set-contract-storage/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `unused-return-enum v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/unused-return-enum/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/unused-return-enum/Cargo.toml
+
+warning: skipping duplicate package `dos-unbounded-operation-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/dos-unbounded-operation/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/dos-unbounded-operation/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `dos-unbounded-operation-vulnerable-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/dos-unbounded-operation/vulnerable/vulnerable-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/dos-unbounded-operation/vulnerable/vulnerable-2/Cargo.toml
+
+warning: skipping duplicate packages `incorrect-exponentiation-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/incorrect-exponentiation/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/incorrect-exponentiation/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/incorrect-exponentiation/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `unprotected-mapping-operation-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unprotected-mapping-operation/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unprotected-mapping-operation/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate packages `iterators-over-indexing v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/iterators-over-indexing/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/substrate-pallets/iterators-over-indexing/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/iterators-over-indexing/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect-remediated-5 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/remediated/remediated-5/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/remediated/remediated-5/Cargo.toml
+
+warning: skipping duplicate packages `exploit v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/doc/exploit-examples/ink/reentrancy-1/remediated-2/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/doc/exploit-examples/ink/reentrancy-1/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/doc/exploit-examples/ink/reentrancy-1/vulnerable-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/doc/exploit-examples/ink/reentrancy-1/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `unsafe-unwrap-remediated-3 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-unwrap/remediated/remediated-3/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-unwrap/remediated/remediated-3/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect-remediated-4 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/remediated/remediated-4/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/remediated/remediated-4/Cargo.toml
+
+warning: skipping duplicate packages `avoid-panic-error-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/avoid-panic-error/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/avoid-panic-error/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/avoid-panic-error/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `divide-before-multiply-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/divide-before-multiply/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/divide-before-multiply/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate packages `unsafe-expect-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unsafe-expect/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate packages `unsafe-unwrap-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-unwrap/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-unwrap/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unsafe-unwrap/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `avoid-core-mem-forget v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/avoid-core-mem-forget/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/avoid-core-mem-forget/Cargo.toml
+
+warning: skipping duplicate package `avoid-panic-error v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/substrate-pallets/avoid-panic-error/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/rust/avoid-panic-error/Cargo.toml
+
+warning: skipping duplicate packages `avoid-unsafe-block-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/avoid-unsafe-block/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/avoid-unsafe-block/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/avoid-unsafe-block/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate packages `unsafe-unwrap-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-unwrap/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-unwrap/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unsafe-unwrap/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect-vulnerable-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/vulnerable/vulnerable-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/vulnerable/vulnerable-2/Cargo.toml
+
+warning: skipping duplicate packages `assert-violation-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/assert-violation/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/assert-violation/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/assert-violation/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect-remediated-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/remediated/remediated-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/remediated/remediated-2/Cargo.toml
+
+warning: skipping duplicate package `set-contract-storage v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/set-contract-storage/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/set-contract-storage/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/substrate-pallets/unsafe-expect/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/rust/unsafe-expect/Cargo.toml
+
+warning: skipping duplicate package `unprotected-mapping-operation-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unprotected-mapping-operation/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unprotected-mapping-operation/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `unprotected-mapping-operation v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/unprotected-mapping-operation/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/unprotected-mapping-operation/Cargo.toml
+
+warning: skipping duplicate package `dos-unbounded-operation v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/dos-unbounded-operation/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/dos-unbounded-operation/Cargo.toml
+
+warning: skipping duplicate package `insufficiently-random-values v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/insufficiently-random-values/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/insufficiently-random-values/Cargo.toml
+
+warning: skipping duplicate packages `assert-violation-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/assert-violation/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/assert-violation/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/assert-violation/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate packages `integer-overflow-or-underflow-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/integer-overflow-or-underflow/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/integer-overflow-or-underflow/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/integer-overflow-or-underflow/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `vec-could-be-mapping-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/vec-could-be-mapping/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/vec-could-be-mapping/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `unrestricted-transfer-from v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/unrestricted-transfer-from/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/unrestricted-transfer-from/Cargo.toml
+
+warning: skipping duplicate packages `incorrect-exponentiation-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/incorrect-exponentiation/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/incorrect-exponentiation/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/incorrect-exponentiation/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate packages `integer-overflow-or-underflow v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/integer-overflow-or-underflow/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/substrate-pallets/integer-overflow-or-underflow/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/integer-overflow-or-underflow/Cargo.toml
+
+warning: skipping duplicate packages `integer-overflow-or-underflow-remediated-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/integer-overflow-or-underflow/remediated/remediated-2/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/integer-overflow-or-underflow/remediated/remediated-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/integer-overflow-or-underflow/remediated/remediated-2/Cargo.toml
+
+warning: skipping duplicate package `integer-overflow-or-underflow-remediated-3 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/integer-overflow-or-underflow/remediated/remediated-3/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/integer-overflow-or-underflow/remediated/remediated-3/Cargo.toml
+
+warning: skipping duplicate package `unsafe-unwrap v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/substrate-pallets/unsafe-unwrap/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/rust/unsafe-unwrap/Cargo.toml
+
+warning: skipping duplicate package `avoid-core-mem-forget-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/avoid-core-mem-forget/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/avoid-core-mem-forget/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `dos-unbounded-operation-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/dos-unbounded-operation/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/dos-unbounded-operation/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate packages `avoid-panic-error-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/avoid-panic-error/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/avoid-panic-error/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/avoid-panic-error/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `divide-before-multiply-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/divide-before-multiply/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/divide-before-multiply/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `insufficiently-random-values-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/insufficiently-random-values/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/insufficiently-random-values/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `unsafe-expect-vulnerable-3 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/vulnerable/vulnerable-3/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/vulnerable/vulnerable-3/Cargo.toml
+
+warning: skipping duplicate package `integer-overflow-or-underflow-vulnerable-3 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/integer-overflow-or-underflow/vulnerable/vulnerable-3/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/integer-overflow-or-underflow/vulnerable/vulnerable-3/Cargo.toml
+
+warning: skipping duplicate package `set-contract-storage-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/set-contract-storage/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/set-contract-storage/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `unused-return-enum-remediated-2 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unused-return-enum/remediated/remediated-2/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unused-return-enum/remediated/remediated-2/Cargo.toml
+
+warning: skipping duplicate package `vec-could-be-mapping v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/soroban/vec-could-be-mapping/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/nightly/2025-09-18/detectors/ink/vec-could-be-mapping/Cargo.toml
+
+warning: skipping duplicate packages `unsafe-expect-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unsafe-expect/vulnerable/vulnerable-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/unsafe-expect/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unsafe-expect/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `unused-return-enum-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unused-return-enum/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unused-return-enum/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `avoid-core-mem-forget-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/avoid-core-mem-forget/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/avoid-core-mem-forget/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `unused-return-enum-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/unused-return-enum/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/unused-return-enum/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate packages `avoid-unsafe-block-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/avoid-unsafe-block/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/avoid-unsafe-block/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/avoid-unsafe-block/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `iterators-over-indexing-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/iterators-over-indexing/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/iterators-over-indexing/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate packages `integer-overflow-or-underflow-remediated-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/integer-overflow-or-underflow/remediated/remediated-1/Cargo.toml
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/substrate-pallets/integer-overflow-or-underflow/remediated/remediated-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/integer-overflow-or-underflow/remediated/remediated-1/Cargo.toml
+
+warning: skipping duplicate package `vec-could-be-mapping-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/vec-could-be-mapping/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/vec-could-be-mapping/vulnerable/vulnerable-1/Cargo.toml
+
+warning: skipping duplicate package `iterators-over-indexing-vulnerable-1 v0.1.0 (https://github.com/CoinFabrik/scout-audit?branch=release%2F0.3.19#15166918)`:
+  ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/soroban/iterators-over-indexing/vulnerable/vulnerable-1/Cargo.toml
+in favor of ~/.cargo/git/checkouts/scout-audit-eef3cd7554c28113/1516691/test-cases/ink/iterators-over-indexing/vulnerable/vulnerable-1/Cargo.toml
+
+Building detectors
+    Finished `release` profile [optimized] target(s) in 0.66s
+Building detectors
+    Finished `release` profile [optimized] target(s) in 0.23s
+[INFO] Building detector-helper
+Building driver for toolchain `nightly-2025-09-18-x86_64-unknown-linux-gnu`
+    Updating crates.io index
+     Locking 78 packages to latest compatible versions
+      Adding dylint_driver v6.3.0 (available: v6.7.0)
+      Adding dylint_internal v6.3.0 (available: v6.7.0)
+ Downloading crates ...
+  Downloaded jobserver v0.1.36
+  Downloaded libgit2-sys v0.18.9+1.9.8
+  Downloaded dylint_driver v6.3.0
+   Compiling libc v0.2.191
+   Compiling serde_core v1.0.230
+   Compiling proc-macro2 v1.0.107
+   Compiling find-msvc-tools v0.1.18
+   Compiling shlex v2.0.1
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling pkg-config v0.3.34
+   Compiling memchr v2.8.4
+   Compiling vcpkg v0.2.15
+   Compiling regex-syntax v0.8.12
+   Compiling zmij v1.0.23
+   Compiling log v0.4.35
+   Compiling aho-corasick v1.1.5
+   Compiling serde_json v1.0.157
+   Compiling cfg-if v1.0.5
+   Compiling serde v1.0.230
+   Compiling bitflags v2.13.2
+   Compiling syn v3.0.10
+   Compiling camino v1.2.6
+   Compiling winnow v1.0.5
+   Compiling thiserror v2.0.21
+   Compiling getrandom v0.4.4
+   Compiling rustix v1.1.6
+   Compiling hashbrown v0.17.2
+   Compiling regex-automata v0.4.19
+   Compiling jobserver v0.1.36
+   Compiling cc v1.15.0
+   Compiling toml_writer v1.2.0+spec-1.1.0
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling toml_parser v1.1.7+spec-1.1.0
+   Compiling anyhow v1.0.105
+   Compiling linux-raw-sys v0.12.1
+   Compiling itoa v1.0.19
+   Compiling equivalent v1.0.3
+   Compiling indexmap v2.15.0
+   Compiling serde_spanned v1.1.3
+   Compiling semver v1.0.28
+   Compiling regex v1.13.2
+   Compiling cargo-platform v0.3.3
+   Compiling dylint_internal v6.3.0
+   Compiling rustversion v1.0.23
+   Compiling fastrand v2.5.0
+   Compiling once_cell v1.21.4
+   Compiling libz-sys v1.1.33
+   Compiling libgit2-sys v0.18.9+1.9.8
+   Compiling toml_edit v0.25.22+spec-1.1.0
+   Compiling toml v1.2.3+spec-1.1.0
+   Compiling tempfile v3.27.0
+   Compiling serde_derive v1.0.230
+   Compiling thiserror-impl v2.0.21
+   Compiling pastey v0.2.3
+   Compiling utf8parse v0.2.2
+   Compiling anstyle-parse v1.0.1
+   Compiling colorchoice v1.0.6
+   Compiling is_terminal_polyfill v1.70.2
+   Compiling jiff-core v1.1.1
+   Compiling anstyle v1.0.15
+   Compiling anstyle-query v1.1.6
+   Compiling env_filter v2.1.0
+   Compiling anstream v1.0.1
+   Compiling libloading v0.9.1
+   Compiling jiff v1.1.1
+   Compiling cargo_metadata v0.23.1
+   Compiling env_logger v0.11.13
+   Compiling git2 v0.21.0
+   Compiling dylint_driver v6.3.0
+   Compiling dylint_driver-nightly-2025-09-18-x86_64-unknown-linux-gnu v0.1.0 (~/.cache/bg-scout-build/.tmpBYOYtL)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2m 09s
+ℹ️  CARGO_BUILD_RUSTFLAGS=--remap-path-prefix=~/.cargo/registry/src= SOROBAN_SDK_BUILD_SYSTEM_SUPPORTS_SPEC_SHAKING_V2=1 STELLAR_CLI_VERSION=30.0.1 cargo rustc --manifest-path=contracts/registry3/Cargo.toml --crate-type=cdylib --target=wasm32v1-none --release --no-default-features
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling serde_core v1.0.230
+   Compiling zmij v1.0.23
+   Compiling serde v1.0.230
+   Compiling serde_json v1.0.157
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+   Compiling ident_case v1.0.1
+   Compiling strsim v0.11.1
+   Compiling version_check v0.9.5
+   Compiling heapless v0.9.4
+   Compiling typenum v1.20.1
+   Compiling autocfg v1.5.2
+   Compiling schemars v0.8.22
+   Compiling generic-array v0.14.9
+   Compiling byteorder v1.5.1
+   Compiling dyn-clone v1.0.20
+   Compiling stable_deref_trait v1.2.1
+   Compiling hash32 v0.3.1
+   Compiling data-encoding v2.11.1
+   Compiling cfg-if v1.0.5
+   Compiling cpufeatures v0.2.17
+   Compiling ethnum v1.5.3
+   Compiling escape-bytes v0.1.1
+   Compiling semver v1.0.28
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling num-traits v0.2.19
+   Compiling thiserror v1.0.69
+   Compiling equivalent v1.0.3
+   Compiling hashbrown v0.17.2
+   Compiling either v1.19.0
+   Compiling itertools v0.13.0
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.6
+   Compiling prettyplease v0.2.37
+   Compiling digest v0.10.7
+   Compiling indexmap v2.15.0
+   Compiling fnv v1.0.7
+   Compiling sha2 v0.10.9
+   Compiling base64 v0.22.1
+   Compiling num-integer v0.1.47
+   Compiling wasmparser v0.116.1
+   Compiling rustc_version v0.4.1
+   Compiling static_assertions v1.1.0
+   Compiling num-bigint v0.4.8
+   Compiling heck v0.5.0
+   Compiling soroban-spec v30.1.0
+   Compiling darling_core v0.20.11
+   Compiling macro-string v0.1.4
+   Compiling darling_core v0.24.1
+   Compiling zeroize_derive v1.5.0
+   Compiling cfg_eval v0.1.2
+   Compiling thiserror-impl v1.0.69
+   Compiling num-derive v0.4.2
+   Compiling serde_derive v1.0.230
+   Compiling visibility v0.1.1
+   Compiling zeroize v1.9.2
+   Compiling bytes-lit v0.0.6
+   Compiling darling_macro v0.20.11
+   Compiling darling v0.20.11
+   Compiling darling_macro v0.24.1
+   Compiling darling v0.24.1
+   Compiling serde_with_macros v3.25.0
+   Compiling crate-git-revision v0.0.9
+   Compiling hex v0.4.3
+   Compiling stellar-strkey v1.0.0
+   Compiling stellar-xdr v30.0.0
+   Compiling soroban-env-common v30.0.1
+   Compiling soroban-sdk v30.0.0
+   Compiling serde_with v3.25.0
+   Compiling soroban-meta v30.1.0
+   Compiling soroban-spec-rust v30.1.0
+   Compiling soroban-env-macros v30.0.1
+   Compiling soroban-env-guest v30.0.1
+   Compiling soroban-sdk-macros v30.1.0
+   Compiling bg-iface v0.1.0 (./spike-bg/crates/iface)
+   Compiling bg-registry3 v0.1.0 (./spike-bg/contracts/registry3)
+warning: Failed to load vulnerability database: parse error: error parsing ~/.cargo/advisory-db/crates/wasmtime/RUSTSEC-2026-0095.md: parse error: TOML parse error at line 10, column 8
+            |
+         10 | cvss = "CVSS:4.0/AV:N/AC:L/AT:P/PR:L/UI:N/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H"
+            |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+         unsupported CVSS version: 4.0
+
+warning: Use the latest version of Soroban
+  |
+  = help: The latest Soroban version is "30.1.0", and your version is "30.0.0"
+  = note: `#[warn(soroban_version)]` on by default
+
+warning: Unsafe usage of `unwrap`
+   --> contracts/registry3/src/lib.rs:227:31
+    |
+227 |     Sandbox3Client::new(env, &env.storage().instance().get::<_, Address>(&Key::Sandbox).unwrap())
+    |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: Consider pattern matching or using `if let` instead of `unwrap`
+    = note: `#[warn(unsafe_unwrap)]` on by default
+
+warning: This subtraction operation could underflow.
+   --> contracts/registry3/src/lib.rs:301:13
+    |
+301 |             reg.escrow -= amount;
+    |             ^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: Consider using the checked version of this operation/s
+    = note: `#[warn(integer_overflow_or_underflow)]` on by default
+
+warning: This operation could overflow or underflow.
+   --> contracts/registry3/src/lib.rs:365:8
+    |
+365 |     if now - at > MAX_COMMIT_AGE {
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: Consider using the checked version of this operation/s
+
+warning: Unsafe usage of `unwrap`
+   --> contracts/registry3/src/lib.rs:392:32
+    |
+392 |         let wasm: BytesN<32> = s.get(&Key::GuardWasm).unwrap();
+    |                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: Consider pattern matching or using `if let` instead of `unwrap`
+
+warning: Unsafe usage of `unwrap`
+   --> contracts/registry3/src/lib.rs:393:27
+    |
+393 |         let sb: Address = s.get(&Key::Sandbox).unwrap();
+    |                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: Consider pattern matching or using `if let` instead of `unwrap`
+
+warning: Unsafe usage of `unwrap`
+   --> contracts/registry3/src/lib.rs:430:42
+    |
+430 |             let guard_wasm: BytesN<32> = s.get(&Key::GuardWasm).unwrap();
+    |                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: Consider pattern matching or using `if let` instead of `unwrap`
+
+warning: Unsafe usage of `unwrap`
+   --> contracts/registry3/src/lib.rs:440:33
+    |
+440 |         let protocol: Address = s.get(&Key::Protocol).unwrap();
+    |                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: Consider pattern matching or using `if let` instead of `unwrap`
+
+warning: extend_ttl called with identical or smaller TTL arguments keeps refreshing the entry without enforcing expiration
+   --> contracts/registry3/src/lib.rs:530:11
+    |
+530 |         t.extend_ttl(&k, MAX_COMMIT_AGE, MAX_COMMIT_AGE);
+    |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: ensure `extend_to` is strictly greater than `threshold`, or enforce expiration through contract logic instead of extend_ttl
+    = note: `#[warn(ineffective_extend_ttl)]` on by default
+
+warning: Unsafe usage of `unwrap`
+   --> contracts/registry3/src/lib.rs:633:9
+    |
+633 |         env.storage().instance().get(&Key::Protocol).unwrap()
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: Consider pattern matching or using `if let` instead of `unwrap`
+
+warning: Unsafe usage of `unwrap`
+   --> contracts/registry3/src/lib.rs:637:9
+    |
+637 |         env.storage().instance().get(&Key::Sandbox).unwrap()
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: Consider pattern matching or using `if let` instead of `unwrap`
+
+warning: Avoid accepting soroban_sdk::Vec or Map parameters without validating their contents.
+   --> contracts/registry3/src/lib.rs:386:9
+    |
+386 |         freeze: Vec<Call>,
+    |         ^^^^^^^^^^^^^^^^^
+    |
+    = help: Validate `soroban_sdk::Vec<bg_iface::Call>` contents or convert them to contract-defined types before using or storing them.
+    = note: `#[warn(avoid_vec_map_input)]` on by default
+
+warning: Avoid accepting soroban_sdk::Vec or Map parameters without validating their contents.
+   --> contracts/registry3/src/lib.rs:387:9
+    |
+387 |         unfreeze: Vec<Call>,
+    |         ^^^^^^^^^^^^^^^^^^^
+    |
+    = help: Validate `soroban_sdk::Vec<bg_iface::Call>` contents or convert them to contract-defined types before using or storing them.
+
+warning: Consider emiting an event when storage is modified
+   --> contracts/registry3/src/lib.rs:382:5
+    |
+382 | /     pub fn new_guard(
+383 | |         env: Env,
+384 | |         owner: Address,
+385 | |         target: Address,
+...   |
+389 | |         salt: BytesN<32>,
+390 | |     ) -> Address {
+    | |________________^
+    |
+    = help: 
+    = note: `#[warn(storage_change_events)]` on by default
+
+warning: Consider emiting an event when storage is modified
+   --> contracts/registry3/src/lib.rs:522:5
+    |
+522 |     pub fn commit(env: Env, hash: BytesN<32>) -> u32 {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: 
+
+warning: Consider emiting an event when storage is modified
+   --> contracts/registry3/src/lib.rs:475:5
+    |
+475 |     pub fn request_withdraw(env: Env, pool: Address) -> u32 {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: 
+
+warning: Consider emiting an event when storage is modified
+   --> contracts/registry3/src/lib.rs:548:5
+    |
+548 |     pub fn arm(env: Env, finder: Address, pool: Address, hash: BytesN<32>) -> u32 {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: 
+
+warning: Consider emiting an event when storage is modified
+   --> contracts/registry3/src/lib.rs:404:5
+    |
+404 |     pub fn register(env: Env, pool: Address, handle: Address, verifier: Address, token: Address, terms: Terms) {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: 
+
+warning: Consider emiting an event when storage is modified
+   --> contracts/registry3/src/lib.rs:487:5
+    |
+487 |     pub fn withdraw(env: Env, pool: Address) -> i128 {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: 
+
+warning: Consider emiting an event when storage is modified
+   --> contracts/registry3/src/lib.rs:535:5
+    |
+535 |     pub fn claim_sealed(env: Env, payee: Address, pool: Address, wasm: Bytes, salt: BytesN<32>) -> Outcome2 {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: 
+
+warning: Consider emiting an event when storage is modified
+   --> contracts/registry3/src/lib.rs:577:5
+    |
+577 |     pub fn claim_armed(env: Env, payee: Address, pool: Address, wasm: Bytes, salt: BytesN<32>) -> Outcome2 {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: 
+
+warning: Consider emiting an event when storage is modified
+   --> contracts/registry3/src/lib.rs:511:5
+    |
+511 |     pub fn claim(env: Env, claimant: Address, pool: Address, exploit: Address) -> Outcome2 {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: 
+
+warning: Consider emiting an event when storage is modified
+   --> contracts/registry3/src/lib.rs:603:5
+    |
+603 |     pub fn expire(env: Env, pool: Address) -> i128 {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: 
+
+warning: `bg-registry3` (lib) generated 24 warnings
+    Finished `release` profile [optimized] target(s) in 1m 07s
+ℹ️  Build Summary:
+    Wasm File: target/scout-stellar/wasm32v1-none/release/bg_registry3.wasm (24902 bytes)
+    Wasm Hash: f70c33a12fc03e9a066c3f612c80bb50f94f7d9d19f9e041408cd97a212e6a72
+    Wasm Size: 24902 bytes
+    Exported Functions: 18 found
+      • __constructor
+      • arm
+      • arm_of
+      • claim
+      • claim_armed
+      • claim_sealed
+      • commit
+      • commitment
+      • expire
+      • get
+      • is_guard
+      • new_guard
+      • pins_ok
+      • protocol
+      • register
+      • request_withdraw
+      • sandbox
+      • withdraw
+✅ Build Complete
+
+[0m[1m[33mwarning[0m[0m[1m: [ENHANCEMENT] Use the latest version of Soroban[0m
+[0m  [0m[0m[1m[38;5;12m|[0m
+[0m  [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: The latest Soroban version is "30.1.0", and your version is "30.0.0"[0m
+[0m  [0m[0m[1m[38;5;12m= [0m[0m[1mnote[0m[0m: `#[warn(soroban_version)]` on by default[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [MEDIUM] Unsafe usage of `unwrap`[0m
+[0m   [0m[0m[1m[38;5;12m--> [0m[0mcontracts/registry3/src/lib.rs:227:31[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m227[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m    Sandbox3Client::new(env, &env.storage().instance().get::<_, Address>(&Key::Sandbox).unwrap())[0m
+[0m    [0m[0m[1m[38;5;12m|[0m[0m                               [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: Consider pattern matching or using `if let` instead of `unwrap`[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mnote[0m[0m: `#[warn(unsafe_unwrap)]` on by default[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [CRITICAL] This subtraction operation could underflow.[0m
+[0m   [0m[0m[1m[38;5;12m--> [0m[0mcontracts/registry3/src/lib.rs:301:13[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m301[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m            reg.escrow -= amount;[0m
+[0m    [0m[0m[1m[38;5;12m|[0m[0m             [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: Consider using the checked version of this operation/s[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mnote[0m[0m: `#[warn(integer_overflow_or_underflow)]` on by default[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [CRITICAL] This operation could overflow or underflow.[0m
+[0m   [0m[0m[1m[38;5;12m--> [0m[0mcontracts/registry3/src/lib.rs:365:8[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m365[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m    if now - at > MAX_COMMIT_AGE {[0m
+[0m    [0m[0m[1m[38;5;12m|[0m[0m        [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: Consider using the checked version of this operation/s[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [MEDIUM] Unsafe usage of `unwrap`[0m
+[0m   [0m[0m[1m[38;5;12m--> [0m[0mcontracts/registry3/src/lib.rs:392:32[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m392[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m        let wasm: BytesN<32> = s.get(&Key::GuardWasm).unwrap();[0m
+[0m    [0m[0m[1m[38;5;12m|[0m[0m                                [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: Consider pattern matching or using `if let` instead of `unwrap`[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [MEDIUM] Unsafe usage of `unwrap`[0m
+[0m   [0m[0m[1m[38;5;12m--> [0m[0mcontracts/registry3/src/lib.rs:393:27[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m393[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m        let sb: Address = s.get(&Key::Sandbox).unwrap();[0m
+[0m    [0m[0m[1m[38;5;12m|[0m[0m                           [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: Consider pattern matching or using `if let` instead of `unwrap`[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [MEDIUM] Unsafe usage of `unwrap`[0m
+[0m   [0m[0m[1m[38;5;12m--> [0m[0mcontracts/registry3/src/lib.rs:430:42[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m430[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m            let guard_wasm: BytesN<32> = s.get(&Key::GuardWasm).unwrap();[0m
+[0m    [0m[0m[1m[38;5;12m|[0m[0m                                          [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: Consider pattern matching or using `if let` instead of `unwrap`[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [MEDIUM] Unsafe usage of `unwrap`[0m
+[0m   [0m[0m[1m[38;5;12m--> [0m[0mcontracts/registry3/src/lib.rs:440:33[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m440[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m        let protocol: Address = s.get(&Key::Protocol).unwrap();[0m
+[0m    [0m[0m[1m[38;5;12m|[0m[0m                                 [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: Consider pattern matching or using `if let` instead of `unwrap`[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [MEDIUM] extend_ttl called with identical or smaller TTL arguments keeps refreshing the entry without enforcing expiration[0m
+[0m   [0m[0m[1m[38;5;12m--> [0m[0mcontracts/registry3/src/lib.rs:530:11[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m530[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m        t.extend_ttl(&k, MAX_COMMIT_AGE, MAX_COMMIT_AGE);[0m
+[0m    [0m[0m[1m[38;5;12m|[0m[0m           [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: ensure `extend_to` is strictly greater than `threshold`, or enforce expiration through contract logic instead of extend_ttl[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mnote[0m[0m: `#[warn(ineffective_extend_ttl)]` on by default[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [MEDIUM] Unsafe usage of `unwrap`[0m
+[0m   [0m[0m[1m[38;5;12m--> [0m[0mcontracts/registry3/src/lib.rs:633:9[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m633[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m        env.storage().instance().get(&Key::Protocol).unwrap()[0m
+[0m    [0m[0m[1m[38;5;12m|[0m[0m         [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: Consider pattern matching or using `if let` instead of `unwrap`[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [MEDIUM] Unsafe usage of `unwrap`[0m
+[0m   [0m[0m[1m[38;5;12m--> [0m[0mcontracts/registry3/src/lib.rs:637:9[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m637[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m        env.storage().instance().get(&Key::Sandbox).unwrap()[0m
+[0m    [0m[0m[1m[38;5;12m|[0m[0m         [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: Consider pattern matching or using `if let` instead of `unwrap`[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [MEDIUM] Avoid accepting soroban_sdk::Vec or Map parameters without validating their contents.[0m
+[0m   [0m[0m[1m[38;5;12m--> [0m[0mcontracts/registry3/src/lib.rs:386:9[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m386[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m        freeze: Vec<Call>,[0m
+[0m    [0m[0m[1m[38;5;12m|[0m[0m         [0m[0m[1m[33m^^^^^^^^^^^^^^^^^[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: Validate `soroban_sdk::Vec<bg_iface::Call>` contents or convert them to contract-defined types before using or storing them.[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mnote[0m[0m: `#[warn(avoid_vec_map_input)]` on by default[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [MEDIUM] Avoid accepting soroban_sdk::Vec or Map parameters without validating their contents.[0m
+[0m   [0m[0m[1m[38;5;12m--> [0m[0mcontracts/registry3/src/lib.rs:387:9[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m387[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m        unfreeze: Vec<Call>,[0m
+[0m    [0m[0m[1m[38;5;12m|[0m[0m         [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: Validate `soroban_sdk::Vec<bg_iface::Call>` contents or convert them to contract-defined types before using or storing them.[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [ENHANCEMENT] Consider emiting an event when storage is modified[0m
+[0m   [0m[0m[1m[38;5;12m--> [0m[0mcontracts/registry3/src/lib.rs:382:5[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m382[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m[1m[33m/[0m[0m [0m[0m    pub fn new_guard([0m
+[0m[1m[38;5;12m383[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m[1m[33m|[0m[0m [0m[0m        env: Env,[0m
+[0m[1m[38;5;12m384[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m[1m[33m|[0m[0m [0m[0m        owner: Address,[0m
+[0m[1m[38;5;12m385[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m[1m[33m|[0m[0m [0m[0m        target: Address,[0m
+[0m[1m[38;5;12m...[0m[0m   [0m[0m[1m[33m|[0m
+[0m[1m[38;5;12m389[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m[1m[33m|[0m[0m [0m[0m        salt: BytesN<32>,[0m
+[0m[1m[38;5;12m390[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m[1m[33m|[0m[0m [0m[0m    ) -> Address {[0m
+[0m    [0m[0m[1m[38;5;12m|[0m[0m [0m[0m[1m[33m|________________^[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: [0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mnote[0m[0m: `#[warn(storage_change_events)]` on by default[0m
+
+[0m[1m[33mwarning[0m[0m[1m: [ENHANCEMENT] Consider emiting an event when storage is modified[0m
+[0m   [0m[0m[1m[38;5;12m--> [0m[0mcontracts/registry3/src/lib.rs:522:5[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m522[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m    pub fn commit(env: Env, hash: BytesN<32>) -> u32 {[0m
+[0m    [0m[0m[1m[38;5;12m|[0m[0m     [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: [0m
+
+[0m[1m[33mwarning[0m[0m[1m: [ENHANCEMENT] Consider emiting an event when storage is modified[0m
+[0m   [0m[0m[1m[38;5;12m--> [0m[0mcontracts/registry3/src/lib.rs:475:5[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m475[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m    pub fn request_withdraw(env: Env, pool: Address) -> u32 {[0m
+[0m    [0m[0m[1m[38;5;12m|[0m[0m     [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: [0m
+
+[0m[1m[33mwarning[0m[0m[1m: [ENHANCEMENT] Consider emiting an event when storage is modified[0m
+[0m   [0m[0m[1m[38;5;12m--> [0m[0mcontracts/registry3/src/lib.rs:548:5[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m548[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m    pub fn arm(env: Env, finder: Address, pool: Address, hash: BytesN<32>) -> u32 {[0m
+[0m    [0m[0m[1m[38;5;12m|[0m[0m     [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: [0m
+
+[0m[1m[33mwarning[0m[0m[1m: [ENHANCEMENT] Consider emiting an event when storage is modified[0m
+[0m   [0m[0m[1m[38;5;12m--> [0m[0mcontracts/registry3/src/lib.rs:404:5[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m404[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m    pub fn register(env: Env, pool: Address, handle: Address, verifier: Address, token: Address, terms: Terms) {[0m
+[0m    [0m[0m[1m[38;5;12m|[0m[0m     [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: [0m
+
+[0m[1m[33mwarning[0m[0m[1m: [ENHANCEMENT] Consider emiting an event when storage is modified[0m
+[0m   [0m[0m[1m[38;5;12m--> [0m[0mcontracts/registry3/src/lib.rs:487:5[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m487[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m    pub fn withdraw(env: Env, pool: Address) -> i128 {[0m
+[0m    [0m[0m[1m[38;5;12m|[0m[0m     [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: [0m
+
+[0m[1m[33mwarning[0m[0m[1m: [ENHANCEMENT] Consider emiting an event when storage is modified[0m
+[0m   [0m[0m[1m[38;5;12m--> [0m[0mcontracts/registry3/src/lib.rs:535:5[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m535[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m    pub fn claim_sealed(env: Env, payee: Address, pool: Address, wasm: Bytes, salt: BytesN<32>) -> Outcome2 {[0m
+[0m    [0m[0m[1m[38;5;12m|[0m[0m     [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: [0m
+
+[0m[1m[33mwarning[0m[0m[1m: [ENHANCEMENT] Consider emiting an event when storage is modified[0m
+[0m   [0m[0m[1m[38;5;12m--> [0m[0mcontracts/registry3/src/lib.rs:577:5[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m577[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m    pub fn claim_armed(env: Env, payee: Address, pool: Address, wasm: Bytes, salt: BytesN<32>) -> Outcome2 {[0m
+[0m    [0m[0m[1m[38;5;12m|[0m[0m     [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: [0m
+
+[0m[1m[33mwarning[0m[0m[1m: [ENHANCEMENT] Consider emiting an event when storage is modified[0m
+[0m   [0m[0m[1m[38;5;12m--> [0m[0mcontracts/registry3/src/lib.rs:511:5[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m511[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m    pub fn claim(env: Env, claimant: Address, pool: Address, exploit: Address) -> Outcome2 {[0m
+[0m    [0m[0m[1m[38;5;12m|[0m[0m     [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: [0m
+
+[0m[1m[33mwarning[0m[0m[1m: [ENHANCEMENT] Consider emiting an event when storage is modified[0m
+[0m   [0m[0m[1m[38;5;12m--> [0m[0mcontracts/registry3/src/lib.rs:603:5[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m[1m[38;5;12m603[0m[0m [0m[0m[1m[38;5;12m|[0m[0m [0m[0m    pub fn expire(env: Env, pool: Address) -> i128 {[0m
+[0m    [0m[0m[1m[38;5;12m|[0m[0m     [0m[0m[1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[0m    [0m[0m[1m[38;5;12m|[0m
+[0m    [0m[0m[1m[38;5;12m= [0m[0m[1mhelp[0m[0m: [0m
+
+Summary:
++--------------+----------+----------+--------+-------+-------------+
+| [32mCrate       [39;49m | [32mStatus  [39;49m | [32mCritical[39;49m | [32mMedium[39;49m | [32mMinor[39;49m | [32mEnhancement[39;49m | 
++--------------+----------+----------+--------+-------+-------------+
+| [mbg_registry3[39;49m | [mAnalyzed[39;49m | [m2       [39;49m | [m10    [39;49m | [m0    [39;49m | [m11         [39;49m | 
++--------------+----------+----------+--------+-------+-------------+
+[32mout/scout/registry3.md successfully generated.[39;49m
+exit 0

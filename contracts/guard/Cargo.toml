@@ -1,0 +1,15 @@
+[package]
+name = "bg-guard"
+description = "Break Glass Guard: holds one emergency role on a target and splits it between Registry, Sandbox and owner"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+bg-iface = { workspace = true }

@@ -1,0 +1,15 @@
+[package]
+name = "bg-sandbox"
+description = "Break Glass Sandbox: runs an exploit between two verifier readings and always fails with the verdict code"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+bg-iface = { workspace = true }
