@@ -327,8 +327,15 @@ code with the table above.
 
 Every state-changing Registry call extends its instance and the entries it touches to 518,400 ledgers (about 30
 days) when below 120,960. `register`, `arm`, the claims and `bump` also extend the Sandbox, Launcher, Guard,
-verifier and pool (instance and code). Commitments live in temporary storage for `MAX_COMMIT_AGE`. `deploy` scripts
-extend the canonical deployment to the network maximum.
+verifier and pool (instance and code). Commitments live in temporary storage for `MAX_COMMIT_AGE`. Code that no
+claim touches (the Runner, CometKit, the attack Wasm) is extended by the full deploy script.
+
+## Testnet deployment
+
+`scripts/deploy-contracts.sh` deploys everything and writes `deployments/testnet.json` (contract ids, Wasm sha256,
+terms, spare pairs with funded Runner salts, deploy transactions). `scripts/story.ts` runs one protected/twin story
+against it and appends the results under `story`. The terms document every demo registration pins is
+`docs/bounty-terms.md`.
 
 ## Bindings
 
