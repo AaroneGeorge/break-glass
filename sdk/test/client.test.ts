@@ -116,5 +116,6 @@ test("RPC calls are retried on transient errors, not on others", async () => {
   await assert.rejects(s.getAccount("G"), /Account not found/);
   assert.equal(n, 1);
   assert.equal(transientRpcError({ code: -32004 }), true);
+  assert.equal(transientRpcError({ code: "ERR_BAD_RESPONSE", message: "Request failed with status code 503", response: { status: 503 } }), true);
   assert.equal(transientRpcError(new Error("Error(Contract, #14)")), false);
 });

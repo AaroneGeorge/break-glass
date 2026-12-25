@@ -868,21 +868,25 @@ function feeCharged(r: any): bigint | undefined {
 
 /** True for RPC errors worth retrying: overload (-32004 "queue full", 429, 503), timeouts and dropped connections. */
 export function transientRpcError(e: any): boolean {
-  const code = e?.code ?? e?.response?.status ?? e?.status;
+  // Axios puts its own string in `code` ("ERR_BAD_RESPONSE") and the HTTP status in `response.status`.
+  const codes = [e?.code, e?.response?.status, e?.status, e?.response?.data?.error?.code];
+  if (codes.some((c) => c === -32004 || c === 429 || c === 502 || c === 503 || c === 504 || c === "ECONNRESET" || c === "ETIMEDOUT" || c === "ECONNABORTED")) return true;
   const msg = String(e?.message ?? e?.response?.data?.error?.message ?? e ?? "");
-  return code === -32004 || code === 429 || code === 502 || code === 503 || code === 504 || /queue full|retry later|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|timeout|Too Many Requests|fetch failed/i.test(msg);
+  return /queue full|retry later|status code (429|50[234])|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|timeout|Too Many Requests|fetch failed/i.test(msg);
 }
 
 /**
- * The RPC server with every call retried on transient errors (up to 6 tries, 0.5 s doubling to 8 s with jitter).
+ * The RPC server with every call retried on transient errors (up to 9 tries over about 50 s: 0.5 s doubling to 8 s,
+ * with jitter).
  * Public testnet RPC sheds load with -32004 "preflight queue full; retry later" when many transactions are
- * simulated at once. sendTransaction is not wrapped: submit() has its own TRY_AGAIN_LATER handling.
+ * simulated at once. sendTransaction is retried too: the same signed transaction has the same hash, so a repeat
+ * is at worst a DUPLICATE, which submit() then polls like any pending one.
  */
-export function withRetry(server: rpc.Server, tries = 6): rpc.Server {
+export function withRetry(server: rpc.Server, tries = 9): rpc.Server {
   return new Proxy(server, {
     get(target, prop, recv) {
       const v = Reflect.get(target, prop, recv);
-      if (typeof v !== "function" || prop === "sendTransaction" || typeof prop === "symbol") return v;
+      if (typeof v !== "function" || typeof prop === "symbol") return v;
       return async (...a: any[]) => {
         for (let i = 1; ; i++) {
           try {
