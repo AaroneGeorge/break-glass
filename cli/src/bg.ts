@@ -252,7 +252,9 @@ async function main() {
             const [twinA, protA, salt] = await bg.sacBalances([{ token: d.contracts.tusdc, holder: p.twin }, { token: d.contracts.tusdc, holder: p.protected }, { token: d.contracts.tusdc, holder: bg.runnerAddress(d.contracts.runner, p.twinSalt) }]);
             const reg = await kb.registration(p.protected);
             const arm = await kb.armOf(p.protected);
-            const fresh = !!reg && !reg.paid && !arm && twinA === protA && salt > 0n && !(await bg.wasmHashOf(bg.runnerAddress(d.contracts.runner, p.twinSalt)));
+            // The protected vault also holds the verifier's canary position (canaryTusdc); the twin has none.
+            const canary = BigInt(Math.round((d.oz!.canaryTusdc ?? 0) * 1e7));
+            const fresh = !!reg && !reg.paid && !arm && protA === twinA + canary && salt > 0n && !(await bg.wasmHashOf(bg.runnerAddress(d.contracts.runner, p.twinSalt)));
             return { id: p.id, kind: "vault", protected: p.protected, twin: p.twin, twinTusdc: units(twinA), protectedTusdc: units(protA), paid: !!reg?.paid, armed: !!arm, fresh };
           }),
         ) : [];
