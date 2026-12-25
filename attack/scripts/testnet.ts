@@ -224,8 +224,13 @@ async function main() {
     const rp = await deployContract(bg, owner, "RefPublisher", rph, [sc.addr(o)], book);
     const tag = sc.str("comet-verifier");
     book.add("u", "owner", "ref.publish(tag, CometVerifier)", await bg.send(owner, new Contract(rp).call("publish", tag, sc.bytes(Buffer.from(vh, "hex")))));
-    const vr = book.add("u", "owner", "ref.deploy(tag) -> verifier running the referenced code", await bg.send(owner, new Contract(rp).call("deploy", tag, sc.bytes(rand()), sc.vec(sc.addr(pool), sc.vec(sc.addr(A), sc.addr(B)), sc.vec(sc.u32(1), sc.u32(4))))));
+    // The verifier's canary: LP shares at the address the reference deploys it at, before it exists.
+    const vsalt = rand();
+    const lp = await bg.balance(pool, o);
+    book.add("u", "owner", "comet.transfer(LP / 1000 to the verifier's address: its canary)", await bg.transfer(owner, pool, bg.contractIdFor(rp, vsalt), lp / 1000n));
+    const vr = book.add("u", "owner", "ref.deploy(tag) -> verifier running the referenced code", await bg.send(owner, new Contract(rp).call("deploy", tag, sc.bytes(vsalt), sc.vec(sc.addr(pool), sc.vec(sc.addr(A), sc.addr(B)), sc.vec(sc.u32(1), sc.u32(4))))));
     const verifier = vr.value as string;
+    if (verifier !== bg.contractIdFor(rp, vsalt)) throw new Error(`the reference deployed the verifier at ${verifier}, not at its canary's address`);
     const g = book.add("u", "owner", "registry.new_guard(U)", await bg.newGuard(owner, { target: pool, freeze: [{ func: "set_freeze_status", args: [xdr.ScVal.scvBool(true)] }], unfreeze: [{ func: "set_freeze_status", args: [xdr.ScVal.scvBool(false)] }], role: "get_controller" }));
     const guard = g.value as string;
     book.add("u", "owner", "comet.set_controller(guard)", await bg.send(owner, new Contract(pool).call("set_controller", sc.addr(guard))));
