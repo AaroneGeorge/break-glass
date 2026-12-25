@@ -109,7 +109,7 @@ when the Registry's own freeze call succeeded in that transaction; it is never a
 | `pins_ok(pool)` | `bool`: every pinned hash still matches (panics `NotRegistered` if none) |
 | `pools(start, limit)` | `Vec<Address>`: every pool ever registered, in order, at most 50 per page |
 | `pool_count()` | `u32` |
-| `exploit_address(wasm_hash)` | where an inline exploit with this hash runs during a claim here (fund it with capital) |
+| `exploit_address(wasm_hash)` | where an inline exploit with this hash runs during a claim here (fund it with capital; the capital is locked there for good) |
 | `protocol()`, `sandbox()`, `launcher()`, `guard_wasm()`, `is_guard(addr)` | the kit's fixed configuration |
 
 "XDR" above is the `ScVal` XDR of the address (`Address::to_xdr`), as in `nativeToScVal(Address).toXDR()`.
@@ -275,7 +275,9 @@ conformance test, in `docs/verifier-template.md` and `crates/tests/src/verifier.
 
 Capital: the exploit runs as its own contract address. Before an inline or armed claim, fund
 `registry.exploit_address(sha256(wasm))` with what the attack needs (2,000 TUSDC for the demo attack). The funding
-is never consumed: the run is rolled back. For `claim_sealed_at`, fund the deployed exploit.
+is never spent (the run is rolled back) but it is **locked there for good**: no contract exists at that address
+outside a claim's failing frame, so nothing can withdraw it. Any later claim with the same Wasm on this kit (any
+pool, any finder) reuses it. For `claim_sealed_at`, fund the deployed exploit (whose own code decides withdrawals).
 
 **Freeze first (default where the Guard can unfreeze; the demo's path):**
 1. `salt` = 32 random bytes; `hash = commitment(payee, pool, wasm, salt)` (compute locally or simulate).

@@ -12,6 +12,12 @@
 //! deploy and every transfer inside it. A caller learns the code and nothing else; the Registry pays only on a
 //! code from the Sandbox address it stores. `run_armed` asks the Guard to `thaw`, which only this Sandbox may call,
 //! and that thaw cannot outlast the failed frame. Test: `sandbox_hostile_outer_caller_changes_nothing`.
+//!
+//! **Exploit capital is locked for good.** An inline exploit runs at `exploit_address(sha256(wasm))`, which the
+//! finder funds in advance. The Launcher deploys there only with this Sandbox's authorization, and this Sandbox
+//! calls it only inside frames that always fail, so no contract ever exists at that address outside a claim and
+//! nothing can withdraw what was sent to it. Every later claim with the same Wasm on this kit (any pool, any
+//! finder) can reuse it. `docs/threat-model.md` (limit 4) has a design note on returning it in a later version.
 #![no_std]
 use bg_iface::{
     code, encode_loss, loss_bps, ExploitClient, GuardClient, LauncherClient, Reading, ReadingVerifierClient,
@@ -125,7 +131,9 @@ impl Sandbox {
     }
 
     /// Where an inline exploit with this Wasm hash runs during a claim through this Sandbox. Fund it with the
-    /// exploit's capital before claiming (the funding itself is never consumed: the frame is rolled back).
+    /// exploit's capital before claiming. That capital is locked there for good: no claim spends it (the frame is
+    /// rolled back), and nothing can ever move it out, because only this Sandbox may `launch` at the address and it
+    /// does so only inside frames that fail. Any later claim with the same Wasm through this Sandbox reuses it.
     pub fn exploit_address(env: Env, wasm_hash: BytesN<32>) -> Address {
         LauncherClient::new(&env, &launcher(&env)).address_for(&env.current_contract_address(), &wasm_hash)
     }

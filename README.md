@@ -78,6 +78,9 @@ Three more live runs on the same deployment are in [site/smoke-runs/](site/smoke
 - **One transaction only.** A claim proves what fits in one transaction from the pool's current state, with capital
   the finder brings. Attacks that move an oracle price over several ledgers, as at YieldBlox, can never be paid or
   stopped by it.
+- **The finder's attack capital is locked for good.** It is sent in advance to the address where the inline
+  exploit runs. No claim spends it (the run is rolled back), but nothing can withdraw it either, since no contract
+  ever exists at that address outside a claim. Later claims with the same Wasm on that kit can reuse it.
 - **A thief who does not wait** and strikes before anyone freezes the pool is not stopped. Nothing is recovered.
 - **It pays only for what the verifier measures.** The verifier is written per pool, and a wrong one can miss a loss
   or pay for normal use.

@@ -870,6 +870,8 @@ impl Registry {
     }
 
     /// Where an inline exploit with this Wasm hash runs during a claim here; fund it with the exploit's capital.
+    /// The capital is locked there for good (no claim spends it and nothing can withdraw it); later claims with the
+    /// same Wasm on this kit reuse it.
     pub fn exploit_address(env: Env, wasm_hash: BytesN<32>) -> Address {
         sandbox(&env).exploit_address(&wasm_hash)
     }

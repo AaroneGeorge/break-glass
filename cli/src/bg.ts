@@ -37,7 +37,7 @@ Finder:
   status <pool>                          registration, arm, pins, freeze, balances
   probe <pool> --wasm <file>             simulate the claim's Sandbox run: would it pay, and how much (nothing sent)
   fund-exploit --wasm <file> [--token tusdc] [--amount 2000]
-                                         fund the exploit's in-claim address with its capital (never consumed)
+                                         fund the exploit's in-claim address with its capital (locked there for good; reused by later claims with the same Wasm)
   arm <pool> --wasm <file> [--payee G...]
                                          freeze first: bond + freeze now; writes a claim file with the salt
   claim <pool> --wasm <file> [--claim-file f | --salt hex] [--payee G...] [--sealed] [--exploit C...]

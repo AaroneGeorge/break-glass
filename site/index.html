@@ -180,7 +180,7 @@
       <h2 id="limits-title">Limits</h2>
       <ul>
         <li>Single-transaction attacks only. YieldBlox (February) took several blocks and would not have been covered.</li>
-        <li>The finder brings the attack's capital (here 2,000 test TUSDC, sent in advance). There is no flash loan inside the throwaway run.</li>
+        <li>The finder brings the attack's capital (here 2,000 test TUSDC, sent in advance). There is no flash loan inside the throwaway run, and that capital is locked for good: no claim spends it, but nothing can ever withdraw it. Later claims with the same attack code can reuse it.</li>
         <li>A failed claim makes the attack public and unfreezes the pool; the finder loses the deposit.</li>
         <li>Anyone with the deposit can stop a pool's trading for the arm window (<span id="arm-window">a few ledgers</span> here). The deposit, window and cooldown price that.</li>
         <li>The pools, tokens, sizes and attack are ours. Comet's code is unmodified but not byte-identical to the mainnet build.</li>

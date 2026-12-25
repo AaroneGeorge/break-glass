@@ -100,8 +100,22 @@ These are design limits, not bugs. A protocol should read them before it relies 
 3. **It proves only what fits in one transaction.** The exploit, the measurement and the settlement share one
    transaction's budget (400M instructions on testnet per `stellar network settings`, 25 Dec 2026; a proven Comet claim costs about 50M). Exploits that
    need several transactions, several ledgers, time to pass, or another party's later action cannot be proven.
-4. **It needs the attack's capital to exist.** The exploit runs as its own contract address, funded beforehand
-   (the funding stands in for a flash loan and is never consumed, but the finder must have it).
+4. **It needs the attack's capital, and that capital is locked for good.** An inline exploit runs at its own
+   contract address (`exploit_address(sha256(wasm))`), funded beforehand; the funding stands in for a flash loan.
+   No claim spends it, because the run is rolled back, but nothing can ever withdraw it either: the Launcher
+   deploys at that address only with the Sandbox's authorization, and the Sandbox asks only inside frames that
+   always fail, so no contract ever exists there outside a claim. The finder gives the capital up when sending it.
+   Any later claim with the same Wasm on that kit (any pool, any finder) can reuse it. The demo's 2,000 TUSDC per
+   exploit address are test tokens we issue. A claim by address (`claim_sealed_at`) runs an exploit the finder
+   deployed, whose own code decides whether its capital can be withdrawn.
+
+   *Design note (not built): returning the capital.* A later version could hold finders' capital in a vault
+   instead of at the exploit address: `deposit(finder, token, amount)`, `withdraw(finder)`, and
+   `lend(exploit, token, amount)` callable only by the kit's Sandbox. The Sandbox would launch the exploit, `lend`
+   it the capital, run it and fail as now, so the loan is rolled back with the frame and the vault never loses
+   it; the finder withdraws whenever they like. It rests on the same rule as everything else here (the Sandbox
+   never returns `Ok`), so a hostile outer caller still changes nothing. The cost is one more contract in the
+   claim's code pins and one more `try_` call in the frame.
 5. **It pays at most the escrow,** scaled by the loss up to `full_at_bps`, and nothing under the floor.
 6. **A freeze stops only what the target's freeze stops.** On Comet a freeze blocks swaps and joins; LPs can
    still exit. A protocol whose role cannot halt the bug path is not protected by the freeze.
