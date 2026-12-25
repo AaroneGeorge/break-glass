@@ -1,26 +1,26 @@
 {
   "network": "testnet",
-  "date": "2026-12-25T12:38:56.950Z",
-  "ledger": 6435735,
+  "date": "2026-12-25T12:41:41.806Z",
+  "ledger": 6435768,
   "rpcUrl": "https://soroban-testnet.stellar.org",
   "passphrase": "Test SDF Network ; September 2015",
   "friendbotUrl": "https://friendbot.stellar.org",
   "viewSource": "GCA77SMCV6G3HQE4VCRQ3FEIMTHWYIBRRXR47TIAB4DOZFLI35U2WDEM",
   "owner": "GCA77SMCV6G3HQE4VCRQ3FEIMTHWYIBRRXR47TIAB4DOZFLI35U2WDEM",
   "contracts": {
-    "registry": "CDTDQDYOQNLGW6ZGKLYZER5HGOPEFHXTCVT3LZP6QJYO4J65AEU2JUMH",
-    "sandbox": "CAFUJBTFC54OIXILZTFOWF25D3OHD4ZMICGKPHOGVPZGB7NJZRMFM4UO",
-    "launcher": "CBQDQ2GJJY7BKLWA2ESILWVO2W2JKCCDRTTGXQXMPLJAUPYMQZZX3JAS",
-    "runner": "CB5ESWQVL5IB3VIJGVQ4T22ZU6KRIQFPVFRKYHKK7OZYVN4DOBU6DENU",
-    "factory": "CATCNHIMKZJ4W5BFPUDVDBDIETQ3DZSEDDA4TDFURHWPXHDVT2XX46GB",
-    "cometkit": "CC3ZXQ4DQCCPGVSVL4ACDUUZ3OM5JFG2QKRBYPPWF2ICPE3JML74276D",
+    "registry": "CAIWGDV2MHLHUH6HGRA7BJVRA5EQGX6SRDUDLT2HNBH6JVI2VY5LJSEX",
+    "sandbox": "CADNT33TXPPLFJSAN5X4ZUCIUJ43SQXS7HMXKDCF7UCDMWVBVYHJIUGC",
+    "launcher": "CA57BVKAUURXTS5OIQWHCUCRW25W2OYUQHOQGG34OKUIKWC7KRJDVP5S",
+    "runner": "CD45MCZYCFLZKHQKCMSOFOCPKEDNN6L7DZG25YWW375XVMAS4JRI5DGJ",
+    "factory": "CCAZA26ZOQMASVBQXPY4TTA2J6HMHM7AFH32QSG444H7EP56AEGHRUFG",
+    "cometkit": "CCRHEY6C3QLB2F2KT2OTQE2PS3PGVC6TBFI5ESDH5FCPZOF6RXXAAJPW",
     "xlm": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
     "tusdc": "CA7CIRFXARMNYA4ZVZQFMDH4PAK56GAD62SE6WIODHUUQOAJTCD7U5T5",
     "tblnd": "CDRSLQMI32TL534XC4UKVNFOIKB54S4DNIPC7YSMHXU7IFUJZUUHFTDE"
   },
   "inlineExploitAddress": {
-    "exploit_comet": "CAOCNGJC4VZLLBYU3SPVLSMAOGZCBGL7JDXTGU2Y22W3AWXI72UJC534",
-    "exploit_comet_one_round": "CAPC24BEPVGQZC2KG7NRZXR6LOBR7BD5DEBQDQEGJLZ3L64HLQFFJWI2"
+    "exploit_comet": "CA3RZEESRZWQVGJ3XNDYAQRGON4EI7CBKY2EA3Z7CFRCIPQXFXLITZYR",
+    "exploit_comet_one_round": "CCG26B5LNZZKIQ7DKFCKGRZHDT2JFHWQKT7HKIZ5YXYE7FKLVJAQVXUA"
   },
   "exploitWasm": "exploit_comet.wasm",
   "exploitSha256": "1c467c4045b1600adf719266fc94d1197a94e736c34eb763f3bec4ff4408fe34",
@@ -32,11 +32,14 @@
     "kit_factory": "f201cc58ddb36f682a37218331f2cc43edc7cbd270c70b4d04a68f445f78fb80",
     "cometkit": "9531f29b75bfe61c45c216599085ab0c3dcb55511dd42d6c4f80cdc6f54af6a0",
     "verifier_comet": "c9d45484d50be4c8d179ebdd16cde737d8feb64027257c4fc9dbdf7c960b1d81",
+    "runner": "0452a6773514df4595ab2ae41b2eda1bc28e67fbbf0baa11b7bed35f93a7e73c",
     "exploit_comet": "1c467c4045b1600adf719266fc94d1197a94e736c34eb763f3bec4ff4408fe34",
     "exploit_comet_one_round": "5032844414c21bda412843ff81f01f7abc4c42de9636c56f2dad71cc7b6bf01a",
     "exploit_harmless": "2e03990150e09913ee85235aa9737febfb0ad623e93b83e03e82403d34995b84",
-    "runner": "0452a6773514df4595ab2ae41b2eda1bc28e67fbbf0baa11b7bed35f93a7e73c",
-    "comet_ef4cbfad": "d851d8f9b0e4a7cdf9b2fe237b4087eaab33b744ce8d59039c87dd6fda8c9e02"
+    "comet_ef4cbfad": "d851d8f9b0e4a7cdf9b2fe237b4087eaab33b744ce8d59039c87dd6fda8c9e02",
+    "drill_floor_verifier": "18edc4162e5482a0fd9cabfe3ec98eea78b7bea862fed316448c179ce6c4056a",
+    "drill_exploit_vault": "fdfe4cb54d348d8753677a12f63ac4a9bb9c661f2161a085f518d25dd59abaca",
+    "defindex_vault": "f345228dca59c6605789620e9ec62ff4847a0927c33dac7581a955fe746016be"
   },
   "terms": {
     "bountyXlm": 50,
@@ -57,260 +60,436 @@
   "pairs": [
     {
       "id": "pair-1",
-      "protected": "CAGSNK4P7UJ32RB4MGCORKT4CJF3LGKV3GLQIVY3KDV2YOVJKHLHKKXQ",
-      "guard": "CAF725LJHNFJ2ZI3TVQ56E6AOVREPNYUUNLSNXUTT3QI2CF4MVPWS4SU",
-      "verifier": "CDEWHUWQ34XG5HUWEQUR44P6EPC3KROYSZAU6ZTQLATPQ4SRH6X6JNVB",
-      "twin": "CBE3S6X2FHXCQO7TNHISSGHELS67NDKROBPGMLFX2XD5PGA7YNFLF5QD",
-      "twinSalt": "ff3747404ec8fd4935221bc1e03b2e2707500e9a7bc4581926106f6f994bf3a9",
-      "stealSalt": "48347bb6e69ae25913141125176c5fff346ef32d16fe290d0e51b69fb1216b8b",
-      "spawnTx": "5b06302f04e35d65142d54930c3c2cf421ff58e701527cd2289d8aad6190a917"
+      "protected": "CDK7UFZOBRZLT7LECPTCSPK5EXFNL3TNJB3X22OC3ATZIWFH6TZ76XEC",
+      "guard": "CCM4VMADLTITLRU4ODUBPIZLI3VKGDOFQU37YNGXCPW6OE7ZBFTJ6A3B",
+      "verifier": "CCNX46H2OOR5FZHF6UQSPPF6OW6XRZVPUFUMF475WODUDQPB36BCWZ62",
+      "twin": "CAW7U77B5Q3ANIOEZ6DIYHKYPHPZV75AZ2TQ4F5ZPZ2FJMIDJYHJBX5Q",
+      "twinSalt": "a8c4074292e0312a7c0b9cb05a72806c18e080d4239da01e5d3fafec5b7e8929",
+      "stealSalt": "4bbddfac240b5ded34e010531f552bbee2fcb1c53c235c4522c3856a2cdadf94",
+      "spawnTx": "e67a0859834c79dcf5b43b18a99028ada6f1888e9e10bf64bb784a9fcd18b74b"
     },
     {
       "id": "pair-2",
-      "protected": "CAM7GN65PCWSLDAHTZA6DQA6UA5SZVVIPM7ZYEGTJZ2V4ETLIBGIB2KX",
-      "guard": "CCY527LWF3MSD4OPMUHZORICKZ55F2XJMP5WDXKOKFSAKRID2SLY7A4M",
-      "verifier": "CAK237FYSZJM5KBYPFTQGJYLVNLNAGAXTGENJIQ42MZ4XTZYTVZYLRU7",
-      "twin": "CDVH3QSWJ4FRZB3HZINDZJ6BFKGCSMMD6JNIDFCZE2HYRIPLA2HJKOGZ",
-      "twinSalt": "65752ef941bc4586bfbb47c50593cc4fceb33230784042b351f1b8132b96037f",
-      "stealSalt": "ef9488397b0473d029ccb7b35c0c390b9ebf560b8dcd8d1c22f0310fa058c80f",
-      "spawnTx": "26c3a9706addc34496e7d8de569d4ca3bf8a1742ad27790af48fedc03e1acecb"
+      "protected": "CBAVMOZHY5UO3KUJMKBKRUAVO3XXZ35JJCMUPICEF3WQ3SRXNFEMGF7S",
+      "guard": "CD3WWQFGMVSSJXKOZPTJLBDPDJYMJK3YCULOZPZOMGD6OMQKTOF7K6LX",
+      "verifier": "CCTSMHA3OFFQSLLVGXODOMTX6YFTP47ORB5WMCEH3TN5Q2N36S5BQUJK",
+      "twin": "CCMFO24XARFTYEYJP7UHHZPZLPCLZJPIOBCX3CRAJBXIO6AGGLKW5T3W",
+      "twinSalt": "00f1bea35df872275607f7ac596b2e779ae555d2370dc9e6ac8be3c6796d9c2d",
+      "stealSalt": "f8c8b02eff382b1e4096788f952b12687cad6e459ae7aaa06de2253c767936e9",
+      "spawnTx": "307a9983a3b7cbb6c100884839e62bdc2b1e4ef4aed165331e68eef9771f32e0"
     },
     {
       "id": "pair-3",
-      "protected": "CDL3HIBHNJ2I76V2Z34EDZN75H473QHFEKEAWKHRVG276S6XSVN7U7UP",
-      "guard": "CCT6GFJHROTQXJVLLKGWXEM4WNWEKW6ROBW5UTO4LSXBNDL46SNW54SM",
-      "verifier": "CDOD5VPBVISVSUJE65CJEN3IY66AOHCANQV7TUADWYZW2CR45B477273",
-      "twin": "CA227E6YPF4VWX5K2TXMTBOWJLR3VSJHJPNEFGYMU3KLHL5VJZXUM36U",
-      "twinSalt": "259df477f2ac1767d8b848fa31e3cdcc833b3edc172274fecc8f2768595a10be",
-      "stealSalt": "abd14dfba0e86f5a0e104fc45ad299ee0b9997027033622411fafb51231257ad",
-      "spawnTx": "f971e348858c4f17750eb6ce049a0b75b32a4417b1bc6d6401d896a70ae4ce3c"
+      "protected": "CAYGGPVV4MOPZ3GAAHS3QUG6XTZYODNGQMQJO56CTRKTMLGS2QT2WOVY",
+      "guard": "CCA2UW4YNKGF752KZGHHJW54EI2HPCZ5DVEROCLYQLAF3M2H25FBXMIE",
+      "verifier": "CCTF4MQEYIUMN5Q2RLIWTLGAVV7PEFVNMTD5RTROAKY3XZMS4UOYZBPN",
+      "twin": "CBA76C4G72RDV46VORZISAYMUWVSX3JOUK7OKPUUBZ3GF6J3QYFWCJSW",
+      "twinSalt": "834a7768e867b6320a92fe76e30f5e1715fd70e4b7183f467becd63f9520fe41",
+      "stealSalt": "27ba9828261f0fdec66841d279dccc2354fc5c2a0ac189891691044d5b108331",
+      "spawnTx": "a01dfe178b6d199b6464eb3e845ea237a1caffd8fb121fe1663369ff70f95ea7"
     },
     {
       "id": "pair-4",
-      "protected": "CCXOBAWAS4EYTSNRM24PXW44WYEKIWVM5IY3KHWUHBLPZ6IPUL2AIZ6C",
-      "guard": "CDADGRF7FVAH632EFCPNCZBWLRIJGNBBP7BNCSE3334WRA5AZV2TNLWT",
-      "verifier": "CBKSBLV6BKKZ2RPO5JRDBND65TVFW4HQLKN6GUGYKVCAFSWJMA44NTJU",
-      "twin": "CDC3HER5QNB67MCE6BWUQ476WDYOSJ3JVPMM42ZGRSV6JSDTVHD2CTKY",
-      "twinSalt": "0a04063519debaef5b878d0515ddb5fc4e3bcf3d9c00c1d1239c702c16d28c2b",
-      "stealSalt": "b909f1b2b8b4ae4f7ce727b5cda82203c86d0a0cd4e99a47f1902fa5cea8f95f",
-      "spawnTx": "3aefaeac0f5ed7933c1834d0d83b41cef11e10a6156d6ab5a1f295b8981b7a42"
+      "protected": "CCCEJNQM4Z7R543B55UBQTORRZUFPLKQFV3A2HOPVLQA63F4QIU3NDF4",
+      "guard": "CC5NJRC4BPP4VL3SKSAP5PKMUIGRUZTFZYEMMZDMZFJFHV75UBIVHPVP",
+      "verifier": "CDMQXESP7WGAARH3EH5EAQPBWZZULR2GBSIWJYJMRUIOP3EXS7SHIX25",
+      "twin": "CDK3JLYJ2727PC63OHNMJHK4EYZJZK2FXHP5NRT2KDQYBJCERUCZKJQH",
+      "twinSalt": "0df7272ca98596267dedb7a07589961a4ec305ab293195a7353bd45896ad2e72",
+      "stealSalt": "e1fd6ec22c0fb8340bdbc8266b7c66c9f49ed5396390b15a98fe6bb7ac66e470",
+      "spawnTx": "beabe78e82a78bff34e5b3c4c737971a0915583e5c22d9b3e219f749a60bff89"
+    },
+    {
+      "id": "pair-5",
+      "protected": "CCZ3NMUB4D63WPFC6HUZNQPIPDJ55YQT3DTJLGX5G6K74NS5HUNHJLLT",
+      "guard": "CB7LL3J4LAWM76BV6EGLJQFEOLKTG23XHYYLC67MDVCE2WH4UH32ZXTS",
+      "verifier": "CB4TTLGVQZ4KXHG3UDSZ3EGA3Z4JD7UKBFHTLKUFJZOWUDRSXMDSB2NX",
+      "twin": "CC7QJUZIN7MDKFJUUYWE3NGI32FRTJ233OMWTL74AME4XZTHN5RRUIOV",
+      "twinSalt": "09482da922fc67476c8735977745219671209bc02e858be22951620ad2187e05",
+      "stealSalt": "148822a82e8f58e22c1ab98386875e4867a89d4f63d2042faddc8636005fced1",
+      "spawnTx": "91edcbfcd8700b764915769d0b589b3ba34faa8cc6debb60067c8f32e73d2043"
+    },
+    {
+      "id": "pair-6",
+      "protected": "CBTY3NWEX37EXI4MREL4Z4TRR2UZV2JIOY46GG6AFPI2OA6VUL5PAW6B",
+      "guard": "CC6FY5ZTARUYHCN56OETELM3IM43PJOWQVN6JUAZWKAZM7DVH4CXQKQE",
+      "verifier": "CA7IHI4YTYI4YK3OEQP3F5HQN3M32TI223YKXMUJKAUPZBHSW3CQSJPS",
+      "twin": "CD35SGSVRUABWT7AWXWE4PPLVHQSQSVEYKWQZ7K6MT335IU5QPEHVTN2",
+      "twinSalt": "918e4276d54647672062175fea01b095bce794e80b716e691099068769ccf8ef",
+      "stealSalt": "e908aada0ddd98958415499dc00bf305aeb0c3c946b7e99f225db8bb39cc7b8a",
+      "spawnTx": "7bd0dbbdce8d00931ac35871b440d2b54f552d78baef76d5342505c55bb456f7"
+    },
+    {
+      "id": "pair-7",
+      "protected": "CBJ7263C26P55K6QO4CCWY6RI54FIJNZCGL6BXFPTP3SRJJANANWSTZ5",
+      "guard": "CDE6O2LGHPMJGEB3NK7KT7R6IPDH6GBN5KHXMCKGTAKQ7WSSY56V2FOV",
+      "verifier": "CDPWWHTWOVM5E5U6P6LZ3RFMCCWDUU67CNYMNQZILNZGKWLOQAKTFVEO",
+      "twin": "CCMIFYCLGTUQ5P2ANUHLIJPMZLQR47PB2LLPLMLDTZSP65HJL32QF72V",
+      "twinSalt": "2e8e066aa5b70796a0c3589158ce53ecf53e344f8e0e50fd6418ec588fd54187",
+      "stealSalt": "3709ca660b51b81fb2f756c455a6e5791b3d1050e3cc44d196cbf726518652d6",
+      "spawnTx": "e25b15c571d84fd27f6942ed6ef04969a02135727cb52b7ef916ed129191a0ef"
+    },
+    {
+      "id": "pair-8",
+      "protected": "CAFYOJOC4ULOZ3PZVFA2H543T36RJFVIN27REIWJXXI4FLK5M4347C3C",
+      "guard": "CBBIDJJ5KXXO4RON5GO5G7BHLOJZMKSXVSPZNLR7C7WWAJVHXV4K5BPW",
+      "verifier": "CAGA6ZMPLA2XT2FIH5B4NX3FG2FKZAX7ZUMLUZRWHP3K5IIPZLOMLXG4",
+      "twin": "CCPS4NZXJ2QNGULYXBNAUZSKWBA6XKDP6TMIDOM7FZ4Q7A4XCJC77ALR",
+      "twinSalt": "fe9e1ab8218f58191af2ea9ee62345fa7050c33fc1fe27a0a9761ca03757c443",
+      "stealSalt": "93d2f3e9bb649b47d0f8b9f4e28bd73d9a3e5a4afc1805c0a3e7754a55eebd5b",
+      "spawnTx": "34d541adfced052b88c02458af5b7f8f7a72c2991a159474fa077eaa7f6f8cf0"
+    },
+    {
+      "id": "pair-9",
+      "protected": "CA7LM3Z7GFBD2JAGI7M3AGXX4PSQCCL5I3CZVSVA5GFCM23NF26RV43E",
+      "guard": "CB2JRCRCLIU5ELVRUSC32CBMFYWKU4JWEAJWWTADFJCHVCFP6AOWZB2X",
+      "verifier": "CDQSILOECQL7AXHWZOWPFJHLXMANNR7GPUG4BI46OXTOD574VOBVMBOB",
+      "twin": "CA4KU3CB74F3PSXNIXGSEERQXJYBUMCRQKEDCI2K3JGPUXKUO67DEKHA",
+      "twinSalt": "996dca6f21fa2d73f513030d6552d2da9fb5f4962311a6b517fbe4abdd8897d7",
+      "stealSalt": "95c403feef49a569275c29dad9193d79028a2338146634dbdbfe97eed2968ce3",
+      "spawnTx": "b282e22f0a1eb2bbd53cf311fd7dcd357a7f052fbd237ccb793fdde4429e643a"
+    },
+    {
+      "id": "pair-10",
+      "protected": "CCP22PB2UBQGEARJYLVP3RCNL7ZONV3O6Q24HUD2CYJK7BBC7IONLRBP",
+      "guard": "CDMC6VMXS7PEB776PXWY3L6Y6BTLVHEZBEYE3HQELN6WHW3CO6GHQ5OI",
+      "verifier": "CDLN66CBGANKDDBCG3TTJ33PSIW4DTMIS5ZSDHYI7EAOXJHLTM7FH3OI",
+      "twin": "CD5QCTDZALXNUFGGHXS6LO4VSST4IRHCIXWGTKUMNLLBOTSIZ2DJD7H7",
+      "twinSalt": "d7138247a73a2f314be529f82a55ddf848d795c5c535e7c6bf45c361e8eff9ea",
+      "stealSalt": "4de1ff708a03e55b55e5ec4e00ef029a19e49027ff5e39f4f298731dfce0531d",
+      "spawnTx": "4747edcd4223f279b87ce69833dccfcb133064eafb8e787c84e9a00f067f5274"
+    },
+    {
+      "id": "pair-11",
+      "protected": "CA6EOJNSP6EGLXMMC55RN4QNRWRUEBMIAJ4DKHX2UDT6EHCFOPY4MWVF",
+      "guard": "CD3EK3BHBPMJAEHAZZIKJCT337OXMWQVLN3WB7Z7MZVTWFO3ZVRX2EJH",
+      "verifier": "CB5VSN5OQW7VEWG7N4LK3QYZM2GT2PDBIODB3IDPSOV52KHMHJ6I7MD3",
+      "twin": "CDDBE47ECG5UG6VFUU2VQ4VP5WU5CVFQ2UEF652GAFGWLN3CEPDTQZNE",
+      "twinSalt": "370ed20ee0d19a42bdb149b0153612d78be5354b947b29bc17a051871ff502fa",
+      "stealSalt": "c42a97cf5094a2217b3426ce084011893ee662dd3b29931dd8fe60f9b23ca7da",
+      "spawnTx": "e2f49eb875ecd8e3e30ced5a130409e02e79d07e33ba5980b4d6e9cf9a71c9a0"
+    },
+    {
+      "id": "pair-12",
+      "protected": "CDZWVDJOCJ3T6KBLIIYRALX7HLYOFKTNJX3ZDBG3R6P7SFIXE4KYTIGU",
+      "guard": "CBM4GINAVNZ33IVOME4D4NJQQBP7OQOUVVALM4UKTIHUIH6S7VZJNGUT",
+      "verifier": "CAGKC6MFCRFGZBO7MI3CVNISI3SSAYABHZHAZWJAEZCJVYTQRVLP7MBL",
+      "twin": "CDAS7VVTJA4VOJKYU237I3B2UZMNM3HDMGW4IO6UOWW2SOFJJ6EUETDY",
+      "twinSalt": "2f9946d59b6ecb2de4b97cce223eb0dd146630d4de5122f44370ff8f31a347aa",
+      "stealSalt": "b9a7e1224017a8314b66cf391184cbe659b4143e4c802506bda362b31083d376",
+      "spawnTx": "0a4622eb875d19012d0cc25194badc1d06d6a15079c8752e620eff01c34754ef"
+    },
+    {
+      "id": "pair-13",
+      "protected": "CATNVVTN5TNYDNETHRSKZLHZEWX4AFD3YYVCPD2KMX3E5RWFOTDKDKVF",
+      "guard": "CCQPPXLKXT4GJUJ7RWVL3EVWJRMK67W4BHUIECAYGW37VVHQYK43VJPE",
+      "verifier": "CCFC5QW2OFMSSUGBGB7IDXC4KTX36N6FEK7D2GSNAAMRIYGCU4QSNVSV",
+      "twin": "CBEPIVNESJOCUPLQO2I4LHDIQXCGXXWMTMYPDTRJRWAKYEQKURL2SVHU",
+      "twinSalt": "7cf24744522ddcf9670b275f6d62adcc7f6a087ef61293c9945e8a9c0567bcc2",
+      "stealSalt": "f03a3d462214320ee4d7ee302fe4db0dace842778356194ccccd542f1205edc8",
+      "spawnTx": "56f80266e010776e8ea12d09d0042234402cd0310aad3a8f876b6055f1a70b82"
+    },
+    {
+      "id": "pair-14",
+      "protected": "CDGIAFBECZCTEWURSPJYRJE4PFXIATVLG7AH6SHPMWAQIWMQHGAWJ34Z",
+      "guard": "CA3FRDOLVAYRROSAHXSEOHSGRVQCPDJPZO6VAOULF6FS7NMJI44KTQ7Q",
+      "verifier": "CDCVCH67SRCN3WQAJ65PCHBN6JQKKNCJUOIJIGDIPEYLO3FLYIQOXZVX",
+      "twin": "CBWNJDWH7ZGPPBPAGOQO6AOIRHDTB724CFIDUVPQMO7GERHV5TGNJATX",
+      "twinSalt": "9b0a9c207c8ecec4c7c3357d7b751c4d05c50d34b4d1598e83f046dd266e1e10",
+      "stealSalt": "4a8e4d90c6e5fe801be2a20dffe5c95b545718b00222eccfc524fff1d8f4b3a9",
+      "spawnTx": "455844841a850930787188dc811b876767f67c2ebd7fe9915034dcb1e804eeea"
+    },
+    {
+      "id": "pair-15",
+      "protected": "CBUA4EPN7YEAEBL7WFDP75BNMXGQHEQPF525FRSJIGCO3F7P527BA5K2",
+      "guard": "CAJH7APY57I3ZM6GSV2BB6IYKE6F4TSLGE3WUHJM3OVANSIBZS7MJJNJ",
+      "verifier": "CCGHJX76LT24OYWEUTCRM27LFPX5GGO3CVTLEMD7AIV7VKL3TAC6Y3LV",
+      "twin": "CATT7TLUQHYML6IZH4OQZBSGB5L75VCV7ZU33K4GNQJRJMIK2PCELHTE",
+      "twinSalt": "696f65f2c9e3a4e330967e51a9ba3deb9b8554f0af87e2abc3c22c0533073aa1",
+      "stealSalt": "da9bd41afca675e863e4570e1880eb3f156f8ea0e97328a08fbb3f9c4f86f5f7",
+      "spawnTx": "6f7b5a32a9551fdf83595c16c608b8fed1302a6abf5f8212157b51ee4f3ee2a5"
+    },
+    {
+      "id": "pair-16",
+      "protected": "CAPL2TWDWU4XZNVTX7JAIC5KQMUN2JENOVYKYXJHX5ZWTAVOZTZKSNWG",
+      "guard": "CAC2V53R2KZXZKFHJRJDNJXP2FT2BHGPZ3XVOFDE5K5UI4NNBCBLYUA3",
+      "verifier": "CBFJA4FHDBCTY6VNWX4DZQSMMNAQQKF5UVYG2XBTB6ZK2EKYPM52E636",
+      "twin": "CBGGRTFDSNTUTBBS6HXFZSUGRP2J2XAMLU2LFAQAUBCMBESJATF342GE",
+      "twinSalt": "e2c2ea1cd3474676679faf276e5c80068132d08ef9cd3364c7bc7ffcb75f2252",
+      "stealSalt": "d8b5e88f76c1229051d2bd700e90747b23030c8d53d4acdd4aa6e82cf10c4d3e",
+      "spawnTx": "e976ed7220e02b40912d130fcf0189fa6d341b3ee5dd15f7c7eda51e3ad0ec12"
+    },
+    {
+      "id": "pair-17",
+      "protected": "CCGYXPWD7DCALR7UYLSMJ2SXNQWZTGLUHAVOVJE5PWX4QVKI7VKIN5WD",
+      "guard": "CBJ3RGFT5UGAG6WAXELZWTFNDU6MDM2JLROT7QNBR2JE2M3O3WYKZXQB",
+      "verifier": "CAUW5X3QDRRGUCVP5SLWYKU46EJF2MFDCXELZBULU3DRRENBFYV63Q7X",
+      "twin": "CC46ZF5IFVCLTYEBRPZJBQQJAIVXEMBYT7HX3VV3SQLAD4EAX4NA4SWK",
+      "twinSalt": "2716ee133461156b98a7d633e182baf428d6b990fec1bce9773e734f56314359",
+      "stealSalt": "1439ccd528bac9f61f3b018c24316f6176db3d5ee547c40b2137c56e01f6562f",
+      "spawnTx": "60768910e4882a0d8911ba969275256c8425d0b950b7973932c458705644b2b7"
+    },
+    {
+      "id": "pair-18",
+      "protected": "CDY6J5NEMOMNNHZ3QBMR26O2UX3UH42PFOKQTXHLS3VGG5HAZ6SO6KX4",
+      "guard": "CC77UAG6E4WVI6XKTXCAXOLZVQUCGDGTVA6NS5I36PMDPPN72SHS4SLW",
+      "verifier": "CCK7VYKXBBTZYF3JCGH6VBRP5Z7ZCHCVT7A7MYPVUH3QHVCLZZFBQLRM",
+      "twin": "CDAKQBBJLGP6AIC3CYO4JTVSFMFSIZGHCUD4C4BRGWIEYSBIGS5EQQVB",
+      "twinSalt": "fe25954cbace934fc526d553b31ffde97a1417aad18ca9aa93e64819e76f3a5b",
+      "stealSalt": "2cfef908d71dd5bc028699f08e7da4c6cbda7a53b6e66ae40be895ed35254af9",
+      "spawnTx": "0fc0b832faa313992711efbcb72f23a3d083b0aac3adaed299235869428b0a4b"
+    },
+    {
+      "id": "pair-19",
+      "protected": "CAQGHYNSUSWQ2VHOWEZSINX5PYKOY3C3A7L2CFANPR4CTILPU2SRQ2XU",
+      "guard": "CCFJVD4FAYFK6DZKU6OVISUXWBZRPW7Z2NBIZ4SEVZA5UYV67DJIR524",
+      "verifier": "CCRD5PVFVDQR4XERNN6KLDSNWHPW36X27QFQJFH745DLBXBM3QNLMQWH",
+      "twin": "CDMAJJTQMQBMWRFUFSZC2WVJBGOLPGU63HZ3JUUHK2OTJFGSPKAQN3VL",
+      "twinSalt": "4aa0be2d3ece2f5014385d34b2fc031b05fde885482878abdedaca1f391aca5f",
+      "stealSalt": "62cfa352159245bae786075f6887410f849a7c9f30cc696fdd172cc3bb6df6a9",
+      "spawnTx": "3150af3efb54f3c95b6e32c137f0a486eda37017b065839a284e7ce6bf1650f1"
+    },
+    {
+      "id": "pair-20",
+      "protected": "CBN6FS4CHLLJ4ZMX7Y3KUZ6XA65AEM2CPVBTKJUDCN5SJCSUOJGRN7OI",
+      "guard": "CC7GPKMJQ5GNTGEJNAZLPDYLXGR6YIAPC5THNDD52JDM3AZH7AQX4EF7",
+      "verifier": "CBRUNPRKH4PHLL3ENNVMFMH63QHEZS2YMSBUMBSCKDFPH7GWRZVRNGT3",
+      "twin": "CC3KLHVUOUKC3AUPAZEL5UFFT3OF64PFC7GU2THYPM5EGOMYXZDL7MML",
+      "twinSalt": "a2a6dab3ab6b16be3f529ef3d962dc065dd5611b176419f5010daae2484cdb62",
+      "stealSalt": "e8d88c2e65bb1ce103261f750b9a47cbbae5257758b4c94387a69189485b3aff",
+      "spawnTx": "c33d4b81550720924a3b4711e04b2d62f1b8e4059cec2a3c952fa7c313676b81"
+    },
+    {
+      "id": "pair-21",
+      "protected": "CBQVBKMYVW2V7IXK63MWLPINA3257C3WQ4HBBLHT45HVXUTIVLEGGR2G",
+      "guard": "CAHGKODOKVMKXFVRBME4CCT675KIRKE6DM63PYNOVFWK3GAKSOVITSYT",
+      "verifier": "CCEWHFJSAUQ44B3JI4EL26IBIMSFINDZNMZIBH65GGV5XK4PJRCICV7M",
+      "twin": "CBRRBCOOVICBPOHIB4MYPKSZQRGWPYPSOEHL5FXKZLRPRZLH5BJQEMSX",
+      "twinSalt": "d4a25d61e53ca4e2e15f0cf919b0c6d39c393b62b56caa74b413dfb7ecc45305",
+      "stealSalt": "08099af102ace92443b577eaa3d41e6a6043cd4167eef0e8486747efe152349c",
+      "spawnTx": "8d0ae02a00a8206c876407b96814bd833ddbc0255e78cb6fb99a5bf45816ad80"
+    },
+    {
+      "id": "pair-22",
+      "protected": "CAQUONO472XNRPELHLCOMHEP42NQMBAF2JTYQIL2MATMQMQTCJ4VAI3K",
+      "guard": "CBXTIG7XYYNIJXQX4GUN6DM4X3OQ3KHNHGOPEIJTPXOW53WTXWJXC6KR",
+      "verifier": "CDEOQ4TP5SU3PJFQKMCG3SGFXAN2VLSAMCKGBYDSEFGRONW52MGAP47E",
+      "twin": "CCWFRG7UQU5WAQHLP4EFKXA4IMMGHNIA2PA3MC42HW55RZCAVDBDWE74",
+      "twinSalt": "c6866b4364815aba91950e092703be6fca0a297bdd475ab3e6fc5acf7f9d9aeb",
+      "stealSalt": "ab57dbed45eda69a227125caf24d659605d9b7efc2cea95fe1d7609c4c17dbe8",
+      "spawnTx": "3ae1eb4365d7d12a6a97e7c00b9c5d559c621968e2654e8736bb9dffa47dd033"
+    },
+    {
+      "id": "pair-23",
+      "protected": "CBRPOXREKSLA377ZOBDZA6N2KXNFI6G4VVQK5ERBTTMVGFTN2I7BYESN",
+      "guard": "CB7FH7GTT54EXMFKVFKVZP32BLJKV6553XWJFDEAB2OWTRSX2YGTGAWU",
+      "verifier": "CC5B5GSD6I6HXEXY3LTNGMESGIBVFEY6KEPNP6SCTEZVJ3J7RTD3G2KM",
+      "twin": "CCM2G7TLG2DSGZ5SJMWS44OUXOYDMEA3T6KOY77ATJSOCWTTTKOCAFCP",
+      "twinSalt": "0721590ca841a9114f4a8b7e58937581cd8b503830c661aff23fdd45a7702282",
+      "stealSalt": "1fc8b7494d37ac8f0a15a10be7653cd5d09fc13f1ec787ad4083c0199d80bbf1",
+      "spawnTx": "68a86c8dfc767f05aaf9051a52b65bb9f29101ded4d210967bf6339edacf4698"
+    },
+    {
+      "id": "pair-24",
+      "protected": "CDDXJ3OQ3MRYZ2J6SONR6K5IPFMHU2BY3GXFUAYQEGNKJ62YRQKQEJW2",
+      "guard": "CBCZ2KLH5C4KHUT4SHYIGYU2IQ6X5J4PQ5WBEJF7PWWGY6KCONDCIG66",
+      "verifier": "CBX7NI2MEO2SEYZWM4OXIRUAVPGNROGWKRM6R2SXOYRIT6EFMPLEYEOM",
+      "twin": "CBMXUAXB2BNGVTKX55CEJABUKDZ7EB2AVPHLN2UDLWMMTWB2FCQM67Z7",
+      "twinSalt": "277015e5eacaea662b271617761e9e8a3487979b0bf150e3da184a1bc994cb5e",
+      "stealSalt": "06270912e5223e5de025049abb48b98b4543afd2d6d14d6648a8003bfc5c7d8d",
+      "spawnTx": "a5f648ef47cefd533374845b1c0bc39422f9c8034e53dba652bac6978f213b79"
+    },
+    {
+      "id": "pair-25",
+      "protected": "CB5AWRZ4PZXJUQFTYEIRBWH5WHJUXRU45UK47OGFDWRA6EPDDMLLQ3MS",
+      "guard": "CB4JSND2USXPASYOYFLZSFQ3CERMC62M72YHWPOCHHCMCBR7JJRHTUFI",
+      "verifier": "CBEC42RAKOY5J3F7TG3MXYKFZP4EBWYVXQHEOHTV4EY5GKL3ROH75CAC",
+      "twin": "CCTPK5O473CLWFV2V6HL4BGMBBY7OAW3C22U4HP3CZFFI3EZ2V6KXFD7",
+      "twinSalt": "d930d955608f2bebd1a72e8abd2e05a01401fc1a0fb1e605cbc6296904b6864a",
+      "stealSalt": "7bfb21404cfddd1ad29523c3cccffd29e3bcd8d01630ae59b072bf5405c7ca78",
+      "spawnTx": "086f16b16b8f1b741750be47b1ae4b2cbddd362c554a107d7c441d9fa547b799"
+    },
+    {
+      "id": "pair-26",
+      "protected": "CDLUG6L4544K7TRTHNLY5VWPLQQ7THVRKK2NMYNROUHEYTWZ3WJ6RIPR",
+      "guard": "CCNTAZGKPTACKOLAFOWNK6DXYJDS2ZYBGIVCV4OQIF6M6W7UUDM6HWGN",
+      "verifier": "CA7QB2YMPGKED6RVM2DOWAKNX2STUOVQ3WVOTVVG26ASBTGY7TN6GKLW",
+      "twin": "CCZ2YVRTGY3TFGMQJSMONVXVM7232ZB77WSF3DF2QKP4YO2J3PVGT4SS",
+      "twinSalt": "09d3effdc8a163667fd457dd7372515cc65c4a54f6d298672dc647963b3dd020",
+      "stealSalt": "ddb3ef7d158c19de730478fca16b9817a5b81973235b7722e3d14f942fcdc87e",
+      "spawnTx": "04a86af5b7b31ca8a89a4f02763e2ed1ec6bdeffd8a34014ca2e7ce59fd37493"
+    },
+    {
+      "id": "pair-27",
+      "protected": "CC6VUXVD33VG3OBIZ6T4XLGPP7AWSH6FV3C62JUURCUHNT37RQ46WLMB",
+      "guard": "CBCI5J2LWHW5KWUMTIV23SFQLWD3ZHHY6WNW34G4NIRZWZPRLTSHP7UJ",
+      "verifier": "CCAD63E5S6LGMGVK665CDUVTXJRQ5KKI7NVMKDSI7WR2ZFRLWIFLIVFU",
+      "twin": "CASHR4ZLKSWMAJC7SZJ4P6JYK2OYI4GDIXM5J5QUXHMTBXK4CKMABWPL",
+      "twinSalt": "601a7ff033871d3653b2c9cc95cbcb17b61430a3e99a3d18bc5735dba02a614d",
+      "stealSalt": "8d3d3cf1386a7c2d85375d1aebff0422b6d17e9d7a376d4233bf2cc4d992fd06",
+      "spawnTx": "8e6f99c083f174e13dae533767a9bea711f94d45df5e506b3a3e37387768b11a"
+    },
+    {
+      "id": "pair-28",
+      "protected": "CAZ2FHWWZSXSNVBDLDBNUM6ZIGRLPB7HREJ3ETNNN456BDJNZSWEVSS6",
+      "guard": "CA7C2IEXQQIZGKETFRXBNSB57H7N566JPWUMRSSQSCVSNGEYJZFPMWYI",
+      "verifier": "CBHV53ZQCCMXIJNYT4IMQ55Y5E7DGM2DHK3D5R2LJRKEVPHDIEWJ7N5Y",
+      "twin": "CCW3HVRJLDX3TSBCJPEX5OKA2MCHMCWHNQEUX2ZIVNM5K2JQGIGQOLGH",
+      "twinSalt": "e5c714e7f1e9cd9fa77f16bdba409e5ac99104208e675fbdd5ef2458da074faf",
+      "stealSalt": "ccda3414bf1acc4db0576356ae34eaa9f484a5ca908d98b016cccefbd4b06473",
+      "spawnTx": "dc8b9a45cfe2553e6170c7ff7f2d4ddd016776edb68cf3836426fa756f00980a"
+    },
+    {
+      "id": "pair-29",
+      "protected": "CCJKDBWVTT64G3WZMEVEMIZ7MQICUSDCELLNR5TLTNKFBZ3H74DFRK3V",
+      "guard": "CBETVSRW2N5GNKBXUCZUEHC5JS54SQFEMQVZUDBYJ4IXF3FPU5MLDJGL",
+      "verifier": "CCWP3DNYB5FGCED44ZV3ZVWRVHPORO22SF54VDOJPNRAIOCFUQ5XYJLB",
+      "twin": "CAOHNTSK4RDFB6VIQHQEHHHVZQTDKPZAUGUDJOXHI6XSK5EE2ZGFM67Z",
+      "twinSalt": "68bb2ecf50c12f2da251244d4d84667ff189d8662a70478a5a119262a696cc94",
+      "stealSalt": "9ecf045f1fe2e383ae6fc305777d91f914d324e456985b76d74b86ce8ac61559",
+      "spawnTx": "9066012bb82fa15f03b2865de1692e696cc998e028ab3690d1e7f71e20cc195a"
+    },
+    {
+      "id": "pair-30",
+      "protected": "CABEJUG6OTZZM3EEAN7IQQ7DMEXTM3WZ5VB6MVC4MQ723HKYULSDNLR4",
+      "guard": "CA3JILZ6JNNXCWQWKNRDUDBU77D6Q74UOKKEPSBW63AHTAHK235E5PKX",
+      "verifier": "CB7ZPCHLOQPE4JPLO3W65F6MLWPNJ5HBHHW3IHKJDCK7JZSTHPLZORW2",
+      "twin": "CDDNHLVIIS2UOPY4PKDYKZH57OXJWHF227OMOO3BWDPDADM5BZNSC6AG",
+      "twinSalt": "d5ea7f32048bedbb05f2bcfe9b6c34c8f4c6e0c3fdcc03de6d3055f97cf3646d",
+      "stealSalt": "cac4452d237d5af6a7718322bccf3451e4b7c0f89935a7e0dd29e63d39ef672d",
+      "spawnTx": "464a966dcf2ebaadbb49f2c57a03cc1709eb1152435ea060b4550621b114b234"
     }
   ],
-  "deployTxs": [
-    {
-      "step": "0.4",
-      "call": "deploy launcher",
-      "hash": "14c6ba7e4c4e732b94f994e89b41aae4f863a4a8b8fd1ec83ca3a328a48f20eb",
-      "ledger": 6435716
+  "deployTxs": {
+    "launcher": "7a778aee846c4552b05549145fcb5e2875f5fbb1cdb0b9c98a7fb68f7f43542e",
+    "factory": "87a2e0756bc1552b1f7f0975dffa7cb5ec7f35b97d96cc840b5e65bd449f8491",
+    "kit": "dc0f8c200658ce1bacc7f935cae476958b0322779aa01b6cda2bb89a35aa666a",
+    "cometkit": "212993ba41b3639faf9033c18331331280f97c7c3cb4ff8eef0e881a343ee7b4",
+    "runner": "761566cf51a8e7a53190078052e7ae99dee6b0758155fd13ef154a7bac829577"
+  },
+  "version": 2,
+  "explorer": "https://stellar.expert/explorer/testnet",
+  "commit": "7917aacac3ae55527a9b504f3d789ab5113deb3e",
+  "instances": {
+    "launcher": {
+      "id": "CA57BVKAUURXTS5OIQWHCUCRW25W2OYUQHOQGG34OKUIKWC7KRJDVP5S",
+      "wasm": "7a695e7ff929ff234b4ec3ed435ee0b296856b5219fdf13aeeccb175bacb4824"
     },
-    {
-      "step": "0.5",
-      "call": "deploy kit_factory",
-      "hash": "8f61465e732aecda298e41795278b70d16cba66d074f84e8fcd5ea8a6e302262",
-      "ledger": 6435717
+    "factory": {
+      "id": "CCAZA26ZOQMASVBQXPY4TTA2J6HMHM7AFH32QSG444H7EP56AEGHRUFG",
+      "wasm": "f201cc58ddb36f682a37218331f2cc43edc7cbd270c70b4d04a68f445f78fb80"
     },
-    {
-      "step": "0.6",
-      "call": "factory.deploy_kit(owner)",
-      "hash": "ad1b02590ffbde863c4bb2cc2aae035b93edc3f08443f01bd0d18ef2ab9ab52f",
-      "ledger": 6435718
+    "registry": {
+      "id": "CAIWGDV2MHLHUH6HGRA7BJVRA5EQGX6SRDUDLT2HNBH6JVI2VY5LJSEX",
+      "wasm": "b237010b8448ac502d8487879731a381630e735dcc0761199fcb618d96daf72b"
     },
-    {
-      "step": "0.7",
-      "call": "deploy cometkit",
-      "hash": "418159844496eb6acd7c181637e36a9c8317f216f753e09274946bb267739947",
-      "ledger": 6435719
+    "sandbox": {
+      "id": "CADNT33TXPPLFJSAN5X4ZUCIUJ43SQXS7HMXKDCF7UCDMWVBVYHJIUGC",
+      "wasm": "7e3950e880b213e3f026ddb71aa5ace2f258285eaf37fadb5cb478851b373ba1"
     },
-    {
-      "step": "0.8",
-      "call": "deploy runner",
-      "hash": "872df9ff09673820789ad29c2425e009222fd4f35a7dd8ff8c2ceafe09678c53",
-      "ledger": 6435720
+    "cometkit": {
+      "id": "CCRHEY6C3QLB2F2KT2OTQE2PS3PGVC6TBFI5ESDH5FCPZOF6RXXAAJPW",
+      "wasm": "9531f29b75bfe61c45c216599085ab0c3dcb55511dd42d6c4f80cdc6f54af6a0"
     },
-    {
-      "step": "0.9",
-      "call": "fund CometKit float (15 runs of 2,000 TUSDC)",
-      "hash": "f97ffdbdfd2a30497c064ec86459b06198072eb0278c351366abf95b2a4d711c",
-      "ledger": 6435721
+    "runner": {
+      "id": "CD45MCZYCFLZKHQKCMSOFOCPKEDNN6L7DZG25YWW375XVMAS4JRI5DGJ",
+      "wasm": "0452a6773514df4595ab2ae41b2eda1bc28e67fbbf0baa11b7bed35f93a7e73c"
     },
-    {
-      "step": "0.10",
-      "call": "fund inline address of exploit_comet (2,000 TUSDC)",
-      "hash": "26e33bb5b72f326ceb8b8c555d64701e03dff6bd62816f654c910ca164880189",
-      "ledger": 6435722
+    "canonical.protected": {
+      "id": "CBFZO3Q63MZVS5XZ6LEWFM3FYELO2WKP6BNINXCARA4MHPO443G2GZSD",
+      "wasm": "d851d8f9b0e4a7cdf9b2fe237b4087eaab33b744ce8d59039c87dd6fda8c9e02"
     },
-    {
-      "step": "0.10",
-      "call": "fund inline address of exploit_comet_one_round (2,000 TUSDC)",
-      "hash": "352e4fe8089f2db7306cd78b842fd6dedc41da377b79689da6dfd9ed2b146214",
-      "ledger": 6435723
+    "canonical.guard": {
+      "id": "CA5WL4QTX5AFX5NCGJVJDKJP4R4EVRXBJ5DPYKYGNS6XIAUG3ZWYIJNA",
+      "wasm": "6939081b8beb02cca856d5fa9cebfddf085aff73c90bff4c796d4b8e1ab9b6cc"
     },
-    {
-      "step": "1.1",
-      "call": "cometkit.spawn_pair(owner, registry, 20/80 TUSDC/TBLND)",
-      "hash": "5b06302f04e35d65142d54930c3c2cf421ff58e701527cd2289d8aad6190a917",
-      "ledger": 6435724
+    "canonical.verifier": {
+      "id": "CBRJWHZI5SDZ5633QR5343R3VF3FDBTGPF3ZUKB4J6AM534E2GRJSZDZ",
+      "wasm": "c9d45484d50be4c8d179ebdd16cde737d8feb64027257c4fc9dbdf7c960b1d81"
     },
-    {
-      "step": "1.1a",
-      "call": "fund twinSalt Runner address (2,000 TUSDC)",
-      "hash": "cd51cb36e418786aeddb7894ed5f7adefa75e2ad789a71f47cdfb2de4333a74c",
-      "ledger": 6435725
+    "canonical.twin": {
+      "id": "CBMGQFRIPY2CMY2GBTMAYNQ4VJLY3OKGLWG3Q4XF6RUHV3UWHX2N5SAI",
+      "wasm": "d851d8f9b0e4a7cdf9b2fe237b4087eaab33b744ce8d59039c87dd6fda8c9e02"
     },
-    {
-      "step": "1.1b",
-      "call": "fund stealSalt Runner address (2,000 TUSDC)",
-      "hash": "660d135ce5d425723ae1956db38f3cbc053d70c954a753aac39ec72d17114030",
-      "ledger": 6435726
+    "defindex.registry": {
+      "id": "CDVDKFYI4FAE6OAEEW7ZM5YZSBRLNB6HR5PS4FY7AQ3MPJN6BLRCATBD",
+      "wasm": "b237010b8448ac502d8487879731a381630e735dcc0761199fcb618d96daf72b"
     },
-    {
-      "step": "1.2",
-      "call": "cometkit.spawn_pair(owner, registry, 20/80 TUSDC/TBLND)",
-      "hash": "26c3a9706addc34496e7d8de569d4ca3bf8a1742ad27790af48fedc03e1acecb",
-      "ledger": 6435727
+    "defindex.sandbox": {
+      "id": "CCMQXQ34TUKWJTFYQ3K4Z6BGJX6NKD2IQX36QBYY5QFFGBN2R3VCYTV3",
+      "wasm": "7e3950e880b213e3f026ddb71aa5ace2f258285eaf37fadb5cb478851b373ba1"
     },
-    {
-      "step": "1.2a",
-      "call": "fund twinSalt Runner address (2,000 TUSDC)",
-      "hash": "5cfdc144c04f156818a3e968cd9d853cbf98901c06b0edf412b504cd48cd1f18",
-      "ledger": 6435728
+    "defindex.guard": {
+      "id": "CANOXEL6U2PN2DMEBMAKEC6ICMZDG76ZQUIA62NHSXI2HLRHTHH7PUQ6",
+      "wasm": "6939081b8beb02cca856d5fa9cebfddf085aff73c90bff4c796d4b8e1ab9b6cc"
     },
-    {
-      "step": "1.2b",
-      "call": "fund stealSalt Runner address (2,000 TUSDC)",
-      "hash": "fdeaaa1c699894ffd260907bc1f81609f9bee1f0122204d924288a6e35b9ac87",
-      "ledger": 6435729
+    "defindex.floorVerifier": {
+      "id": "CBH4L4AM2GEELJFJF6HLGI4777DQQHFWNOYBWVNH3QAB4PZ6XA3XFV3C",
+      "wasm": "18edc4162e5482a0fd9cabfe3ec98eea78b7bea862fed316448c179ce6c4056a"
     },
-    {
-      "step": "1.3",
-      "call": "cometkit.spawn_pair(owner, registry, 20/80 TUSDC/TBLND)",
-      "hash": "f971e348858c4f17750eb6ce049a0b75b32a4417b1bc6d6401d896a70ae4ce3c",
-      "ledger": 6435730
+    "defindex.exploit": {
+      "id": "CDBC3PEF5R664J7LYNLOYLRVZBVRJQH6N6ZORRVP3ONPAJMNLM2W5W3U",
+      "wasm": "fdfe4cb54d348d8753677a12f63ac4a9bb9c661f2161a085f518d25dd59abaca"
     },
-    {
-      "step": "1.3a",
-      "call": "fund twinSalt Runner address (2,000 TUSDC)",
-      "hash": "7afd90e6119bc6bad985a592fe8aa36101a8fc30404a4dfb971b5b81d145012b",
-      "ledger": 6435731
-    },
-    {
-      "step": "1.3b",
-      "call": "fund stealSalt Runner address (2,000 TUSDC)",
-      "hash": "aace30acf08ccd76ffbfd36c9b87901d22501339eb69902e294455eca26e4b5b",
-      "ledger": 6435732
-    },
-    {
-      "step": "1.4",
-      "call": "cometkit.spawn_pair(owner, registry, 20/80 TUSDC/TBLND)",
-      "hash": "3aefaeac0f5ed7933c1834d0d83b41cef11e10a6156d6ab5a1f295b8981b7a42",
-      "ledger": 6435733
-    },
-    {
-      "step": "1.4a",
-      "call": "fund twinSalt Runner address (2,000 TUSDC)",
-      "hash": "22de07ae15282846773bfe09238abe6d78493753dce28e4461fe8b7ad07d53cc",
-      "ledger": 6435734
-    },
-    {
-      "step": "1.4b",
-      "call": "fund stealSalt Runner address (2,000 TUSDC)",
-      "hash": "760bc7b3db76452cffe2bdadf3111e8055d02afd21bdb61f1573684ad915f245",
-      "ledger": 6435735
+    "defindex.vault": {
+      "id": "CDGIXFGTW5WLLVI54J33EZKV3NA6VDSTYNO7FD67ZW2XZWP6MNIPKZL2",
+      "wasm": "f345228dca59c6605789620e9ec62ff4847a0927c33dac7581a955fe746016be"
     }
-  ],
-  "story": {
-    "date": "2026-12-25T12:39:51.477Z",
-    "protected": "CCGEENUQNXXK24H6MRHX5AK2WL7LCZYU7D2PDGCW56TKXK6HBCO2EGY4",
-    "twin": "CAK3YZWJD47JKLE2PU3KSONMJSCHCOPIZED4RQEE724Y57UXTZGUO4EJ",
-    "secondProtected": "CBBIDZCJJSP6QYKYNWERDC34NKGUZQX2GH2NTARARCWVCU2HH7CP5DCX",
-    "twinLossTusdc": 114.556953,
-    "probeCodes": {
-      "twoRounds": 100241,
-      "oneRound": 100121
+  },
+  "kits": {
+    "comet": {
+      "protocol": "GCA77SMCV6G3HQE4VCRQ3FEIMTHWYIBRRXR47TIAB4DOZFLI35U2WDEM",
+      "registry": "CAIWGDV2MHLHUH6HGRA7BJVRA5EQGX6SRDUDLT2HNBH6JVI2VY5LJSEX",
+      "sandbox": "CADNT33TXPPLFJSAN5X4ZUCIUJ43SQXS7HMXKDCF7UCDMWVBVYHJIUGC"
     },
-    "claimArmed": {
-      "paidXlm": 12.05,
-      "lossBps": 241,
-      "frozen": true,
-      "fee": "52788",
-      "writePad": 3348
+    "defindex": {
+      "protocol": "GCA77SMCV6G3HQE4VCRQ3FEIMTHWYIBRRXR47TIAB4DOZFLI35U2WDEM",
+      "registry": "CDVDKFYI4FAE6OAEEW7ZM5YZSBRLNB6HR5PS4FY7AQ3MPJN6BLRCATBD",
+      "sandbox": "CCMQXQ34TUKWJTFYQ3K4Z6BGJX6NKD2IQX36QBYY5QFFGBN2R3VCYTV3"
+    }
+  },
+  "canonical": {
+    "id": "canonical",
+    "protected": "CBFZO3Q63MZVS5XZ6LEWFM3FYELO2WKP6BNINXCARA4MHPO443G2GZSD",
+    "guard": "CA5WL4QTX5AFX5NCGJVJDKJP4R4EVRXBJ5DPYKYGNS6XIAUG3ZWYIJNA",
+    "verifier": "CBRJWHZI5SDZ5633QR5343R3VF3FDBTGPF3ZUKB4J6AM534E2GRJSZDZ",
+    "twin": "CBMGQFRIPY2CMY2GBTMAYNQ4VJLY3OKGLWG3Q4XF6RUHV3UWHX2N5SAI",
+    "twinSalt": "df0fb8416c7e3f61f97ab81cb042a466b72f4a5c3edac7ffe5a6735b4bfc624c",
+    "stealSalt": "0d7f8df5e6915374990caeaade18e6f3ef4c0b3ac431a3f5b9144126e4ce9aea",
+    "spawnTx": "6a243b623baadcfa50dac9d038e5688c1d75709950b304e6749f48960838b10f"
+  },
+  "defindex": {
+    "factory": "CDSCWE4GLNBYYTES2OCYDFQA2LLY4RBIAX6ZI32VSUXD7GO6HRPO4A32",
+    "strategy": "CDVLOSPJPQOTB6ZCWO5VSGTOLGMKTXSFWYTUP572GTPNOWX4F76X3HPM",
+    "router": "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+    "vault": "CDGIXFGTW5WLLVI54J33EZKV3NA6VDSTYNO7FD67ZW2XZWP6MNIPKZL2",
+    "guard": "CANOXEL6U2PN2DMEBMAKEC6ICMZDG76ZQUIA62NHSXI2HLRHTHH7PUQ6",
+    "floorVerifier": "CBH4L4AM2GEELJFJF6HLGI4777DQQHFWNOYBWVNH3QAB4PZ6XA3XFV3C",
+    "exploit": "CDBC3PEF5R664J7LYNLOYLRVZBVRJQH6N6ZORRVP3ONPAJMNLM2W5W3U",
+    "registry": "CDVDKFYI4FAE6OAEEW7ZM5YZSBRLNB6HR5PS4FY7AQ3MPJN6BLRCATBD",
+    "sandbox": "CCMQXQ34TUKWJTFYQ3K4Z6BGJX6NKD2IQX36QBYY5QFFGBN2R3VCYTV3",
+    "bountyXlm": 20,
+    "floorXlm": 105,
+    "depositXlm": 100
+  },
+  "ttl": {
+    "extendedTo": 3110399,
+    "liveUntilLedger": 9546254,
+    "entries": 594,
+    "at": "2026-12-25T12:48:56.911Z"
+  },
+  "cost": {
+    "totalXlm": "1730.1901455",
+    "feesXlm": "50.1901155",
+    "ttlRentXlm": "37.7693778",
+    "escrowXlm": "1570",
+    "defindexDepositsXlm": "110",
+    "transactions": 122,
+    "seconds": {
+      "stack": 46,
+      "pairs": 220,
+      "ttl": 106,
+      "total": 436
     },
-    "claimSealedOneRound": {
-      "paidXlm": 6.05,
-      "lossBps": 121,
-      "fee": "59634",
-      "writePad": 3100
-    },
-    "txs": {
-      "spawnPair": "757f68bc8f5bf4d574a86751be2d075522c62fd7bfc627dca612ab8330ed2c94",
-      "twinAttack": "34ae549c9efe6eccf336b26f79b2ba610a145b4dedebb2f446a9cce224a04ea5",
-      "arm": "400fba4cb3d516480895d23eb9ad77ea3090523eb65d74ed47d7d3bf1b3441d3",
-      "claimArmed": "28ec02a984e659fc893ce40d7545436e92d1c500cb88b4fe46631b87f28cc878",
-      "spawnSecond": "ad8a2701f32899e048d71864eb63fd43d9a571d2f39b6154fe1fa76b569fcb1e",
-      "commitOneRound": "f54ff42676733cf38aabb78b7281f72d433409a99abc23d7830ca7f4022130fe",
-      "claimSealedOneRound": "087f6f1a25243ebd931732e9ac16992b50ed6a7e6fbfcbb0d7e8a23b501e3b80"
-    },
-    "checks": [
-      {
-        "what": "twin loses TUSDC for real",
-        "pass": true,
-        "detail": "1000 -> 885.443047 TUSDC"
-      },
-      {
-        "what": "probe codes differ (two rounds > one round)",
-        "pass": true,
-        "detail": "two rounds 100241, one round 100121"
-      },
-      {
-        "what": "local commitment = Registry.commitment",
-        "pass": true,
-        "detail": "6d4c2a46eed5f404"
-      },
-      {
-        "what": "arm froze the pool",
-        "pass": true,
-        "detail": "swap simulation: Error(Contract, #14)"
-      },
-      {
-        "what": "claim paid by loss, frozen",
-        "pass": true,
-        "detail": "12.05 XLM for 241 bps"
-      },
-      {
-        "what": "whitehat received the payout",
-        "pass": true,
-        "detail": "+12.05 XLM before fee"
-      },
-      {
-        "what": "bond back to the finder",
-        "pass": true,
-        "detail": "5 XLM"
-      },
-      {
-        "what": "protected balances unchanged",
-        "pass": true,
-        "detail": "TUSDC 1000"
-      },
-      {
-        "what": "protected pool still frozen",
-        "pass": true,
-        "detail": "#14"
-      },
-      {
-        "what": "thief's real run on the frozen pool fails",
-        "pass": true,
-        "detail": "Error(Contract, 14)"
-      },
-      {
-        "what": "one round pays less than two rounds",
-        "pass": true,
-        "detail": "6.05 XLM (121 bps) < 12.05 XLM (241 bps)"
-      },
-      {
-        "what": "P2 frozen by the sealed claim",
-        "pass": true,
-        "detail": "#14"
-      }
-    ]
+    "note": "XLM is testnet XLM. totalXlm is the drop in bg-owner's and bg-whitehat's balances: fees (including TTL rent) plus escrow and DeFindex deposits, which stay recoverable. TUSDC and TBLND are minted by their issuer and cost nothing."
   }
 }
