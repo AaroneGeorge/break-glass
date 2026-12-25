@@ -7,6 +7,7 @@ members = [
   "contracts/launcher",
   "contracts/kit-factory",
   "contracts/cometkit",
+  "contracts/examples/*",
   "contracts/verifiers/*",
   "crates/*",
   "test-fixtures/*",
@@ -23,6 +24,12 @@ publish = false
 soroban-sdk = "=30.0.0"
 bg-iface = { path = "crates/iface" }
 bg-testkit = { path = "crates/testkit" }
+# OpenZeppelin Stellar Contracts (MIT), used by contracts/examples/oz-vault only. Pinned to a commit of main: the
+# crates.io release 0.8.0 needs soroban-sdk ^28, and main moved to 30.0.0 in a3725b8. Pausable, Ownable and the
+# macros are byte-for-byte the 0.8.0 release's source at this commit (only a README line differs).
+stellar-contract-utils = { git = "https://github.com/OpenZeppelin/stellar-contracts", rev = "bb10b0a51dd331e6cacb6adf7bf87b706e413a12" }
+stellar-access = { git = "https://github.com/OpenZeppelin/stellar-contracts", rev = "bb10b0a51dd331e6cacb6adf7bf87b706e413a12" }
+stellar-macros = { git = "https://github.com/OpenZeppelin/stellar-contracts", rev = "bb10b0a51dd331e6cacb6adf7bf87b706e413a12" }
 
 [profile.release]
 opt-level = "z"

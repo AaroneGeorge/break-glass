@@ -298,6 +298,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "bg-exploit-oz-normal"
+version = "0.1.0"
+dependencies = [
+ "bg-iface",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "bg-exploit-oz-vault"
+version = "0.1.0"
+dependencies = [
+ "bg-iface",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "bg-exploit-oz-vault-sync"
+version = "0.1.0"
+dependencies = [
+ "bg-iface",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "bg-exploit-skim"
 version = "0.1.0"
 dependencies = [
@@ -363,6 +387,16 @@ name = "bg-launcher"
 version = "0.1.0"
 dependencies = [
  "soroban-sdk",
+]
+
+[[package]]
+name = "bg-oz-vault"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+ "stellar-access",
+ "stellar-contract-utils",
+ "stellar-macros",
 ]
 
 [[package]]
@@ -454,6 +488,14 @@ dependencies = [
 
 [[package]]
 name = "bg-verifier-ok"
+version = "0.1.0"
+dependencies = [
+ "bg-iface",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "bg-verifier-vault"
 version = "0.1.0"
 dependencies = [
  "bg-iface",
@@ -2340,6 +2382,32 @@ name = "static_assertions"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
+
+[[package]]
+name = "stellar-access"
+version = "0.8.0"
+source = "git+https://github.com/OpenZeppelin/stellar-contracts?rev=bb10b0a51dd331e6cacb6adf7bf87b706e413a12#bb10b0a51dd331e6cacb6adf7bf87b706e413a12"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "stellar-contract-utils"
+version = "0.8.0"
+source = "git+https://github.com/OpenZeppelin/stellar-contracts?rev=bb10b0a51dd331e6cacb6adf7bf87b706e413a12#bb10b0a51dd331e6cacb6adf7bf87b706e413a12"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "stellar-macros"
+version = "0.8.0"
+source = "git+https://github.com/OpenZeppelin/stellar-contracts?rev=bb10b0a51dd331e6cacb6adf7bf87b706e413a12#bb10b0a51dd331e6cacb6adf7bf87b706e413a12"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
 
 [[package]]
 name = "stellar-strkey"

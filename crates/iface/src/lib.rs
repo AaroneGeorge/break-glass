@@ -270,3 +270,20 @@ pub trait CometIface {
     fn join_pool(env: Env, pool_amount_out: i128, max_amounts_in: Vec<i128>, user: Address);
     fn exit_pool(env: Env, pool_amount_in: i128, min_amounts_out: Vec<i128>, user: Address);
 }
+
+/// The part of `contracts/examples/oz-vault` (a share vault on OpenZeppelin Pausable) that its verifier and the
+/// exploit fixtures call. Any vault with the same getters (`asset`, `total_assets` as its own record of what it
+/// owes, `total_supply`, an open `sync`) can use the same verifier.
+#[contractclient(name = "VaultClient")]
+pub trait VaultIface {
+    fn asset(env: Env) -> Address;
+    fn total_assets(env: Env) -> i128;
+    fn total_supply(env: Env) -> i128;
+    fn balance(env: Env, id: Address) -> i128;
+    fn max_withdraw(env: Env, id: Address) -> i128;
+    fn sync(env: Env) -> i128;
+    fn deposit(env: Env, from: Address, assets: i128) -> i128;
+    fn withdraw(env: Env, from: Address, assets: i128) -> i128;
+    fn pauser(env: Env) -> Address;
+    fn paused(env: Env) -> bool;
+}
