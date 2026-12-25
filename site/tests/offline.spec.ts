@@ -66,3 +66,34 @@ test("recorded run renders at 0 s with all network calls blocked", async ({ page
   expect(problems, problems.join("\n")).toEqual([]);
   expect(blocked.length).toBeGreaterThan(0); // the health check tried, and was blocked
 });
+
+// The final code's canonical record, in the shape scripts/bg-canonical.ts writes (stroops strings, `simulated`,
+// `waits`, `time`). tests/fixtures/canonical.json is a rehearsal of that script on testnet (25 Dec 2026, pair-30);
+// the second web server (playwright.config.ts) builds the page with it as the recorded run, into dist-fixture/.
+test("a canonical record renders on the first screen: payout, timing and the 1,000 → 885.44 explanation", async ({ page }) => {
+  const base = "http://127.0.0.1:4174/";
+  const problems = watchPage(page);
+  await page.route("**/*", (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort("internetdisconnected")));
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto(base);
+  await expect(page.locator("#mode-line")).toHaveText("Recorded run, 2026-12-25 16:08 UTC, final code, commit 385ed054");
+  await expect(page.locator("#left-num")).toHaveText("885.44");
+  await expect(page.locator("#left-sub")).toContainText("was 1,000.00 before the attack · thief +114.56 TUSDC");
+  await expect(page.locator("#right-num")).toHaveText("1,000.00");
+  await expect(page.locator("#pool-right")).toHaveAttribute("data-state", "frozen");
+  // Stroops strings read as XLM: "12.05 XLM paid", not "0.00" (the payout bug) or "120,500,000".
+  await expect(page.locator("#right-note")).toHaveText("Recorded: 12.05 XLM paid to the finder.");
+  await expect(page.locator("#timer")).toHaveText('Recorded: "Freeze and claim" to result in 15.0 s.');
+  for (const sel of ["#mode-line", "#left-num", "#right-num", "#right-note"]) await expect(page.locator(sel), `${sel} above the fold`).toBeInViewport({ ratio: 1 });
+  // The explanation from `simulated`: what the attack would have done to the protected pool.
+  await expect(page.locator("#result-title")).toHaveText("Result (recorded run, 2026-12-25, final code)");
+  await expect(page.locator("#r-copy")).toHaveText("In the throwaway copy: 1,000.00 → 885.44 TUSDC. On the real pool: 1,000.00 TUSDC, unchanged.");
+  await expect(page.locator("#r-why")).toContainText("The attack took 11.5% of one token's balance");
+  await expect(page.locator("#r-why")).toContainText("fell 2.4%");
+  await expect(page.locator("#r-formula")).toContainText("(885.44 ÷ 1,000)^0.2 = 0.976");
+  await expect(page.locator("#r-paid")).toContainText("12.05 of 50 XLM");
+  await expect(page.locator('#r-links a[href$="/tx/507eecc37ff8e3432bc2001aa48ecc95586df753653d59e868471b4789904225"]')).toHaveText("Claim transaction");
+  await expect(page.locator("#steal-text")).toContainText("Error(Contract, #14)");
+  await page.screenshot({ path: "test-results/offline-canonical.png" });
+  expect(problems, problems.join("\n")).toEqual([]);
+});

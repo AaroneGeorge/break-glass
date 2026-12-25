@@ -12,13 +12,18 @@ const pagesHeaders = Object.fromEntries(
     .map((l) => [l.trim().split(":")[0], l.trim().slice(l.trim().indexOf(":") + 1).trim()]),
 );
 
+// The folder whose canonical.json is the recorded run (src/recorded.ts globs "@bg-canonical/canonical.json"): the
+// repo's deployments/, or BG_CANONICAL_DIR for the offline fixture test, which builds into dist-fixture/ and never
+// into dist/.
+const canonicalDir = process.env.BG_CANONICAL_DIR ? resolve(process.env.BG_CANONICAL_DIR) : resolve(import.meta.dirname, "../deployments");
+
 // Static build: dist/ holds plain files for any static host (Cloudflare Pages). No server code.
 // ../deployments/testnet.json and canonical.json are bundled at build time when present.
 export default defineConfig({
   base: "./",
   // The browser-safe SDK (track C) and the generated bindings it imports, from source; one copy of the Stellar SDK.
   resolve: {
-    alias: { "@break-glass/sdk": resolve(import.meta.dirname, "../sdk/src/index.ts") },
+    alias: { "@break-glass/sdk": resolve(import.meta.dirname, "../sdk/src/index.ts"), "@bg-canonical": canonicalDir },
     dedupe: ["@stellar/stellar-sdk", "buffer"],
   },
   build: {

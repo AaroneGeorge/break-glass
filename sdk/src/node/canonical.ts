@@ -3,7 +3,7 @@
 // The site bundles that file and reads it with site/src/recorded.ts (`normalizeCanonical` -> `RecordedRun`), so the
 // fields the page shows have the RecordedRun names and these units:
 //   - every token amount and the payout: a 7-decimal integer string (stroops), e.g. paid "120500000" = 12.05 XLM.
-//     recorded.ts reads amounts with `amount()` (an integer string of 8+ digits is stroops) and main.ts divides
+//     recorded.ts reads amounts with `amount()` (every integer string is stroops) and main.ts divides
 //     claim.paid by 1e7;
 //   - loss in basis points (number), waits in milliseconds (number), date as an ISO time, time as "HH:MM UTC".
 // `simulated` is what the attack would have done to the protected pool (the thief's run simulated before the
@@ -110,8 +110,8 @@ export function recordedShapeProblems(r: any): string[] {
   const bad: string[] = [];
   const stroops = (path: string) => {
     const v = path.split(".").reduce((o, k) => o?.[k], r);
-    // recorded.ts treats an integer string of 8 or more digits as stroops; anything shorter would be read as XLM.
-    if (typeof v !== "string" || !/^\d{8,}$/.test(v)) bad.push(`${path} must be a stroops string of 8+ digits (got ${JSON.stringify(v)})`);
+    // recorded.ts treats every integer string as stroops; a decimal string or a number would be read as XLM.
+    if (typeof v !== "string" || !/^\d+$/.test(v)) bad.push(`${path} must be a stroops integer string (got ${JSON.stringify(v)})`);
   };
   for (const p of ["claim.paid", "twin.before", "twin.after", "twin.thiefProfit", "protected.before", "protected.after", "simulated.before", "simulated.after"]) stroops(p);
   if (!Number.isInteger(r?.claim?.lossBps) || r.claim.lossBps <= 0) bad.push("claim.lossBps must be a positive integer");

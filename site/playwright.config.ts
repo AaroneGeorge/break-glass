@@ -8,5 +8,16 @@ export default defineConfig({
   workers: 1,
   reporter: [["list"], ["json", { outputFile: "test-results/results.json" }]],
   use: { baseURL: "http://127.0.0.1:4173/", ...devices["Desktop Chrome"], headless: true, trace: "retain-on-failure" },
-  webServer: { command: "npx vite build && npx vite preview --port 4173 --strictPort", url: "http://127.0.0.1:4173/", reuseExistingServer: true, timeout: 120_000 },
+  webServer: [
+    { command: "npx vite build && npx vite preview --port 4173 --strictPort", url: "http://127.0.0.1:4173/", reuseExistingServer: true, timeout: 120_000 },
+    // The same page built with tests/fixtures/canonical.json as the recorded run (offline.spec.ts), in dist-fixture/.
+    // --bypass-lock: Vite allows one preview per project by default; this one serves another folder on another port.
+    {
+      command: "npx vite build --outDir dist-fixture && npx vite preview --outDir dist-fixture --port 4174 --strictPort --bypass-lock",
+      env: { BG_CANONICAL_DIR: "tests/fixtures" },
+      url: "http://127.0.0.1:4174/",
+      reuseExistingServer: true,
+      timeout: 120_000,
+    },
+  ],
 });

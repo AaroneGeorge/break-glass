@@ -23,8 +23,8 @@ const inputs: CanonicalInputs = {
   checks: { ok: true },
 };
 
-// The same reading as site/src/recorded.ts `amount()`: an integer string of 8+ digits is stroops.
-const amount = (v: any) => (typeof v === "string" && /^\d{8,}$/.test(v) ? Number(v) / 1e7 : Number(v));
+// The same reading as site/src/recorded.ts `amount()`: every integer string is stroops.
+const amount = (v: any) => (typeof v === "string" && /^-?\d+$/.test(v) ? Number(v) / 1e7 : Number(v));
 
 test("canonical record: payout and every token amount are stroops strings, as the site reads them", () => {
   const r = canonicalRecord(inputs);

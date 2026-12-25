@@ -19,15 +19,16 @@ export type RecordedRun = {
   waits?: { freezeToResultMs?: number };
 };
 
-const bundled = import.meta.glob("../../deployments/canonical.json", { eager: true, import: "default" }) as Record<string, any>;
+// "@bg-canonical" is ../deployments (vite.config.ts), or the offline test's fixture folder in its own build.
+const bundled = import.meta.glob("@bg-canonical/canonical.json", { eager: true, import: "default" }) as Record<string, any>;
 
 const num = (v: any) => (v === undefined || v === null ? undefined : Number(v));
 const pick = (o: any, ...names: string[]) => names.map((n) => n.split(".").reduce((v, k) => v?.[k], o)).find((v) => v !== undefined && v !== null);
-/** Token amounts may come as display numbers or as 7-decimal integer strings. */
+/** Token amounts are 7-decimal integer strings (stroops; every integer string is read so), or display numbers. */
 const amount = (v: any) => {
   const n = num(v);
   if (n === undefined) return undefined;
-  return typeof v === "string" && /^\d{8,}$/.test(v) ? n / 1e7 : n;
+  return typeof v === "string" && /^-?\d+$/.test(v) ? n / 1e7 : n;
 };
 
 /**
@@ -45,6 +46,7 @@ export function normalizeCanonical(raw: any): RecordedRun | undefined {
     code: "final",
     codeNote: `final code${pick(raw, "commit") ? `, commit ${String(pick(raw, "commit")).slice(0, 8)}` : ""}`,
     date: String(pick(raw, "date", "runDate", "ranAt") ?? "").slice(0, 10),
+    time: pick(raw, "time"),
     explorer: "https://stellar.expert/explorer/testnet",
     pair: { protected: pick(raw, "protected.pool", "pair.protected", "pool"), twin: pick(raw, "twin.pool", "pair.twin", "twin") },
     twin: {
@@ -53,7 +55,7 @@ export function normalizeCanonical(raw: any): RecordedRun | undefined {
       thiefProfit: amount(pick(raw, "twin.thiefProfit", "thief.profit")) ?? Number(((amount(pick(raw, "twin.before")) ?? 1000) - twinAfter).toFixed(2)),
       tx: pick(raw, "twin.tx", "hashes.twinAttack", "hashes.twin"),
     },
-    simulated: undefined,
+    simulated: raw.simulated && amount(raw.simulated.after) !== undefined ? { before: amount(raw.simulated.before) ?? 1000, after: amount(raw.simulated.after)! } : undefined,
     protected: { before: amount(pick(raw, "protected.before", "balances.protected.before")) ?? 1000, after: protAfter, frozen: pick(raw, "protected.frozen", "claim.frozen") !== false },
     claim: {
       tx: pick(raw, "claim.tx", "hashes.claim", "hashes.claimArmed"),
@@ -65,6 +67,7 @@ export function normalizeCanonical(raw: any): RecordedRun | undefined {
       event: pick(raw, "claim.event", "events.claimed"),
     },
     terms: { bountyXlm: num(pick(raw, "terms.bountyXlm")) ?? 50, bondXlm: num(pick(raw, "terms.bondXlm")) ?? 5, fullAtBps: num(pick(raw, "terms.fullAtBps", "terms.full_at_bps")) ?? 1000 },
+    waits: raw.waits,
     steal: { tx: pick(raw, "steal.tx", "hashes.thief", "hashes.steal"), error: pick(raw, "steal.error") ?? "Error(Contract, #14)" },
   };
 }

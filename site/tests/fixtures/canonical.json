@@ -1,0 +1,211 @@
+{
+  "about": "The canonical Break Glass run on Stellar testnet: the August Comet attack drains an unprotected twin, and the same attack on the protected pool is frozen first and paid by the size of its loss. Token amounts and the payout are 7-decimal integer strings (stroops; *Xlm and *Display fields repeat them in display units); every hash links to stellar.expert.",
+  "date": "2026-12-25T16:08:22.577Z",
+  "time": "16:08 UTC",
+  "commit": "385ed054dd99f033b8a19fa688ed5d9e1cf5bc6f",
+  "network": "testnet",
+  "explorer": "https://stellar.expert/explorer/testnet",
+  "registry": "CDBWCUDNSTCXJ7QQ3WQSD6ZBQJK4ZVJE32NQ5KYDMS4D7H6O7ISSC3UZ",
+  "deploymentDate": "2026-12-25T15:48:22.117Z",
+  "pair": {
+    "protected": "CCVY2ML3DHD3ABQGYKNACXC3ACYML4ERLYKU32AV4BYFHS3H7YLSQESD",
+    "twin": "CCM4RJUXW5QXB6V5MFVELOEBJY2JG6WY7DB3NWJYVVL5XZGRQ3FODNPJ",
+    "guard": "CCEWKL3T6PEPPK6EWUU5LM7O2MXJFDFXJNTXBLKO6XJCFUNCI7KQCBRA",
+    "verifier": "CDGG3PNPTRYIWQHH3YRT74BKCFUWJSORPIZ7NCCALRLLAD6O7CH2OF7E"
+  },
+  "wasm": {
+    "exploit": "exploit_comet.wasm",
+    "sha256": "1c467c4045b1600adf719266fc94d1197a94e736c34eb763f3bec4ff4408fe34",
+    "comet": "d851d8f9b0e4a7cdf9b2fe237b4087eaab33b744ce8d59039c87dd6fda8c9e02"
+  },
+  "terms": {
+    "bountyXlm": 50,
+    "bondXlm": 5,
+    "fullAtBps": 1000,
+    "minLossBps": 10,
+    "armWindow": 12
+  },
+  "twin": {
+    "pool": "CCM4RJUXW5QXB6V5MFVELOEBJY2JG6WY7DB3NWJYVVL5XZGRQ3FODNPJ",
+    "before": "10000000000",
+    "after": "8854430470",
+    "thiefProfit": "1145569530",
+    "tblnd": "1000000000000",
+    "tx": "56386e5b28c3167aaa5cae3b9dac27b753ea9c6f1112297f0b45ef3b8b4a8817",
+    "url": "https://stellar.expert/explorer/testnet/tx/56386e5b28c3167aaa5cae3b9dac27b753ea9c6f1112297f0b45ef3b8b4a8817",
+    "display": {
+      "before": "1000",
+      "after": "885.443047",
+      "thiefProfit": "114.556953"
+    }
+  },
+  "simulated": {
+    "before": "10000000000",
+    "after": "8854430470",
+    "source": "simulation",
+    "display": {
+      "before": "1000",
+      "after": "885.443047"
+    }
+  },
+  "probe": {
+    "raw": "Error(Contract, #100241)",
+    "lossBps": 241
+  },
+  "protected": {
+    "pool": "CCVY2ML3DHD3ABQGYKNACXC3ACYML4ERLYKU32AV4BYFHS3H7YLSQESD",
+    "before": "10000000000",
+    "after": "10000000000",
+    "afterThief": "10000000000",
+    "tblndBefore": "1000000000000",
+    "tblndAfter": "1000000000000",
+    "frozen": true,
+    "display": {
+      "before": "1000",
+      "after": "1000"
+    }
+  },
+  "claim": {
+    "armTx": "9e29f0cce69ad615b80c53755d910aae019a74d1c2cb658adde288725f6e4623",
+    "armUrl": "https://stellar.expert/explorer/testnet/tx/9e29f0cce69ad615b80c53755d910aae019a74d1c2cb658adde288725f6e4623",
+    "armLedger": 6438252,
+    "tx": "507eecc37ff8e3432bc2001aa48ecc95586df753653d59e868471b4789904225",
+    "url": "https://stellar.expert/explorer/testnet/tx/507eecc37ff8e3432bc2001aa48ecc95586df753653d59e868471b4789904225",
+    "ledger": 6438254,
+    "lossBps": 241,
+    "paid": "120500000",
+    "paidXlm": "12.05",
+    "code": 100241,
+    "frozen": true,
+    "text": "Paid 12.05 XLM for a 2.41% loss; the pool is frozen.",
+    "writeBytes": {
+      "simWriteBytes": 1884,
+      "pad": 3348,
+      "writeBytes": 5232,
+      "resourceFee": "77461"
+    },
+    "feeXlm": "0.0290469",
+    "event": {
+      "name": "claimed",
+      "contract": "CDBWCUDNSTCXJ7QQ3WQSD6ZBQJK4ZVJE32NQ5KYDMS4D7H6O7ISSC3UZ",
+      "pool": "CCVY2ML3DHD3ABQGYKNACXC3ACYML4ERLYKU32AV4BYFHS3H7YLSQESD",
+      "payee": "GBA7RQOOYBHF7FLVW2QCQYQSWZJYEA2MQNMG7R6FD6MM26BVBL2JG72B",
+      "kind": "Armed",
+      "code": 100241,
+      "lossBps": 241,
+      "paid": "120500000",
+      "frozen": true,
+      "info": {
+        "code": 100241,
+        "name": "Proven",
+        "lossBps": 241,
+        "paid": true,
+        "frozen": true,
+        "armed": "stays frozen, bond back to the finder",
+        "text": "Proven: the attack would have cut the pool's value by 2.41%. The pool was frozen and the reward paid."
+      }
+    }
+  },
+  "steal": {
+    "tx": "e401556a80fea2771f107b427e443bf8d7d0b3c273ff405a091e6f173532d945",
+    "url": "https://stellar.expert/explorer/testnet/tx/e401556a80fea2771f107b427e443bf8d7d0b3c273ff405a091e6f173532d945",
+    "ledger": 6438255,
+    "error": "Error(Contract, #14)",
+    "detail": "failed on-chain (txFailed: trapped): Error(Contract, #14)"
+  },
+  "events": {
+    "claimed": {
+      "name": "claimed",
+      "contract": "CDBWCUDNSTCXJ7QQ3WQSD6ZBQJK4ZVJE32NQ5KYDMS4D7H6O7ISSC3UZ",
+      "pool": "CCVY2ML3DHD3ABQGYKNACXC3ACYML4ERLYKU32AV4BYFHS3H7YLSQESD",
+      "payee": "GBA7RQOOYBHF7FLVW2QCQYQSWZJYEA2MQNMG7R6FD6MM26BVBL2JG72B",
+      "kind": "Armed",
+      "code": 100241,
+      "lossBps": 241,
+      "paid": "120500000",
+      "frozen": true,
+      "info": {
+        "code": 100241,
+        "name": "Proven",
+        "lossBps": 241,
+        "paid": true,
+        "frozen": true,
+        "armed": "stays frozen, bond back to the finder",
+        "text": "Proven: the attack would have cut the pool's value by 2.41%. The pool was frozen and the reward paid."
+      }
+    },
+    "disarmed": {
+      "name": "disarmed",
+      "contract": "CDBWCUDNSTCXJ7QQ3WQSD6ZBQJK4ZVJE32NQ5KYDMS4D7H6O7ISSC3UZ",
+      "pool": "CCVY2ML3DHD3ABQGYKNACXC3ACYML4ERLYKU32AV4BYFHS3H7YLSQESD",
+      "reason": "Proven",
+      "bondTo": "GDJX72POMVFL3IIZTH3LWKF7TKI5S2P7QX5FL72MAXQS6DDU5WTAISMW",
+      "bond": "50000000",
+      "unfrozen": false
+    },
+    "registry": [
+      {
+        "name": "disarmed",
+        "contract": "CDBWCUDNSTCXJ7QQ3WQSD6ZBQJK4ZVJE32NQ5KYDMS4D7H6O7ISSC3UZ",
+        "pool": "CCVY2ML3DHD3ABQGYKNACXC3ACYML4ERLYKU32AV4BYFHS3H7YLSQESD",
+        "reason": "Proven",
+        "bondTo": "GDJX72POMVFL3IIZTH3LWKF7TKI5S2P7QX5FL72MAXQS6DDU5WTAISMW",
+        "bond": "50000000",
+        "unfrozen": false
+      },
+      {
+        "name": "claimed",
+        "contract": "CDBWCUDNSTCXJ7QQ3WQSD6ZBQJK4ZVJE32NQ5KYDMS4D7H6O7ISSC3UZ",
+        "pool": "CCVY2ML3DHD3ABQGYKNACXC3ACYML4ERLYKU32AV4BYFHS3H7YLSQESD",
+        "payee": "GBA7RQOOYBHF7FLVW2QCQYQSWZJYEA2MQNMG7R6FD6MM26BVBL2JG72B",
+        "kind": "Armed",
+        "code": 100241,
+        "lossBps": 241,
+        "paid": "120500000",
+        "frozen": true,
+        "info": {
+          "code": 100241,
+          "name": "Proven",
+          "lossBps": 241,
+          "paid": true,
+          "frozen": true,
+          "armed": "stays frozen, bond back to the finder",
+          "text": "Proven: the attack would have cut the pool's value by 2.41%. The pool was frozen and the reward paid."
+        }
+      }
+    ],
+    "transfers": [
+      {
+        "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+        "from": "CDBWCUDNSTCXJ7QQ3WQSD6ZBQJK4ZVJE32NQ5KYDMS4D7H6O7ISSC3UZ",
+        "to": "GBA7RQOOYBHF7FLVW2QCQYQSWZJYEA2MQNMG7R6FD6MM26BVBL2JG72B",
+        "amount": "120500000"
+      },
+      {
+        "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+        "from": "CDBWCUDNSTCXJ7QQ3WQSD6ZBQJK4ZVJE32NQ5KYDMS4D7H6O7ISSC3UZ",
+        "to": "GDJX72POMVFL3IIZTH3LWKF7TKI5S2P7QX5FL72MAXQS6DDU5WTAISMW",
+        "amount": "50000000"
+      }
+    ]
+  },
+  "hashes": {
+    "twin": "56386e5b28c3167aaa5cae3b9dac27b753ea9c6f1112297f0b45ef3b8b4a8817",
+    "arm": "9e29f0cce69ad615b80c53755d910aae019a74d1c2cb658adde288725f6e4623",
+    "claim": "507eecc37ff8e3432bc2001aa48ecc95586df753653d59e868471b4789904225",
+    "steal": "e401556a80fea2771f107b427e443bf8d7d0b3c273ff405a091e6f173532d945"
+  },
+  "waits": {
+    "freezeToResultMs": 14959
+  },
+  "checks": {
+    "twinDrained": true,
+    "thiefAhead": true,
+    "frozenAtArm": true,
+    "paidByLoss": true,
+    "payeeReceived": true,
+    "protectedUnchanged": true,
+    "thiefRefusedWithCometError": true,
+    "stillFrozen": true
+  }
+}
