@@ -1,0 +1,103 @@
+# Fuzzing: the time-boxed proptest fuzzers and the Registry state machine (attack/src/fuzz.rs, sm.rs) against
+# the built Wasm, and the libFuzzer codec target (attack/fuzz). Nightly, by hand, and on changes to the code they
+# cover. Every run prints its seed; BG_FUZZ_SEED replays it.
+name: fuzz
+
+on:
+  schedule:
+    - cron: "41 3 * * *"
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: "seconds per fuzz target"
+        default: "120"
+  push:
+    paths:
+      - "contracts/**"
+      - "crates/iface/**"
+      - "attack/**"
+
+env:
+  CARGO_TERM_COLOR: always
+  STELLAR_CLI_VERSION: 30.0.1
+  FUZZ_NIGHTLY: nightly-2026-08-21
+  BG_FUZZ_SECS: ${{ github.event.inputs.seconds || '120' }}
+  BG_SM_CASES: "200"
+
+jobs:
+  comet:
+    # Same cache key as ci.yml: Comet (AGPL-3.0) is built here, only its Wasm is cached, never committed.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: target/comet/comet_ef4cbfad.wasm
+          key: comet-ef4cbfad-rustc1.77.2-v1
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.77.2
+          targets: wasm32-unknown-unknown
+      - if: steps.cache.outputs.cache-hit != 'true'
+        name: stellar CLI
+        run: |
+          curl -sSfL "https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI_VERSION}/stellar-cli-${STELLAR_CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz" | sudo tar xz -C /usr/local/bin stellar
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: ./scripts/fetch-comet.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: comet-wasm
+          path: target/comet/comet_ef4cbfad.wasm
+
+  proptest:
+    needs: comet
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+          targets: wasm32v1-none
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: fuzz
+      - name: stellar CLI
+        run: |
+          curl -sSfL "https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI_VERSION}/stellar-cli-${STELLAR_CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz" | sudo tar xz -C /usr/local/bin stellar
+      - uses: actions/download-artifact@v4
+        with:
+          name: comet-wasm
+          path: target/comet
+      - name: build contracts
+        run: stellar contract build
+      - name: fuzz and state machine
+        run: cargo test -p bg-attack --release -- fuzz_ sm_ --nocapture --test-threads=4 2>&1 | tee fuzz.log
+      - name: summary
+        run: grep -E '^\[(fuzz|sm)' fuzz.log >> "$GITHUB_STEP_SUMMARY" || true
+
+  libfuzzer:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.FUZZ_NIGHTLY }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: attack/fuzz
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/cargo-fuzz
+          key: cargo-fuzz-0.13-v1
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: cargo install cargo-fuzz --locked
+      - name: codec
+        run: FUZZ_TOOLCHAIN=$FUZZ_NIGHTLY attack/fuzz/run.sh "$BG_FUZZ_SECS" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: fuzz-artifacts
+          path: attack/fuzz/artifacts

@@ -1,0 +1,64 @@
+
+
+# Scout Report - Src - 2026-12-25
+
+## Summary
+
+| <span style="color:green">Crate</span> | <span style="color:green">Status</span> | <span style="color:green">Critical</span> | <span style="color:green">Medium</span> | <span style="color:green">Minor</span> | <span style="color:green">Enhancement</span> | 
+| - | - | - | - | - | - | 
+| bg_sandbox | Analyzed | 0 | 1 | 0 | 1 | 
+
+
+Issues found:
+
+
+
+- [Unsafe Unwrap](#unsafe-unwrap) (1 results) (Medium)
+
+- [Soroban Version](#soroban-version) (1 results) (Enhancement)
+
+
+
+## Error Handling
+
+
+
+### Unsafe Unwrap
+
+**Impact:** Medium
+
+**Issue:** Unsafe usage of `unwrap`
+
+**Description:** This vulnerability class pertains to the inappropriate usage of the unwrap method in Rust, which is commonly employed for error handling. The unwrap method retrieves the inner value of an Option or Result, but if an error or None occurs, it triggers a panic and crashes the program.    
+
+[**Learn More**](https://coinfabrik.github.io/scout-audit/docs/detectors/rust/unsafe-unwrap)
+
+#### Findings
+
+| ID  | Package | File Location |
+| --- | ------- | ------------- |
+| 1 | contracts | lib.rs:37:5 - 37:58 |
+
+
+
+## Best Practices
+
+
+
+### Soroban Version
+
+**Impact:** Enhancement
+
+**Issue:** Use the latest version of Soroban
+
+**Description:** Using a older version of Soroban can be dangerous, as it may have bugs or security issues. Use the latest version available.
+
+[**Learn More**](https://coinfabrik.github.io/scout-audit/docs/detectors/soroban/soroban-version)
+
+#### Findings
+
+| ID  | Package | File Location |
+| --- | ------- | ------------- |
+| 0 | contracts | lib.rs:1:1 - 1:1 |
+
+

@@ -1,0 +1,53 @@
+# CoinFabrik Scout over every product contract. Nightly and by hand (it takes several minutes and a nightly
+# toolchain, so it is not part of every push). The reports are uploaded as an artifact; the committed copies and
+# their triage are in docs/scout/.
+name: scout
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  SCOUT_VERSION: 0.3.19
+  SCOUT_NIGHTLY: nightly-2025-09-18
+
+jobs:
+  scout:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.SCOUT_NIGHTLY }}
+          components: rust-src, rustc-dev, llvm-tools-preview
+      # The Scout binary and its compiled detectors are the slow part: cache them by version.
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/cargo-scout-audit
+            ~/.cargo/git/checkouts/scout-audit-*
+            ~/.cargo/registry
+            ~/.cache/bg-scout/tmp
+          key: scout-${{ env.SCOUT_VERSION }}-${{ env.SCOUT_NIGHTLY }}-v1
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: cargo install cargo-scout-audit --version "$SCOUT_VERSION" --locked
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: scout
+      - name: scout
+        run: attack/scout.sh HEAD
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scout-reports
+          path: |
+            docs/scout/*.md
+            ~/.cache/bg-scout/out-*/*.log
+      - name: reports differ from the committed copies
+        run: git diff --stat docs/scout/ || true

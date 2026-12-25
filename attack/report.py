@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""Write docs/attack-report.md from one attack run's outputs (attack/run.sh calls it).
+
+Inputs, all in the run directory given as the first argument:
+  results.txt   libtest --logfile output ("ok <test>", "failed <test>", "ignored <test>")
+  tests.log     cargo test output with --nocapture (measurement lines start with "[")
+  libfuzzer.txt the attack/fuzz/run.sh summary line (optional)
+  testnet.json  attack/scripts/testnet.ts output (optional)
+  meta.json     commit, date, toolchain, settings
+The Scout summary is read from docs/scout/*.md and docs/scout/COMMIT.
+"""
+import json
+import os
+import re
+import sys
+
+ROWS = [
+    (1, "Spoofed verdict", "A Sandbox, exploit, verifier or constructor that fails with a paying code; the full code table through the Registry"),
+    (2, "Re-entry", "19 re-entry paths from inside the frame, a hostile verifier calling back, a claim on one pool touching another"),
+    (3, "Budget burn", "Memory, depth, write and event bombs inside the frame; settlement starved of budget; a CPU burner sent on-chain"),
+    (4, "Copier race", "A copier redirecting or replaying a claim; a thief running the Wasm for real against freeze first"),
+    (5, "Squatting", "Registering a pool one does not control; Guard call-list caps"),
+    (6, "Verifier swap / pin change", "Pins stored at register; verifier swapped to always-fine or always-broken; pool code change; a swap under an arm; a swap no claim detected"),
+    (7, "Notice abuse", "Claims during the notice; early withdraw; withdraw and claim in one ledger; re-register after a payout"),
+    (8, "Overflow", "Terms at and past every bound; the largest bounty; payout and loss arithmetic at the edges"),
+    (9, "1-bp griefing / floor", "Scrap losses under the floor; arm spam costs a bond each; the attacker's cost table"),
+    (10, "Auth replay", "Claims need no signature inside the frame; a signature binds its exact arguments"),
+    (11, "Write-byte under-count", "Entries a claim writes; an unpadded claim on-chain"),
+    (12, "Testnet reset / archival", "Bumps keep everything alive past every TTL; commitments age out; withdraw after a long idle; the live deployment's TTL health"),
+    (13, "Token handling", "Non-SAC bounty token; fee-on-transfer and lying pool tokens; a clawback asset as escrow"),
+    (14, "Commit spam", "Commitments kept until used or too old; a copier committing first; a copier deleting a commitment"),
+    (15, "Ratchet rounding drift", "The open ratchet only raises the floor; a donation then the ratchet then normal use"),
+    (16, "Hostile caller of run_armed", "Calling the Sandbox's armed path directly, armed or not; another kit's Sandbox"),
+    (17, "Forged role getter", "A squatter's Guard with a getter that lies; boolean getters"),
+    (18, "Found-broken (1003) misuse", "Freezing a really broken pool for the fee only; 1003 on a healthy pool; 1003 under an arm"),
+    (19, "Arm window and bond", "Reveal window edges; late reveal; one arm at a time; cooldown; where the bond goes; arm after a pin change"),
+    (20, "Thaw failed / role taken back", "The protocol takes the Guard's role back during an arm; expiry after that; the owner unfreezing under an arm"),
+]
+TOOL = {3: "unit + testnet", 4: "unit + testnet", 6: "unit + testnet", 11: "unit + testnet", 12: "unit + testnet"}
+
+FINDINGS = [
+    ("F1", "Medium", "registry", "The team takes the Guard's role back during an arm: the reveal gets 1008 (thaw failed) and the finder's bond goes to the team; `expire` also gives it to the team. A team could slash honest finders.",
+     "d9a17be: `DisarmReason::RoleLost`, the bond goes back to the finder", ["row20_thaw_failed_returns_the_finders_bond", "row20_expiry_after_the_role_was_taken_returns_the_bond"]),
+    ("F2", "High", "comet verifier", "Donate tokens to the pool (no gulp), call the open `ratchet`, then make normal swaps: paid as a proven loss (Paid 59.5 XLM, 119 bps). Outside a claim the pool reads 146 bps under the floor, so anyone gets a free 1003 freeze.",
+     "d9a17be: held = min(token balance, the pool's own record)", ["row15_normal_use_after_a_donation_is_never_paid", "row18_normal_use_after_a_donation_never_reads_broken"]),
+    ("F3", "Low", "registry", "A copier commits the finder's hash first, then replaces his own commitment slot, which deleted the shared entry: the finder's claim gets NoCommitment (12).",
+     "d9a17be: commit never deletes or replaces a commitment; no per-account slot", ["row14_copier_cannot_delete_a_commitment_he_front_ran", "row14_commitments_are_kept_until_used_or_too_old"]),
+    ("F4", "Low-Medium", "registry", "`withdraw` ignored a pin change no claim had detected: request the withdraw, repoint the verifier at the end of the notice, withdraw at once (API.md promises a full notice after a change, 27).",
+     "d9a17be: `bump` records an unrecorded change; `withdraw` refuses with 27 while one is unrecorded", ["row06_undetected_pin_change_still_holds_the_escrow"]),
+    ("F5", "Minor", "registry", "A proven armed claim reported frozen=true from the arm even when the owner had unfrozen the pool meanwhile.",
+     "d9a17be: a proven armed claim freezes again", ["row20_owner_unfreezing_under_an_arm_only_exposes_the_owners_pool"]),
+    ("F6", "Medium", "comet verifier", "Any pool token was accepted. With a 10% fee-on-transfer Wasm token normal swaps were paid (Paid 66 XLM, 132 bps); a token whose admin lies about balance(pool) made a healthy pool read broken (free 1003 freeze).",
+     "d9a17be: the verifier constructor refuses non-SAC pool tokens (`NotSac` = 3)", ["row13_verifier_refuses_a_fee_on_transfer_pool_token", "row13_verifier_refuses_a_lying_pool_token"]),
+]
+EARLIER = [
+    ("R2-a", "registry (spike round 2)", "u32 overflow in `notice_ledgers`", "fixed in the spike's round 3; bounds now 2..=535,680", "row08_terms_out_of_range_are_refused"),
+    ("R2-b", "registry (spike round 2)", "1-bp griefing: a scrap loss paid and froze the pool", "fixed in round 3; `min_loss_bps` floor >= 10", "row09_floor_refuses_scraps_and_keeps_the_registration"),
+]
+INVARIANTS = ["never_pays_above_the_bounty", "never_pays_when_not_proven", "pool_is_frozen_after_any_paid_claim", "bond_is_conserved", "escrow_is_conserved"]
+
+
+def read(p, default=""):
+    try:
+        with open(p) as f:
+            return f.read()
+    except OSError:
+        return default
+
+
+def main():
+    run, root = sys.argv[1], sys.argv[2]
+    meta = json.loads(read(os.path.join(run, "meta.json"), "{}"))
+    results = {}
+    for line in read(os.path.join(run, "results.txt")).splitlines():
+        m = re.match(r"(ok|failed|ignored) (\S+)", line)
+        if m:
+            results[m.group(2).split("::")[-1]] = m.group(1)
+    log = read(os.path.join(run, "tests.log"))
+    notes = [l.strip() for l in log.splitlines() if re.match(r"^\[(row\d\d|cost|fuzz|sm|sm-fixed|F6)\]", l.strip())]
+    tn = json.loads(read(os.path.join(run, "testnet.json"), "null") or "null")
+    tn_rows = {}
+    if tn:
+        for r in tn["rows"]:
+            tn_rows.setdefault(r["row"], []).append(r)
+    explorer = (tn or {}).get("explorer", "https://stellar.expert/explorer/testnet")
+    link = lambda h: f"[{h[:10]}...]({explorer}/tx/{h})"
+    commit, date = meta.get("commit", "?"), meta.get("date", "?")
+
+    out = []
+    w = out.append
+    w("# Break Glass attack report")
+    w("")
+    w(f"Run **{meta.get('run', '?')}** on commit **{commit}**, {date}. Generated by `attack/run.sh` from a clean export of that commit")
+    w(f"(contracts built with `stellar contract build`, tests against the built Wasm in enforcing auth mode, never `mock_all_auths`).")
+    w(f"Toolchain {meta.get('rustc', '?')}; soroban-sdk 30.0.0; stellar CLI {meta.get('stellar', '?')}.")
+    w("")
+    total = len(results)
+    passed = sum(1 for v in results.values() if v == "ok")
+    failed = [k for k, v in results.items() if v != "ok"]
+    rows_fail = 0
+    table = []
+    for n, name, what in ROWS:
+        tests = sorted(k for k in results if k.startswith(f"row{n:02d}_"))
+        ok_unit = all(results[t] == "ok" for t in tests) and bool(tests)
+        tr = tn_rows.get(n, [])
+        ok_tn = all(r["pass"] for r in tr)
+        status = "PASS" if ok_unit and ok_tn else "FAIL"
+        rows_fail += status == "FAIL"
+        unit = f"{sum(results[t] == 'ok' for t in tests)}/{len(tests)} unit"
+        tnet = f", {sum(r['pass'] for r in tr)}/{len(tr)} testnet" if tr else (", testnet not run" if n in TOOL else "")
+        table.append(f"| {n} | {name} | {what} | {TOOL.get(n, 'unit')} | {status} ({unit}{tnet}) | {commit} | {date[:10]} |")
+    w(f"**Result: {len(ROWS) - rows_fail} of {len(ROWS)} rows PASS; {passed} of {total} tests pass"
+      + (f"; testnet {sum(r['pass'] for r in tn['rows'])} of {len(tn['rows'])} rows pass" if tn else "; testnet rows not run in this pass") + ".**")
+    if failed:
+        w("")
+        w("Failing tests: " + ", ".join(f"`{t}`" for t in sorted(failed)))
+    w("")
+    w("## Rows")
+    w("")
+    w("Unit = a Rust test against the built Wasm in the Soroban test host (`attack/src/rows_*.rs`). Testnet = a real")
+    w("transaction on Stellar testnet through the SDK (`attack/scripts/testnet.ts`), on a stack deployed from the same commit.")
+    w("")
+    w("| Row | Attack | What it tests | Tool | Result | Commit | Date |")
+    w("|---|---|---|---|---|---|---|")
+    out.extend(table)
+    w("")
+    w("## Findings")
+    w("")
+    w("Every finding was found by this suite before run 1 (pre-runs on 9d8d51c and the working tree, 25 Dec 2026), reported")
+    w("to the contract track with a failing test, fixed, and is now guarded by the tests named. Run 1 confirms each guard passes.")
+    w("")
+    w("| Id | Severity | Where | What | Fix | Guarded by | Now |")
+    w("|---|---|---|---|---|---|---|")
+    for fid, sev, where, what, fix, guards in FINDINGS:
+        now = "PASS" if all(results.get(g) == "ok" for g in guards) else "FAIL"
+        w(f"| {fid} | {sev} | {where} | {what} | {fix} | {', '.join(f'`{g}`' for g in guards)} | {now} |")
+    for fid, where, what, fix, guard in EARLIER:
+        now = "PASS" if results.get(guard) == "ok" else "FAIL"
+        w(f"| {fid} | (spike) | {where} | {what} | {fix} | `{guard}` | {now} |")
+    w("")
+    w("Not a contract bug, recorded so nobody chases it: in the row 3 settlement-starvation sweep, at 102% and 105% of a")
+    w("claim's measured cost the Soroban test host panics after the call has already settled (it records the auth tree")
+    w("with the budget spent). The state after it is a full settlement (paid, escrow down, frozen), never half; on-chain")
+    w("the transaction is atomic either way. The test classifies by the state left behind.")
+    w("")
+    if tn:
+        w("## Testnet rows")
+        w("")
+        w(f"Stack deployed from commit {tn.get('commit', '?')} at {tn.get('date', '?')}; {tn.get('seconds', '?')} s; fees {tn.get('feesXlm', '?')} XLM.")
+        w("")
+        w("| Row | Check | Result | Detail | Transactions |")
+        w("|---|---|---|---|---|")
+        for r in tn["rows"]:
+            w(f"| {r['row']} | {r['what']} | {'PASS' if r['pass'] else 'FAIL'} | {r['detail'].replace('|', '/')} | {' '.join(link(h) for h in r['txs'])} |")
+        if tn.get("race"):
+            w("")
+            w("### Row 4: freeze-first races")
+            w("")
+            w("Before each arm the thief simulated and signed his real run against the live pool. After the arm both")
+            w("transactions were sent, alternating which went first.")
+            w("")
+            w("| Trial | Sent first | Claim | Thief | Pool unchanged | Still frozen | Winner |")
+            w("|---|---|---|---|---|---|---|")
+            for r in tn["race"]:
+                c, t = r["claim"], r["thief"]
+                w(f"| {r['trial']} | {r['sentFirst']} | {link(c['hash']) if c.get('hash') else '-'} L{c.get('ledger')} | {link(t['hash']) if t.get('hash') else '-'} L{t.get('ledger')} {'drained' if t['ok'] else t.get('error')} | {r['poolUnchanged']} | {r['frozenAfter']} | {r['winner']} |")
+            wins = sum(r["winner"] == "finder" for r in tn["race"])
+            same = sum(r["claim"].get("ledger") == r["thief"].get("ledger") for r in tn["race"])
+            w("")
+            w(f"Finder {wins} of {len(tn['race'])}, thief {sum(r['winner'] == 'THIEF' for r in tn['race'])}; {same} races had both in the same ledger.")
+        w("")
+    w("## State machine (proptest)")
+    w("")
+    sm = [l for l in notes if l.startswith("[sm")]
+    smt = "sm_registry_lifecycle_holds_the_five_invariants"
+    w(f"`attack/src/sm.rs`: random sequences of up to 24 operations (commit, sealed claim, copier claim, arm, armed claim, expire,")
+    w(f"request withdraw, withdraw, register again, owner unfreeze, ratchet, a thief's real run, ledger advance) over two pools,")
+    w(f"{meta.get('sm_cases', '?')} sequences plus one fixed walk through every branch. After every step it checks:")
+    w("")
+    for i in INVARIANTS:
+        w(f"- `{i}`")
+    w("")
+    w(f"Result: random sequences **{results.get(smt, 'not run').upper()}**, fixed walk **{results.get('sm_fixed_walk_through_every_branch', 'not run').upper()}**.")
+    tot = {}
+    for l in sm:
+        if l.startswith("[sm]"):
+            for k, v in re.findall(r"([a-z-]+) (\d+)", l):
+                tot[k] = tot.get(k, 0) + int(v)
+    if tot:
+        w(f"Across the random sequences: {tot.get('steps', 0)} steps, {tot.get('paid', 0)} paid claims, {tot.get('not-paid', 0)} not-paid claims, {tot.get('arms', 0)} arms, {tot.get('withdrawals', 0)} withdrawals.")
+    for l in sm:
+        if l.startswith("[sm-fixed]"):
+            w(f"Fixed walk: {l[11:]}.")
+    w("")
+    w("## Fuzzing")
+    w("")
+    w(f"Time per proptest target: {meta.get('fuzz_secs', '?')} s (and at least 12 cases). Each run prints its seed; `BG_FUZZ_SEED` replays it.")
+    w("")
+    w("| Target | Over | Result |")
+    w("|---|---|---|")
+    fz = {m.group(1): l for l in notes for m in [re.match(r"\[fuzz\] ([a-z-]+): \d", l)] if m}
+    for key, test, over in [("codec", "fuzz_codec", "`decode_loss`, `encode_loss`, `loss_bps`, `payout` on random and boundary values"),
+                            ("verdicts", "fuzz_verdicts_through_the_registry", "random Sandbox codes under random terms, through a real Registry and Guard"),
+                            ("claim-inputs", "fuzz_claim_inputs", "claims with random bytes, truncated and bit-flipped exploits, wrong salts and payees, young commitments")]:
+        line = fz.get(key, "").split(": ", 1)[-1]
+        w(f"| proptest `{test}` | {over} | {results.get(test, 'not run').upper()}: {line} |")
+    co = [l for l in notes if l.startswith("[fuzz] claim-inputs outcomes")]
+    lf = read(os.path.join(run, "libfuzzer.txt")).strip()
+    w(f"| cargo-fuzz (libFuzzer) `codec` | the same codec properties, coverage-guided, overflow checks on | {lf.replace('[cargo-fuzz] codec: ', '') or 'not run'} |")
+    if co:
+        w("")
+        w(co[0][7:] + ".")
+    w("")
+    w("## Scout")
+    w("")
+    sc_commit = read(os.path.join(root, "docs/scout/COMMIT")).strip() or "?"
+    w(f"CoinFabrik `cargo-scout-audit` 0.3.19 on commit {sc_commit}. Reports and the full triage: `docs/scout/`.")
+    w("")
+    w("| Contract | Critical | Medium | Enhancement |")
+    w("|---|---|---|---|")
+    tc = tm = te = 0
+    for n in ["registry", "sandbox", "guard", "launcher", "kit-factory", "cometkit", "comet-value-per-share"]:
+        md = read(os.path.join(root, f"docs/scout/{n}.md"))
+        m = re.search(r"\| \S+ \| Analyzed \| (\d+) \| (\d+) \| (\d+) \| (\d+) \|", md)
+        if m:
+            c, me, _mi, e = map(int, m.groups())
+            tc, tm, te = tc + c, tm + me, te + e
+            w(f"| {n} | {c} | {me} | {e} |")
+        else:
+            w(f"| {n} | ? | ? | ? |")
+    w(f"| **total** | **{tc}** | **{tm}** | **{te}** |")
+    w("")
+    w("Triage: 0 true positives. The Critical findings are counters, an intended XOR and arithmetic whose bounds the code")
+    w("checks on the line before; every crate also builds with `overflow-checks = true`, so an overflow traps the whole call.")
+    w("")
+    w("## Measurements")
+    w("")
+    w("Printed by the tests (one line each):")
+    w("")
+    w("```")
+    for l in notes:
+        if not l.startswith("[sm") and not l.startswith("[fuzz]"):
+            w(l)
+    w("```")
+    w("")
+    w("## How to run it")
+    w("")
+    w("```")
+    w("attack/run.sh                      # unit rows, state machine, fuzzers on HEAD; writes this file")
+    w("attack/run.sh --testnet            # also the testnet rows (needs the stellar CLI; bg-attack-* identities)")
+    w("attack/run.sh --commit <c> --run N # a numbered run on a fixed commit")
+    w("attack/scout.sh [commit]           # CoinFabrik Scout (slow; nightly)")
+    w("```")
+    w("")
+    with open(os.path.join(root, "docs/attack-report.md"), "w") as f:
+        f.write("\n".join(out))
+    print(f"docs/attack-report.md: {len(ROWS) - rows_fail}/{len(ROWS)} rows pass, {passed}/{total} tests")
+    return 1 if rows_fail else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

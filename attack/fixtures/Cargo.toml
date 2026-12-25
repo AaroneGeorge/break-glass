@@ -1,0 +1,25 @@
+# Attack-suite fixtures: hostile contracts used only by `bg-attack` tests. Never deployed as product.
+# A separate workspace (built by attack/run.sh into target/attack-fixtures) so the root manifest stays untouched.
+[workspace]
+resolver = "2"
+members = ["swapper", "burner", "liar", "hostile-verifier", "odd-token"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+soroban-sdk = "=30.0.0"
+bg-iface = { path = "../../crates/iface" }
+
+[profile.release]
+opt-level = "z"
+overflow-checks = true
+debug = 0
+strip = "symbols"
+debug-assertions = false
+panic = "abort"
+codegen-units = 1
+lto = true

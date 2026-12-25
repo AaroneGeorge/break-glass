@@ -1,1 +1,39 @@
+//! Break Glass attack suite: one or more tests per row of the attack table, against the built Wasm, with auth in
+//! enforcing mode (`bg_testkit`, no `mock_all_auths`).
+//!
+//! Test names start with the row (`row01_` .. `row20_`), the state machine (`sm_`) or the fuzz targets (`fuzz_`),
+//! so `attack/run.sh` can print pass/fail per row and write `docs/attack-report.md`.
+//!
+//! - Rows 1 to 13: the attack table of the plan (spoofed verdict, re-entry, budget burn, copiers, squatting,
+//!   verifier swap, notice abuse, overflow, griefing, auth replay, write bytes, archival, hostile tokens).
+//! - Rows 14 to 20: from the code-quality review: commit spam, ratchet and rounding drift, a hostile caller of
+//!   `Sandbox.run_armed`, a squatter's Guard with a forged role getter, found-broken (1003) misuse, arm-window
+//!   expiry and bond logic, the thaw-failed path.
+//! - `sm`: a state-machine property test over the Registry lifecycle with five named invariants.
+//! - `fuzz`: time-boxed random inputs to verdict decoding, payout and claims (`BG_FUZZ_SECS`). The same codec
+//!   properties also run under libFuzzer (`attack/fuzz`, cargo-fuzz, nightly).
+//!
+//! Rows 3, 4, 6, 11 and 12 also have a testnet half (`attack/scripts/testnet.ts`, through the SDK). `attack/run.sh`
+//! runs everything on a clean export of one commit and writes `docs/attack-report.md`.
+//!
+//! A test marked `#[ignore = "OPEN: ..."]` asserts the safe behaviour of an open finding: it fails today and is
+//! reported as FAIL by `attack/run.sh` (which runs ignored tests too); `cargo test --workspace` skips it so CI
+//! stays green until the contract fix lands.
+//!
+//! Needs `stellar contract build` and `scripts/fetch-comet.sh` first. The hostile fixtures in `fixtures/` are
+//! committed as Wasm (`fixtures/wasm/`); `fixtures/build.sh` rebuilds them.
 #![no_std]
+#[cfg(test)]
+extern crate std;
+#[cfg(test)]
+mod common;
+#[cfg(test)]
+mod fuzz;
+#[cfg(test)]
+mod rows_a;
+#[cfg(test)]
+mod rows_b;
+#[cfg(test)]
+mod rows_c;
+#[cfg(test)]
+mod sm;

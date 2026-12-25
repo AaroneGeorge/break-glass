@@ -1,0 +1,390 @@
+//! State-machine property test over the Registry lifecycle.
+//!
+//! proptest draws a sequence of operations (commit, sealed claim, copier claim, arm, armed claim, expire, request
+//! withdraw, withdraw, register again, owner unfreeze, ratchet, a thief running the attack for real, ledger
+//! advance) over two pools of one kit: one without a bond (sealed claims only) and one with a bond (freeze
+//! first). Every call goes to the built Wasm in enforcing auth mode; refusals are part of the run. After every
+//! step the five invariants of the card are checked:
+//!
+//! 1. `never_pays_above_the_bounty`: a payout is at most the registration's bounty, and the payouts of one
+//!    registration add up to at most its bounty (so at most one payout).
+//! 2. `never_pays_when_not_proven`: a payout only for a real exploit Wasm on a pool that read healthy before the
+//!    claim, never for the do-nothing Wasm or a copier's reveal, and exactly `amount` reaches the committed payee.
+//! 3. `pool_is_frozen_after_any_paid_claim`: right after a payout the pool is frozen.
+//! 4. `bond_is_conserved`: no XLM is created or lost across all accounts and the Registry, and a bond goes back to
+//!    the finder or to the protocol, nowhere else.
+//! 5. `escrow_is_conserved`: the Registry holds exactly the live escrows plus the open bonds, an escrow falls only
+//!    by a payout, and it leaves by `withdraw` only after a payout or a full notice, never while armed.
+//!
+//! `BG_SM_CASES` sets the number of sequences (default 24, up to 24 steps each).
+use crate::common::*;
+use bg_testkit::*;
+use proptest::prelude::*;
+use soroban_sdk::{Address, Bytes, BytesN};
+use std::vec;
+use std::vec::Vec as V;
+
+#[derive(Debug, Clone)]
+enum Op {
+    Commit { pool: u8, who: u8, ex: u8 },
+    ClaimSealed { pool: u8, who: u8 },
+    CopierClaim { pool: u8, who: u8 },
+    Arm { pool: u8, who: u8, ex: u8 },
+    ClaimArmed { pool: u8 },
+    Expire { pool: u8 },
+    RequestWithdraw { pool: u8 },
+    Withdraw { pool: u8 },
+    Register { pool: u8 },
+    Unfreeze { pool: u8 },
+    Ratchet { pool: u8 },
+    Thief { pool: u8 },
+    Advance(u8),
+}
+
+fn op() -> impl Strategy<Value = Op> {
+    let p = 0u8..2;
+    prop_oneof![
+        4 => (p.clone(), 0u8..3, 0u8..3).prop_map(|(pool, who, ex)| Op::Commit { pool, who, ex }),
+        4 => (p.clone(), 0u8..3).prop_map(|(pool, who)| Op::ClaimSealed { pool, who }),
+        1 => (p.clone(), 0u8..3).prop_map(|(pool, who)| Op::CopierClaim { pool, who }),
+        3 => (p.clone(), 0u8..2, 0u8..3).prop_map(|(pool, who, ex)| Op::Arm { pool, who, ex }),
+        3 => p.clone().prop_map(|pool| Op::ClaimArmed { pool }),
+        1 => p.clone().prop_map(|pool| Op::Expire { pool }),
+        1 => p.clone().prop_map(|pool| Op::RequestWithdraw { pool }),
+        1 => p.clone().prop_map(|pool| Op::Withdraw { pool }),
+        1 => p.clone().prop_map(|pool| Op::Register { pool }),
+        1 => p.clone().prop_map(|pool| Op::Unfreeze { pool }),
+        1 => p.clone().prop_map(|pool| Op::Ratchet { pool }),
+        1 => p.clone().prop_map(|pool| Op::Thief { pool }),
+        3 => (1u8..=8).prop_map(Op::Advance),
+    ]
+}
+
+/// The exploit Wasm by index: two real attacks (two amounts) and the do-nothing Wasm.
+fn wasm(ex: u8) -> &'static [u8] {
+    [EXPLOIT_COMET, EXPLOIT_COMET_ONE, HARMLESS][ex as usize % 3]
+}
+
+struct Ghost {
+    /// Payouts of the current registration of each pool.
+    paid_in_epoch: [i128; 2],
+    /// The last commitment each (pool, payee) made: (ex, salt).
+    commits: V<((u8, u8), (u8, BytesN<32>))>,
+    /// The open arm's reveal data per pool: (payee, ex, salt), as the finder knows it.
+    arms: [Option<(Address, u8, BytesN<32>)>; 2],
+    n: u8,
+    total_xlm: i128,
+    /// Counters for the report: [steps, paid, not paid, refused, armed, withdrawn].
+    stats: [u32; 6],
+}
+
+struct World {
+    w: W,
+    pools: [Spawned; 2],
+    terms: [Terms; 2],
+    g: Ghost,
+}
+
+fn who(w: &W, i: u8) -> Address {
+    match i % 3 {
+        0 => w.finder.clone(),
+        1 => w.whitehat.clone(),
+        _ => w.thief.clone(),
+    }
+}
+
+impl World {
+    fn new() -> World {
+        let mut w = W::new();
+        let t0 = w.terms(0);
+        let t1 = w.terms(BOND);
+        let p0 = w.spawn(t0.clone());
+        let p1 = w.spawn(t1.clone());
+        w.fund_inline(EXPLOIT_COMET);
+        w.fund_inline(EXPLOIT_COMET_ONE);
+        let total_xlm = xlm_total(&w, &[]);
+        World {
+            w,
+            pools: [p0, p1],
+            terms: [t0, t1],
+            g: Ghost { paid_in_epoch: [0; 2], commits: V::new(), arms: [None, None], n: 0, total_xlm, stats: [0; 6] },
+        }
+    }
+
+    fn salt(&mut self) -> BytesN<32> {
+        self.g.n = self.g.n.wrapping_add(1);
+        let mut b = [0u8; 32];
+        b[0] = 0x5a;
+        b[1] = self.g.n;
+        BytesN::from_array(&self.w.env, &b)
+    }
+
+    fn healthy(&self, p: usize) -> bool {
+        verifier::Client::new(&self.w.env, &self.pools[p].verifier).reading(&self.pools[p].pool).ok
+    }
+
+    /// Check the outcome of a settled claim against invariants 1 to 3.
+    #[allow(clippy::too_many_arguments)]
+    fn on_claim(
+        &mut self,
+        p: usize,
+        out: &Outcome,
+        ex: u8,
+        payee: &Address,
+        before: i128,
+        healthy: bool,
+        honest: bool,
+    ) {
+        let w = &self.w;
+        self.g.stats[if matches!(out, Outcome::Paid(..)) { 1 } else { 2 }] += 1;
+        if let Outcome::Paid(amount, bps, frozen) = out {
+            let bounty = self.terms[p].bounty;
+            // 1. never_pays_above_the_bounty
+            assert!(*amount > 0 && *amount <= bounty, "never_pays_above_the_bounty: {amount} > {bounty}");
+            self.g.paid_in_epoch[p] += amount;
+            assert!(self.g.paid_in_epoch[p] <= bounty, "never_pays_above_the_bounty: one registration paid twice");
+            assert_eq!(*amount, bg_iface::payout(bounty, *bps, self.terms[p].full_at_bps));
+            // 2. never_pays_when_not_proven
+            assert!(ex < 2, "never_pays_when_not_proven: the do-nothing Wasm was paid");
+            assert!(honest, "never_pays_when_not_proven: a copier's reveal was paid");
+            assert!(healthy, "never_pays_when_not_proven: paid on a pool that was already broken");
+            assert_eq!(w.bal(&w.xlm, payee) - before, *amount, "never_pays_when_not_proven: payee got the amount");
+            // 3. pool_is_frozen_after_any_paid_claim
+            assert!(*frozen && w.frozen(&self.pools[p].pool), "pool_is_frozen_after_any_paid_claim");
+        }
+    }
+
+    /// Invariants 4 and 5 on the whole world.
+    fn check(&self) {
+        let w = &self.w;
+        // 4. bond_is_conserved: nothing created or lost.
+        assert_eq!(xlm_total(w, &[]), self.g.total_xlm, "bond_is_conserved: total XLM changed");
+        // 5. escrow_is_conserved: the Registry holds the live escrows plus the open bonds, nothing else.
+        let mut held = 0;
+        for (i, sp) in self.pools.iter().enumerate() {
+            if let Some(r) = w.reg().registration(&sp.pool) {
+                held += r.escrow;
+                assert_eq!(
+                    r.escrow,
+                    r.terms.bounty - self.g.paid_in_epoch[i],
+                    "escrow_is_conserved: escrow fell without a payout"
+                );
+            }
+            if let Some(a) = w.reg().arm_of(&sp.pool) {
+                held += a.bond;
+            }
+        }
+        assert_eq!(w.bal(&w.xlm, &w.registry), held, "escrow_is_conserved: Registry balance != escrows + bonds");
+    }
+
+    fn step(&mut self, o: &Op) {
+        let e = self.w.env.clone();
+        match *o {
+            Op::Commit { pool, who: wi, ex } => {
+                let p = pool as usize;
+                let payee = who(&self.w, wi);
+                let s = self.salt();
+                let h = self.w.commitment(&payee, &self.pools[p].pool, wasm(ex), &s);
+                self.w.sign(
+                    &payee,
+                    inv(&self.w.registry, "commit", self.w.v((payee.clone(), self.pools[p].pool.clone(), h.clone()))),
+                );
+                if matches!(self.w.reg().try_commit(&payee, &self.pools[p].pool, &h), Ok(Ok(_))) {
+                    self.g.commits.retain(|(k, _)| *k != (pool, wi));
+                    self.g.commits.push(((pool, wi), (ex, s)));
+                }
+            }
+            Op::ClaimSealed { pool, who: wi } | Op::CopierClaim { pool, who: wi } => {
+                let copier = matches!(o, Op::CopierClaim { .. });
+                let p = pool as usize;
+                // The copier replays someone else's (pool, ex, salt) with his own payee.
+                let src = if copier { (wi + 1) % 3 } else { wi };
+                let Some((_, (ex, s))) = self.g.commits.iter().find(|(k, _)| *k == (pool, src)).cloned() else {
+                    return;
+                };
+                let payee = who(&self.w, wi);
+                let (before, healthy) = (self.w.bal(&self.w.xlm, &payee), self.healthy(p));
+                self.w.unsigned();
+                let r =
+                    self.w.reg().try_claim_sealed(&payee, &self.pools[p].pool, &Bytes::from_slice(&e, wasm(ex)), &s);
+                if let Ok(Ok(out)) = r {
+                    self.on_claim(p, &out, ex, &payee, before, healthy, !copier);
+                    self.g.commits.retain(|(k, _)| *k != (pool, src));
+                }
+            }
+            Op::Arm { pool, who: wi, ex } => {
+                let p = pool as usize;
+                let finder = who(&self.w, if wi == 0 { 0 } else { 2 });
+                let payee = self.w.whitehat.clone();
+                let s = self.salt();
+                let h = self.w.commitment(&payee, &self.pools[p].pool, wasm(ex), &s);
+                self.w.sign(&finder, self.w.arm_inv(&finder, &self.pools[p].pool, &h, self.terms[p].bond));
+                if matches!(self.w.reg().try_arm(&finder, &self.pools[p].pool, &h), Ok(Ok(_))) {
+                    self.g.stats[4] += 1;
+                    assert!(self.w.frozen(&self.pools[p].pool), "arm freezes at once");
+                    self.g.arms[p] = Some((payee, ex, s));
+                }
+            }
+            Op::ClaimArmed { pool } => {
+                let p = pool as usize;
+                let Some((payee, ex, s)) = self.g.arms[p].clone() else { return };
+                let arm = self.w.reg().arm_of(&self.pools[p].pool);
+                let (before, healthy) = (self.w.bal(&self.w.xlm, &payee), self.healthy(p));
+                let finder_before = arm.as_ref().map(|a| self.w.bal(&self.w.xlm, &a.finder));
+                let owner_before = self.w.bal(&self.w.xlm, &self.w.owner);
+                self.w.unsigned();
+                let r = self.w.reg().try_claim_armed(&payee, &self.pools[p].pool, &Bytes::from_slice(&e, wasm(ex)), &s);
+                if let (Ok(Ok(out)), Some(a)) = (r, arm) {
+                    self.g.arms[p] = None;
+                    self.on_claim(p, &out, ex, &payee, before, healthy, true);
+                    // 4. bond_is_conserved: the bond went to the finder or to the protocol, nowhere else.
+                    let to_finder = self.w.bal(&self.w.xlm, &a.finder) - finder_before.unwrap();
+                    let to_owner = self.w.bal(&self.w.xlm, &self.w.owner) - owner_before;
+                    assert!(
+                        (to_finder == a.bond && to_owner == 0) || (to_finder == 0 && to_owner == a.bond),
+                        "bond_is_conserved: bond {} split {to_finder} / {to_owner}",
+                        a.bond
+                    );
+                }
+            }
+            Op::Expire { pool } => {
+                let p = pool as usize;
+                self.w.unsigned();
+                if matches!(self.w.reg().try_expire(&self.pools[p].pool), Ok(Ok(_))) {
+                    self.g.arms[p] = None;
+                }
+            }
+            Op::RequestWithdraw { pool } => {
+                let p = pool as usize;
+                let pl = self.pools[p].pool.clone();
+                self.w.sign(&self.w.owner, inv(&self.w.registry, "request_withdraw", self.w.v((pl.clone(),))));
+                let _ = self.w.reg().try_request_withdraw(&pl);
+            }
+            Op::Withdraw { pool } => {
+                let p = pool as usize;
+                let pl = self.pools[p].pool.clone();
+                let before = self.w.reg().registration(&pl);
+                let armed = self.w.reg().arm_of(&pl).is_some();
+                let now = e.ledger().sequence();
+                self.w.sign(&self.w.owner, inv(&self.w.registry, "withdraw", self.w.v((pl.clone(),))));
+                if let Ok(Ok(amount)) = self.w.reg().try_withdraw(&pl) {
+                    let r = before.expect("withdrew a registration that did not exist");
+                    // 5. escrow_is_conserved: only after a payout or a full notice, never while armed.
+                    assert!(!armed, "escrow_is_conserved: withdrawn while armed");
+                    assert!(
+                        r.paid || r.withdraw_at.map(|at| now >= at).unwrap_or(false),
+                        "escrow_is_conserved: withdrawn before the notice"
+                    );
+                    assert_eq!(amount, r.escrow);
+                    self.g.paid_in_epoch[p] = 0;
+                    self.g.stats[5] += 1;
+                }
+            }
+            Op::Register { pool } => {
+                let p = pool as usize;
+                let sp = &self.pools[p];
+                let t = self.terms[p].clone();
+                let w = &self.w;
+                w.sign(
+                    &w.owner,
+                    inv(
+                        &w.registry,
+                        "register",
+                        w.v((sp.pool.clone(), sp.guard.clone(), sp.verifier.clone(), w.xlm.clone(), t.clone())),
+                    )
+                    .child(w.transfer_inv(&w.xlm, &w.owner, &w.registry, t.bounty)),
+                );
+                if matches!(w.reg().try_register(&sp.pool, &sp.guard, &sp.verifier, &w.xlm, &t), Ok(Ok(()))) {
+                    self.g.paid_in_epoch[p] = 0;
+                }
+            }
+            Op::Unfreeze { pool } => {
+                let g = self.pools[pool as usize].guard.clone();
+                let f = soroban_sdk::Symbol::new(&e, "set_freeze_status");
+                let a: soroban_sdk::Vec<soroban_sdk::Val> =
+                    soroban_sdk::vec![&e, soroban_sdk::IntoVal::into_val(&false, &e)];
+                self.w.sign(&self.w.owner, inv(&g, "forward", self.w.v((f.clone(), a.clone()))));
+                let _ = self.w.guard(&g).try_forward(&f, &a);
+            }
+            Op::Ratchet { pool } => {
+                ratchet(&self.w, &self.pools[pool as usize].verifier);
+            }
+            Op::Thief { pool } => {
+                self.g.n = self.g.n.wrapping_add(1);
+                let n = 128u8.wrapping_add(self.g.n);
+                let _ = self.w.run_for_real(EXPLOIT_COMET, &self.pools[pool as usize].pool, n);
+            }
+            Op::Advance(n) => self.w.advance(n as u32),
+        }
+        self.g.stats[0] += 1;
+        self.check();
+    }
+}
+
+fn cases() -> u32 {
+    std::env::var("BG_SM_CASES").ok().and_then(|v| v.parse().ok()).unwrap_or(24)
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: cases(), max_shrink_iters: 64, ..ProptestConfig::default() })]
+
+    #[test]
+    fn sm_registry_lifecycle_holds_the_five_invariants(ops in prop::collection::vec(op(), 4..24)) {
+        let mut world = World::new();
+        world.check();
+        for o in &ops {
+            world.step(o);
+        }
+        let s = world.g.stats;
+        std::println!("[sm] steps {} paid {} not-paid {} arms {} withdrawals {}", s[0], s[1], s[2], s[4], s[5]);
+    }
+}
+
+/// One fixed sequence that walks every branch at least once (so a run with few random cases still covers them).
+#[test]
+fn sm_fixed_walk_through_every_branch() {
+    use Op::*;
+    let ops = [
+        Commit { pool: 0, who: 1, ex: 2 },
+        Advance(1),
+        ClaimSealed { pool: 0, who: 1 },
+        Commit { pool: 0, who: 1, ex: 0 },
+        CopierClaim { pool: 0, who: 2 },
+        Advance(1),
+        CopierClaim { pool: 0, who: 2 },
+        ClaimSealed { pool: 0, who: 1 },
+        Arm { pool: 1, who: 0, ex: 2 },
+        Advance(1),
+        ClaimArmed { pool: 1 },
+        Advance(3),
+        Arm { pool: 1, who: 1, ex: 1 },
+        Advance(8),
+        Expire { pool: 1 },
+        Advance(3),
+        Arm { pool: 1, who: 0, ex: 0 },
+        Thief { pool: 1 },
+        Advance(1),
+        ClaimArmed { pool: 1 },
+        RequestWithdraw { pool: 0 },
+        Withdraw { pool: 0 },
+        Unfreeze { pool: 0 },
+        Register { pool: 0 },
+        Ratchet { pool: 0 },
+        Thief { pool: 0 },
+        Commit { pool: 0, who: 0, ex: 2 },
+        Advance(1),
+        ClaimSealed { pool: 0, who: 0 },
+        RequestWithdraw { pool: 1 },
+        Advance(8),
+        Advance(8),
+        Withdraw { pool: 1 },
+    ];
+    let mut world = World::new();
+    world.check();
+    for o in &ops {
+        world.step(o);
+    }
+    let s = world.g.stats;
+    std::println!("[sm-fixed] steps {} paid {} not-paid {} arms {} withdrawals {}", s[0], s[1], s[2], s[4], s[5]);
+    assert!(s[1] >= 2 && s[2] >= 3 && s[4] >= 3 && s[5] >= 2, "the fixed walk reaches every branch: {s:?}");
+}

@@ -1,0 +1,120 @@
+# Break Glass threat model
+
+What Break Glass protects, who might attack it, where the trust boundaries are, and what it can never do. The
+attack suite (`attack/`, results in `docs/attack-report.md`) tests every attack named here; the row numbers below
+point to the tests.
+
+## What Break Glass is, in one paragraph
+
+A protocol escrows a bounty in a Registry and gives a Guard the role that can freeze its pool. A finder proves an
+exploit by running it inside a frame the Sandbox always rolls back: the pool is measured before and after by a
+verifier the protocol chose, the Sandbox fails with one code that encodes the loss, and the Registry pays the
+bounty by that loss and freezes the pool in the same transaction. Nothing the exploit did survives, so the proof
+costs the pool nothing. With freeze first, the finder arms the pool (a bond, an immediate freeze) and reveals the
+exploit a ledger later; the thaw happens only inside the rolled-back frame.
+
+## Assets
+
+| Asset | Owner | What must hold |
+|---|---|---|
+| The escrowed bounty | the protocol, until a payout | Paid only for a proven loss, at most once per registration, at most the bounty, by the published formula; otherwise it stays until a withdraw after the full notice (rows 1, 7, 8; state machine) |
+| The finder's bond | the finder | Back to the finder on a proven claim, on found-broken, on a pin change and when the protocol takes the Guard's role away; to the protocol only when the finder fails to prove or never reveals (rows 19, 20) |
+| The protected pool's funds | the pool's users | A claim never moves them: the exploit runs only in the erased frame (rows 2, 3, 4) |
+| The pool's liveness | the pool's users | It is frozen only by a payout, a found-broken report or an arm (which costs a bond and ends at the window), never by a scrap loss (rows 9, 18, 19) |
+| The terms and pins | the protocol and the finders | The code a claim runs against (pool, verifier, Guard) is the code that was registered; a change pays nothing and starts a full notice before the escrow can leave (row 6) |
+| The commitment | the finder | Binds payee, pool, exploit and salt; nobody can redirect, replay or delete it (rows 4, 14) |
+
+## Actors
+
+| Actor | Can | Wants |
+|---|---|---|
+| Protocol team (owner) | register, withdraw after the notice, unfreeze through the Guard, take the role back, upgrade its own code | protection; might also want to avoid paying |
+| Finder | commit, arm (with a bond), reveal | the bounty |
+| Copier / front-runner | see every transaction a finder sends, send his own first | the finder's bounty |
+| Thief | run the exploit for real | the pool's funds |
+| Griefer | spam commits, arms, found-broken reports, scrap losses | to freeze pools or block finders at low cost |
+| Squatter | register pools or deploy Guards he does not control, forge role getters | to collect fees, or to make a kit look protected |
+| Token issuer | a SAC issuer can claw back or revoke; a Wasm token's admin can do anything | to move escrow or fake losses |
+| Verifier author | the protocol picks or writes the verifier | an honest measurement (or a lenient one) |
+| Client / RPC | simulate, assemble and send | (a bad client under-counts resources; a bad RPC lies about state) |
+| Network | ledger order, archival, a testnet reset | |
+
+## Trust boundaries
+
+1. **Exploit Wasm to Sandbox.** The exploit is untrusted code. It runs inside a frame that always fails, so its
+   effects are rolled back. It can fail with any code it likes; only the Sandbox's own code is read, and
+   `bg_iface::decode_loss` is the only parser (rows 1, 2). It can try to exhaust the budget: the claim then fails
+   whole (row 3). It can re-enter the Registry, the Guard or the pool from inside the frame: every state change in
+   there is erased with the frame (row 2).
+2. **Sandbox to Registry.** The Registry trusts only its own kit's Sandbox (deployed together by the KitFactory)
+   and reads one u32 code. Another kit's Sandbox cannot thaw this kit's Guards (row 16).
+3. **Registry to verifier.** The protocol chooses the verifier; the Registry pins its code hash at `register`, so
+   a swap (also through a Protocol 28 executable reference) is detected and pays nothing (row 6). The verifier's
+   correctness is the protocol's choice and the largest residual risk: findings F2 and F6 were in the template
+   verifier, not the Registry. The template's rules and conformance test are in `docs/verifier-template.md`.
+4. **Guard to target.** The Guard holds a role the target grants. The Registry asks the target's own getter who
+   holds the role; a forged getter fools only a kit that registered it (row 17), and boolean getters never count
+   as armed. If the protocol takes the role back, claims stop paying and the finder's bond comes back (row 20).
+5. **Tokens.** The bounty token must be a Stellar Asset Contract (`NotSac`); the template verifier also refuses
+   non-SAC pool tokens (row 13). SAC issuer powers remain (below).
+6. **Client to network.** Simulation under-counts the bytes a rolled-back frame writes; the SDK pads them (row
+   11). No claim needs a signature inside the frame (row 10).
+7. **Time.** Commitments age out after `MAX_COMMIT_AGE`; arms after `arm_window`; entries archive unless bumped
+   (row 12).
+
+## Attacks and where they are tested
+
+| Attack | Defence | Row |
+|---|---|---|
+| Spoofed verdict (a paying code from anything but the Sandbox's measurement) | one parser of the Sandbox's own code; the exploit's and the verifier's failures are not verdicts | 1 |
+| Re-entry from inside the frame | the frame is always rolled back; settlement happens after it | 2 |
+| Budget or resource burn | the claim fails whole; only the sender pays fees | 3 |
+| Copier redirects, replays or races a claim | the commitment binds the payee and salt; freeze first stops a thief who sees the arm | 4, 14 |
+| Squatting a pool or a Guard | the target's own role getter, the owner's signature, call-list caps | 5, 17 |
+| Verifier, pool or Guard code swapped | code-hash pins; a full notice after a change before the escrow can leave | 6 |
+| Leaving early (withdraw before paying) | a notice period during which claims still pay | 7 |
+| Overflow in terms or payout | bounds on every term; `MAX_BOUNTY` so `bounty × 10000` fits; overflow checks trap | 8 |
+| Scrap losses and freeze spam | a loss floor (at least 10 bp) with no freeze under it; an arm costs a bond and a cooldown | 9, 19 |
+| Signature replay | claims carry no signature; every signed call binds its arguments | 10 |
+| Archival and testnet reset | `bump` keep-alive, the health check, restore before use | 12 |
+| Hostile tokens | SAC-only bounty and pool tokens | 13 |
+| Donation and ratchet games | held balance = min(balance, the pool's record); the ratchet only raises the floor | 15 |
+| Calling the Sandbox directly, or from another kit | a direct call changes nothing; a Guard answers only its own kit's Sandbox | 16 |
+| Free found-broken freezes | 1003 only when the pool really reads broken before the exploit runs | 18 |
+| Slashing honest finders | the bond comes back when the role was taken or the pins changed | 20 |
+
+Properties over whole lifecycles (the state machine in `attack/src/sm.rs`): never pays above the bounty; never
+pays when not proven; the pool is frozen after any paid claim; the bond is conserved; the escrow is conserved.
+
+## Limits: what Break Glass can never pay or stop
+
+These are design limits, not bugs. A protocol should read them before it relies on Break Glass.
+
+1. **It does not stop attackers who do not use it.** It is a bounty with an emergency brake, not a firewall. A
+   thief who strikes before any finder arms the pool takes the funds, and Break Glass pays nothing (row 4 shows
+   the race without freeze first: a thief who lands first wins). It cannot recover stolen funds.
+2. **It pays only for what the verifier measures.** A loss the verifier does not see is not paid (a missed bug),
+   and a verifier bug can pay for normal use (F2, F6 in the template, both fixed). Losses to other protocols,
+   oracle manipulation that hurts someone else, governance capture, stolen keys, front-end attacks and anything
+   off-chain are outside it.
+3. **It proves only what fits in one transaction.** The exploit, the measurement and the settlement share one
+   transaction's budget (about 600M instructions on testnet; a proven Comet claim costs about 50M). Exploits that
+   need several transactions, several ledgers, time to pass, or another party's later action cannot be proven.
+4. **It needs the attack's capital to exist.** The exploit runs as its own contract address, funded beforehand
+   (the funding stands in for a flash loan and is never consumed, but the finder must have it).
+5. **It pays at most the escrow,** scaled by the loss up to `full_at_bps`, and nothing under the floor.
+6. **A freeze stops only what the target's freeze stops.** On Comet a freeze blocks swaps and joins; LPs can
+   still exit. A protocol whose role cannot halt the bug path is not protected by the freeze.
+7. **The protocol stays in control of its own code.** It can unfreeze, take the Guard's role back, change code or
+   leave after the notice. Finders are protected by the notice period and the pins (a change pays nothing but the
+   bond comes back), not by any power over the protocol. A protocol that leaves ends its bounty.
+8. **Token issuers keep their powers.** A SAC issuer with clawback can take the escrow back (the next claim then
+   fails whole, never half; row 13), and one with authorization control can freeze balances. The board should show
+   these flags for the bounty and pool tokens.
+9. **A successful claim publishes the exploit.** The Wasm is in the claim transaction. With freeze first the pool
+   is already frozen when it becomes public; with a plain sealed claim the freeze lands in the same transaction.
+   Pools that share the bug but are not registered are not protected.
+10. **Liveness depends on keep-alive.** Entries archive without `bump` (or a restore); a testnet reset wipes
+    everything. The health check reports both.
+11. **The network and the client are trusted for ordering and resources.** A client that does not pad write bytes
+    sends claims that fail on-chain (row 11); a lying RPC can make a client believe a claim would pay.

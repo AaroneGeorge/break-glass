@@ -1,0 +1,28 @@
+# cargo-fuzz (libFuzzer) targets over the verdict codec. A nested workspace: it needs nightly and is never built by
+# the root workspace's `cargo build` / `cargo test`. Run: attack/fuzz/run.sh [seconds].
+[package]
+name = "bg-attack-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+bg-iface = { path = "../../crates/iface" }
+
+[[bin]]
+name = "codec"
+path = "fuzz_targets/codec.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
+members = ["."]
+
+[profile.release]
+debug = 1
+overflow-checks = true
