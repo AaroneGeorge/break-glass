@@ -260,6 +260,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "bg-exploit-comet-gulp"
+version = "0.1.0"
+dependencies = [
+ "bg-iface",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "bg-exploit-comet-one-round"
 version = "0.1.0"
 dependencies = [

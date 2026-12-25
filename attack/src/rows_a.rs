@@ -1,7 +1,7 @@
 //! Rows 1 to 7: spoofed verdict, re-entry, budget burn, copiers, squatting, verifier swap, notice abuse.
 use crate::common::*;
 use bg_testkit::*;
-use soroban_sdk::{testutils::Address as _, vec, Address, BytesN, IntoVal, String, Val, Vec};
+use soroban_sdk::{testutils::Address as _, vec, Address, Bytes, BytesN, IntoVal, String, Val, Vec};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 // ------------------------------------------------------------------------------------------------ row 1: spoofs
@@ -561,6 +561,8 @@ fn row06_pin_change_under_an_arm_returns_the_bond_and_keeps_the_freeze() {
 fn row06_limit_a_setting_the_verifier_reads_is_not_pinned() {
     // LIMIT (documented): pins cover code, not a verifier's own settings. A verifier with a switch (against the
     // template's "no outside settings" rule) can be turned off without a pin change; claims then get 1002.
+    // A switch on `ok` alone (mode 1) no longer works: the Sandbox decides on the value, measured in the frame.
+    // A switch on the value itself (mode 5) still does, and that is the limit.
     let mut w = W::new();
     let sp = w.manual(
         |w, pool| {
@@ -570,9 +572,14 @@ fn row06_limit_a_setting_the_verifier_reads_is_not_pinned() {
         None,
         w.terms(0),
     );
-    hverifier::Client::new(&w.env, &sp.verifier).set_mode(&1);
-    assert!(w.reg().pins_ok(&sp.pool), "the code did not change");
+    let hv = hverifier::Client::new(&w.env, &sp.verifier);
     w.fund_inline(EXPLOIT_COMET);
+    let sb = sandbox::Client::new(&w.env, &w.sandbox);
+    let probe = || err(sb.try_run_inline(&sp.pool, &sp.verifier, &Bytes::from_slice(&w.env, EXPLOIT_COMET)));
+    hv.set_mode(&1);
+    assert!(probe() > 100_010, "an `ok` switch cannot hide the loss: {}", probe());
+    hv.set_mode(&5);
+    assert!(w.reg().pins_ok(&sp.pool), "the code did not change");
     assert_eq!(w.sealed(&w.whitehat, &sp.pool, EXPLOIT_COMET, 1), Outcome::NotPaid(1002));
 }
 

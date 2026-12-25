@@ -7,6 +7,8 @@
 //!     plain call, from inside the reading
 //!   4 fall inside the frame only: `ok = false` and value halved when the ledger has a temporary flag set by
 //!     `poison()` (a reading that answers differently in a probe and in the claim)
+//!   5 value switched off: `ok = true`, value 1 always (a team flipping the protected value off after
+//!     registering; since the Sandbox decides on the value alone, mode 1 no longer blocks a claim)
 #![no_std]
 use bg_iface::{Reading, ReadingVerifierClient};
 use soroban_sdk::{contract, contractimpl, contracttype, Address, Env, Symbol, Val, Vec};
@@ -55,6 +57,7 @@ impl HostileVerifier {
         match mode {
             1 => Reading { ok: true, value: honest().value },
             2 => Reading { ok: false, value: 1 },
+            5 => Reading { ok: true, value: 1 },
             3 => {
                 let target: Address = s.get(&Key::Target).unwrap();
                 let func: Symbol = s.get(&Key::Func).unwrap();

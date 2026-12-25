@@ -1,5 +1,7 @@
 //! TEST FIXTURE (DeFindex drill). FloorVerifier: a TRIPWIRE verifier for protocols we did not write (E2, the real DeFindex vault). It says the
-//! protocol is safe while it holds at least `floor` of `token`, and reports that balance as the protected value.
+//! protocol is safe while it holds at least `floor` of `token`, and reports `min(balance, floor)` as the protected
+//! value: a withdrawal that leaves at least the floor changes nothing (the Sandbox pays a fall of `value`), and
+//! the loss is measured below the floor.
 //! It does not detect a bug: it lets us show the real freeze path (Registry -> Guard -> the vault's own
 //! EmergencyManager `rescue`) with a claim that breaks a threshold the test sets.
 #![no_std]
@@ -26,6 +28,6 @@ impl DrillFloorVerifier {
         let t: Address = env.storage().instance().get(&Key::Token).unwrap();
         let floor: i128 = env.storage().instance().get(&Key::Floor).unwrap();
         let held = token::TokenClient::new(&env, &t).balance(&pool);
-        Reading { ok: held >= floor, value: held }
+        Reading { ok: held >= floor, value: held.min(floor) }
     }
 }

@@ -3,14 +3,17 @@
 //! A verifier conforms when, on its pool:
 //! 1. it reads `ok` with a positive value on a fresh pool;
 //! 2. it is total: normal use (swaps both ways, joins, exits) never makes it fail, and never makes it read broken;
-//! 3. it is bounded: one reading costs under 5M instructions;
-//! 4. it is read-only: a reading writes no ledger entry;
-//! 5. it catches the canonical attack: after the 25 Aug 2026 attack runs for real, it reads broken and its value
+//! 3. it is monotone: normal use never lowers `value` more than 1 bp below the highest earlier reading. The
+//!    Sandbox pays any fall of `value` within one frame, so this is what stops normal use from being paid;
+//! 4. it is bounded: one reading costs under 5M instructions;
+//! 5. it is read-only: a reading writes no ledger entry;
+//! 6. it catches the canonical attack: after the 25 Aug 2026 attack runs for real, it reads broken and its value
 //!    has fallen;
-//! 6. it refuses a pool token that is not a Stellar Asset Contract.
+//! 7. it refuses a pool token that is not a Stellar Asset Contract.
 //!
-//! `bg-verifier-comet` (value per share) passes all five. `bg-verifier-weak-records` (records equal holdings)
-//! fails 5: after the attack's `gulp` the records match the holdings again, so it reads `ok` on a drained pool.
+//! `bg-verifier-comet` (value per share) passes all six of `conformance`. `bg-verifier-weak-records` (records
+//! equal holdings, value = holdings of the first token) fails 3 (a swap into A then back lowers its value) and 6
+//! (after the attack's `gulp` the records match the holdings again, so it reads `ok` on a drained pool).
 use bg_testkit::*;
 use proptest::prelude::*;
 use soroban_sdk::{testutils::Address as _, vec, Address};
@@ -71,27 +74,35 @@ fn reading(w: &W, v: &Address, pool: &Address) -> (bool, i128) {
     (r.ok, r.value)
 }
 
-/// Checks 1 to 5 against a verifier deployed by `make` on a fresh protected pool. Returns which checks passed.
-fn conformance(make: impl Fn(&W, &Address) -> Address) -> [bool; 5] {
+/// Checks 1 to 6 against a verifier deployed by `make` on a fresh protected pool. Returns which checks passed.
+fn conformance(make: impl Fn(&W, &Address) -> Address) -> [bool; 6] {
     let mut w = W::new();
     let pool = w.twin();
     let v = make(&w, &pool);
     let (ok0, v0) = reading(&w, &v, &pool);
     let fresh = ok0 && v0 > 0;
     let t = Trader::new(&w);
-    let mut total = true;
+    let (mut total, mut peak, mut monotone) = (true, v0, true);
+    let mut step = |w: &W, done: bool| {
+        let r = verifier::Client::new(&w.env, &v).try_reading(&pool);
+        let (ok, value) = match r {
+            Ok(Ok(r)) => (r.ok, r.value),
+            _ => (false, 0),
+        };
+        total &= done && ok;
+        monotone &= bg_iface::loss_bps(peak, value) <= bg_iface::code::TOLERANCE_BPS;
+        peak = peak.max(value);
+    };
     for i in 0..6 {
         let (a, b) = (w.a.clone(), w.b.clone());
-        total &= if i % 2 == 0 { t.swap(&w, &pool, &a, 20 * U, &b) } else { t.swap(&w, &pool, &b, 2_000 * U, &a) };
-        total &= verifier::Client::new(&w.env, &v)
-            .try_reading(&pool)
-            .map(|r| r.map(|r| r.ok).unwrap_or(false))
-            .unwrap_or(false);
+        let done = if i % 2 == 0 { t.swap(&w, &pool, &a, 20 * U, &b) } else { t.swap(&w, &pool, &b, 2_000 * U, &a) };
+        step(&w, done);
     }
-    total &= t.join(&w, &pool, 10 * U);
-    total &= reading(&w, &v, &pool).0;
-    total &= t.exit(&w, &pool, 5 * U);
-    total &= reading(&w, &v, &pool).0;
+    let done = t.join(&w, &pool, 10 * U);
+    step(&w, done);
+    let done = t.exit(&w, &pool, 5 * U);
+    step(&w, done);
+    let (total, monotone) = (total, monotone);
     w.env.cost_estimate().budget().reset_unlimited();
     let _ = reading(&w, &v, &pool);
     let res = w.env.cost_estimate().resources();
@@ -102,7 +113,7 @@ fn conformance(make: impl Fn(&W, &Address) -> Address) -> [bool; 5] {
     assert!(w.run_for_real(EXPLOIT_COMET, &pool, 77).is_some(), "the attack runs on the unprotected pool");
     let (ok1, after) = reading(&w, &v, &pool);
     let catches = !ok1 && after < before;
-    [fresh, total, bounded, read_only, catches]
+    [fresh, total, monotone, bounded, read_only, catches]
 }
 
 fn comet_verifier(w: &W, pool: &Address) -> Address {
@@ -111,13 +122,17 @@ fn comet_verifier(w: &W, pool: &Address) -> Address {
 
 #[test]
 fn verifier_template_conforms() {
-    assert_eq!(conformance(comet_verifier), [true; 5]);
+    assert_eq!(conformance(comet_verifier), [true; 6]);
 }
 
 #[test]
 fn weak_records_verifier_fails_conformance_on_the_real_attack() {
     let got = conformance(|w, _| w.env.register(weak::WASM, ()));
-    assert_eq!(got, [true, true, true, true, false], "it reads ok on a drained pool");
+    assert_eq!(
+        got,
+        [true, true, false, true, true, false],
+        "normal use lowers its value; it reads ok on a drained pool"
+    );
 }
 
 #[derive(Debug, Clone)]
@@ -127,6 +142,8 @@ enum Op {
     Join(u8),
     Exit(u8),
     Donate(u8),
+    Gulp(bool),
+    Prepare,
     Ratchet,
 }
 
@@ -137,6 +154,8 @@ fn op() -> impl Strategy<Value = Op> {
         (1u8..=100).prop_map(Op::Join),
         (1u8..=100).prop_map(Op::Exit),
         (1u8..=100).prop_map(Op::Donate),
+        any::<bool>().prop_map(Op::Gulp),
+        Just(Op::Prepare),
         Just(Op::Ratchet),
     ]
 }
@@ -145,8 +164,10 @@ proptest! {
     #![proptest_config(ProptestConfig { cases: 48, ..ProptestConfig::default() })]
 
     /// Anyone may `ratchet` the floor up to the current value. Rounding in Comet (swaps, joins, exits of any size,
-    /// down to tiny pools), donations without `gulp`, and rounding in the verifier itself must never take the value below the ratcheted floor by more
-    /// than the 1 bp tolerance; otherwise a ratchet at a lucky peak would turn into "already broken", a free freeze.
+    /// down to tiny pools), donations with or without `gulp`, `prepare`, and rounding in the verifier itself must
+    /// never take the value below the ratcheted floor by more than the 1 bp tolerance; otherwise a ratchet at a
+    /// lucky peak would turn into "already broken", a free freeze. The same bound against the highest value seen
+    /// so far is what the Sandbox needs: inside one claim's frame, normal use never reads as a loss from `v0`.
     #[test]
     fn ratchet_never_turns_normal_use_into_found_broken(ops in prop::collection::vec(op(), 1..14)) {
         let mut w = W::new();
@@ -159,6 +180,7 @@ proptest! {
         lp.transfer(&w.owner, &t.who, &shares);
         let vc = verifier::Client::new(&w.env, &sp.verifier);
         let mut done = 0;
+        let mut peak = vc.reading(&sp.pool).value;
         for o in ops {
             let (a, b) = (w.a.clone(), w.b.clone());
             let c = w.comet(&sp.pool);
@@ -178,6 +200,14 @@ proptest! {
                     soroban_sdk::token::TokenClient::new(&w.env, &tok).transfer(&t.who, &sp.pool, &amt);
                     done += 1;
                 }
+                Op::Gulp(first) => {
+                    w.gulp(&sp.pool, if first { &a } else { &b });
+                    done += 1;
+                }
+                Op::Prepare => {
+                    vc.prepare(&sp.pool);
+                    done += 1;
+                }
                 Op::Ratchet => {
                     vc.ratchet();
                     done += 1;
@@ -185,6 +215,9 @@ proptest! {
             }
             let r = vc.reading(&sp.pool);
             prop_assert!(r.ok, "after {:?}: value {} floor {}", o, r.value, vc.floor());
+            let fall = bg_iface::loss_bps(peak, r.value);
+            prop_assert!(fall <= bg_iface::code::TOLERANCE_BPS, "after {:?}: value {} is {} bps under the peak {}", o, r.value, fall, peak);
+            peak = peak.max(r.value);
         }
         prop_assert!(done > 0, "at least one operation ran");
     }

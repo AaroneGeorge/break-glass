@@ -14,7 +14,11 @@
 //! - Proven but under the floor: `NotPaid(1007)`; nothing paid, frozen or used up.
 //! - Found broken (1003, the verifier already reads broken before the exploit runs): freeze, pay nothing. Any
 //!   finder can report a broken pool with a do-nothing sealed claim.
-//! - Anything else: nothing happens (an armed claim is slashed: bond to the protocol, pool unfrozen).
+//! - Anything else: nothing happens (an armed claim is slashed: bond to the protocol, pool unfrozen), except a
+//!   thaw that failed (1008) under an arm: only the protocol can cause it, so the bond goes back (`RoleLost`).
+//! - "Proven" is decided in the Sandbox against the reading taken in the same frame just before the exploit,
+//!   never against the verifier's floor, so value accrued since registration cannot turn a real exploit into a
+//!   slash.
 //!
 //! **Pins.** `register` stores `Address::executable()` of the verifier, the pool and the Guard; every claim and
 //! arm compares them again. `executable()` resolves Protocol 28 executable references, so a swap behind a shared
@@ -757,9 +761,11 @@ impl Registry {
     }
 
     /// Reveal an armed claim. Anyone may submit it; the bounty goes to the committed `payee`, the bond back to the
-    /// finder. Any result other than a proven loss above the floor slashes the bond and lifts the freeze, except
-    /// "already broken" and a pin change, which keep the freeze (freezing again if the owner lifted it) and return
-    /// the bond. The published `frozen` is the result of that freeze call, never assumed.
+    /// finder. Any result other than a proven loss above the floor slashes the bond and lifts the freeze, except:
+    /// "already broken" (1003) and a pin change (1009), which keep the freeze (freezing again if the owner lifted
+    /// it) and return the bond; and a thaw that failed (1008, the protocol took the Guard's role back), which
+    /// returns the bond as `RoleLost` and leaves the freeze to the protocol, which holds the role again. The
+    /// published `frozen` is the result of that freeze call, never assumed.
     pub fn claim_armed(env: Env, payee: Address, pool: Address, wasm: Bytes, salt: BytesN<32>) -> Outcome {
         bump_instance(&env);
         let mut reg = live(&env, &pool);
@@ -790,7 +796,9 @@ impl Registry {
     }
 
     /// No reveal in time: anyone may end the arm after its window. The bond goes to the protocol and the freeze
-    /// is lifted. Returns the bond.
+    /// is lifted (`Expired`). If the Guard no longer holds the pool's role (the protocol took it back during the
+    /// arm), the bond goes back to the finder instead and the freeze is left to the protocol (`RoleLost`). Returns
+    /// the bond.
     pub fn expire(env: Env, pool: Address) -> i128 {
         bump_instance(&env);
         let mut reg = load(&env, &pool);

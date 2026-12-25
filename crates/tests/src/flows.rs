@@ -463,3 +463,64 @@ fn found_broken_under_an_arm_refreezes_if_the_owner_lifted_the_freeze() {
     assert_eq!(w.claim_armed(&sp.pool, HARMLESS, &s), Outcome::NotPaid(1003));
     assert!(claimed_frozen(&w) && w.frozen(&sp.pool), "frozen again, and published so");
 }
+
+// ------------------------------------------------------------------------------- F7: the loss is measured in-frame
+
+/// Lift `sp`'s value the way the round-4 code-quality scorer did: anyone sends 3.5% of token B (the 80% side) to
+/// the pool and calls the open `gulp`, which works while the pool is frozen. Returns (value before, after).
+fn lift_by_donate_and_gulp(w: &W, sp: &Spawned) -> (i128, i128) {
+    let v0 = w.value(sp);
+    let d = w.comet(&sp.pool).get_balance(&w.b) * 35 / 1000;
+    w.donate(&w.b, &sp.pool, d);
+    w.gulp(&sp.pool, &w.b);
+    (v0, w.value(sp))
+}
+
+#[test]
+fn f7_scorer_repro_armed_donate_and_gulp_then_the_real_exploit_is_paid_and_stays_frozen() {
+    // Scorer repro (scores-r4/code-quality.md, objection 1): arm (bond 20), advance one ledger, any address sends
+    // 3.5% of token B and calls gulp, then claim_armed(EXPLOIT_COMET). On de6d3e5 this gave NotPaid(1002): bond
+    // to the protocol, pool unfrozen, and run_for_real then drained it. Now: Paid, frozen, bond back.
+    let mut w = W::new();
+    let sp = w.spawn(w.terms(BOND));
+    w.fund_inline(EXPLOIT_COMET);
+    let (f0, o0) = (w.bal(&w.xlm, &w.finder), w.bal(&w.xlm, &w.owner));
+    let s = w.armed(&sp.pool, EXPLOIT_COMET, 9);
+    w.advance(1);
+    let (v0, v1) = lift_by_donate_and_gulp(&w, &sp);
+    assert!(w.frozen(&sp.pool), "gulp works while frozen and leaves the freeze");
+    let floor = verifier::Client::new(&w.env, &sp.verifier).floor();
+    println!("F7 armed: value {v0} -> {v1} after donate + gulp, floor {floor}");
+    assert!(bg_iface::loss_bps(v1, floor) > 250, "the floor now lags the value by more than the attack takes");
+    let out = w.claim_armed(&sp.pool, EXPLOIT_COMET, &s);
+    println!("F7 armed: {out:?}");
+    let Outcome::Paid(amount, bps, frozen) = out else { panic!("a real exploit was not paid: {out:?}") };
+    assert!(frozen && bps >= 10 && amount == bg_iface::payout(BOUNTY, bps, FULL_AT));
+    assert_eq!(w.bal(&w.xlm, &w.finder), f0, "bond back to the finder");
+    assert_eq!(w.bal(&w.xlm, &w.owner), o0, "the protocol got no bond");
+    assert!(w.frozen(&sp.pool), "still frozen");
+    assert!(w.run_for_real(EXPLOIT_COMET, &sp.pool, 91).is_none(), "the same exploit for real is refused");
+}
+
+#[test]
+fn f7_scorer_repro_sealed_donate_and_gulp_then_the_real_exploit_pays_the_real_loss() {
+    // Scorer repro, without an arm: the same lift, then a sealed claim. On de6d3e5: NotPaid(1002) while the real
+    // run takes pool A from 1,000 to 885.44. Now the claim pays exactly the loss the real run causes on a twin.
+    let mut w = W::new();
+    let sp = w.spawn(w.terms(0));
+    let twin = w.spawn(w.terms(0));
+    w.fund_inline(EXPLOIT_COMET);
+    lift_by_donate_and_gulp(&w, &sp);
+    let (_, t1) = lift_by_donate_and_gulp(&w, &twin);
+    assert_eq!(w.value(&sp), t1, "identical pools");
+    let out = w.sealed(&w.whitehat, &sp.pool, EXPLOIT_COMET, 7);
+    assert!(w.run_for_real(EXPLOIT_COMET, &twin.pool, 92).is_some(), "the twin is drained for real");
+    let lost = bg_iface::loss_bps(t1, w.value(&twin));
+    let units = |x: i128| x as f64 / U as f64;
+    println!(
+        "F7 sealed: {out:?}; real run on the twin: pool A {:.2} -> {:.2}, {lost} bps",
+        units(POOL_A),
+        units(w.bal(&w.a, &twin.pool))
+    );
+    assert_eq!(out, Outcome::Paid(bg_iface::payout(BOUNTY, lost, FULL_AT), lost, true));
+}

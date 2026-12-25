@@ -24,13 +24,18 @@ use soroban_sdk::{contractclient, contracttype, Address, Bytes, BytesN, Env, Str
 /// 1008 are fixed outcomes; a proven exploit fails with `LOSS_BASE + bps`, where bps (1..=10000) is the loss in
 /// the verifier's own unit. Everything else is unknown and pays nothing. The Registry adds 1007 and 1009 itself.
 ///
+/// **Proven** means the verifier's `value` fell by more than `TOLERANCE_BPS` from `v0`, the reading the Sandbox
+/// takes in the same frame just before the exploit runs. The verifier's own `ok` (its floor) is used only for that
+/// first reading: `ok == false` there is "already broken" (1003). A floor that lags the pool's real value can
+/// therefore never hide a loss.
+///
 /// | code              | meaning                                                         | pays |
 /// |-------------------|-----------------------------------------------------------------|------|
-/// | 1002              | not proven: the verifier still reads `ok` after the exploit     | no   |
+/// | 1002              | not proven: the value did not fall more than 1 bp below `v0`    | no   |
 /// | 1003              | already broken before the exploit ran (freezes, pays nothing)   | no   |
 /// | 1004              | the verifier failed (error, bad return)                         | no   |
 /// | 1005              | inline Wasm could not be uploaded or deployed                   | no   |
-/// | 1006              | the verifier reads broken, but its value did not fall           | no   |
+/// | 1006              | the verifier reads broken after, but the value did not fall     | no   |
 /// | 1007              | Registry only: proven, but under the registration's floor       | no   |
 /// | 1008              | armed claim: the Guard could not lift the freeze in the frame   | no   |
 /// | 1009              | Registry only: a pinned code hash changed since `register`      | no   |
@@ -47,6 +52,8 @@ pub mod code {
     pub const PIN_CHANGED: u32 = 1009;
     pub const LOSS_BASE: u32 = 100_000;
     pub const MAX_BPS: u32 = 10_000;
+    /// Rounding allowance: a fall of at most this many basis points from `v0` is not a loss.
+    pub const TOLERANCE_BPS: u32 = 1;
 }
 
 /// The one parser of Sandbox codes: `Some(bps)` only for a proven loss of 1..=10000 basis points.
@@ -114,7 +121,9 @@ pub const MAX_CALLS: u32 = 4;
 pub const MAX_ARGS: u32 = 4;
 
 /// What a verifier returns: is the protocol's invariant intact, and the value it protects (for a pool: value per
-/// LP share). The Sandbox compares `value` before and after the exploit.
+/// LP share). The Sandbox compares `value` before and after the exploit, in one frame: a fall of more than
+/// `code::TOLERANCE_BPS` is a proven loss, whatever `ok` says afterwards. So `value` must be a quantity normal use
+/// never lowers (per share, not a raw balance); `ok == false` before the exploit means "already broken".
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Reading {
@@ -166,6 +175,11 @@ pub struct Call {
 #[contractclient(name = "ReadingVerifierClient")]
 pub trait ReadingVerifierIface {
     fn reading(env: Env, pool: Address) -> Reading;
+    /// Optional. Book into the protocol's own records anything that anyone could book with an open call (for
+    /// Comet: `gulp` of a donation), so it counts in the first reading and an exploit cannot book it inside the
+    /// frame to hide a loss. The Sandbox calls it with `try_` just before that reading; a verifier without it,
+    /// or one whose call fails, is read as it is.
+    fn prepare(env: Env, pool: Address);
 }
 
 #[contractclient(name = "ExploitClient")]

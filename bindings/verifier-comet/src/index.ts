@@ -45,7 +45,9 @@ export const CometVerifierError = {
 
 /**
  * What a verifier returns: is the protocol's invariant intact, and the value it protects (for a pool: value per
- * LP share). The Sandbox compares `value` before and after the exploit.
+ * LP share). The Sandbox compares `value` before and after the exploit, in one frame: a fall of more than
+ * `code::TOLERANCE_BPS` is a proven loss, whatever `ok` says afterwards. So `value` must be a quantity normal use
+ * never lowers (per share, not a raw balance); `ok == false` before the exploit means "already broken".
  */
 export interface Reading {
   ok: boolean;
@@ -67,6 +69,15 @@ export interface Client {
    * Construct and simulate a tokens transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    */
   tokens: (options?: MethodOptions) => Promise<AssembledTransaction<Array<string>>>
+
+  /**
+   * Construct and simulate a prepare transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Book every token the pool holds above its own record with Comet's open `gulp` (only those, so a healthy
+   * pool with nothing donated sees no write). Open to anyone, like `gulp` itself. The Sandbox calls it inside
+   * its frame just before the first reading, so a donation counts in `v0` and an exploit cannot book it later to
+   * cover a loss. Booking only raises V: records rise to what the pool really holds.
+   */
+  prepare: ({pool}: {pool: string}, options?: MethodOptions) => Promise<AssembledTransaction<null>>
 
   /**
    * Construct and simulate a ratchet transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
@@ -108,11 +119,12 @@ export class Client extends ContractClient {
         "AAAAAAAAAAAAAAAEcG9vbAAAAAAAAAABAAAAEw==",
         "AAAAAAAAAAAAAAAFZmxvb3IAAAAAAAAAAAAAAQAAAAs=",
         "AAAAAAAAAAAAAAAGdG9rZW5zAAAAAAAAAAAAAQAAA+oAAAAT",
+        "AAAAAAAAAY9Cb29rIGV2ZXJ5IHRva2VuIHRoZSBwb29sIGhvbGRzIGFib3ZlIGl0cyBvd24gcmVjb3JkIHdpdGggQ29tZXQncyBvcGVuIGBndWxwYCAob25seSB0aG9zZSwgc28gYSBoZWFsdGh5CnBvb2wgd2l0aCBub3RoaW5nIGRvbmF0ZWQgc2VlcyBubyB3cml0ZSkuIE9wZW4gdG8gYW55b25lLCBsaWtlIGBndWxwYCBpdHNlbGYuIFRoZSBTYW5kYm94IGNhbGxzIGl0IGluc2lkZQppdHMgZnJhbWUganVzdCBiZWZvcmUgdGhlIGZpcnN0IHJlYWRpbmcsIHNvIGEgZG9uYXRpb24gY291bnRzIGluIGB2MGAgYW5kIGFuIGV4cGxvaXQgY2Fubm90IGJvb2sgaXQgbGF0ZXIgdG8KY292ZXIgYSBsb3NzLiBCb29raW5nIG9ubHkgcmFpc2VzIFY6IHJlY29yZHMgcmlzZSB0byB3aGF0IHRoZSBwb29sIHJlYWxseSBob2xkcy4AAAAAB3ByZXBhcmUAAAAAAQAAAAAAAAAEcG9vbAAAABMAAAAA",
         "AAAAAAAAAFJSYWlzZSB0aGUgZmxvb3IgdG8gdGhlIGN1cnJlbnQgdmFsdWUuIE9wZW4gdG8gYW55b25lOiBWIG5ldmVyIGZhbGxzIGluIG5vcm1hbCB1c2UuAAAAAAAHcmF0Y2hldAAAAAAAAAAAAQAAAAs=",
         "AAAAAAAAAAAAAAAHcmVhZGluZwAAAAABAAAAAAAAAARwb29sAAAAEwAAAAEAAAfQAAAAB1JlYWRpbmcA",
         "AAAAAAAAAAAAAAAHd2VpZ2h0cwAAAAAAAAAAAQAAA+oAAAAE",
         "AAAAAAAAAAAAAAANX19jb25zdHJ1Y3RvcgAAAAAAAAMAAAAAAAAABHBvb2wAAAATAAAAAAAAAAZ0b2tlbnMAAAAAA+oAAAATAAAAAAAAAAd3ZWlnaHRzAAAAA+oAAAAEAAAAAA==",
-        "AAAAAQAAALNXaGF0IGEgdmVyaWZpZXIgcmV0dXJuczogaXMgdGhlIHByb3RvY29sJ3MgaW52YXJpYW50IGludGFjdCwgYW5kIHRoZSB2YWx1ZSBpdCBwcm90ZWN0cyAoZm9yIGEgcG9vbDogdmFsdWUgcGVyCkxQIHNoYXJlKS4gVGhlIFNhbmRib3ggY29tcGFyZXMgYHZhbHVlYCBiZWZvcmUgYW5kIGFmdGVyIHRoZSBleHBsb2l0LgAAAAAAAAAAB1JlYWRpbmcAAAAAAgAAAAAAAAACb2sAAAAAAAEAAAAAAAAABXZhbHVlAAAAAAAACw==" ]),
+        "AAAAAQAAAatXaGF0IGEgdmVyaWZpZXIgcmV0dXJuczogaXMgdGhlIHByb3RvY29sJ3MgaW52YXJpYW50IGludGFjdCwgYW5kIHRoZSB2YWx1ZSBpdCBwcm90ZWN0cyAoZm9yIGEgcG9vbDogdmFsdWUgcGVyCkxQIHNoYXJlKS4gVGhlIFNhbmRib3ggY29tcGFyZXMgYHZhbHVlYCBiZWZvcmUgYW5kIGFmdGVyIHRoZSBleHBsb2l0LCBpbiBvbmUgZnJhbWU6IGEgZmFsbCBvZiBtb3JlIHRoYW4KYGNvZGU6OlRPTEVSQU5DRV9CUFNgIGlzIGEgcHJvdmVuIGxvc3MsIHdoYXRldmVyIGBva2Agc2F5cyBhZnRlcndhcmRzLiBTbyBgdmFsdWVgIG11c3QgYmUgYSBxdWFudGl0eSBub3JtYWwgdXNlCm5ldmVyIGxvd2VycyAocGVyIHNoYXJlLCBub3QgYSByYXcgYmFsYW5jZSk7IGBvayA9PSBmYWxzZWAgYmVmb3JlIHRoZSBleHBsb2l0IG1lYW5zICJhbHJlYWR5IGJyb2tlbiIuAAAAAAAAAAAHUmVhZGluZwAAAAACAAAAAAAAAAJvawAAAAAAAQAAAAAAAAAFdmFsdWUAAAAAAAAL" ]),
       options
     )
   }
@@ -120,6 +132,7 @@ export class Client extends ContractClient {
     pool: this.txFromJSON<string>,
         floor: this.txFromJSON<i128>,
         tokens: this.txFromJSON<Array<string>>,
+        prepare: this.txFromJSON<null>,
         ratchet: this.txFromJSON<i128>,
         reading: this.txFromJSON<Reading>,
         weights: this.txFromJSON<Array<u32>>

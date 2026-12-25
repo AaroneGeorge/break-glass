@@ -80,6 +80,7 @@ macro_rules! wasm_bytes {
 }
 wasm_bytes!(EXPLOIT_COMET, "bg_exploit_comet");
 wasm_bytes!(EXPLOIT_COMET_ONE, "bg_exploit_comet_one_round");
+wasm_bytes!(EXPLOIT_COMET_GULP, "bg_exploit_comet_gulp");
 wasm_bytes!(HARMLESS, "bg_exploit_harmless");
 wasm_bytes!(VERIFIER_OK, "bg_verifier_ok");
 wasm_bytes!(CTOR_SPOOF, "bg_exploit_ctor_spoof");
@@ -683,6 +684,20 @@ impl W {
             Ok(Ok(a)) => Some(a),
             _ => None,
         }
+    }
+
+    /// Anyone sends `amt` of token `t` straight to `pool`: a donation, which Comet books only on `gulp`.
+    pub fn donate(&self, t: &Address, pool: &Address, amt: i128) {
+        let who = Address::generate(&self.env);
+        self.mint(t, &who, amt);
+        self.sign(&who, self.transfer_inv(t, &who, pool, amt));
+        token::TokenClient::new(&self.env, t).transfer(&who, pool, &amt);
+    }
+
+    /// Comet's `gulp(t)`: open to anyone (no signature) and allowed while the pool is frozen.
+    pub fn gulp(&self, pool: &Address, t: &Address) {
+        self.unsigned();
+        self.comet(pool).gulp(t);
     }
 
     pub fn advance(&self, n: u32) {

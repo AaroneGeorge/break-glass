@@ -9,7 +9,12 @@
 //!   (`token.balance(pool)`) and the pool's own record. Holdings alone can be lifted by a donation; records alone
 //!   are what the bug corrupts. Neither side alone can make a healthy pool read worse than it is.
 //! - **Floor and ratchet.** `ok` means value >= floor less a 1 bp rounding tolerance; the floor starts at the
-//!   value at deployment and only rises.
+//!   value at deployment and only rises. The Sandbox uses `ok` only for its first reading ("already broken",
+//!   1003). Whether a claim proves a loss is decided by `value` alone, against the reading taken in the same frame
+//!   just before the exploit, so a floor that lags the pool's value never hides a loss.
+//! - **Prepare.** `prepare` books any donation with Comet's open `gulp` before that first reading. Otherwise an
+//!   exploit that calls `gulp` (the 25 Aug attack does) would book, inside the frame, a donation someone left in
+//!   the pool, and the lift would cover part of the loss.
 //! - **Trusted token code only.** Every pool token must be a Stellar Asset Contract (`NotSac` otherwise). A Wasm
 //!   token can lie in `balance` or take a fee on transfer; a pool of Wasm tokens needs its own verifier. A SAC
 //!   issuer with clawback or authorization powers can still move balances: that stays a trust assumption.
@@ -27,7 +32,8 @@
 //!
 //! - `value`: V scaled by 1e9, so the Sandbox can measure the loss in basis points of LP value.
 //! - `ok`: V is at least the floor, less a 1 bp rounding tolerance. The floor is V when this verifier was deployed,
-//!   and anyone may `ratchet` it up to the current V (V never falls in normal use, so that is always safe).
+//!   and anyone may `ratchet` it up to the current V (V never falls in normal use, so that is always safe). No
+//!   part of the product needs a ratchet: the floor only marks a pool that is already broken.
 //!
 //! The records cap is what makes the open ratchet safe: without it a donation lifts V, a ratchet locks the floor
 //! there, and the next normal swap (which trades on records) reads as a loss. Integer weights only, summing to at
@@ -177,6 +183,25 @@ impl CometValuePerShare {
         let floor: i128 = env.storage().instance().get(&Key::Floor).unwrap();
         let ok = value.saturating_mul(10_000) >= floor.saturating_mul(10_000 - TOL_BPS);
         Reading { ok, value }
+    }
+
+    /// Book every token the pool holds above its own record with Comet's open `gulp` (only those, so a healthy
+    /// pool with nothing donated sees no write). Open to anyone, like `gulp` itself. The Sandbox calls it inside
+    /// its frame just before the first reading, so a donation counts in `v0` and an exploit cannot book it later to
+    /// cover a loss. Booking only raises V: records rise to what the pool really holds.
+    pub fn prepare(env: Env, pool: Address) {
+        let s = env.storage().instance();
+        let mine: Address = s.get(&Key::Pool).unwrap();
+        if pool != mine {
+            panic_with_error!(&env, CometVerifierError::WrongPool);
+        }
+        let tokens: Vec<Address> = s.get(&Key::Tokens).unwrap();
+        let comet = CometClient::new(&env, &pool);
+        for t in tokens.iter() {
+            if token::TokenClient::new(&env, &t).balance(&pool) > comet.get_balance(&t) {
+                comet.gulp(&t);
+            }
+        }
     }
 
     /// Raise the floor to the current value. Open to anyone: V never falls in normal use.

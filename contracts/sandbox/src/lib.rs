@@ -6,6 +6,11 @@
 //! 2. Every call into code it does not control (verifier, launcher, exploit, Guard) is a `try_` call, so no
 //!    callee's error code can become this frame's code.
 //! 3. The verifier is read before the exploit; a broken reading gives `ALREADY_BROKEN` (1003) without running it.
+//! 4. The loss is measured inside the frame: proven means the value fell by more than `TOLERANCE_BPS` (1 bp)
+//!    from `v0`, the reading taken just before the exploit. The verifier's `ok` (its floor) only decides rule 3,
+//!    so a floor set long ago, and value that accrued since (swap fees, a donation booked with `gulp`), can never
+//!    hide a real loss. Just before `v0` the Sandbox asks the verifier to `prepare` (for Comet: book any donation
+//!    with `gulp`), so an exploit cannot book one inside the frame to cover what it takes either.
 //!
 //! **Hostile callers.** These functions are open to anyone (the SDK's probe simulates `run_inline` directly), and
 //! that is safe because of rule 1: whoever calls, the frame fails and the host undoes the thaw, the exploit, the
@@ -50,7 +55,14 @@ fn read(env: &Env, pool: &Address, verifier: &Address) -> Option<Reading> {
     }
 }
 
+/// Rule 4: let the verifier book what anyone could book (a `try_` call: a verifier without `prepare` is read as
+/// it is). Everything it does is rolled back with the frame.
+fn prepare(env: &Env, pool: &Address, verifier: &Address) {
+    let _ = ReadingVerifierClient::new(env, verifier).try_prepare(pool);
+}
+
 fn before(env: &Env, pool: &Address, verifier: &Address) -> Result<i128, u32> {
+    prepare(env, pool, verifier);
     match read(env, pool, verifier) {
         Some(Reading { ok: true, value }) => Ok(value),
         Some(_) => Err(code::ALREADY_BROKEN),
@@ -58,12 +70,13 @@ fn before(env: &Env, pool: &Address, verifier: &Address) -> Result<i128, u32> {
     }
 }
 
+/// Rule 4: proven only by a fall from `v0` of more than the tolerance; `ok` only tells 1002 from 1006.
 fn verdict(env: &Env, pool: &Address, verifier: &Address, v0: i128) -> u32 {
     match read(env, pool, verifier) {
-        Some(Reading { ok: true, .. }) => code::NOT_PROVEN,
-        Some(Reading { ok: false, value }) => match loss_bps(v0, value) {
-            0 => code::PROVEN_NO_LOSS,
-            bps => encode_loss(bps),
+        Some(Reading { ok, value }) => match loss_bps(v0, value) {
+            bps if bps > code::TOLERANCE_BPS => encode_loss(bps),
+            _ if ok => code::NOT_PROVEN,
+            _ => code::PROVEN_NO_LOSS,
         },
         None => code::VERIFIER_FAILED,
     }
@@ -106,8 +119,8 @@ impl Sandbox {
         fail(verdict(&env, &pool, &verifier, v0))
     }
 
-    /// Freeze-first proof on a pool already frozen by `arm`: thaw (in this frame only), exploit, measure,
-    /// refreeze, then fail with the code.
+    /// Freeze-first proof on a pool already frozen by `arm`: prepare and read `v0`, thaw (in this frame only),
+    /// exploit, measure, refreeze, then fail with the code.
     pub fn run_armed(env: Env, pool: Address, verifier: Address, guard: Address, wasm: Bytes) -> Result<(), Error> {
         let v0 = match before(&env, &pool, &verifier) {
             Ok(v) => v,

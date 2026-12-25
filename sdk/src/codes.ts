@@ -43,7 +43,7 @@ const TABLE: Record<number, Omit<CodeInfo, "code">> = {
     paid: false,
     frozen: false,
     armed: "unfrozen, bond to the protocol",
-    text: "Not proven: the pool still looked healthy after the attack ran.",
+    text: "Not proven: the value of one pool share did not fall (more than 0.01%) while the attack ran.",
   },
   [CODE.ALREADY_BROKEN]: {
     name: "FoundBroken",

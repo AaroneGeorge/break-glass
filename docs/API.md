@@ -1,4 +1,4 @@
-# Break Glass contract API (frozen 2026-12-25; amended the same day: `RoleLost`, commitments never deleted by others, verifier records cap and SAC-only tokens, `bump` records pin changes)
+# Break Glass contract API (frozen 2026-12-25; amended the same day: `RoleLost`, commitments never deleted by others, verifier records cap and SAC-only tokens, `bump` records pin changes; amended 2026-12-25 evening: the loss is measured in the claim's frame, verifier `prepare`)
 
 This is the interface of the contracts in `contracts/`. The SDK (`sdk/`), CLI (`cli/`), site and attack suite are
 written against it. Generated TypeScript bindings for every contract are in `bindings/` (see the end of this page).
@@ -38,7 +38,8 @@ struct Terms {
     doc_hash: BytesN<32>,  // sha256 of the bounty terms document
     doc_url: String,       // where it is published; at most 256 bytes
 }
-struct Reading { ok: bool, value: i128 }               // what a verifier returns
+struct Reading { ok: bool, value: i128 }               // what a verifier returns; `value` must never fall in normal use
+// A verifier: `reading(pool) -> Reading`, and optionally `prepare(pool)` (book what anyone could book, e.g. gulp)
 enum Outcome { Paid(i128 amount, u32 loss_bps, bool frozen), NotPaid(u32 code) }
 struct Call { func: Symbol, args: Vec<Val> }            // one Guard call; the symbol `__self` in args = the Guard
 ```
@@ -50,13 +51,23 @@ of one side of a 20/80 pool reads as about 241 bps. Payout = `bounty * min(loss,
 
 The Sandbox fails with exactly one u32 contract error code. `bg_iface::decode_loss` is the only parser.
 
+**What "proven" means.** Inside one frame the Sandbox calls the verifier's `prepare(pool)` (optional, a `try_`
+call), reads `v0`, runs the exploit and reads `v1`. Proven = `loss_bps(v0, v1) > TOLERANCE_BPS` (1 bp): the value
+fell by more than 1 bp from the reading taken just before the exploit. The verifier's `ok` decides only two things:
+`ok == false` at `v0` is "already broken" (1003), and after the exploit it tells 1002 from 1006. Until 25 Dec
+evening (finding F7) the Sandbox paid only when `ok` turned false, and `ok` compares with the floor set when the
+verifier was deployed. Value that accrued since (swap fees, or anyone's donation booked with Comet's open `gulp`,
+which works while the pool is frozen) then hid a real loss: a reveal under an arm read 1002, the finder was
+slashed and the pool unfrozen with the exploit public. Regression tests: `crates/tests/src/flows.rs` (`f7_*`, the
+scorer's repro) and `attack/src/rows_d.rs` (row 21).
+
 | Code | Meaning | Paid | Frozen |
 |---|---|---|---|
-| 1002 | Not proven: the verifier still reads `ok` after the exploit | no | no (armed: unfrozen, bond slashed) |
+| 1002 | Not proven: the value did not fall more than 1 bp below `v0` | no | no (armed: unfrozen, bond slashed) |
 | 1003 | Already broken before the exploit ran ("found broken") | no | **yes** (armed: kept, bond back) |
 | 1004 | The verifier failed | no | no (armed: unfrozen, bond slashed) |
 | 1005 | Inline Wasm could not be uploaded or deployed | no | no (armed: unfrozen, bond slashed) |
-| 1006 | The verifier reads broken but its value did not fall | no | no (armed: unfrozen, bond slashed) |
+| 1006 | The verifier reads broken after the exploit, but its value did not fall more than 1 bp | no | no (armed: unfrozen, bond slashed) |
 | 1007 | Registry only: proven, but under `min_loss_bps`. Nothing used up | no | no (armed: unfrozen, bond slashed) |
 | 1008 | Armed claim only: the Guard could not lift the freeze inside the frame (the protocol took its role back) | no | no (armed: bond back to the finder, `RoleLost`; the Registry makes no unfreeze call) |
 | 1009 | Registry only: a pinned code hash changed since `register` | no | no (armed: kept, bond back) |
@@ -64,6 +75,33 @@ The Sandbox fails with exactly one u32 contract error code. `bg_iface::decode_lo
 | anything else (incl. 0) | Unknown, Ok, or a non-contract error | no | no (armed: unfrozen, bond slashed) |
 
 `NotPaid(code)` returns this code. `Claimed` events carry it.
+
+### Why a reveal that proves nothing slashes the bond
+
+An arm freezes a live pool for up to `arm_window` ledgers on the strength of a hash. If a reveal that proves nothing
+(1002, 1004 to 1007, unknown) returned the bond, anyone could freeze any registered pool again and again for the
+price of a fee: arm with junk, reveal a do-nothing Wasm, get the bond back, arm again after the 2-ledger cooldown.
+The bond is the only price of that downtime, so it goes to the protocol whose pool was frozen. The rule is kept,
+because after F7 nothing outside the finder's control can turn a real exploit into a slash:
+
+- **Value accrued before or during the arm** (fees, donations booked with `gulp`, `ratchet`): the loss is measured
+  from `v0`, read in the claim's own frame, so it cannot hide a loss (`row21_*`).
+- **A donation left without `gulp`** (it does not count in a reading) that the exploit's own `gulp` would book
+  inside the frame: the verifier's `prepare` books it before `v0` (`row21_a_donation_left_unbooked_*`; without
+  `prepare` that test reads 1002).
+- **The protocol taking the Guard's role back**: the thaw fails (1008) and the bond goes back (`RoleLost`); the same
+  at `expire` when the Guard no longer holds the role.
+- **The protocol swapping the verifier, pool or Guard code**: 1009, bond back, the pool stays frozen.
+- **The protocol lifting the freeze during the arm**: allowed; the reveal still pays and freezes again.
+- **LPs withdrawing while frozen** (Comet's freeze allows only withdrawals): value per share does not change, and
+  an exploit sized from the pool's live records (as the demo attack is) still runs on the smaller pool.
+
+What stays with the finder: an exploit that does not work on the pool as it is, too little capital at
+`exploit_address`, a loss under `min_loss_bps` (1007), or no reveal in time. All of these can be checked before
+arming by simulating the claim (the probe), and again before the reveal. The state machine's liveness invariant
+(`attack/src/sm.rs`, `real_exploit_on_a_healthy_pool_is_paid`) checks across random sequences of fees, donations,
+`gulp`, `ratchet`, owner unfreezes and thief runs that a real exploit on a pool that reads healthy is paid and its
+finder is never slashed.
 
 ## Registry
 
@@ -180,9 +218,9 @@ Open to anyone, which is safe because the frame always fails (see the contract d
 
 | Function | Returns |
 |---|---|
-| `run(pool, verifier, exploit: Address)` | `Err(code)` always |
-| `run_inline(pool, verifier, wasm: Bytes)` | `Err(code)` always |
-| `run_armed(pool, verifier, guard, wasm)` | `Err(code)` always: before-reading, `guard.thaw()`, deploy, exploit, after-reading, `guard.refreeze()` |
+| `run(pool, verifier, exploit: Address)` | `Err(code)` always: `verifier.prepare`, before-reading, exploit, after-reading |
+| `run_inline(pool, verifier, wasm: Bytes)` | `Err(code)` always: `verifier.prepare`, before-reading, deploy, exploit, after-reading |
+| `run_armed(pool, verifier, guard, wasm)` | `Err(code)` always: `verifier.prepare`, before-reading, `guard.thaw()`, deploy, exploit, after-reading, `guard.refreeze()` |
 | `launcher()` | the Launcher |
 | `exploit_address(wasm_hash)` | `launcher.address_for(sandbox, wasm_hash)` |
 
@@ -267,7 +305,10 @@ Errors (`CometKitError`): 1 NotAnAttack, 2 NoRunsLeft, 3 BadSpec.
 
 `__constructor(pool, tokens: Vec<Address>, weights: Vec<u32>)` (2 to 8 tokens, integer weights summing to at most
 5). `reading(pool) -> Reading`: `value` = (Π held_i^w_i)^(1/Σw) × 1e9 / LP supply, with held_i = min(token balance,
-Comet's record) so a donation without `gulp` counts for nothing; `ok` = value ≥ floor × (1 − 1 bp). `ratchet() -> i128` (open to anyone) raises the floor to the current value; `floor()`,
+Comet's record) so a donation without `gulp` counts for nothing; `ok` = value ≥ floor × (1 − 1 bp), used by the
+Sandbox only for "already broken" (1003). `prepare(pool)` (open to anyone, like `gulp`) books every token the pool
+holds above its record with Comet's `gulp`; the Sandbox calls it inside the claim's frame just before the first
+reading. `ratchet() -> i128` (open to anyone) raises the floor to the current value (nothing in the product needs it); `floor()`,
 `pool()`, `tokens()`, `weights()`. Errors: 1 BadWeights, 2 WrongPool, 3 NotSac (every pool token must be a
 Stellar Asset Contract; a pool of Wasm tokens needs its own verifier). Rules a verifier must follow, and the
 conformance test, in `docs/verifier-template.md` and `crates/tests/src/verifier.rs`.

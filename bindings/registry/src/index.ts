@@ -214,7 +214,9 @@ export interface Client {
   /**
    * Construct and simulate a expire transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * No reveal in time: anyone may end the arm after its window. The bond goes to the protocol and the freeze
-   * is lifted. Returns the bond.
+   * is lifted (`Expired`). If the Guard no longer holds the pool's role (the protocol took it back during the
+   * arm), the bond goes back to the finder instead and the freeze is left to the protocol (`RoleLost`). Returns
+   * the bond.
    */
   expire: ({pool}: {pool: string}, options?: MethodOptions) => Promise<AssembledTransaction<i128>>
 
@@ -289,9 +291,11 @@ export interface Client {
   /**
    * Construct and simulate a claim_armed transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Reveal an armed claim. Anyone may submit it; the bounty goes to the committed `payee`, the bond back to the
-   * finder. Any result other than a proven loss above the floor slashes the bond and lifts the freeze, except
-   * "already broken" and a pin change, which keep the freeze (freezing again if the owner lifted it) and return
-   * the bond. The published `frozen` is the result of that freeze call, never assumed.
+   * finder. Any result other than a proven loss above the floor slashes the bond and lifts the freeze, except:
+   * "already broken" (1003) and a pin change (1009), which keep the freeze (freezing again if the owner lifted
+   * it) and return the bond; and a thaw that failed (1008, the protocol took the Guard's role back), which
+   * returns the bond as `RoleLost` and leaves the freeze to the protocol, which holds the role again. The
+   * published `frozen` is the result of that freeze call, never assumed.
    */
   claim_armed: ({payee, pool, wasm, salt}: {payee: string, pool: string, wasm: Buffer, salt: Buffer}, options?: MethodOptions) => Promise<AssembledTransaction<Outcome>>
 
@@ -374,7 +378,7 @@ export class Client extends ContractClient {
         "AAAAAAAAAGlFdmVyeSBwb29sIGV2ZXIgcmVnaXN0ZXJlZCBoZXJlLCBpbiBvcmRlciAoYHJlZ2lzdHJhdGlvbmAgaXMgYE5vbmVgIG9uY2Ugd2l0aGRyYXduKS4gQXQgbW9zdCA1MCBwZXIgcGFnZS4AAAAAAAAFcG9vbHMAAAAAAAACAAAAAAAAAAVzdGFydAAAAAAAAAQAAAAAAAAABWxpbWl0AAAAAAAABAAAAAEAAAPqAAAAEw==",
         "AAAAAAAAAB9UaGUgb3BlbiBhcm0gb24gYHBvb2xgLCBpZiBhbnkuAAAAAAZhcm1fb2YAAAAAAAEAAAAAAAAABHBvb2wAAAATAAAAAQAAA+gAAAfQAAAACEFybVN0YXRl",
         "AAAAAAAAAbRSZWNvcmQgYSBjb21taXRtZW50IGBoYXNoYCBmb3IgYSBzZWFsZWQgY2xhaW0gb24gYHBvb2xgOyByZXR1cm5zIHRoZSBsZWRnZXIgaXQgd2FzIGZpcnN0IHJlY29yZGVkIGF0LgpOZWVkcyBgYnlgJ3MgYXV0aG9yaXphdGlvbjsgYGJ5YCBwYXlzIHRoZSBmZWUgYW5kIHRoZSByZW50IG9mIHRoZSB0ZW1wb3JhcnkgZW50cnksIHdoaWNoIGV4cGlyZXMgb24gaXRzIG93bgphZnRlciBgTUFYX0NPTU1JVF9BR0VgIGxlZGdlcnMuIE5vIGNhbGwgcmVtb3ZlcyBhIGNvbW1pdG1lbnQgZXhjZXB0IHRoZSBjbGFpbSB0aGF0IHVzZXMgaXQsIHNvIGEgY29waWVyIHdobwpmcm9udC1ydW5zIHRoZSBzYW1lIGhhc2ggY2Fubm90IGRlbGV0ZSBpdCBsYXRlci4gUmV2ZWFsIGF0IGxlYXN0IG9uZSBsZWRnZXIgbGF0ZXIgYW5kIHdpdGhpbgpgTUFYX0NPTU1JVF9BR0VgIGxlZGdlcnMuAAAABmNvbW1pdAAAAAAAAwAAAAAAAAACYnkAAAAAABMAAAAAAAAABHBvb2wAAAATAAAAAAAAAARoYXNoAAAD7gAAACAAAAABAAAABA==",
-        "AAAAAAAAAIVObyByZXZlYWwgaW4gdGltZTogYW55b25lIG1heSBlbmQgdGhlIGFybSBhZnRlciBpdHMgd2luZG93LiBUaGUgYm9uZCBnb2VzIHRvIHRoZSBwcm90b2NvbCBhbmQgdGhlIGZyZWV6ZQppcyBsaWZ0ZWQuIFJldHVybnMgdGhlIGJvbmQuAAAAAAAABmV4cGlyZQAAAAAAAQAAAAAAAAAEcG9vbAAAABMAAAABAAAACw==",
+        "AAAAAAAAAUhObyByZXZlYWwgaW4gdGltZTogYW55b25lIG1heSBlbmQgdGhlIGFybSBhZnRlciBpdHMgd2luZG93LiBUaGUgYm9uZCBnb2VzIHRvIHRoZSBwcm90b2NvbCBhbmQgdGhlIGZyZWV6ZQppcyBsaWZ0ZWQgKGBFeHBpcmVkYCkuIElmIHRoZSBHdWFyZCBubyBsb25nZXIgaG9sZHMgdGhlIHBvb2wncyByb2xlICh0aGUgcHJvdG9jb2wgdG9vayBpdCBiYWNrIGR1cmluZyB0aGUKYXJtKSwgdGhlIGJvbmQgZ29lcyBiYWNrIHRvIHRoZSBmaW5kZXIgaW5zdGVhZCBhbmQgdGhlIGZyZWV6ZSBpcyBsZWZ0IHRvIHRoZSBwcm90b2NvbCAoYFJvbGVMb3N0YCkuIFJldHVybnMKdGhlIGJvbmQuAAAABmV4cGlyZQAAAAAAAQAAAAAAAAAEcG9vbAAAABMAAAABAAAACw==",
         "AAAAAAAAADBUcnVlIHdoaWxlIGV2ZXJ5IHBpbm5lZCBjb2RlIGhhc2ggc3RpbGwgbWF0Y2hlcy4AAAAHcGluc19vawAAAAABAAAAAAAAAARwb29sAAAAEwAAAAEAAAAB",
         "AAAAAAAAAAAAAAAHc2FuZGJveAAAAAAAAAAAAQAAABM=",
         "AAAAAAAAAAAAAAAIaXNfZ3VhcmQAAAABAAAAAAAAAARhZGRyAAAAEwAAAAEAAAAB",
@@ -387,7 +391,7 @@ export class Client extends ContractClient {
         "AAAAAAAAAAAAAAAKY29tbWl0bWVudAAAAAAABAAAAAAAAAAFcGF5ZWUAAAAAAAATAAAAAAAAAARwb29sAAAAEwAAAAAAAAAEd2FzbQAAAA4AAAAAAAAABHNhbHQAAAPuAAAAIAAAAAEAAAPuAAAAIA==",
         "AAAAAAAAAAAAAAAKZ3VhcmRfd2FzbQAAAAAAAAAAAAEAAAPuAAAAIA==",
         "AAAAAAAAAAAAAAAKcG9vbF9jb3VudAAAAAAAAAAAAAEAAAAE",
-        "AAAAAAAAAZRSZXZlYWwgYW4gYXJtZWQgY2xhaW0uIEFueW9uZSBtYXkgc3VibWl0IGl0OyB0aGUgYm91bnR5IGdvZXMgdG8gdGhlIGNvbW1pdHRlZCBgcGF5ZWVgLCB0aGUgYm9uZCBiYWNrIHRvIHRoZQpmaW5kZXIuIEFueSByZXN1bHQgb3RoZXIgdGhhbiBhIHByb3ZlbiBsb3NzIGFib3ZlIHRoZSBmbG9vciBzbGFzaGVzIHRoZSBib25kIGFuZCBsaWZ0cyB0aGUgZnJlZXplLCBleGNlcHQKImFscmVhZHkgYnJva2VuIiBhbmQgYSBwaW4gY2hhbmdlLCB3aGljaCBrZWVwIHRoZSBmcmVlemUgKGZyZWV6aW5nIGFnYWluIGlmIHRoZSBvd25lciBsaWZ0ZWQgaXQpIGFuZCByZXR1cm4KdGhlIGJvbmQuIFRoZSBwdWJsaXNoZWQgYGZyb3plbmAgaXMgdGhlIHJlc3VsdCBvZiB0aGF0IGZyZWV6ZSBjYWxsLCBuZXZlciBhc3N1bWVkLgAAAAtjbGFpbV9hcm1lZAAAAAAEAAAAAAAAAAVwYXllZQAAAAAAABMAAAAAAAAABHBvb2wAAAATAAAAAAAAAAR3YXNtAAAADgAAAAAAAAAEc2FsdAAAA+4AAAAgAAAAAQAAB9AAAAAHT3V0Y29tZQA=",
+        "AAAAAAAAAlNSZXZlYWwgYW4gYXJtZWQgY2xhaW0uIEFueW9uZSBtYXkgc3VibWl0IGl0OyB0aGUgYm91bnR5IGdvZXMgdG8gdGhlIGNvbW1pdHRlZCBgcGF5ZWVgLCB0aGUgYm9uZCBiYWNrIHRvIHRoZQpmaW5kZXIuIEFueSByZXN1bHQgb3RoZXIgdGhhbiBhIHByb3ZlbiBsb3NzIGFib3ZlIHRoZSBmbG9vciBzbGFzaGVzIHRoZSBib25kIGFuZCBsaWZ0cyB0aGUgZnJlZXplLCBleGNlcHQ6CiJhbHJlYWR5IGJyb2tlbiIgKDEwMDMpIGFuZCBhIHBpbiBjaGFuZ2UgKDEwMDkpLCB3aGljaCBrZWVwIHRoZSBmcmVlemUgKGZyZWV6aW5nIGFnYWluIGlmIHRoZSBvd25lciBsaWZ0ZWQKaXQpIGFuZCByZXR1cm4gdGhlIGJvbmQ7IGFuZCBhIHRoYXcgdGhhdCBmYWlsZWQgKDEwMDgsIHRoZSBwcm90b2NvbCB0b29rIHRoZSBHdWFyZCdzIHJvbGUgYmFjayksIHdoaWNoCnJldHVybnMgdGhlIGJvbmQgYXMgYFJvbGVMb3N0YCBhbmQgbGVhdmVzIHRoZSBmcmVlemUgdG8gdGhlIHByb3RvY29sLCB3aGljaCBob2xkcyB0aGUgcm9sZSBhZ2Fpbi4gVGhlCnB1Ymxpc2hlZCBgZnJvemVuYCBpcyB0aGUgcmVzdWx0IG9mIHRoYXQgZnJlZXplIGNhbGwsIG5ldmVyIGFzc3VtZWQuAAAAAAtjbGFpbV9hcm1lZAAAAAAEAAAAAAAAAAVwYXllZQAAAAAAABMAAAAAAAAABHBvb2wAAAATAAAAAAAAAAR3YXNtAAAADgAAAAAAAAAEc2FsdAAAA+4AAAAgAAAAAQAAB9AAAAAHT3V0Y29tZQA=",
         "AAAAAAAAAJdTZWFsZWQgaW5saW5lIGNsYWltIG9uIGFuIHVuYXJtZWQgcG9vbC4gQW55b25lIG1heSBzdWJtaXQgaXQ7IHRoZSBib3VudHkgZ29lcyB0byB0aGUgY29tbWl0dGVkIGBwYXllZWAuCkZyZWV6ZXMgYWZ0ZXIgdGhlIHByb29mIChvciBvbiAiZm91bmQgYnJva2VuIikuAAAAAAxjbGFpbV9zZWFsZWQAAAAEAAAAAAAAAAVwYXllZQAAAAAAABMAAAAAAAAABHBvb2wAAAATAAAAAAAAAAR3YXNtAAAADgAAAAAAAAAEc2FsdAAAA+4AAAAgAAAAAQAAB9AAAAAHT3V0Y29tZQA=",
         "AAAAAAAAAEtUaGUgcmVnaXN0cmF0aW9uIG9mIGBwb29sYCwgaWYgYW55IChhbHNvIGFmdGVyIGEgcGF5b3V0LCB1bnRpbCBgd2l0aGRyYXdgKS4AAAAADHJlZ2lzdHJhdGlvbgAAAAEAAAAAAAAABHBvb2wAAAATAAAAAQAAA+gAAAfQAAAADFJlZ2lzdHJhdGlvbg==",
         "AAAAAAAAAAAAAAANX19jb25zdHJ1Y3RvcgAAAAAAAAMAAAAAAAAACHByb3RvY29sAAAAEwAAAAAAAAAHc2FuZGJveAAAAAATAAAAAAAAAApndWFyZF93YXNtAAAAAAPuAAAAIAAAAAA=",
