@@ -162,8 +162,8 @@
         <li><b>A thief who copies the attack hits a frozen pool.</b> Comet itself refuses the swap with its own error
           #14, "frozen: only withdrawals". On testnet the thief's run, signed before the arm and sent together with
           the reveal, failed on the frozen pool 16 of 16 times; with a plain sealed claim (no freeze first) the thief
-          won 8 of 16. Freeze first wins by design, not by luck (<span id="race-run">attack run 2, 25 Dec 2026,
-          commit f85206b</span>; details below).</li>
+          won 8 of 16. Freeze first wins by design, not by luck (<span id="race-run">attack run 3, 25 Dec 2026,
+          commit 385ed05</span>; details below).</li>
         <li><b>Why value per share, not the token count.</b> After this attack the pool's records match its holdings
           again, so a "records equal holdings" check passes on a drained pool. The verifier measures V = (TUSDC^0.2 ×
           TBLND^0.8) / LP supply, which ordinary trading does not lower (swap fees raise it; the check allows 1 bp of
