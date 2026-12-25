@@ -15,17 +15,31 @@
 // already sent with the saved salt. If the arm's window has passed, or the pair was used by someone else, the pair
 // cannot give a canonical record any more: it says so and how to record on a fresh spare pair (`--pair <id>`).
 //
-// The pair can be used once. A second run (no state, pair used) refuses unless --force.
+// The pair can be used once. Before anything is sent the script checks that the pair is untouched: both pools at
+// exactly 1,000 TUSDC (stack.ts POOL_A), the registration unpaid, no open arm, no withdraw requested, the Guard's
+// frozen_by Nobody and the pins intact; on a resumed run the pools are checked against the state's saved figures
+// instead. If not, it stops (exit 2) naming what is wrong and a fresh spare pair to use (--force skips the check).
+//
+// The thief's held run has a time bound (the SDK's timeoutSec, 60 s). If it has passed when step 4 comes (a
+// resumed run, or a slow one), the same run is signed again: the same operation, auth entries and Soroban data
+// (footprint and resources, from the simulation before the freeze; simulating now would fail on the frozen pool)
+// with the thief's next sequence number and a fresh time bound. The record says so (steal.resigned).
+//
 // Usage: node sdk/dist/scripts/bg-canonical.js [--pair pair-07] [--out deployments/canonical.json]
-//          [--deployment file] [--state file] [--force]
+//          [--deployment file] [--state file] [--ids bg] [--force]
+//   --ids <prefix>: the stellar CLI identities <prefix>-alice (finder), <prefix>-whitehat (payee), <prefix>-thief.
+//   Test only: BG_CANONICAL_STOP_AFTER=twin|sign|arm|claim exits (code 75) right after that step's state is saved.
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
-import { TransactionBuilder, rpc, scValToNative } from "@stellar/stellar-sdk";
+import { Account, Keypair, Transaction, TransactionBuilder, rpc, scValToNative } from "@stellar/stellar-sdk";
 import { BreakGlass, COMET_FROZEN_ERROR, balanceAfter, balanceKey, bytesToHex, decodeEvents, explainOutcome, hexToBytes, parseError, parseTransfer, payoutFor, randomBytes, registryEvents, toJson, units } from "../sdk/src/index.js";
-import { canonicalRecord, ensureFunded, fetchPrebuilt, gitCommit, loadDeployment, readWasm, recordedShapeProblems, repoRoot, runnerOp, sha256Hex, wasmSource, writeJson, XLM } from "../sdk/src/node/index.js";
+import { POOL_A, canonicalRecord, ensureFunded, fetchPrebuilt, gitCommit, loadDeployment, readWasm, recordedShapeProblems, repoRoot, runnerOp, sha256Hex, wasmSource, writeJson, XLM } from "../sdk/src/node/index.js";
+import type { DeployedPair, Deployment } from "../sdk/src/index.js";
 
-const { values: o } = parseArgs({ options: { force: { type: "boolean", default: false }, out: { type: "string" }, deployment: { type: "string" }, pair: { type: "string" }, state: { type: "string" } } });
+const { values: o } = parseArgs({ options: { force: { type: "boolean", default: false }, out: { type: "string" }, deployment: { type: "string" }, pair: { type: "string" }, state: { type: "string" }, ids: { type: "string" } } });
+const IDS = o.ids ?? "bg";
+const STOP_AFTER = process.env.BG_CANONICAL_STOP_AFTER;
 const ROOT = repoRoot();
 const OUT = o.out ?? join(ROOT, "deployments/canonical.json");
 const FAILED = OUT.replace(/(\.json)?$/, ".failed.json");
@@ -67,6 +81,75 @@ async function armTxAt(bg: BreakGlass, registry: string, pool: string, ledger: n
   return {};
 }
 
+/** Test only (BG_CANONICAL_STOP_AFTER): stop right after `step`'s state is saved, as a crash there would. */
+function stopAfter(step: string) {
+  if (STOP_AFTER !== step) return;
+  console.log(`\nBG_CANONICAL_STOP_AFTER=${step}: stopping after the ${step} step (state saved in ${STATE}); run the same command again to resume`);
+  process.exit(75);
+}
+
+/** The command to run this record again on another pair (the same options, the state file moved aside first). */
+function spareCommand(pair: string): string {
+  const keep = [o.deployment && `--deployment ${o.deployment}`, o.out && `--out ${o.out}`, o.state && `--state ${o.state}`, o.ids && `--ids ${o.ids}`].filter(Boolean).join(" ");
+  const aside = existsSync(STATE) ? `mv ${STATE} ${STATE}.${Date.now()}.bak && ` : "";
+  return `${aside}node sdk/dist/scripts/bg-canonical.js --pair ${pair}${keep ? ` ${keep}` : ""}`;
+}
+
+/** What is wrong with a pair for a fresh canonical run (empty: untouched). `before` replaces 1,000 TUSDC per pool. */
+async function pairProblems(bg: BreakGlass, d: Deployment, c: DeployedPair, before: { twin?: bigint; protected?: bigint } = {}, untouched = true): Promise<string[]> {
+  const bad: string[] = [];
+  const A = d.contracts.tusdc;
+  const [twinA, protA] = await bg.sacBalances([{ token: A, holder: c.twin }, { token: A, holder: c.protected }]);
+  const wantTwin = before.twin ?? POOL_A;
+  const wantProt = before.protected ?? POOL_A;
+  if (twinA !== wantTwin) bad.push(`the twin ${c.twin} holds ${units(twinA)} TUSDC, not ${units(wantTwin)}${before.twin === undefined ? " (it was attacked or traded before)" : " (the state's figure: it changed since)"}`);
+  if (protA !== wantProt) bad.push(`the protected pool ${c.protected} holds ${units(protA)} TUSDC, not ${units(wantProt)}${before.protected === undefined ? "" : " (the state's figure: it changed since)"}`);
+  if (!untouched) return bad;
+  const reg = await bg.registration(c.protected);
+  if (!reg) return [...bad, `the protected pool ${c.protected} is not registered in ${bg.registryId}`];
+  if (reg.paid) bad.push("its registration already paid out");
+  if (await bg.armOf(c.protected)) bad.push("it has an open arm");
+  if (reg.withdraw_at !== undefined && reg.withdraw_at !== null) bad.push(`a withdraw was requested (at ledger ${reg.withdraw_at})`);
+  const by = await bg.frozenBy(reg.guard).catch((e) => `unreadable (${e?.message ?? e})`);
+  if (by !== "Nobody") bad.push(`its Guard records a freeze (frozen_by ${by})`);
+  if (!(await bg.pinsOk(c.protected))) bad.push("its pinned code hashes changed");
+  return bad;
+}
+
+/** The highest-numbered spare pair that passes pairProblems, for the messages that send a run elsewhere. */
+async function freshPair(bg: BreakGlass, d: Deployment, not: string): Promise<string> {
+  const num = (p: DeployedPair) => Number(/(\d+)$/.exec(p.id)?.[1] ?? 0);
+  for (const p of [...d.pairs].filter((p) => p.id !== not).sort((a, b) => num(b) - num(a)).slice(0, 8)) {
+    if (!(await pairProblems(bg, d, p).catch(() => ["unreadable"])).length) return p.id;
+  }
+  return "<id> (cli/bg list --pairs shows the fresh ones)";
+}
+
+/**
+ * Sign the thief's held run again: the same operations (with their auth entries) and the same Soroban data
+ * (footprint, resources, resource fee) from the simulation before the freeze, the same inclusion fee, the thief's
+ * next sequence number and a fresh time bound. Simulating it again cannot work: the pool is frozen by now.
+ */
+async function resign(bg: BreakGlass, thief: Keypair, held: Transaction): Promise<Transaction> {
+  const env: any = held.toEnvelope();
+  const ext = env.value?.tx?.ext;
+  const sorobanData = ext?.type === "sorobanData" ? ext.value : undefined;
+  if (!sorobanData) throw new Error("the held run has no Soroban data to reuse");
+  const resourceFee = BigInt(sorobanData.resourceFee.toString());
+  const perOp = (BigInt(held.fee) - resourceFee) / BigInt(held.operations.length);
+  const acct = await bg.server.getAccount(thief.publicKey());
+  const b = new TransactionBuilder(new Account(thief.publicKey(), acct.sequenceNumber()), {
+    fee: perOp.toString(),
+    networkPassphrase: bg.passphrase,
+    timebounds: { minTime: 0, maxTime: Math.floor(Date.now() / 1000) + bg.timeoutSec },
+  });
+  for (const op of env.value.tx.operations) b.addOperation(op);
+  b.setSorobanData(sorobanData);
+  const tx = b.build();
+  tx.sign(thief);
+  return tx;
+}
+
 async function main() {
   const t0 = Date.now();
   const d = loadDeployment(o.deployment);
@@ -76,19 +159,29 @@ async function main() {
   const A = d.contracts.tusdc;
   const Bt = d.contracts.tblnd;
   const P = c.protected;
-  const [finder, whitehat, thief] = await Promise.all(["bg-alice", "bg-whitehat", "bg-thief"].map((a) => ensureFunded(bg, a)));
-  const spare = `record on a fresh spare pair instead: node sdk/dist/scripts/bg-canonical.js --pair <id> (cli/bg list --pairs shows the fresh ones; the record then names that pair)`;
+  const [finder, whitehat, thief] = await Promise.all(["alice", "whitehat", "thief"].map((a) => ensureFunded(bg, `${IDS}-${a}`)));
+  const spare = `record on a fresh spare pair instead (cli/bg list --pairs shows the fresh ones; the record then names that pair): ${spareCommand("<id>")}`;
 
   let st: State | undefined = existsSync(STATE) ? JSON.parse(readFileSync(STATE, "utf8")) : undefined;
   if (st && (st.registry !== d.contracts.registry || st.pool !== P)) throw new Error(`${STATE} belongs to another run (pool ${st.pool}); move it away to start this one`);
-  const reg = await bg.registration(P);
-  if (!reg) throw new Error(`the pool ${P} is not registered in ${d.contracts.registry}`);
-  const open = await bg.armOf(P);
+  if (st) console.log(`resuming from ${STATE} (started ${st.startedAt})`);
+
+  // The pair must start untouched (both pools at 1,000 TUSDC, unpaid, unarmed, no withdraw, not frozen, pins
+  // intact); a resumed run checks the pools against what the state saved. Checked before any state is written.
+  if (!o.force) {
+    const before = { twin: st?.twin ? B(st.twin.ta1) : undefined, protected: st?.arm ? B(st.arm.pa0) : undefined };
+    const problems = await pairProblems(bg, d, c, before, !st?.arm && !st?.armPending);
+    if (problems.length) {
+      const next = await freshPair(bg, d, c.id);
+      console.error(`bg-canonical: ${c.id} cannot give a canonical record: ${problems.join("; ")}.\nRecord on a fresh spare pair instead${st ? " (the state file is moved aside first)" : ""}:\n  ${spareCommand(next)}`);
+      process.exit(2);
+    }
+    console.log(`${c.id}: ${st?.twin || st?.arm ? "the pools are as the state saved them" : "untouched, both pools at 1,000 TUSDC"}`);
+  } else if (!(await bg.registration(P))) throw new Error(`the pool ${P} is not registered in ${d.contracts.registry}`);
   if (!st) {
-    if ((reg.paid || open) && !o.force) throw new Error(`the pair was already used (paid ${reg.paid}, armed ${!!open}) and there is no saved state to resume; ${spare}, or pass --force`);
     st = { registry: d.contracts.registry, pool: P, startedAt: new Date(t0).toISOString() };
     saveState(st);
-  } else console.log(`resuming from ${STATE} (started ${st.startedAt})`);
+  }
   const S = st;
 
   // The exploit Wasm: the local build if its hash matches the deployment, else fetched by hash from testnet.
@@ -115,6 +208,7 @@ async function main() {
     const [ta1, tb1, th1] = await bg.sacBalances([{ token: A, holder: c.twin }, { token: Bt, holder: c.twin }, { token: A, holder: thiefAt }]);
     S.twin = { ta0: `${ta0}`, tb0: `${tb0}`, th0: `${th0}`, ta1: `${ta1}`, tb1: `${tb1}`, th1: `${th1}`, tx: twinRun.hash! };
     saveState(S);
+    stopAfter("twin");
   } else console.log(`   done before: tx ${S.twin.tx}`);
   const tw = S.twin;
   console.log(`   twin TUSDC ${units(tw.ta0)} -> ${units(tw.ta1)}; thief +${units(B(tw.th1) - B(tw.th0))}`);
@@ -134,6 +228,7 @@ async function main() {
     S.probe = { raw: `${probe.raw}`, lossBps: probe.outcome.paid ? probe.outcome.lossBps : 0 };
     S.steal = { xdr: stealPrep.tx.toXDR() };
     saveState(S);
+    stopAfter("sign");
     console.log("   signed and held back");
   } else console.log("   done before (the run was signed before the arm)");
   const sm = S.simulated!;
@@ -168,6 +263,7 @@ async function main() {
     saveState(S);
     S.arm.frozen = (await bg.cometFrozen(P, A, Bt)).frozen;
     saveState(S);
+    stopAfter("arm");
   } else if (!S.claim) console.log(`   armed before (tx ${S.arm.tx}, until ledger ${S.arm.until}): revealing with the saved salt`);
   const ar = S.arm;
   // Saved right after the arm. A state from before this field: read now only if the claim has not run yet.
@@ -188,6 +284,7 @@ async function main() {
     const claim = must(await bg.claimArmed(finder, { pool: P, payee: whitehat.publicKey(), wasm, salt }, { armedAtLedger: ar.ledger }), "registry.claim_armed");
     S.claim = { tx: claim.hash!, ledger: claim.ledger, outcome: claim.outcome, claimed: claim.claimed, disarmed: claim.disarmed, pad: claim.pad, fee: `${claim.feeCharged ?? 0n}`, freezeToResultMs: Date.now() - ar.t };
     saveState(JSON.parse(toJson(S)));
+    stopAfter("claim");
   } else console.log(`   revealed before: tx ${S.claim.tx}`);
   const cl = S.claim;
   const oc = cl.outcome as any as { paid: boolean; frozen: boolean; lossBps: number; amount?: bigint | string; code?: number };
@@ -198,18 +295,34 @@ async function main() {
 
   step("4. the thief sends his signed run");
   let steal: { ok: boolean; hash?: string; ledger?: number; error?: string } = { ok: false, error: "no signed run saved" };
+  let resigned = false;
+  let resignError: string | undefined;
   if (S.steal) {
-    const held = TransactionBuilder.fromXDR(S.steal.xdr, bg.passphrase) as any;
+    let held = TransactionBuilder.fromXDR(S.steal.xdr, bg.passphrase) as Transaction;
+    const maxTime = Number(held.timeBounds?.maxTime ?? 0);
+    // Past its time bound (or within 5 s of it) the network refuses it unseen (txTooLate): sign the same run again.
+    if (maxTime > 0 && maxTime < Date.now() / 1000 + 5) {
+      console.log(`   the held run's time bound passed ${Math.round(Date.now() / 1000 - maxTime)} s ago: signing the same run again (saved footprint and resources, fresh sequence number and time bound)`);
+      try {
+        held = await resign(bg, thief, held);
+        resigned = true;
+      } catch (e: any) {
+        resignError = String(e?.message ?? e);
+        console.log(`   could not sign it again: ${resignError}`);
+      }
+    }
     steal = await bg.submit({ ok: true, tx: held, t0: Date.now() } as any);
   }
   let se = parseError(steal.error);
   if (!steal.ok && se?.kind !== "Contract") {
-    // The held run expired (a resumed run, past its time bound): show the refusal by simulating the same run now.
+    // The held run did not reach the contract (it could not be signed again, or the network refused it): show the
+    // refusal by simulating the same run now, and say how to record on another pair (the record needs a sent run).
     const sim = await bg.simulate(thief.publicKey(), stealOp);
     if (rpc.Api.isSimulationError(sim)) {
       se = parseError(sim.error);
       steal = { ok: false, error: `${steal.error}; the same run simulated now: ${sim.error}` };
     }
+    console.log(`   the thief's run was not sent to the contract${resignError ? ` (${resignError})` : ""}; this pair cannot give a full record. Record on a fresh spare pair:\n     ${spareCommand(await freshPair(bg, d, c.id))}`);
   }
   console.log(`   ${steal.ok ? "DRAINED (unexpected)" : steal.error}`);
   const [pa2] = await bg.sacBalances([{ token: A, holder: P }]);
@@ -254,7 +367,7 @@ async function main() {
       fees: B(ar.fee) + B(cl.fee),
       event: cl.claimed,
     },
-    steal: { tx: steal.hash, ledger: steal.ledger, error: se?.text ?? steal.error, detail: steal.error },
+    steal: { tx: steal.hash, ledger: steal.ledger, error: se?.text ?? steal.error, detail: steal.error, resigned },
     events: { claimed: cl.claimed, disarmed: cl.disarmed, registry: registryEvents(events, d.contracts.registry), transfers: events.map(parseTransfer).filter(Boolean) },
     waits: { freezeToResultMs: cl.freezeToResultMs },
     checks,

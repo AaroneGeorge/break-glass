@@ -55,3 +55,10 @@ test("canonical record: the old display-unit payout and a missing explanation ar
   assert.ok(bad.some((b) => b.startsWith("simulated.before")), bad.join("; "));
   assert.ok(bad.some((b) => b.startsWith("waits.freezeToResultMs")), bad.join("; "));
 });
+
+test("canonical record: steal.resigned says whether the held run was signed again (default false)", () => {
+  assert.equal(canonicalRecord(inputs).steal.resigned, false);
+  const r = canonicalRecord({ ...inputs, steal: { ...inputs.steal, resigned: true } });
+  assert.equal(r.steal.resigned, true);
+  assert.deepEqual(recordedShapeProblems(JSON.parse(JSON.stringify(r))), []);
+});

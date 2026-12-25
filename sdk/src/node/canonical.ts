@@ -29,7 +29,8 @@ export type CanonicalInputs = {
   probe: { raw: number | string; lossBps: number };
   protected: { before: bigint; after: bigint; afterThief: bigint; tblndBefore: bigint; tblndAfter: bigint; frozen: boolean };
   claim: { armTx: string; armLedger?: number; tx: string; ledger?: number; lossBps: number; paid: bigint; code?: number; frozen: boolean; text: string; writeBytes?: unknown; fees: bigint; event?: unknown };
-  steal: { tx?: string; ledger?: number; error?: string; detail?: string };
+  /** The thief's held run as sent; `resigned`: its time bound had passed, so the same run was signed again. */
+  steal: { tx?: string; ledger?: number; error?: string; detail?: string; resigned?: boolean };
   events?: unknown;
   waits: { freezeToResultMs: number };
   checks: Record<string, boolean>;
@@ -92,7 +93,7 @@ export function canonicalRecord(i: CanonicalInputs) {
       feeXlm: units(i.claim.fees),
       event: i.claim.event,
     },
-    steal: { tx: i.steal.tx, url: url(i.steal.tx), ledger: i.steal.ledger, error: i.steal.error, detail: i.steal.detail },
+    steal: { tx: i.steal.tx, url: url(i.steal.tx), ledger: i.steal.ledger, error: i.steal.error, detail: i.steal.detail, resigned: i.steal.resigned ?? false },
     events: i.events,
     hashes: { twin: i.twin.tx, arm: i.claim.armTx, claim: i.claim.tx, steal: i.steal.tx },
     waits: i.waits,
