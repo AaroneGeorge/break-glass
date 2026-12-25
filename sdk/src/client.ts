@@ -147,6 +147,15 @@ export const keyId = (k: xdr.LedgerKey) => k.toXDR("base64");
 /** The contract data value stored in a ledger entry. */
 export const entryVal = (entryData: any): xdr.ScVal => get(get(entryData, "contractData"), "val");
 
+/** From a simulation's state changes: the amount a SAC balance entry (`balanceKey`) would hold after the call. */
+export function balanceAfter(sim: rpc.Api.SimulateTransactionSuccessResponse, key: xdr.LedgerKey): bigint | undefined {
+  const id = keyId(key);
+  for (const ch of (sim as any).stateChanges ?? []) {
+    if (ch.key && keyId(ch.key) === id && ch.after) return BigInt(scValToNative(entryVal(typeof ch.after.data === "function" ? ch.after.data() : ch.after.data)).amount);
+  }
+  return undefined;
+}
+
 // ---------- the client ----------
 
 export class BreakGlass {

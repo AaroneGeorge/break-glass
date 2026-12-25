@@ -1,5 +1,6 @@
 // D3: the canonical run, on the canonical pair that deploy.sh set aside in deployments/testnet.json, written to
-// deployments/canonical.json for the README and the site's recorded panel (site/src/recorded.ts reads its fields).
+// deployments/canonical.json for the README and the site's recorded panel (site/src/recorded.ts reads its fields;
+// the record's shape and units are in sdk/src/node/canonical.ts: token amounts and the payout in stroops strings).
 //   1. the August attack runs for real on the unprotected twin (it loses TUSDC; the thief is ahead)
 //   2. the thief signs the same run against the protected pool, before any freeze, and holds it back
 //   3. the finder arms (bond, freeze now) and reveals with claim_armed: paid by the loss, frozen, balances unchanged
@@ -9,8 +10,9 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { BreakGlass, COMET_FROZEN_ERROR, decodeEvents, explainOutcome, parseError, parseTransfer, payoutFor, registryEvents, units } from "../sdk/src/index.js";
-import { ensureFunded, fetchPrebuilt, gitCommit, loadDeployment, readWasm, repoRoot, runnerOp, sha256Hex, wasmSource, writeJson, XLM } from "../sdk/src/node/index.js";
+import { rpc } from "@stellar/stellar-sdk";
+import { BreakGlass, COMET_FROZEN_ERROR, balanceAfter, balanceKey, decodeEvents, explainOutcome, parseError, parseTransfer, payoutFor, registryEvents, units } from "../sdk/src/index.js";
+import { canonicalRecord, ensureFunded, fetchPrebuilt, gitCommit, loadDeployment, readWasm, recordedShapeProblems, repoRoot, runnerOp, sha256Hex, wasmSource, writeJson, XLM } from "../sdk/src/node/index.js";
 
 const { values: o } = parseArgs({ options: { force: { type: "boolean", default: false }, out: { type: "string" }, deployment: { type: "string" } } });
 const ROOT = repoRoot();
@@ -39,7 +41,6 @@ async function main() {
   }
   if (!wasm) wasm = readWasm(await fetchPrebuilt(bg, { exploit_comet: d.exploitSha256 }, ROOT), "exploit_comet");
 
-  const tx = (h?: string) => (h ? { hash: h, url: bg.explorerTx(h) } : undefined);
   const step = (s: string) => console.log(`\n== ${s}`);
   const must = <T extends { ok: boolean; error?: string }>(r: T, what: string) => {
     if (!r.ok) throw new Error(`${what}: ${r.error}`);
@@ -58,7 +59,14 @@ async function main() {
   const P = c.protected;
   const probe = await bg.probe(P, wasm);
   console.log(`   probe: ${probe.raw}: ${explainOutcome(probe.outcome)}`);
-  const stealPrep = await bg.prepare(thief, runnerOp(d.contracts.runner, wasm, P, c.stealSalt));
+  const stealOp = runnerOp(d.contracts.runner, wasm, P, c.stealSalt);
+  // What the attack would do to this pool (the site's "1,000 -> 885.44"): the simulation's state changes.
+  const [simBefore] = await bg.sacBalances([{ token: A, holder: P }]);
+  const sim = await bg.simulate(thief.publicKey(), stealOp);
+  const simAfter = rpc.Api.isSimulationError(sim) ? undefined : balanceAfter(sim, balanceKey(A, P));
+  const simulated = simAfter !== undefined ? { before: simBefore, after: simAfter, source: "simulation" as const } : { before: ta0, after: ta1, source: "twin" as const };
+  console.log(`   simulated on the protected pool (${simulated.source}): TUSDC ${units(simulated.before)} -> ${units(simulated.after)}`);
+  const stealPrep = await bg.prepare(thief, stealOp);
   if (!stealPrep.ok) throw new Error(`the thief's run does not simulate before the freeze: ${stealPrep.error}`);
   console.log("   signed and held back");
 
@@ -94,45 +102,43 @@ async function main() {
     thiefRefusedWithCometError: !steal.ok && se?.kind === "Contract" && se.code === COMET_FROZEN_ERROR,
     stillFrozen: frozenAtEnd,
   };
-  const out = {
-    about: "The canonical Break Glass run on Stellar testnet: the August Comet attack drains an unprotected twin, and the same attack on the protected pool is frozen first and paid by the size of its loss. Amounts are display units (7 decimals); every hash links to stellar.expert.",
-    date: new Date(t0).toISOString(),
+  const out = canonicalRecord({
+    date: new Date(t0),
     commit: gitCommit(ROOT),
     network: d.network,
-    explorer: d.explorer,
+    explorer: d.explorer ?? "https://stellar.expert/explorer/testnet",
     registry: d.contracts.registry,
     deploymentDate: d.date,
     pair: { protected: P, twin: c.twin, guard: c.guard, verifier: c.verifier },
     wasm: { exploit: d.exploitWasm, sha256: d.exploitSha256, comet: d.wasmSha256.comet_ef4cbfad },
     terms: { bountyXlm: d.terms.bountyXlm, bondXlm: d.terms.bondXlm, fullAtBps: d.terms.fullAtBps, minLossBps: d.terms.minLossBps, armWindow: d.terms.armWindow },
-    twin: { pool: c.twin, before: units(ta0), after: units(ta1), thiefProfit: units(th1 - th0), tblnd: units(tb1), tx: twinRun.hash, url: bg.explorerTx(twinRun.hash!) },
+    twin: { before: ta0, after: ta1, tblnd: tb1, thiefProfit: th1 - th0, tx: twinRun.hash! },
+    simulated,
     probe: { raw: probe.raw, lossBps: probe.outcome.paid ? probe.outcome.lossBps : 0 },
-    protected: { pool: P, before: units(pa0), after: units(pa1), afterThief: units(pa2), tblndBefore: units(pb0), tblndAfter: units(pb1), frozen: frozenAtEnd },
+    protected: { before: pa0, after: pa1, afterThief: pa2, tblndBefore: pb0, tblndAfter: pb1, frozen: frozenAtEnd },
     claim: {
-      armTx: armed.hash,
-      armUrl: bg.explorerTx(armed.hash!),
+      armTx: armed.hash!,
       armLedger: armed.ledger,
-      tx: claim.hash,
-      url: bg.explorerTx(claim.hash!),
+      tx: claim.hash!,
       ledger: claim.ledger,
       lossBps: oc.lossBps,
-      paid: units(oc.amount),
+      paid: oc.amount,
       code: claim.claimed?.code,
       frozen: oc.frozen,
       text: explainOutcome(oc),
       writeBytes: claim.pad,
-      feeXlm: units((armed.feeCharged ?? 0n) + (claim.feeCharged ?? 0n)),
+      fees: (armed.feeCharged ?? 0n) + (claim.feeCharged ?? 0n),
       event: claim.claimed,
     },
-    steal: { tx: steal.hash, url: steal.hash ? bg.explorerTx(steal.hash) : undefined, ledger: steal.ledger, error: se?.text ?? steal.error, detail: steal.error },
+    steal: { tx: steal.hash, ledger: steal.ledger, error: se?.text ?? steal.error, detail: steal.error },
     events: { claimed: claim.claimed, disarmed: claim.disarmed, registry: registryEvents(events, d.contracts.registry), transfers: events.map(parseTransfer).filter(Boolean) },
-    hashes: { twin: twinRun.hash, arm: armed.hash, claim: claim.hash, steal: steal.hash },
-    links: { twin: tx(twinRun.hash), arm: tx(armed.hash), claim: tx(claim.hash), steal: tx(steal.hash), protected: bg.explorerContract(P), twin_pool: bg.explorerContract(c.twin) },
     waits: { freezeToResultMs },
     checks,
-  };
+  });
+  const shape = recordedShapeProblems(JSON.parse(JSON.stringify(out, (_k, v) => (typeof v === "bigint" ? v.toString() : v))));
+  if (shape.length) console.log(`   the record does not match what the site reads: ${shape.join("; ")}`);
   writeJson(OUT, out);
-  const bad = Object.entries(checks).filter(([, v]) => !v);
+  const bad = [...Object.entries(checks).filter(([, v]) => !v), ...shape.map((p) => [p, false] as const)];
   console.log(`\nwrote ${OUT}; ${Object.keys(checks).length - bad.length}/${Object.keys(checks).length} checks${bad.length ? `; FAILED: ${bad.map(([k]) => k).join(", ")}` : ""}`);
   if (bad.length) process.exit(1);
 }

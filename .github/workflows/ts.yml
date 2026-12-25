@@ -1,11 +1,12 @@
 name: ts
-# The TypeScript side: the SDK (browser-safe core and Node helpers), the bg CLI and the run.sh/deploy.sh drivers.
+# The TypeScript side: the SDK (browser-safe core and Node helpers), the bg CLI, the run.sh/deploy.sh drivers and
+# the site (type-check, build, and the offline test: the recorded run with every request to another host blocked).
 # The Rust jobs are in ci.yml. Nothing here sends a transaction; the weekly job only reads testnet.
 on:
   push:
-    paths: ["sdk/**", "cli/**", "scripts/bg-*.ts", "bindings/**", "deployments/**", "run.sh", "deploy.sh", ".github/workflows/ts.yml"]
+    paths: ["sdk/**", "cli/**", "scripts/bg-*.ts", "bindings/**", "deployments/**", "site/**", "run.sh", "deploy.sh", ".github/workflows/ts.yml"]
   pull_request:
-    paths: ["sdk/**", "cli/**", "scripts/bg-*.ts", "bindings/**", "deployments/**", "run.sh", "deploy.sh", ".github/workflows/ts.yml"]
+    paths: ["sdk/**", "cli/**", "scripts/bg-*.ts", "bindings/**", "deployments/**", "site/**", "run.sh", "deploy.sh", ".github/workflows/ts.yml"]
   schedule:
     - cron: "17 6 * * 1"
   workflow_dispatch:
@@ -36,6 +37,39 @@ jobs:
         run: node --test "dist/sdk/test/*.test.js"
       - name: Shell syntax
         run: bash -n ../run.sh && bash -n ../deploy.sh && bash -n ../cli/bg
+
+  site:
+    # The page bundles deployments/*.json and the SDK from source, so it builds from this checkout alone. The
+    # offline test serves the built files (vite preview, production CSP) and aborts every request to another host:
+    # the recorded run must render with no network at all.
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.24"
+          cache: npm
+          cache-dependency-path: |
+            sdk/package-lock.json
+            site/package-lock.json
+      - name: Install (SDK, then site)
+        run: (cd sdk && npm ci --no-audit --no-fund) && (cd site && npm ci --no-audit --no-fund)
+      - name: Type-check and build
+        working-directory: site
+        run: npm run build
+      - name: Playwright's Chromium
+        working-directory: site
+        run: npx playwright install --with-deps chromium
+      - name: Offline test (all network blocked)
+        working-directory: site
+        run: npx playwright test tests/offline.spec.ts
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: site-test-results
+          path: site/test-results/
+          retention-days: 7
 
   testnet-health:
     # Read-only: is the public deployment still alive (OK), close to expiry (EXPIRING), archived, or gone after a

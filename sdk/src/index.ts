@@ -17,6 +17,7 @@ export {
   contractDataKey,
   instanceKey,
   codeKey,
+  balanceAfter,
   balanceKey,
   registryKey,
   accountKey,
