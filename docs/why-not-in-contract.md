@@ -25,9 +25,10 @@ whole attack, whatever mix of calls it made.
 is wrong, it blocks honest users. A verifier runs only when someone claims.
 
 **Code already audited and shipped.** Adding a check means changing the contract, reviewing it again and moving users.
-Where the contract already has a role that fits (Comet's controller), adding a Guard uses it and no line of the protocol
-changes. Where it does not (a vault on OpenZeppelin `Pausable`), the team has to add the role before deployment
-([recipe](integration-guide.md#openzeppelin-pausable)).
+Where the contract already has a role that fits (Comet's controller, or an OpenZeppelin `AccessControl` role that gates
+`pause` and `unpause`, which a `has_role` Guard can hold), adding a Guard uses it and no line of the protocol changes.
+Where it does not (a vault on OpenZeppelin `Pausable` with no role for pausing), the team has to add one before
+deployment ([recipe](integration-guide.md#openzeppelin-pausable)).
 
 ## Why a freeze alone is not enough
 
@@ -37,9 +38,13 @@ transaction that proves the loss freezes the pool and pays.
 
 ## Why the freeze comes first
 
-Without freeze first, a thief won 8 of 16 races. A claim carries the attack, and anyone who sees it could run the attack
-for real before the freeze lands: in our early prototype, with a plain sealed claim, a thief whose transaction was in the
-same ledger won half the time (spike, see [spike/RESULTS.md](spike/RESULTS.md)).
+Freeze first: finder 16, thief 0. Without it: finder 5, thief 11. A claim carries the attack, and anyone who sees it
+could run the attack for real before the freeze lands. On the final contracts, with a plain sealed claim and no arm, a
+thief whose real run was sent in the same moment as the reveal drained the pool 11 of 16 times: both landed in the
+same ledger every time, and whichever the network applied first won; when it was the thief's, the claim found the pool
+already broken (1003) and paid nothing ([attack-report.md](attack-report.md#race-baseline-the-same-thief-without-an-arm),
+`deployments/evidence/race-2026-12-25.json`). The early prototype lost 8 of 16 the same way on 18 Dec
+([spike/RESULTS.md](spike/RESULTS.md)).
 
 So with freeze first the finder posts a bond and freezes the pool before showing anything. The freeze is lifted only
 inside the sandbox frame, which is always undone. In the attack run the thief's run, simulated and signed before the
@@ -82,9 +87,12 @@ pool stays frozen and the finder's bond comes back, because the reveal has made 
 ## What you give up
 
 - You have to write a verifier, and a wrong one is dangerous. Our own template had two such bugs during the build
-  (F2 and F6 in the [attack report](attack-report.md)): one paid for normal use, one let anyone freeze a healthy pool.
-  Both are fixed. See [verifier-template.md](verifier-template.md).
-- A finder who posts a bond can freeze your pool until the reveal, or until anyone calls `expire` after the arm window; you can lift it through your Guard at any time. The bond doubles after each slashed or expired arm (up to 64 times), so keeping a pool frozen from a 5 XLM start costs 13,755 XLM an hour ([cost table](threat-model.md#griefing-what-a-false-freeze-costs)).
+  (F2 and F6 in the [attack report](attack-report.md)): one paid for normal use, one let anyone freeze a healthy pool;
+  the vault verifier paid a normal redemption on a vault that deploys capital (F14). All are fixed. See
+  [verifier-template.md](verifier-template.md) and the conformance check in `crates/verifier-conformance`.
+- A verifier sees what it measures: the value of one pool share and its own canary position. A theft of another
+  holder's position that leaves both alone is not paid.
+- A finder who posts a bond can freeze your pool until the reveal, or until anyone calls `expire` after the arm window, and then for your grace (`grace_ledgers`, about an hour in the demo) if nothing was proven; you can lift it through your Guard at any time. The bond doubles after each slashed or expired arm (up to 64 times). With the grace, a griefer who arms again after every grace keeps an unwatched pool frozen almost all the time for about 64 bonds an hour at the cap (320 XLM from a 5 XLM start) and about 1,200 bonds a day; if you release each grace at once it costs 13,755 XLM an hour ([cost table](threat-model.md#griefing-what-a-false-freeze-costs)). `cli/bg watch` tells you when an arm lands.
 - After a payout, a found-broken claim or a code change, the pool stays frozen until you release it (`Guard.release`). Nobody else can reopen it, and no arm can start on it meanwhile.
 - Attacks that need several transactions, several ledgers or someone else's later action cannot be proven.
 - The reward sits in escrow while nothing happens.
