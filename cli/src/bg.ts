@@ -11,6 +11,8 @@ import {
   BreakGlass,
   OUTCOME_TABLE,
   PinCheckError,
+  REGISTRY_ERRORS,
+  parseError,
   bytesToHex,
   describeCode,
   explainOutcome,
@@ -124,9 +126,12 @@ const token = (bg: BreakGlass, v = o.token ?? "tusdc") => {
   return c[v.toLowerCase()] ?? v;
 };
 const tx = (bg: BreakGlass, r: TxResult) => (r.hash ? `${r.hash} ${bg.explorerTx(r.hash)}` : "-");
-function check(r: TxResult, what: string) {
-  if (!r.ok) fail(`${what}: ${r.error}${r.hash ? ` (tx ${r.hash})` : ""}`);
-  return r;
+/** Fail on an unsuccessful transaction; Registry calls name their error ("Error(Contract, #25) ArmNotExpired"). */
+function check(r: TxResult, what: string, registry = what !== "fund-exploit") {
+  if (r.ok) return r;
+  const code = parseError(r.error)?.code;
+  const name = registry && code !== undefined && REGISTRY_ERRORS[code] ? ` ${REGISTRY_ERRORS[code]}` : "";
+  return fail(`${what}: ${r.error}${name}${r.hash ? ` (tx ${r.hash})` : ""}`);
 }
 
 const CLAIMS = () => join(process.cwd(), ".bg/claims");
