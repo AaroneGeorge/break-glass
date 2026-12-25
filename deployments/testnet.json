@@ -1,37 +1,37 @@
 {
   "network": "testnet",
-  "date": "2026-12-25T12:06:10.989Z",
-  "ledger": 6435342,
+  "date": "2026-12-25T12:38:56.950Z",
+  "ledger": 6435735,
   "rpcUrl": "https://soroban-testnet.stellar.org",
   "passphrase": "Test SDF Network ; September 2015",
   "friendbotUrl": "https://friendbot.stellar.org",
   "viewSource": "GCA77SMCV6G3HQE4VCRQ3FEIMTHWYIBRRXR47TIAB4DOZFLI35U2WDEM",
   "owner": "GCA77SMCV6G3HQE4VCRQ3FEIMTHWYIBRRXR47TIAB4DOZFLI35U2WDEM",
   "contracts": {
-    "registry": "CDS3GR2O5GE2EMBZRYQXCXBSU3R7VEVU6U4BMCFWKV754SKDJPUEZP6G",
-    "sandbox": "CAF6DEIOW7NALJYKDJHMWTBFA3CBYOQMC2EOMGLKX3DILRUMLB4FAITM",
-    "launcher": "CDPXMGZS6U2CLA6B5PM7DY4GK3AYIVQUK5IIIC7IXMDIVSZPAJQORMQB",
-    "runner": "CCJZWZASIRU44BUXK75INS42ZXGRMGPP7WTHAQI4EIEZJNQ27PVKN2SL",
-    "factory": "CCD64VPHGQ6ZAJ2XRFRZNKBQ5DXYMMHL76XFM74SZPUDLQWPP66F66NF",
-    "cometkit": "CBVI5NRDFM7RYSFGJWHA2YYGJIV3XUMCRZ3KSTBH676XTHWZCYOFMEX3",
+    "registry": "CDTDQDYOQNLGW6ZGKLYZER5HGOPEFHXTCVT3LZP6QJYO4J65AEU2JUMH",
+    "sandbox": "CAFUJBTFC54OIXILZTFOWF25D3OHD4ZMICGKPHOGVPZGB7NJZRMFM4UO",
+    "launcher": "CBQDQ2GJJY7BKLWA2ESILWVO2W2JKCCDRTTGXQXMPLJAUPYMQZZX3JAS",
+    "runner": "CB5ESWQVL5IB3VIJGVQ4T22ZU6KRIQFPVFRKYHKK7OZYVN4DOBU6DENU",
+    "factory": "CATCNHIMKZJ4W5BFPUDVDBDIETQ3DZSEDDA4TDFURHWPXHDVT2XX46GB",
+    "cometkit": "CC3ZXQ4DQCCPGVSVL4ACDUUZ3OM5JFG2QKRBYPPWF2ICPE3JML74276D",
     "xlm": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
     "tusdc": "CA7CIRFXARMNYA4ZVZQFMDH4PAK56GAD62SE6WIODHUUQOAJTCD7U5T5",
     "tblnd": "CDRSLQMI32TL534XC4UKVNFOIKB54S4DNIPC7YSMHXU7IFUJZUUHFTDE"
   },
   "inlineExploitAddress": {
-    "exploit_comet": "CA7HJAB6BIP4UC3WDABI3SQFRVVE3TW46SGAH5XJSIL7TZF5IKQWHJ6U",
-    "exploit_comet_one_round": "CAIPMLYJXUW6SGWTYTC5SBC7HSBWBPTOQ2JG5SE26JNWWCI4KOLWRS27"
+    "exploit_comet": "CAOCNGJC4VZLLBYU3SPVLSMAOGZCBGL7JDXTGU2Y22W3AWXI72UJC534",
+    "exploit_comet_one_round": "CAPC24BEPVGQZC2KG7NRZXR6LOBR7BD5DEBQDQEGJLZ3L64HLQFFJWI2"
   },
   "exploitWasm": "exploit_comet.wasm",
   "exploitSha256": "1c467c4045b1600adf719266fc94d1197a94e736c34eb763f3bec4ff4408fe34",
   "wasmSha256": {
-    "registry": "0caeccadf740490ac2c5d5f43ac7defcffbfd96ab818a096f4f833c87bd686db",
+    "registry": "b237010b8448ac502d8487879731a381630e735dcc0761199fcb618d96daf72b",
     "sandbox": "7e3950e880b213e3f026ddb71aa5ace2f258285eaf37fadb5cb478851b373ba1",
     "guard": "6939081b8beb02cca856d5fa9cebfddf085aff73c90bff4c796d4b8e1ab9b6cc",
     "launcher": "7a695e7ff929ff234b4ec3ed435ee0b296856b5219fdf13aeeccb175bacb4824",
     "kit_factory": "f201cc58ddb36f682a37218331f2cc43edc7cbd270c70b4d04a68f445f78fb80",
     "cometkit": "9531f29b75bfe61c45c216599085ab0c3dcb55511dd42d6c4f80cdc6f54af6a0",
-    "verifier_comet": "0812a0fd0edb7a5013a3b07c8fbfbf5f7ddd3b3b843d3c9e911fbc93bf9c71e0",
+    "verifier_comet": "c9d45484d50be4c8d179ebdd16cde737d8feb64027257c4fc9dbdf7c960b1d81",
     "exploit_comet": "1c467c4045b1600adf719266fc94d1197a94e736c34eb763f3bec4ff4408fe34",
     "exploit_comet_one_round": "5032844414c21bda412843ff81f01f7abc4c42de9636c56f2dad71cc7b6bf01a",
     "exploit_harmless": "2e03990150e09913ee85235aa9737febfb0ad623e93b83e03e82403d34995b84",
@@ -57,226 +57,172 @@
   "pairs": [
     {
       "id": "pair-1",
-      "protected": "CBFEHO7Y2FF2DWSVBJ6AYAERO6EVU5GPCW3ESWJAJX6NICWIPAX57JIJ",
-      "guard": "CD2MZEZPV3JHTM3YQZ7FDBHMR5B4SZSKLKVMW6LXUICWHW36UI6XB4BB",
-      "verifier": "CDZEARW5JEHAIAOHNATV7XFEFJFHZJXAWNAGHRM42HSWYCIBRO3G7XTN",
-      "twin": "CBF6JRRSWWPQ4HTJAWW7UCFTH45LONVZ4G2TGDR5AAKYQIY4U52NNAED",
-      "twinSalt": "eff9b947433de78a78fe0ec5b6387e48a60fb98658a28bdba7a3f3fc4f05e5a2",
-      "stealSalt": "6c8233ca01713a03ba41900b2d7ca11254da1e2629fc613f2ff512cf8dba56b2",
-      "spawnTx": "47cefba7e1351421d5909db4cae1cb765787e450d42b23b60dc9cc2e9fe63395"
+      "protected": "CAGSNK4P7UJ32RB4MGCORKT4CJF3LGKV3GLQIVY3KDV2YOVJKHLHKKXQ",
+      "guard": "CAF725LJHNFJ2ZI3TVQ56E6AOVREPNYUUNLSNXUTT3QI2CF4MVPWS4SU",
+      "verifier": "CDEWHUWQ34XG5HUWEQUR44P6EPC3KROYSZAU6ZTQLATPQ4SRH6X6JNVB",
+      "twin": "CBE3S6X2FHXCQO7TNHISSGHELS67NDKROBPGMLFX2XD5PGA7YNFLF5QD",
+      "twinSalt": "ff3747404ec8fd4935221bc1e03b2e2707500e9a7bc4581926106f6f994bf3a9",
+      "stealSalt": "48347bb6e69ae25913141125176c5fff346ef32d16fe290d0e51b69fb1216b8b",
+      "spawnTx": "5b06302f04e35d65142d54930c3c2cf421ff58e701527cd2289d8aad6190a917"
     },
     {
       "id": "pair-2",
-      "protected": "CCK746NOKWHKJ6LLWRHHCJFXS4JXRUMOMIDZCL4TF7E2EBPM4OWBY7WQ",
-      "guard": "CDCTSQXYJMRMHFIYH3JA2PVRP3UVIVWGPG72DIZH2C5S5F362TOVO3VK",
-      "verifier": "CAMTKR5UVLZZFZMEYJBZDDZJV4XNY35DIOX27FY3IH2TSWCCCMFEHJHV",
-      "twin": "CB27TNVMDZSYBARJOZQJUWEU6BHFNLDPBTLI6FOL57VB2PF4XIR7LWYL",
-      "twinSalt": "725e600a535857acf720cce8ce32e8ea497ea5bb1ca866ffb235a0be27bfc6ec",
-      "stealSalt": "3a3504eba02d4d82b166cf479988a3ac11a660bd186f6fda03a20979e6b0f514",
-      "spawnTx": "3cc321aca6fc78ec61e41305b67bf158d9989f82c4fce4134d29836c7a67279b"
+      "protected": "CAM7GN65PCWSLDAHTZA6DQA6UA5SZVVIPM7ZYEGTJZ2V4ETLIBGIB2KX",
+      "guard": "CCY527LWF3MSD4OPMUHZORICKZ55F2XJMP5WDXKOKFSAKRID2SLY7A4M",
+      "verifier": "CAK237FYSZJM5KBYPFTQGJYLVNLNAGAXTGENJIQ42MZ4XTZYTVZYLRU7",
+      "twin": "CDVH3QSWJ4FRZB3HZINDZJ6BFKGCSMMD6JNIDFCZE2HYRIPLA2HJKOGZ",
+      "twinSalt": "65752ef941bc4586bfbb47c50593cc4fceb33230784042b351f1b8132b96037f",
+      "stealSalt": "ef9488397b0473d029ccb7b35c0c390b9ebf560b8dcd8d1c22f0310fa058c80f",
+      "spawnTx": "26c3a9706addc34496e7d8de569d4ca3bf8a1742ad27790af48fedc03e1acecb"
     },
     {
       "id": "pair-3",
-      "protected": "CCD47LCAWV5HXOJDR7KWVZSY4DT2YGEWRUYOLYY7SMEQ46G2ASWWHXDL",
-      "guard": "CBRBAH7XLVZEQ6NQQSZO5MOHJ74UCMMGAZFGNZWMMA76NUCXM6PBTMD7",
-      "verifier": "CBEEWWKTQD4BPJJPMV26D2KULVTYAAABUUPVDNQRCUSLLWSSL2SREWDR",
-      "twin": "CAA6AJJVKYO7ST4CWOPBWPH774VEK5QWVMX54PJMGWYEP6FL5DZWPUCH",
-      "twinSalt": "a77e11d6cc5c0bd467f9e73031078954f806a4dcfbb45d3cb92da7213ba699d5",
-      "stealSalt": "9a9bd0b8d41b09e2302abbcd76fcb5943bcc91561179a46a9f4287344e650ad1",
-      "spawnTx": "d4c9f3eec7ddcbe7048fc037b59ccca8f2d6525968925b124bd3a6fa1098fd5d"
+      "protected": "CDL3HIBHNJ2I76V2Z34EDZN75H473QHFEKEAWKHRVG276S6XSVN7U7UP",
+      "guard": "CCT6GFJHROTQXJVLLKGWXEM4WNWEKW6ROBW5UTO4LSXBNDL46SNW54SM",
+      "verifier": "CDOD5VPBVISVSUJE65CJEN3IY66AOHCANQV7TUADWYZW2CR45B477273",
+      "twin": "CA227E6YPF4VWX5K2TXMTBOWJLR3VSJHJPNEFGYMU3KLHL5VJZXUM36U",
+      "twinSalt": "259df477f2ac1767d8b848fa31e3cdcc833b3edc172274fecc8f2768595a10be",
+      "stealSalt": "abd14dfba0e86f5a0e104fc45ad299ee0b9997027033622411fafb51231257ad",
+      "spawnTx": "f971e348858c4f17750eb6ce049a0b75b32a4417b1bc6d6401d896a70ae4ce3c"
     },
     {
       "id": "pair-4",
-      "protected": "CALHK5DN335YMCCCPJTIA3T52OTLHR2BEWV425VTJ5RPS76FUQ5IRNHC",
-      "guard": "CCAR2Y322ITUBLQESP72DE7ZPFADVZ5DOVRN6JBSIL3QIW7FYCCG2WNN",
-      "verifier": "CAEAYID4WV7FS7HFU3ARTOQD5VJ23P6BQ2SEK44FQPJFRKKMY5KI26V5",
-      "twin": "CD4LQAQMHJI3T6FAWTDC2JEZTTSEINFXX3RHHTDEIYWEBG5O4ESSINWL",
-      "twinSalt": "5c3aa3211919ec7bd8fac8c4d1ae478d52629d4cf45f660f1265a655e67136c1",
-      "stealSalt": "43d1cbceb2e108c7a1975b0e23fab3ebfbfa9cc9faa62a31e95d047cd69560cd",
-      "spawnTx": "1f454abe510d0ae7cb16e8e54b6bfbbec99741db73a7ce0a9b143accace58cb7"
+      "protected": "CCXOBAWAS4EYTSNRM24PXW44WYEKIWVM5IY3KHWUHBLPZ6IPUL2AIZ6C",
+      "guard": "CDADGRF7FVAH632EFCPNCZBWLRIJGNBBP7BNCSE3334WRA5AZV2TNLWT",
+      "verifier": "CBKSBLV6BKKZ2RPO5JRDBND65TVFW4HQLKN6GUGYKVCAFSWJMA44NTJU",
+      "twin": "CDC3HER5QNB67MCE6BWUQ476WDYOSJ3JVPMM42ZGRSV6JSDTVHD2CTKY",
+      "twinSalt": "0a04063519debaef5b878d0515ddb5fc4e3bcf3d9c00c1d1239c702c16d28c2b",
+      "stealSalt": "b909f1b2b8b4ae4f7ce727b5cda82203c86d0a0cd4e99a47f1902fa5cea8f95f",
+      "spawnTx": "3aefaeac0f5ed7933c1834d0d83b41cef11e10a6156d6ab5a1f295b8981b7a42"
     }
   ],
   "deployTxs": [
     {
-      "step": "0.3.1",
-      "call": "upload registry (28158 B)",
-      "hash": "32a9fcecc5f2299c9a5b96a68fded8e21d1ba6f83fe4134ddaa208345a12172a",
-      "ledger": 6435314
-    },
-    {
-      "step": "0.3.2",
-      "call": "upload sandbox (5723 B)",
-      "hash": "aa70c752508b84266de628ac6a3335e35714ed94f84289082cce38e441f06040",
-      "ledger": 6435315
-    },
-    {
-      "step": "0.3.3",
-      "call": "upload guard (4768 B)",
-      "hash": "a75b3e1091f2bece2529cd4640989634a7486765815654696413df080618e3d3",
-      "ledger": 6435316
-    },
-    {
-      "step": "0.3.4",
-      "call": "upload launcher (780 B)",
-      "hash": "2e7ec99cc7833ddad515762da52b550da740dbca0262fd62fe17ed8a476829b2",
-      "ledger": 6435317
-    },
-    {
-      "step": "0.3.5",
-      "call": "upload kit_factory (5018 B)",
-      "hash": "c412aa6eb46af0754a336680fcba1128dc10de2de86fe1fc423d263ff1010469",
-      "ledger": 6435318
-    },
-    {
-      "step": "0.3.6",
-      "call": "upload cometkit (12939 B)",
-      "hash": "3565f3d81b2440e799f0bcaa562fc34a71033ed1c240302f3c953a4d918ab36d",
-      "ledger": 6435319
-    },
-    {
-      "step": "0.3.7",
-      "call": "upload verifier_comet (6150 B)",
-      "hash": "9a745ba2b2de49cd5dccb8573465511b80a0e6d8bccbcf13c54a84c3d1f82c39",
-      "ledger": 6435320
-    },
-    {
-      "step": "0.3.8",
-      "call": "upload exploit_comet_one_round (2749 B)",
-      "hash": "a5a15d2f14d98c8be01f54d86119ec45517f1f8a131a98128a078722b2ff4cae",
-      "ledger": 6435321
-    },
-    {
-      "step": "0.3.9",
-      "call": "upload exploit_harmless (375 B)",
-      "hash": "b739a0623ae05180acdf54359f57ee092eb17dae1572aa1a6af8f9cdc4914af3",
-      "ledger": 6435322
-    },
-    {
       "step": "0.4",
       "call": "deploy launcher",
-      "hash": "029cf29776b4badcbeb64e259a46077022b0aba1021da41fce13c1e7e440149a",
-      "ledger": 6435323
+      "hash": "14c6ba7e4c4e732b94f994e89b41aae4f863a4a8b8fd1ec83ca3a328a48f20eb",
+      "ledger": 6435716
     },
     {
       "step": "0.5",
       "call": "deploy kit_factory",
-      "hash": "2e822d5281223c2e094d594511c4c9277a0874cad5f8cccd3a398997e3118a64",
-      "ledger": 6435324
+      "hash": "8f61465e732aecda298e41795278b70d16cba66d074f84e8fcd5ea8a6e302262",
+      "ledger": 6435717
     },
     {
       "step": "0.6",
       "call": "factory.deploy_kit(owner)",
-      "hash": "c21d4cdccb201579b9dd2bb417436bd4a43babc24833b4c32fdc33ad467668fb",
-      "ledger": 6435325
+      "hash": "ad1b02590ffbde863c4bb2cc2aae035b93edc3f08443f01bd0d18ef2ab9ab52f",
+      "ledger": 6435718
     },
     {
       "step": "0.7",
       "call": "deploy cometkit",
-      "hash": "a45aca64fde08d31adc33bb7bf20b55ebe4d9d772176af102c1e52df8b86fc30",
-      "ledger": 6435326
+      "hash": "418159844496eb6acd7c181637e36a9c8317f216f753e09274946bb267739947",
+      "ledger": 6435719
     },
     {
       "step": "0.8",
       "call": "deploy runner",
-      "hash": "c6893ac2c5ac9f361c758f1649774898a8e12aca23c42ab02277fd417442f687",
-      "ledger": 6435327
+      "hash": "872df9ff09673820789ad29c2425e009222fd4f35a7dd8ff8c2ceafe09678c53",
+      "ledger": 6435720
     },
     {
       "step": "0.9",
       "call": "fund CometKit float (15 runs of 2,000 TUSDC)",
-      "hash": "737d5a7d2865cbfe1463e50c3c52c266fd0a28d8f5d70126eeda5539234eb74b",
-      "ledger": 6435328
+      "hash": "f97ffdbdfd2a30497c064ec86459b06198072eb0278c351366abf95b2a4d711c",
+      "ledger": 6435721
     },
     {
       "step": "0.10",
       "call": "fund inline address of exploit_comet (2,000 TUSDC)",
-      "hash": "e09a11466c04dab6a3cf009fbfaeb7581da9cc90d6d475931712897859db8a2c",
-      "ledger": 6435329
+      "hash": "26e33bb5b72f326ceb8b8c555d64701e03dff6bd62816f654c910ca164880189",
+      "ledger": 6435722
     },
     {
       "step": "0.10",
       "call": "fund inline address of exploit_comet_one_round (2,000 TUSDC)",
-      "hash": "c68c9862906638c019ffdd9173a51d7c9575c6b2e587097dd5cf763ae87d83a8",
-      "ledger": 6435330
+      "hash": "352e4fe8089f2db7306cd78b842fd6dedc41da377b79689da6dfd9ed2b146214",
+      "ledger": 6435723
     },
     {
       "step": "1.1",
       "call": "cometkit.spawn_pair(owner, registry, 20/80 TUSDC/TBLND)",
-      "hash": "47cefba7e1351421d5909db4cae1cb765787e450d42b23b60dc9cc2e9fe63395",
-      "ledger": 6435331
+      "hash": "5b06302f04e35d65142d54930c3c2cf421ff58e701527cd2289d8aad6190a917",
+      "ledger": 6435724
     },
     {
       "step": "1.1a",
       "call": "fund twinSalt Runner address (2,000 TUSDC)",
-      "hash": "e679386e70b992d54c75fab84ef86d2c4a8e9836cce9778ccb6d5ffeef4253f1",
-      "ledger": 6435332
+      "hash": "cd51cb36e418786aeddb7894ed5f7adefa75e2ad789a71f47cdfb2de4333a74c",
+      "ledger": 6435725
     },
     {
       "step": "1.1b",
       "call": "fund stealSalt Runner address (2,000 TUSDC)",
-      "hash": "baf06517a8a19f00b8ac9f6d0196d9dde7c000279e90ccb92848bb173ba88713",
-      "ledger": 6435333
+      "hash": "660d135ce5d425723ae1956db38f3cbc053d70c954a753aac39ec72d17114030",
+      "ledger": 6435726
     },
     {
       "step": "1.2",
       "call": "cometkit.spawn_pair(owner, registry, 20/80 TUSDC/TBLND)",
-      "hash": "3cc321aca6fc78ec61e41305b67bf158d9989f82c4fce4134d29836c7a67279b",
-      "ledger": 6435334
+      "hash": "26c3a9706addc34496e7d8de569d4ca3bf8a1742ad27790af48fedc03e1acecb",
+      "ledger": 6435727
     },
     {
       "step": "1.2a",
       "call": "fund twinSalt Runner address (2,000 TUSDC)",
-      "hash": "4029121a0e0f1884abca4bb45981e9214b0a21dcbfc0ca0fe3b2d50024f87f43",
-      "ledger": 6435335
+      "hash": "5cfdc144c04f156818a3e968cd9d853cbf98901c06b0edf412b504cd48cd1f18",
+      "ledger": 6435728
     },
     {
       "step": "1.2b",
       "call": "fund stealSalt Runner address (2,000 TUSDC)",
-      "hash": "1fac5a4102f635e29f96320202ff16028026a3df2ab77283abf82c62257a05e5",
-      "ledger": 6435336
+      "hash": "fdeaaa1c699894ffd260907bc1f81609f9bee1f0122204d924288a6e35b9ac87",
+      "ledger": 6435729
     },
     {
       "step": "1.3",
       "call": "cometkit.spawn_pair(owner, registry, 20/80 TUSDC/TBLND)",
-      "hash": "d4c9f3eec7ddcbe7048fc037b59ccca8f2d6525968925b124bd3a6fa1098fd5d",
-      "ledger": 6435337
+      "hash": "f971e348858c4f17750eb6ce049a0b75b32a4417b1bc6d6401d896a70ae4ce3c",
+      "ledger": 6435730
     },
     {
       "step": "1.3a",
       "call": "fund twinSalt Runner address (2,000 TUSDC)",
-      "hash": "9f89cc89120a4f976f48883e4860db795d9ece74b0e2ccd2ce9354b55ad280d1",
-      "ledger": 6435338
+      "hash": "7afd90e6119bc6bad985a592fe8aa36101a8fc30404a4dfb971b5b81d145012b",
+      "ledger": 6435731
     },
     {
       "step": "1.3b",
       "call": "fund stealSalt Runner address (2,000 TUSDC)",
-      "hash": "55eb148a96b1131dd6e348945016a650ae82659841feef543f9cf61d82cb1173",
-      "ledger": 6435339
+      "hash": "aace30acf08ccd76ffbfd36c9b87901d22501339eb69902e294455eca26e4b5b",
+      "ledger": 6435732
     },
     {
       "step": "1.4",
       "call": "cometkit.spawn_pair(owner, registry, 20/80 TUSDC/TBLND)",
-      "hash": "1f454abe510d0ae7cb16e8e54b6bfbbec99741db73a7ce0a9b143accace58cb7",
-      "ledger": 6435340
+      "hash": "3aefaeac0f5ed7933c1834d0d83b41cef11e10a6156d6ab5a1f295b8981b7a42",
+      "ledger": 6435733
     },
     {
       "step": "1.4a",
       "call": "fund twinSalt Runner address (2,000 TUSDC)",
-      "hash": "07fd8cb415aa1c1ebf35ad3d454eb7ceb8b1f0e363e175715554f4999b47f6d8",
-      "ledger": 6435341
+      "hash": "22de07ae15282846773bfe09238abe6d78493753dce28e4461fe8b7ad07d53cc",
+      "ledger": 6435734
     },
     {
       "step": "1.4b",
       "call": "fund stealSalt Runner address (2,000 TUSDC)",
-      "hash": "9d67b8a3cf7a77a72fa4eb7726d51c420f75fac47393d4b53503b39bc0458022",
-      "ledger": 6435342
+      "hash": "760bc7b3db76452cffe2bdadf3111e8055d02afd21bdb61f1573684ad915f245",
+      "ledger": 6435735
     }
   ],
   "story": {
-    "date": "2026-12-25T12:07:52.103Z",
-    "protected": "CAYAMH4PP3BY7IVMYYUVJOV34BGQMGCEL3ZJBL5TMVJPUIZEMFGJNQL7",
-    "twin": "CCZQDY5RZ6LZSYXF4GI6Z6PL4BJWJ7HNOANMDFFLVT2JHPLKL6FUR66F",
-    "secondProtected": "CA2SHLK6TERGIG34UCI4LF6QICDHJMPOTPII5VXNOR5CZ6ZOAXWCPHBW",
+    "date": "2026-12-25T12:39:51.477Z",
+    "protected": "CCGEENUQNXXK24H6MRHX5AK2WL7LCZYU7D2PDGCW56TKXK6HBCO2EGY4",
+    "twin": "CAK3YZWJD47JKLE2PU3KSONMJSCHCOPIZED4RQEE724Y57UXTZGUO4EJ",
+    "secondProtected": "CBBIDZCJJSP6QYKYNWERDC34NKGUZQX2GH2NTARARCWVCU2HH7CP5DCX",
     "twinLossTusdc": 114.556953,
     "probeCodes": {
       "twoRounds": 100241,
@@ -286,23 +232,23 @@
       "paidXlm": 12.05,
       "lossBps": 241,
       "frozen": true,
-      "fee": "51678",
+      "fee": "52788",
       "writePad": 3348
     },
     "claimSealedOneRound": {
       "paidXlm": 6.05,
       "lossBps": 121,
-      "fee": "60586",
-      "writePad": 3304
+      "fee": "59634",
+      "writePad": 3100
     },
     "txs": {
-      "spawnPair": "b4f19d0fee049fa9d565e86283478962facd84b682cdee8e5568a8353f46d555",
-      "twinAttack": "67308769965b248bdfae4d0ebd76651ceb74a69cc5dd599f90fa8ab0795cc35c",
-      "arm": "16d3ac209f9cab99ff8119672796e322f176787e701a8a5006f5ec623c655566",
-      "claimArmed": "fed02d6c693ecce7b34e37356eac108068da77de25fc1c3bcc3d8abe1acd7c68",
-      "spawnSecond": "f67ed533b76f5cb444a2667d85761a908803747118befc0f52130409ebddc736",
-      "commitOneRound": "15fe00dd726d3db490b60e46b0bb7c5bc2b95dbd6f0f14484374ea74018ac45a",
-      "claimSealedOneRound": "cffd216ec2f6d164c7dbc63e584cc7d60b7e55d527a0b8690d576977efb704d6"
+      "spawnPair": "757f68bc8f5bf4d574a86751be2d075522c62fd7bfc627dca612ab8330ed2c94",
+      "twinAttack": "34ae549c9efe6eccf336b26f79b2ba610a145b4dedebb2f446a9cce224a04ea5",
+      "arm": "400fba4cb3d516480895d23eb9ad77ea3090523eb65d74ed47d7d3bf1b3441d3",
+      "claimArmed": "28ec02a984e659fc893ce40d7545436e92d1c500cb88b4fe46631b87f28cc878",
+      "spawnSecond": "ad8a2701f32899e048d71864eb63fd43d9a571d2f39b6154fe1fa76b569fcb1e",
+      "commitOneRound": "f54ff42676733cf38aabb78b7281f72d433409a99abc23d7830ca7f4022130fe",
+      "claimSealedOneRound": "087f6f1a25243ebd931732e9ac16992b50ed6a7e6fbfcbb0d7e8a23b501e3b80"
     },
     "checks": [
       {
@@ -318,7 +264,7 @@
       {
         "what": "local commitment = Registry.commitment",
         "pass": true,
-        "detail": "b42c133ddfa14a85"
+        "detail": "6d4c2a46eed5f404"
       },
       {
         "what": "arm froze the pool",

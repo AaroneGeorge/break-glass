@@ -59,12 +59,12 @@ export function errorText(msg: string) {
 }
 
 export async function poll(h: string) {
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 90; i++) {
     const r = await server.getTransaction(h);
     if (r.status !== rpc.Api.GetTransactionStatus.NOT_FOUND) return r;
     await sleep(1000);
   }
-  throw new Error(`tx ${h} not found after 60 s`);
+  throw new Error(`tx ${h} not found after 90 s`);
 }
 
 function metricsOf(sim: rpc.Api.SimulateTransactionSuccessResponse, txBytes: number): Metrics {
@@ -122,7 +122,14 @@ export async function prepare(source: Keypair, op: xdr.Operation, opts: SendOpts
 export async function submit(p: Prepared): Promise<Result> {
   if (!p.ok) return { ok: false, error: p.error, ms: Date.now() - p.t0 };
   const sent = await server.sendTransaction(p.tx);
-  if (sent.status === "ERROR") return { ok: false, error: `send ERROR ${JSON.stringify(sent.errorResult, big)?.slice(0, 200)}`, ms: Date.now() - p.t0, hash: sent.hash };
+  if (sent.status === "TRY_AGAIN_LATER") return { ok: false, error: "send TRY_AGAIN_LATER", ms: Date.now() - p.t0, hash: sent.hash };
+  if (sent.status === "ERROR") {
+    let code = "";
+    try {
+      code = (sent.errorResult as any)?.result().switch().name ?? "";
+    } catch {}
+    return { ok: false, error: `send ERROR ${code} ${JSON.stringify(sent.errorResult, big)?.slice(0, 160)}`, ms: Date.now() - p.t0, hash: sent.hash };
+  }
   const res: any = await poll(sent.hash);
   const where = { ledger: res.ledger as number, applicationOrder: res.applicationOrder as number };
   if (res.status !== rpc.Api.GetTransactionStatus.SUCCESS) return { ok: false, error: `on-chain ${res.status}`, ms: Date.now() - p.t0, hash: sent.hash, metrics: p.metrics, ...where };
@@ -132,10 +139,22 @@ export async function submit(p: Prepared): Promise<Result> {
 
 /** Simulate, sign, send, wait. `simulateOnly` stops after simulation. */
 export async function send(source: Keypair, op: xdr.Operation, opts: SendOpts = {}): Promise<Result> {
-  const p = await prepare(source, op, opts);
-  if (!p.ok) return { ok: false, error: p.error, ms: Date.now() - p.t0 };
-  if (opts.simulateOnly) return { ok: true, value: p.value, ms: Date.now() - p.t0, metrics: p.metrics, footprintRw: p.footprintRw };
-  return submit(p);
+  // A tx that is dropped (never seen on-chain, e.g. another client used the same account's sequence) or refused
+  // for a stale sequence is rebuilt and sent again, up to three times.
+  for (let attempt = 1; ; attempt++) {
+    const p = await prepare(source, op, opts);
+    if (!p.ok) return { ok: false, error: p.error, ms: Date.now() - p.t0 };
+    if (opts.simulateOnly) return { ok: true, value: p.value, ms: Date.now() - p.t0, metrics: p.metrics, footprintRw: p.footprintRw };
+    try {
+      const r = await submit(p);
+      const retry = !r.ok && /txBadSeq|TRY_AGAIN_LATER|tx_bad_seq/i.test(r.error ?? "");
+      if (!retry || attempt >= 3) return r;
+    } catch (e) {
+      if (attempt >= 3 || !/not found after/.test(String(e))) throw e;
+    }
+    console.log(`   (resending: attempt ${attempt + 1})`);
+    await sleep(3000);
+  }
 }
 
 /**
