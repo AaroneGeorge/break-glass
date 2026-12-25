@@ -1,14 +1,33 @@
 //! Guard: holds ONE emergency role on a target (for Comet: the pool's controller) and splits it three ways.
 //!
-//! | Who                     | May call                  | What it runs on the target                          |
-//! |-------------------------|---------------------------|-----------------------------------------------------|
-//! | the kit's Registry      | `pause`, `unpause`        | the fixed freeze list / the fixed unfreeze list     |
-//! | the kit's Sandbox       | `thaw`, `refreeze`        | unfreeze / freeze, only inside its failing frame    |
-//! | the owner (protocol)    | `forward(func, args)`     | any call the role allows (unfreeze, hand role back) |
+//! | Who                     | May call                          | What it runs on the target                       |
+//! |-------------------------|-----------------------------------|--------------------------------------------------|
+//! | the kit's Registry      | `pause`, `unpause`, `lock`        | the fixed freeze list / the fixed unfreeze list  |
+//! | the kit's Sandbox       | `thaw`, `refreeze`                | unfreeze / freeze, only inside its failing frame |
+//! | the owner (protocol)    | `hold`, `release`, `forward`      | freeze, unfreeze, any call the role allows       |
 //!
 //! Nobody else can call any of them. The call lists are fixed at deployment, at most `MAX_CALLS` calls of at
 //! most `MAX_ARGS` arguments each. An empty unfreeze list means the Guard cannot be used for freeze-first claims
 //! (`can_unfreeze() == false`).
+//!
+//! **Who holds the freeze** (`frozen_by`, finding F8). The Guard records who froze the pool through it:
+//! - `Arm`: the Registry's `pause`, for an arm. It is refused unless nothing is recorded and the target does not
+//!   report itself paused, so an arm can only ever freeze an open pool.
+//! - `Owner`: the owner's `hold`, or a `forward` of a call in the freeze list (so `forward(set_freeze_status, [true])`
+//!   counts). Also what an `Arm` becomes when the owner took the role back during the arm.
+//! - `FoundBroken`, `Proven`, `PinChanged`: the Registry's `lock`, after a found-broken claim, a proven loss, or a pin
+//!   change under an arm.
+//!
+//! The Registry's `unpause` lifts only `Arm`: it is the only freeze a third party can ever cause to be lifted (by
+//! an arm that ends without a proven loss), and it is always one that third party's own arm made. Every other
+//! freeze is a hold that only the owner lifts, with `release` or a `forward` of a call in the unfreeze list. A
+//! freeze the owner makes around the Guard (after taking the role back) is not recorded; on a target with an OZ
+//! style `paused()` getter the Guard still sees it, on Comet the owner must `hold` after handing the role back.
+//!
+//! **Targets that report their pause.** If the target answered `paused()` with a bool when the Guard was deployed
+//! (OpenZeppelin `Pausable`), the Guard asks it before each list and runs a list only when it changes something:
+//! OZ's own `pause` fails on a paused contract and `unpause` on an unpaused one, so a stock OZ `Pausable` works.
+//! Targets without the getter (Comet) get every list run; their freeze calls must be idempotent.
 //!
 //! **Role check.** `armed()` calls the target's getter `role` with no arguments and is true only if it returns
 //! this Guard's address (for Comet: `get_controller()`). That is the only shape: a getter that names the role
@@ -16,7 +35,7 @@
 //! as the target's query, and a query that ignores its argument would let a squatter's Guard read as armed.
 //! `pauser()` is the Registry only while `armed()` holds.
 #![no_std]
-use bg_iface::{Call, MAX_ARGS, MAX_CALLS};
+use bg_iface::{Call, FrozenBy, MAX_ARGS, MAX_CALLS};
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, panic_with_error, Address, Env, Symbol,
     TryFromVal, Val, Vec,
@@ -33,6 +52,10 @@ pub enum GuardError {
     TooManyCalls = 2,
     TooManyArgs = 3,
     NoUnfreeze = 4,
+    /// `pause` (an arm) on a pool that is already frozen, by anyone.
+    Frozen = 5,
+    /// `lock` with `Nobody` or `Arm`.
+    BadHold = 6,
 }
 
 #[contracttype]
@@ -44,6 +67,9 @@ enum Key {
     Freeze,
     Unfreeze,
     Role,
+    FrozenBy,
+    /// The target answered `paused()` with a bool at deployment.
+    Reports,
 }
 
 /// The owner used its role through the Guard (for example to unfreeze, or to take the role back).
@@ -52,6 +78,14 @@ pub struct Forwarded {
     #[topic]
     pub target: Address,
     pub func: Symbol,
+}
+
+/// The record of who holds the freeze changed.
+#[contractevent]
+pub struct FreezeHeld {
+    #[topic]
+    pub target: Address,
+    pub by: FrozenBy,
 }
 
 #[contract]
@@ -63,6 +97,33 @@ fn get<T: TryFromVal<Env, Val>>(env: &Env, k: Key) -> T {
 
 fn bump(env: &Env) {
     env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_EXTEND);
+}
+
+fn frozen_by(env: &Env) -> FrozenBy {
+    env.storage().instance().get(&Key::FrozenBy).unwrap_or(FrozenBy::Nobody)
+}
+
+fn set_frozen_by(env: &Env, by: FrozenBy) {
+    if frozen_by(env) != by {
+        env.storage().instance().set(&Key::FrozenBy, &by);
+        FreezeHeld { target: get(env, Key::Target), by }.publish(env);
+    }
+}
+
+/// The target's `paused()`, if it reported one at deployment and still answers with a bool.
+fn target_paused(env: &Env) -> Option<bool> {
+    if !env.storage().instance().get::<_, bool>(&Key::Reports).unwrap_or(false) {
+        return None;
+    }
+    let target: Address = get(env, Key::Target);
+    probe_paused(env, &target)
+}
+
+fn probe_paused(env: &Env, target: &Address) -> Option<bool> {
+    match env.try_invoke_contract::<bool, soroban_sdk::Error>(target, &Symbol::new(env, "paused"), Vec::new(env)) {
+        Ok(Ok(b)) => Some(b),
+        _ => None,
+    }
 }
 
 fn args_for(env: &Env, args: &Vec<Val>) -> Vec<Val> {
@@ -86,6 +147,29 @@ fn run(env: &Env, k: Key) {
     let target: Address = get(env, Key::Target);
     for c in calls.iter() {
         env.invoke_contract::<Val>(&target, &c.func, args_for(env, &c.args));
+    }
+}
+
+/// Run the freeze list, unless the target reports it is paused already.
+fn freeze(env: &Env) {
+    if target_paused(env) != Some(true) {
+        run(env, Key::Freeze);
+    }
+}
+
+/// Run the unfreeze list, unless the target reports it is not paused.
+fn unfreeze(env: &Env) {
+    if target_paused(env) != Some(false) {
+        run(env, Key::Unfreeze);
+    }
+}
+
+fn armed(env: &Env) -> bool {
+    let role: Symbol = get(env, Key::Role);
+    let target: Address = get(env, Key::Target);
+    match env.try_invoke_contract::<Val, soroban_sdk::Error>(&target, &role, Vec::new(env)) {
+        Ok(Ok(v)) => Address::try_from_val(env, &v).map(|a| a == env.current_contract_address()).unwrap_or(false),
+        _ => false,
     }
 }
 
@@ -116,6 +200,7 @@ impl Guard {
         }
         check_list(&env, &freeze);
         check_list(&env, &unfreeze);
+        let reports = probe_paused(&env, &target).is_some();
         let s = env.storage().instance();
         s.set(&Key::Owner, &owner);
         s.set(&Key::Target, &target);
@@ -124,58 +209,122 @@ impl Guard {
         s.set(&Key::Freeze, &freeze);
         s.set(&Key::Unfreeze, &unfreeze);
         s.set(&Key::Role, &role);
+        s.set(&Key::FrozenBy, &FrozenBy::Nobody);
+        s.set(&Key::Reports, &reports);
         bump(&env);
     }
 
-    /// Registry only: run the freeze list.
+    /// Registry only, for an arm: freeze an open pool and record `Arm`. Refused (`Frozen`) if any freeze is
+    /// recorded or the target reports itself paused: an arm never takes over a freeze it did not make.
     pub fn pause(env: Env) {
         get::<Address>(&env, Key::Registry).require_auth();
         bump(&env);
+        if !Self::unfrozen(env.clone()) {
+            panic_with_error!(&env, GuardError::Frozen);
+        }
         run(&env, Key::Freeze);
+        set_frozen_by(&env, FrozenBy::Arm);
     }
 
-    /// Registry only: run the unfreeze list (an armed claim failed or expired).
-    pub fn unpause(env: Env) {
+    /// Registry only, when an arm ends without a proven loss: lift the freeze only if it is still the arm's own
+    /// (`Arm`). Anything else (the owner's hold, a lock, nothing) is left as it is. If the owner took the role back
+    /// during the arm, the freeze is the owner's now (`Owner`) and nothing runs. True if the freeze was lifted.
+    pub fn unpause(env: Env) -> bool {
         get::<Address>(&env, Key::Registry).require_auth();
         bump(&env);
-        run(&env, Key::Unfreeze);
+        if frozen_by(&env) != FrozenBy::Arm {
+            return false;
+        }
+        if !armed(&env) {
+            set_frozen_by(&env, FrozenBy::Owner);
+            return false;
+        }
+        unfreeze(&env);
+        set_frozen_by(&env, FrozenBy::Nobody);
+        true
+    }
+
+    /// Registry only: freeze (unless the target reports it is paused already) and record a hold that only the
+    /// owner lifts: `FoundBroken`, `Proven` or `PinChanged`.
+    pub fn lock(env: Env, why: FrozenBy) {
+        get::<Address>(&env, Key::Registry).require_auth();
+        bump(&env);
+        if matches!(why, FrozenBy::Nobody | FrozenBy::Arm) {
+            panic_with_error!(&env, GuardError::BadHold);
+        }
+        freeze(&env);
+        set_frozen_by(&env, why);
     }
 
     /// Sandbox only: lift the freeze for the Sandbox's frame. The Sandbox never returns Ok, so this never persists.
     pub fn thaw(env: Env) {
         get::<Address>(&env, Key::Sandbox).require_auth();
-        run(&env, Key::Unfreeze);
+        unfreeze(&env);
     }
 
     /// Sandbox only: freeze again at the end of its frame.
     pub fn refreeze(env: Env) {
         get::<Address>(&env, Key::Sandbox).require_auth();
-        run(&env, Key::Freeze);
+        freeze(&env);
     }
 
-    /// Owner only: any call the role allows, for example `set_freeze_status(false)` after a payout, or
-    /// `set_controller(owner)` to take the role back (then `armed()` is false and claims stop).
+    /// Owner only: freeze the pool and hold it (`Owner`). An open arm's freeze becomes the owner's: its end will not
+    /// lift it.
+    pub fn hold(env: Env) {
+        get::<Address>(&env, Key::Owner).require_auth();
+        bump(&env);
+        freeze(&env);
+        set_frozen_by(&env, FrozenBy::Owner);
+    }
+
+    /// Owner only: lift any freeze (a hold, a lock or an open arm's) and record `Nobody`.
+    pub fn release(env: Env) {
+        get::<Address>(&env, Key::Owner).require_auth();
+        bump(&env);
+        unfreeze(&env);
+        set_frozen_by(&env, FrozenBy::Nobody);
+    }
+
+    /// Owner only: any call the role allows, for example `set_controller(owner)` to take the role back (then
+    /// `armed()` is false and claims stop). A call equal to one in the freeze list records an owner hold, one in
+    /// the unfreeze list lifts the record, as `hold` and `release` do.
     pub fn forward(env: Env, func: Symbol, args: Vec<Val>) -> Val {
         get::<Address>(&env, Key::Owner).require_auth();
         bump(&env);
         let target: Address = get(&env, Key::Target);
         let r = env.invoke_contract::<Val>(&target, &func, args_for(&env, &args));
+        let c = Call { func: func.clone(), args };
+        if get::<Vec<Call>>(&env, Key::Freeze).contains(&c) {
+            set_frozen_by(&env, FrozenBy::Owner);
+        } else if get::<Vec<Call>>(&env, Key::Unfreeze).contains(&c) {
+            set_frozen_by(&env, FrozenBy::Nobody);
+        }
         Forwarded { target, func }.publish(&env);
         r
     }
 
     /// True while the target's role getter names this Guard.
     pub fn armed(env: Env) -> bool {
-        let role: Symbol = get(&env, Key::Role);
-        let target: Address = get(&env, Key::Target);
-        match env.try_invoke_contract::<Val, soroban_sdk::Error>(&target, &role, Vec::new(&env)) {
-            Ok(Ok(v)) => Address::try_from_val(&env, &v).map(|a| a == env.current_contract_address()).unwrap_or(false),
-            _ => false,
-        }
+        armed(&env)
     }
 
     pub fn can_unfreeze(env: Env) -> bool {
         !get::<Vec<Call>>(&env, Key::Unfreeze).is_empty()
+    }
+
+    /// Who holds the freeze, by this Guard's record.
+    pub fn frozen_by(env: Env) -> FrozenBy {
+        frozen_by(&env)
+    }
+
+    /// No freeze recorded, and the target does not report itself paused.
+    pub fn unfrozen(env: Env) -> bool {
+        frozen_by(&env) == FrozenBy::Nobody && target_paused(&env) != Some(true)
+    }
+
+    /// True if the target answered `paused()` at deployment (the Guard then asks it before each list).
+    pub fn reports_pause(env: Env) -> bool {
+        env.storage().instance().get(&Key::Reports).unwrap_or(false)
     }
 
     pub fn owner(env: Env) -> Address {
@@ -183,7 +332,7 @@ impl Guard {
     }
 
     pub fn pauser(env: Env) -> Option<Address> {
-        if Self::armed(env.clone()) {
+        if armed(&env) {
             Some(get(&env, Key::Registry))
         } else {
             None

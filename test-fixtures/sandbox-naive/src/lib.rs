@@ -24,14 +24,14 @@ impl NaiveSandbox {
         env.storage().instance().set(&Key::Launcher, &launcher);
     }
 
-    pub fn run(env: Env, pool: Address, verifier: Address, exploit: Address) -> Result<(), Error> {
+    pub fn run(env: Env, pool: Address, verifier: Address, _guard: Address, exploit: Address) -> Result<(), Error> {
         ExploitClient::new(&env, &exploit).exploit(&pool); // plain call: a callee's error code escapes as ours
         verdict(&env, &pool, &verifier)
     }
 
     /// Deploys the inline Wasm itself, without a Launcher and without `try_`. (The host masks constructor error
     /// codes, so even this is not spoofable through a constructor; see `t5_direct_deploy_does_not_leak_*`.)
-    pub fn run_inline(env: Env, pool: Address, verifier: Address, wasm: Bytes) -> Result<(), Error> {
+    pub fn run_inline(env: Env, pool: Address, verifier: Address, _guard: Address, wasm: Bytes) -> Result<(), Error> {
         let hash = env.deployer().upload_contract_wasm(wasm);
         let exploit =
             env.deployer().with_current_contract(hash.clone()).deploy_contract(ContractExecutable::Wasm(hash), ());

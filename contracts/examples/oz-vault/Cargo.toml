@@ -1,6 +1,6 @@
 [package]
 name = "bg-oz-vault"
-description = "EXAMPLE TARGET, never deploy with real money: a share vault on OpenZeppelin Pausable and Ownable, with a narrow pauser role and one deliberate bug"
+description = "EXAMPLE TARGET, never deploy with real money: a share vault on OpenZeppelin FungibleVault, Pausable and Ownable, with a narrow pauser role and one deliberate bug"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -15,3 +15,4 @@ soroban-sdk = { workspace = true }
 stellar-contract-utils = { workspace = true }
 stellar-access = { workspace = true }
 stellar-macros = { workspace = true }
+stellar-tokens = { workspace = true }

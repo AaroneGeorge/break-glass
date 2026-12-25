@@ -1,6 +1,6 @@
 [package]
 name = "bg-verifier-vault"
-description = "Break Glass verifier: assets per share of a share vault with its own record of what it owes (OzVault), with a floor and a ratchet"
+description = "Break Glass verifier: assets per share of any OpenZeppelin FungibleVault (ERC-4626), at its virtual offset, with a fixed floor"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

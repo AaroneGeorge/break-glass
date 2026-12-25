@@ -99,7 +99,9 @@ fn bits(x: i128) -> u32 {
     128 - (x.max(0) as u128).leading_zeros()
 }
 
-fn value_of(env: &Env) -> i128 {
+/// V scaled by 1e9, or `None` when no LP share exists (every LP exited: the pool holds nothing anyone owns, and
+/// Comet cannot be joined again, so it is empty, not broken).
+fn value_of(env: &Env) -> Option<i128> {
     let s = env.storage().instance();
     let pool: Address = s.get(&Key::Pool).unwrap();
     let tokens: Vec<Address> = s.get(&Key::Tokens).unwrap();
@@ -121,7 +123,7 @@ fn value_of(env: &Env) -> i128 {
     }
     let supply = comet.get_total_supply();
     if supply <= 0 {
-        return 0;
+        return None;
     }
     // Total at any balance. Shift each balance right by k_i, a multiple of n, so it keeps at most T = 255 / n bits:
     // then the product is below 2^(n*T) <= 2^255, and so is mid^n in the bisection (mid <= the largest shifted
@@ -144,7 +146,7 @@ fn value_of(env: &Env) -> i128 {
     // v * 1e9 / supply in I256, so a huge pool with a huge supply still reads exactly; a result above i128 (a pool
     // worth more than 2^127 / 1e9 per share) reads as i128::MAX.
     let scaled = I256::from_i128(env, v).mul(&I256::from_i128(env, SCALE)).div(&I256::from_i128(env, supply));
-    scaled.to_i128().unwrap_or(i128::MAX)
+    Some(scaled.to_i128().unwrap_or(i128::MAX))
 }
 
 #[contractimpl]
@@ -169,17 +171,19 @@ impl CometValuePerShare {
         s.set(&Key::Pool, &pool);
         s.set(&Key::Tokens, &tokens);
         s.set(&Key::Weights, &weights);
-        let v = value_of(&env);
+        let v = value_of(&env).unwrap_or(0);
         env.storage().instance().set(&Key::Floor, &v);
         env.storage().instance().extend_ttl(120_960, 518_400);
     }
 
+    /// `value` V and `ok` (V at least the floor less 1 bp). A pool with no LP share reads `ok` with value 0: nothing
+    /// to lose (a loss from 0 is never proven), and not broken (finding F9: it used to read broken, a free freeze).
     pub fn reading(env: Env, pool: Address) -> Reading {
         let mine: Address = env.storage().instance().get(&Key::Pool).unwrap();
         if pool != mine {
             panic_with_error!(&env, CometVerifierError::WrongPool);
         }
-        let value = value_of(&env);
+        let Some(value) = value_of(&env) else { return Reading { ok: true, value: 0 } };
         let floor: i128 = env.storage().instance().get(&Key::Floor).unwrap();
         let ok = value.saturating_mul(10_000) >= floor.saturating_mul(10_000 - TOL_BPS);
         Reading { ok, value }
@@ -204,11 +208,11 @@ impl CometValuePerShare {
         }
     }
 
-    /// Raise the floor to the current value. Open to anyone: V never falls in normal use.
+    /// Raise the floor to the current value. Open to anyone: V never falls in normal use. A pool with no LP share
+    /// keeps its floor.
     pub fn ratchet(env: Env) -> i128 {
-        let v = value_of(&env);
         let floor: i128 = env.storage().instance().get(&Key::Floor).unwrap();
-        let f = floor.max(v);
+        let f = value_of(&env).map_or(floor, |v| floor.max(v));
         env.storage().instance().set(&Key::Floor, &f);
         f
     }

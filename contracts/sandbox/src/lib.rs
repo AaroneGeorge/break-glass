@@ -12,10 +12,15 @@
 //!    hide a real loss. Just before `v0` the Sandbox asks the verifier to `prepare` (for Comet: book any donation
 //!    with `gulp`), so an exploit cannot book one inside the frame to cover what it takes either.
 //!
+//! 5. The freeze is lifted inside the frame before the exploit runs, so a frozen pool still proves a loss (F10):
+//!    `run_armed` must thaw (an arm froze the pool; a failed thaw is 1008), `run` and `run_inline` try to and go on
+//!    without it (the pool may be open, or the Guard may have lost the role). So an owner who freezes just before a
+//!    sealed reveal no longer turns the real exploit into 1002: the claim proves the loss and pays.
+//!
 //! **Hostile callers.** These functions are open to anyone (the SDK's probe simulates `run_inline` directly), and
 //! that is safe because of rule 1: whoever calls, the frame fails and the host undoes the thaw, the exploit, the
 //! deploy and every transfer inside it. A caller learns the code and nothing else; the Registry pays only on a
-//! code from the Sandbox address it stores. `run_armed` asks the Guard to `thaw`, which only this Sandbox may call,
+//! code from the Sandbox address it stores. Each run asks the Guard to `thaw`, which only this Sandbox may call,
 //! and that thaw cannot outlast the failed frame. Test: `sandbox_hostile_outer_caller_changes_nothing`.
 //!
 //! **Exploit capital is locked for good.** An inline exploit runs at `exploit_address(sha256(wasm))`, which the
@@ -82,6 +87,11 @@ fn verdict(env: &Env, pool: &Address, verifier: &Address, v0: i128) -> u32 {
     }
 }
 
+/// Rule 5: lift the freeze for this frame; true if the Guard did.
+fn thaw(env: &Env, guard: &Address) -> bool {
+    matches!(GuardClient::new(env, guard).try_thaw(), Ok(Ok(())))
+}
+
 fn launch(env: &Env, wasm: &Bytes) -> Option<Address> {
     match LauncherClient::new(env, &launcher(env)).try_launch(&env.current_contract_address(), wasm) {
         Ok(Ok(a)) => Some(a),
@@ -96,22 +106,25 @@ impl Sandbox {
         env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_EXTEND);
     }
 
-    /// Claim by address: the exploit contract is already deployed.
-    pub fn run(env: Env, pool: Address, verifier: Address, exploit: Address) -> Result<(), Error> {
+    /// Claim by address: the exploit contract is already deployed. Thaws through `guard` if it can (rule 5).
+    pub fn run(env: Env, pool: Address, verifier: Address, guard: Address, exploit: Address) -> Result<(), Error> {
         let v0 = match before(&env, &pool, &verifier) {
             Ok(v) => v,
             Err(c) => return fail(c),
         };
+        let _ = thaw(&env, &guard);
         let _ = ExploitClient::new(&env, &exploit).try_exploit(&pool);
         fail(verdict(&env, &pool, &verifier, v0))
     }
 
-    /// Inline claim: the exploit Wasm rides in the transaction and is deployed inside this frame.
-    pub fn run_inline(env: Env, pool: Address, verifier: Address, wasm: Bytes) -> Result<(), Error> {
+    /// Inline claim: the exploit Wasm rides in the transaction and is deployed inside this frame. Thaws through
+    /// `guard` if it can (rule 5).
+    pub fn run_inline(env: Env, pool: Address, verifier: Address, guard: Address, wasm: Bytes) -> Result<(), Error> {
         let v0 = match before(&env, &pool, &verifier) {
             Ok(v) => v,
             Err(c) => return fail(c),
         };
+        let _ = thaw(&env, &guard);
         let Some(exploit) = launch(&env, &wasm) else {
             return fail(code::DEPLOY_FAILED);
         };
@@ -126,8 +139,7 @@ impl Sandbox {
             Ok(v) => v,
             Err(c) => return fail(c),
         };
-        let g = GuardClient::new(&env, &guard);
-        if !matches!(g.try_thaw(), Ok(Ok(()))) {
+        if !thaw(&env, &guard) {
             return fail(code::THAW_FAILED);
         }
         let Some(exploit) = launch(&env, &wasm) else {
@@ -135,7 +147,7 @@ impl Sandbox {
         };
         let _ = ExploitClient::new(&env, &exploit).try_exploit(&pool);
         let c = verdict(&env, &pool, &verifier, v0);
-        let _ = g.try_refreeze(); // cosmetic: the whole frame is rolled back anyway
+        let _ = GuardClient::new(&env, &guard).try_refreeze(); // cosmetic: the whole frame is rolled back anyway
         fail(c)
     }
 

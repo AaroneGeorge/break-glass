@@ -314,14 +314,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "bg-exploit-oz-vault-sync"
-version = "0.1.0"
-dependencies = [
- "bg-iface",
- "soroban-sdk",
-]
-
-[[package]]
 name = "bg-exploit-skim"
 version = "0.1.0"
 dependencies = [
@@ -390,6 +382,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "bg-oz-stock-vault"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+ "stellar-tokens",
+]
+
+[[package]]
 name = "bg-oz-vault"
 version = "0.1.0"
 dependencies = [
@@ -397,6 +397,7 @@ dependencies = [
  "stellar-access",
  "stellar-contract-utils",
  "stellar-macros",
+ "stellar-tokens",
 ]
 
 [[package]]
@@ -2400,6 +2401,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "stellar-governance"
+version = "0.8.0"
+source = "git+https://github.com/OpenZeppelin/stellar-contracts?rev=bb10b0a51dd331e6cacb6adf7bf87b706e413a12#bb10b0a51dd331e6cacb6adf7bf87b706e413a12"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "stellar-macros"
 version = "0.8.0"
 source = "git+https://github.com/OpenZeppelin/stellar-contracts?rev=bb10b0a51dd331e6cacb6adf7bf87b706e413a12#bb10b0a51dd331e6cacb6adf7bf87b706e413a12"
@@ -2419,6 +2428,16 @@ dependencies = [
  "data-encoding",
  "heapless",
  "zeroize",
+]
+
+[[package]]
+name = "stellar-tokens"
+version = "0.8.0"
+source = "git+https://github.com/OpenZeppelin/stellar-contracts?rev=bb10b0a51dd331e6cacb6adf7bf87b706e413a12#bb10b0a51dd331e6cacb6adf7bf87b706e413a12"
+dependencies = [
+ "soroban-sdk",
+ "stellar-contract-utils",
+ "stellar-governance",
 ]
 
 [[package]]

@@ -27,11 +27,17 @@ impl FakeCode {
         env.storage().instance().set(&Key::Code, &code);
     }
 
-    pub fn run(env: Env, _pool: Address, _verifier: Address, _exploit: Address) -> Result<(), Error> {
+    pub fn run(env: Env, _pool: Address, _verifier: Address, _guard: Address, _exploit: Address) -> Result<(), Error> {
         Err(fail(&env))
     }
 
-    pub fn run_inline(env: Env, _pool: Address, _verifier: Address, _wasm: Bytes) -> Result<(), Error> {
+    pub fn run_inline(
+        env: Env,
+        _pool: Address,
+        _verifier: Address,
+        _guard: Address,
+        _wasm: Bytes,
+    ) -> Result<(), Error> {
         Err(fail(&env))
     }
 

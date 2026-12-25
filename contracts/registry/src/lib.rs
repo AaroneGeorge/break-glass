@@ -8,14 +8,30 @@
 //! - `arm` then `claim_armed` (freeze first): `arm` posts a bond and freezes the pool at once, with only the
 //!   hash public; the reveal proves the exploit inside the freeze. Default where the role can also unfreeze.
 //!
+//! **Whose freeze it is** (F8). An arm may only ever undo a freeze it created. `arm` is refused (`Frozen`, 29)
+//! unless the pool is open: no freeze recorded by its Guard (`FrozenBy`) and the target does not report itself
+//! paused. A failed or expired arm asks the Guard to lift only the arm's own freeze (`Guard.unpause`, a no-op on
+//! anything else). A found-broken claim, a proven loss and a pin change under an arm lock the pool under a hold
+//! that only the owner lifts (`Guard.lock`); so does the owner's own freeze (`Guard.hold`, or a `forward` of a call
+//! in the freeze list).
+//!
+//! **Rising bond** (F12). The bond an arm costs is `terms.bond * 2^strikes`: each slashed or expired arm on the
+//! pool adds a strike (at most `MAX_STRIKES`), and one strike decays every `STRIKE_DECAY_LEDGERS` after the last.
+//! An arm that ends with the bond returned adds none. `arm_bond(pool)` is the price of the next arm.
+//!
 //! **Settlement.** The Sandbox always fails with one u32 code; `bg_iface::decode_loss` is the only parser.
 //! - Proven, loss >= `min_loss_bps`: pay `bounty * min(loss, full_at) / full_at` and freeze. One payout per
 //!   registration. If the freeze call fails the bounty is still paid and `frozen = false` is reported.
-//! - Proven but under the floor: `NotPaid(1007)`; nothing paid, frozen or used up.
+//! - Proven but under the floor: `NotPaid(1007)`; nothing paid or used up. Sealed: no freeze (the floor is the
+//!   protocol's own line for scraps). Under an arm (F11): the pool stays frozen under a hold (`Proven`) and the
+//!   bond goes back, because the exploit is public now; the same for 1006 (the verifier reads broken after).
 //! - Found broken (1003, the verifier already reads broken before the exploit runs): freeze, pay nothing. Any
 //!   finder can report a broken pool with a do-nothing sealed claim.
-//! - Anything else: nothing happens (an armed claim is slashed: bond to the protocol, pool unfrozen), except a
-//!   thaw that failed (1008) under an arm: only the protocol can cause it, so the bond goes back (`RoleLost`).
+//! - Anything else: nothing happens (an armed claim is slashed: bond to the protocol, the arm's own freeze lifted,
+//!   a strike added), except a thaw that failed (1008) under an arm: only the protocol can cause it, so the bond
+//!   goes back (`RoleLost`).
+//! - Every claim lifts the freeze inside its own erased frame first (the Sandbox's `thaw`), so a pool the owner
+//!   froze still proves a loss (F10); after a proof the pool stays frozen (`Proven`).
 //! - "Proven" is decided in the Sandbox against the reading taken in the same frame just before the exploit,
 //!   never against the verifier's floor, so value accrued since registration cannot turn a real exploit into a
 //!   slash.
@@ -30,7 +46,7 @@
 //! arm, claim and `bump`) the Sandbox, Launcher, Guard, verifier and pool instances, so nothing archives while
 //! the registration is in use.
 #![no_std]
-use bg_iface::{code, decode_loss, payout, Call, GuardClient, Outcome, SandboxClient, Terms, MAX_BOUNTY};
+use bg_iface::{code, decode_loss, payout, Call, FrozenBy, GuardClient, Outcome, SandboxClient, Terms, MAX_BOUNTY};
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, panic_with_error, token,
     xdr::{ScErrorType, ToXdr},
@@ -49,6 +65,10 @@ pub const MAX_COMMIT_AGE: u32 = 17_280;
 pub const MAX_ARM_WINDOW: u32 = 17_280;
 /// Ledgers between the end of one arm and the next on the same pool.
 pub const ARM_COOLDOWN: u32 = 2;
+/// Most strikes a pool's arm bond counts: the bond is at most `2^MAX_STRIKES` (64) times `terms.bond`.
+pub const MAX_STRIKES: u32 = 6;
+/// One strike decays this many ledgers after the last slashed or expired arm (about one hour).
+pub const STRIKE_DECAY_LEDGERS: u32 = 720;
 pub const MAX_DOC_URL: u32 = 256;
 pub const MAX_PAGE: u32 = 50;
 const TTL_THRESHOLD: u32 = 120_960;
@@ -86,6 +106,8 @@ pub enum RegistryError {
     PinChanged = 26,
     ChangeNoticeNotOver = 27,
     BadDocUrl = 28,
+    /// `arm` on a pool that is already frozen (by the owner, a found-broken claim, a proven loss, anyone).
+    Frozen = 29,
 }
 
 #[contracttype]
@@ -127,6 +149,9 @@ pub struct Registration {
     pub pins: Pins,
     pub changed_at: Option<u32>,
     pub next_arm_at: u32,
+    /// Slashed or expired arms counted in the next arm's bond (see `arm_bond`), as of `strike_at`.
+    pub strikes: u32,
+    pub strike_at: u32,
 }
 
 #[contracttype]
@@ -147,13 +172,16 @@ pub enum DisarmReason {
     FoundBroken,
     /// A pinned code hash changed under the arm: bond back to the finder, pool stays frozen.
     PinChanged,
-    /// Revealed but not proven (or under the floor): bond to the protocol, pool unfrozen.
+    /// Revealed, proven nothing: bond to the protocol, the arm's own freeze lifted, a strike added.
     Slashed,
-    /// Not revealed within the window: bond to the protocol, pool unfrozen.
+    /// Not revealed within the window: bond to the protocol, the arm's own freeze lifted, a strike added.
     Expired,
     /// The Guard lost the pool's role while armed (the thaw failed, or it is no longer armed at expiry): the
-    /// protocol took its role back, so the bond goes back to the finder. The Registry cannot change the freeze.
+    /// protocol took its role back, so the bond goes back to the finder. The freeze is the owner's now.
     RoleLost,
+    /// A loss was proven but not paid (under the floor, 1007; or the verifier reads broken after, 1006): bond back
+    /// to the finder, the pool stays frozen under a hold (the exploit is public now).
+    Unpaid,
 }
 
 #[contracttype]
@@ -362,23 +390,46 @@ fn pay(env: &Env, tok: &Address, to: &Address, amount: i128) {
     }
 }
 
-fn try_freeze(env: &Env, guard: &Address) -> bool {
-    matches!(GuardClient::new(env, guard).try_pause(), Ok(Ok(())))
+/// Freeze and hold (`why`: FoundBroken, Proven or PinChanged). True if the Guard did; false if it no longer holds
+/// the role (the owner took it back), and then the freeze is the owner's to keep or lift.
+fn try_lock(env: &Env, guard: &Address, why: FrozenBy) -> bool {
+    matches!(GuardClient::new(env, guard).try_lock(&why), Ok(Ok(())))
 }
 
-/// End an open arm. The bond goes to the finder (`Proven`, `FoundBroken`, `PinChanged`, `RoleLost`) or to the
-/// protocol (`Slashed`, `Expired`); the latter two also ask the Guard to lift the freeze (a `try_` call).
+/// True if the Guard records a freeze of any kind (a failed read counts as not frozen).
+fn held(env: &Env, guard: &Address) -> bool {
+    matches!(GuardClient::new(env, guard).try_frozen_by(), Ok(Ok(by)) if by != FrozenBy::Nobody)
+}
+
+/// Slashed or expired arms still counted at `now`: one decays every `STRIKE_DECAY_LEDGERS` after the last.
+fn strikes_now(env: &Env, r: &Registration) -> u32 {
+    let since = env.ledger().sequence().saturating_sub(r.strike_at);
+    r.strikes.saturating_sub(since / STRIKE_DECAY_LEDGERS)
+}
+
+/// What the next arm on this registration costs: `terms.bond * 2^strikes`.
+fn bond_now(env: &Env, r: &Registration) -> i128 {
+    r.terms.bond.saturating_mul(1i128 << strikes_now(env, r).min(MAX_STRIKES))
+}
+
+/// End an open arm. The bond goes to the finder (`Proven`, `FoundBroken`, `PinChanged`, `RoleLost`, `Unpaid`) or
+/// to the protocol (`Slashed`, `Expired`, which also add a strike). The Guard is asked to lift the freeze only for
+/// `Slashed`, `Expired` and `RoleLost`, and it lifts it only if it is still the arm's own (`FrozenBy::Arm`): never an
+/// owner's hold or a lock (for `RoleLost` it records the freeze as the owner's). A `try_` call.
 fn disarm(env: &Env, pool: &Address, r: &mut Registration, reason: DisarmReason) {
     let Some(arm) = get_arm(env, pool) else { return };
     env.storage().persistent().remove(&Key::Arm(pool.clone()));
-    let back = matches!(
-        reason,
-        DisarmReason::Proven | DisarmReason::FoundBroken | DisarmReason::PinChanged | DisarmReason::RoleLost
-    );
-    let to = if back { arm.finder.clone() } else { r.owner.clone() };
+    let slashed = matches!(reason, DisarmReason::Slashed | DisarmReason::Expired);
+    let to = if slashed { r.owner.clone() } else { arm.finder.clone() };
     pay(env, &r.token, &to, arm.bond);
-    let unfrozen = !back && matches!(GuardClient::new(env, &r.guard).try_unpause(), Ok(Ok(())));
-    r.next_arm_at = env.ledger().sequence().saturating_add(ARM_COOLDOWN);
+    let unfrozen = (slashed || reason == DisarmReason::RoleLost)
+        && matches!(GuardClient::new(env, &r.guard).try_unpause(), Ok(Ok(true)));
+    let now = env.ledger().sequence();
+    if slashed {
+        r.strikes = strikes_now(env, r).saturating_add(1).min(MAX_STRIKES);
+        r.strike_at = now;
+    }
+    r.next_arm_at = now.saturating_add(ARM_COOLDOWN);
     Disarmed { pool: pool.clone(), reason, bond_to: to, bond: arm.bond, unfrozen }.publish(env);
 }
 
@@ -411,9 +462,9 @@ fn settle(
     if let Some(bps) = proven {
         if bps >= reg.terms.min_loss_bps {
             let amount = payout(reg.terms.bounty, bps, reg.terms.full_at_bps);
-            // Armed or not, freeze now: under an arm the owner may have lifted the freeze in the meantime, and the
-            // result reports what is true (false when the Guard no longer holds the role).
-            let frozen = try_freeze(env, &reg.guard);
+            // Armed or not, freeze and hold now: under an arm the owner may have lifted the freeze in the meantime,
+            // and the result reports what is true (false when the Guard no longer holds the role).
+            let frozen = try_lock(env, &reg.guard, FrozenBy::Proven);
             pay(env, &reg.token, &payee, amount);
             reg.escrow -= amount;
             reg.paid = true;
@@ -427,23 +478,34 @@ fn settle(
     }
     let out = if proven.is_some() { code::BELOW_FLOOR } else { raw };
     let broken = raw == code::ALREADY_BROKEN;
+    // A loss the verifier shows but that does not pay: under the floor (1007), or broken after without a fall
+    // (1006). Under an arm the exploit is public now, so the pool stays frozen and the finder is not slashed.
+    let unpaid = proven.is_some() || raw == code::PROVEN_NO_LOSS;
     let frozen = if armed {
         let reason = if broken {
             DisarmReason::FoundBroken
         } else if raw == code::THAW_FAILED {
             // Only the protocol can make the thaw fail (it took the Guard's role back): never slash for it.
             DisarmReason::RoleLost
+        } else if unpaid {
+            DisarmReason::Unpaid
         } else {
             DisarmReason::Slashed
         };
-        // FoundBroken keeps the freeze: freeze again (the owner may have lifted it during the arm) and report what
-        // is true, as the proven path does. RoleLost and Slashed report false (no freeze is held for the pool).
-        let frozen = broken && try_freeze(env, &reg.guard);
+        // FoundBroken and Unpaid keep the freeze: lock it (freezing again if the owner lifted it during the arm)
+        // and report what is true, as the proven path does.
+        let locked = match reason {
+            DisarmReason::FoundBroken => try_lock(env, &reg.guard, FrozenBy::FoundBroken),
+            DisarmReason::Unpaid => try_lock(env, &reg.guard, FrozenBy::Proven),
+            _ => false,
+        };
         disarm(env, &pool, &mut reg, reason);
         save(env, &pool, &reg);
-        frozen
+        locked || held(env, &reg.guard)
+    } else if broken {
+        try_lock(env, &reg.guard, FrozenBy::FoundBroken)
     } else {
-        broken && try_freeze(env, &reg.guard)
+        held(env, &reg.guard)
     };
     claimed(env, &pool, &payee, kind, out, proven.unwrap_or(0), 0, frozen);
     Outcome::NotPaid(out)
@@ -613,6 +675,8 @@ impl Registry {
             pins: pins.clone(),
             changed_at: None,
             next_arm_at: 0,
+            strikes: 0,
+            strike_at: 0,
         };
         save(&env, &pool, &reg);
         keep(&env, &Key::Guard(guard.clone()));
@@ -711,7 +775,7 @@ impl Registry {
             return o;
         }
         keep_contracts(&env, &pool, &reg);
-        let r = sandbox(&env).try_run_inline(&pool, &reg.verifier, &wasm);
+        let r = sandbox(&env).try_run_inline(&pool, &reg.verifier, &reg.guard, &wasm);
         settle(&env, pool, reg, payee, r, ClaimKind::Inline)
     }
 
@@ -725,13 +789,14 @@ impl Registry {
             return o;
         }
         keep_contracts(&env, &pool, &reg);
-        let r = sandbox(&env).try_run(&pool, &reg.verifier, &exploit);
+        let r = sandbox(&env).try_run(&pool, &reg.verifier, &reg.guard, &exploit);
         settle(&env, pool, reg, payee, r, ClaimKind::ByAddress)
     }
 
-    /// Freeze first: post the bond and freeze `pool` now. `hash` is the inline commitment
+    /// Freeze first: post the bond (`arm_bond(pool)`) and freeze `pool` now. `hash` is the inline commitment
     /// (`commitment(payee, pool, wasm, salt)`); the exploit itself is not public yet. Reveal with `claim_armed`
-    /// within `arm_window` ledgers. Returns the last ledger of the window.
+    /// within `arm_window` ledgers. Returns the last ledger of the window. Refused (`Frozen`) on a pool that is
+    /// already frozen: an arm only ever freezes, and so can only ever lift, an open pool.
     pub fn arm(env: Env, finder: Address, pool: Address, hash: BytesN<32>) -> u32 {
         finder.require_auth();
         bump_instance(&env);
@@ -747,25 +812,31 @@ impl Registry {
         if !pins_hold(&pool, &reg) {
             panic_with_error!(&env, RegistryError::PinChanged);
         }
+        let guard = GuardClient::new(&env, &reg.guard);
+        if !guard.unfrozen() {
+            panic_with_error!(&env, RegistryError::Frozen);
+        }
         keep_contracts(&env, &pool, &reg);
-        token::TokenClient::new(&env, &reg.token).transfer(&finder, env.current_contract_address(), &reg.terms.bond);
-        GuardClient::new(&env, &reg.guard).pause(); // plain call: if the freeze fails, nothing happens at all
+        let bond = bond_now(&env, &reg);
+        token::TokenClient::new(&env, &reg.token).transfer(&finder, env.current_contract_address(), &bond);
+        guard.pause(); // plain call: if the freeze fails, nothing happens at all
         let until = now.saturating_add(reg.terms.arm_window);
         let ak = Key::Arm(pool.clone());
         env.storage()
             .persistent()
-            .set(&ak, &ArmState { finder: finder.clone(), hash: hash.clone(), at: now, until, bond: reg.terms.bond });
+            .set(&ak, &ArmState { finder: finder.clone(), hash: hash.clone(), at: now, until, bond });
         keep(&env, &ak);
-        Armed { pool, finder, hash, until, bond: reg.terms.bond }.publish(&env);
+        Armed { pool, finder, hash, until, bond }.publish(&env);
         until
     }
 
     /// Reveal an armed claim. Anyone may submit it; the bounty goes to the committed `payee`, the bond back to the
-    /// finder. Any result other than a proven loss above the floor slashes the bond and lifts the freeze, except:
-    /// "already broken" (1003) and a pin change (1009), which keep the freeze (freezing again if the owner lifted
-    /// it) and return the bond; and a thaw that failed (1008, the protocol took the Guard's role back), which
-    /// returns the bond as `RoleLost` and leaves the freeze to the protocol, which holds the role again. The
-    /// published `frozen` is the result of that freeze call, never assumed.
+    /// finder. A reveal that proves nothing (1002, 1004, 1005) slashes the bond and lifts the arm's own freeze (never
+    /// a hold the owner made meanwhile). These return the bond and keep the pool frozen under a hold (freezing again
+    /// if the owner lifted it): "already broken" (1003), a pin change (1009), and a loss proven but not paid (1007,
+    /// 1006). A thaw that failed (1008, the protocol took the Guard's role back) returns the bond as `RoleLost` and
+    /// leaves the freeze to the protocol, which holds the role again. The published `frozen` is the result of that
+    /// freeze call or the Guard's record, never assumed.
     pub fn claim_armed(env: Env, payee: Address, pool: Address, wasm: Bytes, salt: BytesN<32>) -> Outcome {
         bump_instance(&env);
         let mut reg = live(&env, &pool);
@@ -782,9 +853,9 @@ impl Registry {
         }
         if !pins_hold(&pool, &reg) {
             mark_changed(&env, &pool, &mut reg);
-            // The freeze stays for the team to decide: freeze again in case the owner lifted it during the arm, and
-            // publish what is true (false when the Guard no longer holds the role).
-            let frozen = try_freeze(&env, &reg.guard);
+            // The freeze stays for the team to decide: lock it (freezing again in case the owner lifted it during
+            // the arm), and publish what is true (false when the Guard no longer holds the role).
+            let frozen = try_lock(&env, &reg.guard, FrozenBy::PinChanged);
             disarm(&env, &pool, &mut reg, DisarmReason::PinChanged);
             save(&env, &pool, &reg);
             claimed(&env, &pool, &payee, ClaimKind::Armed, code::PIN_CHANGED, 0, 0, frozen);
@@ -795,10 +866,11 @@ impl Registry {
         settle(&env, pool, reg, payee, r, ClaimKind::Armed)
     }
 
-    /// No reveal in time: anyone may end the arm after its window. The bond goes to the protocol and the freeze
-    /// is lifted (`Expired`). If the Guard no longer holds the pool's role (the protocol took it back during the
-    /// arm), the bond goes back to the finder instead and the freeze is left to the protocol (`RoleLost`). Returns
-    /// the bond.
+    /// No reveal in time: anyone may end the arm after its window. The bond goes to the protocol, a strike is
+    /// added and the arm's own freeze is lifted (`Expired`; a hold the owner made meanwhile stays). If the Guard no
+    /// longer holds the pool's role (the protocol took it back during the arm), the bond goes back to the finder
+    /// instead and the freeze is the protocol's (`RoleLost`). If a pinned code hash changed, the bond goes back and
+    /// the pool stays frozen under a hold (`PinChanged`), as on a reveal. Returns the bond.
     pub fn expire(env: Env, pool: Address) -> i128 {
         bump_instance(&env);
         let mut reg = load(&env, &pool);
@@ -806,8 +878,15 @@ impl Registry {
         if env.ledger().sequence() <= arm.until {
             panic_with_error!(&env, RegistryError::ArmNotExpired);
         }
-        let reason =
-            if GuardClient::new(&env, &reg.guard).armed() { DisarmReason::Expired } else { DisarmReason::RoleLost };
+        let reason = if !pins_hold(&pool, &reg) {
+            mark_changed(&env, &pool, &mut reg);
+            let _ = try_lock(&env, &reg.guard, FrozenBy::PinChanged);
+            DisarmReason::PinChanged
+        } else if GuardClient::new(&env, &reg.guard).armed() {
+            DisarmReason::Expired
+        } else {
+            DisarmReason::RoleLost
+        };
         disarm(&env, &pool, &mut reg, reason);
         save(&env, &pool, &reg);
         arm.bond
@@ -849,6 +928,12 @@ impl Registry {
     /// The open arm on `pool`, if any.
     pub fn arm_of(env: Env, pool: Address) -> Option<ArmState> {
         get_arm(&env, &pool)
+    }
+
+    /// The bond the next arm on `pool` costs now: `terms.bond * 2^strikes` (see `MAX_STRIKES`,
+    /// `STRIKE_DECAY_LEDGERS`).
+    pub fn arm_bond(env: Env, pool: Address) -> i128 {
+        bond_now(&env, &load(&env, &pool))
     }
 
     pub fn commit_of(env: Env, pool: Address, hash: BytesN<32>) -> Option<CommitState> {

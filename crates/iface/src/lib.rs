@@ -6,12 +6,12 @@
 //!
 //! ```text
 //! finder ──► Registry ──try_──► Sandbox ──try_──► Verifier.reading   (before)
-//!                │                 ├──try_──► Guard.thaw              (armed claims only)
+//!                │                 ├──try_──► Guard.thaw              (lift the freeze in the frame)
 //!                │                 ├──try_──► Launcher.launch ──► exploit Wasm
 //!                │                 ├──try_──► exploit.exploit(pool)
 //!                │                 ├──try_──► Verifier.reading        (after)
 //!                │                 └── always fails with one u32 code: everything above is rolled back
-//!                ├──► Guard.pause (freeze), token.transfer (payout)
+//!                ├──► Guard.pause / lock / unpause (freeze), token.transfer (payout)
 //!                └──► events
 //! ```
 #![no_std]
@@ -196,8 +196,20 @@ pub trait LauncherIface {
 
 #[contractclient(name = "SandboxClient")]
 pub trait SandboxIface {
-    fn run(env: Env, pool: Address, verifier: Address, exploit: Address) -> Result<(), soroban_sdk::Error>;
-    fn run_inline(env: Env, pool: Address, verifier: Address, wasm: Bytes) -> Result<(), soroban_sdk::Error>;
+    fn run(
+        env: Env,
+        pool: Address,
+        verifier: Address,
+        guard: Address,
+        exploit: Address,
+    ) -> Result<(), soroban_sdk::Error>;
+    fn run_inline(
+        env: Env,
+        pool: Address,
+        verifier: Address,
+        guard: Address,
+        wasm: Bytes,
+    ) -> Result<(), soroban_sdk::Error>;
     fn run_armed(
         env: Env,
         pool: Address,
@@ -209,6 +221,27 @@ pub trait SandboxIface {
     fn exploit_address(env: Env, wasm_hash: BytesN<32>) -> Address;
 }
 
+/// Who holds a pool's freeze, as its Guard records it. Only an arm (the Registry's `pause`) sets `Arm`, and the
+/// Registry may lift only that one (`unpause`, when the arm ends without a proven loss). Every other freeze is a
+/// hold: only the owner lifts it (`Guard.release`, or a `forward` of a call in the unfreeze list), and `arm` is
+/// refused while any freeze is recorded.
+#[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FrozenBy {
+    /// No freeze through this Guard (or the last one was lifted).
+    Nobody,
+    /// An open arm froze the pool.
+    Arm,
+    /// The owner froze it (`hold`, or `forward` of a call in the freeze list), or took the role back under an arm.
+    Owner,
+    /// A found-broken claim froze it (1003).
+    FoundBroken,
+    /// A proven loss froze it: a paid claim, or under an arm a loss that did not pay (1006, 1007).
+    Proven,
+    /// A pinned code hash changed under an arm.
+    PinChanged,
+}
+
 #[contractclient(name = "GuardClient")]
 pub trait GuardIface {
     fn owner(env: Env) -> Address;
@@ -218,8 +251,16 @@ pub trait GuardIface {
     fn armed(env: Env) -> bool;
     fn can_unfreeze(env: Env) -> bool;
     fn pauser(env: Env) -> Option<Address>;
+    /// Who holds the freeze, by the Guard's record.
+    fn frozen_by(env: Env) -> FrozenBy;
+    /// No freeze recorded, and the target does not report itself paused (`paused()`, where it has one).
+    fn unfrozen(env: Env) -> bool;
+    /// Registry only, for an arm: freeze an unfrozen pool and record `Arm`. Refused on any other state.
     fn pause(env: Env);
-    fn unpause(env: Env);
+    /// Registry only: lift the freeze if, and only if, it is the arm's own. True if it lifted it.
+    fn unpause(env: Env) -> bool;
+    /// Registry only: freeze (if not already) and record a hold: `FoundBroken`, `Proven` or `PinChanged`.
+    fn lock(env: Env, why: FrozenBy);
     fn thaw(env: Env);
     fn refreeze(env: Env);
 }
@@ -271,19 +312,19 @@ pub trait CometIface {
     fn exit_pool(env: Env, pool_amount_in: i128, min_amounts_out: Vec<i128>, user: Address);
 }
 
-/// The part of `contracts/examples/oz-vault` (a share vault on OpenZeppelin Pausable) that its verifier and the
-/// exploit fixtures call. Any vault with the same getters (`asset`, `total_assets` as its own record of what it
-/// owes, `total_supply`, an open `sync`) can use the same verifier.
+/// The part of OpenZeppelin's `FungibleVault` (ERC-4626, `stellar-tokens`) and `Pausable` interfaces that the vault
+/// verifier and the exploit fixtures call. Any OZ standard vault has these; `contracts/examples/oz-vault` is one.
 #[contractclient(name = "VaultClient")]
 pub trait VaultIface {
-    fn asset(env: Env) -> Address;
+    fn query_asset(env: Env) -> Address;
     fn total_assets(env: Env) -> i128;
     fn total_supply(env: Env) -> i128;
-    fn balance(env: Env, id: Address) -> i128;
-    fn max_withdraw(env: Env, id: Address) -> i128;
-    fn sync(env: Env) -> i128;
-    fn deposit(env: Env, from: Address, assets: i128) -> i128;
-    fn withdraw(env: Env, from: Address, assets: i128) -> i128;
-    fn pauser(env: Env) -> Address;
+    fn decimals(env: Env) -> u32;
+    fn balance(env: Env, account: Address) -> i128;
+    fn max_withdraw(env: Env, owner: Address) -> i128;
+    fn max_redeem(env: Env, owner: Address) -> i128;
+    fn deposit(env: Env, assets: i128, receiver: Address, from: Address, operator: Address) -> i128;
+    fn withdraw(env: Env, assets: i128, receiver: Address, owner: Address, operator: Address) -> i128;
+    fn redeem(env: Env, shares: i128, receiver: Address, owner: Address, operator: Address) -> i128;
     fn paused(env: Env) -> bool;
 }
