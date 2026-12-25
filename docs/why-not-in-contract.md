@@ -76,14 +76,16 @@ Both exist, and a team would run Break Glass beside them, not instead.
 
 A fixed reward pays the same for a scratch and for a drain. A reward decided afterwards is a negotiation. Here the
 verifier measures the value lost inside the frame and the reward is `bounty * min(loss, full_at) / full_at`. Below a
-floor the team sets (at least 0.1%), nothing is paid and nothing freezes.
+floor the team sets (at least 0.1%), nothing is paid. A sealed claim under the floor freezes nothing; under an arm the
+pool stays frozen and the finder's bond comes back, because the reveal has made the exploit public.
 
 ## What you give up
 
 - You have to write a verifier, and a wrong one is dangerous. Our own template had two such bugs during the build
   (F2 and F6 in the [attack report](attack-report.md)): one paid for normal use, one let anyone freeze a healthy pool.
   Both are fixed. See [verifier-template.md](verifier-template.md).
-- A finder who posts a bond can freeze your pool until the reveal, or until anyone calls `expire` after the arm window; you can lift it through your Guard at any time.
+- A finder who posts a bond can freeze your pool until the reveal, or until anyone calls `expire` after the arm window; you can lift it through your Guard at any time. The bond doubles after each slashed or expired arm (up to 64 times), so keeping a pool frozen from a 5 XLM start costs 13,755 XLM an hour ([cost table](threat-model.md#griefing-what-a-false-freeze-costs)).
+- After a payout, a found-broken claim or a code change, the pool stays frozen until you release it (`Guard.release`). Nobody else can reopen it, and no arm can start on it meanwhile.
 - Attacks that need several transactions, several ledgers or someone else's later action cannot be proven.
 - The reward sits in escrow while nothing happens.
 - A thief who does not wait for a finder is not stopped. This is a bounty with an emergency brake, not a firewall.

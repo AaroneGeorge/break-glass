@@ -31,8 +31,8 @@ Full function signatures, codes and events are in [API.md](API.md).
 | Contract | One per | What it does |
 |---|---|---|
 | Registry | protocol | Holds the bounty, the terms and the code pins. Takes commitments and arms. Reads the Sandbox's code and settles |
-| Sandbox | protocol | Lets the verifier `prepare`, reads it, runs the exploit, reads it again, and always fails with one code |
-| Guard | pool | Holds the pool's freeze role and splits it between Registry, Sandbox and owner |
+| Sandbox | protocol | Lets the verifier `prepare` if it has one (Comet's books donations; the vault verifier has none), reads it, lifts any freeze in its frame, runs the exploit, reads it again, and always fails with one code |
+| Guard | pool | Holds the pool's freeze role and splits it between Registry, Sandbox and owner. Records who froze the pool (`frozen_by`): an arm, the owner, or a claim's hold |
 | Launcher | network | Deploys an exploit sent as Wasm, at an address bound to the Sandbox |
 | Verifier | pool | Says whether the pool is healthy and what a share of it is worth |
 | KitFactory | network | Deploys a Registry and a Sandbox for a protocol |
@@ -53,6 +53,7 @@ It calls everything it does not control (exploit, verifier, Launcher) with `try_
 | 1002 | Not proven: the value did not fall more than 1 bp below the reading taken just before the exploit |
 | 1003 | The pool was already broken |
 | 1004, 1005, 1006, 1008 | Verifier failed, exploit could not be deployed, broken but no loss, freeze could not be lifted |
+| 1007, 1009 | Added by the Registry: proven but under `min_loss_bps`, a pinned code hash changed |
 
 A separate Sandbox contract is needed because a Soroban contract cannot call itself.
 
@@ -61,7 +62,7 @@ A separate Sandbox contract is needed because a Soroban contract cannot call its
 ```
  finder                Registry                Guard / Pool            Sandbox
    |                      |                         |                      |
-   |-- arm(hash) + bond ->|-- pause --------------->| pool FROZEN          |
+   |-- arm(hash) + bond ->|-- pause --------------->| pool FROZEN (by Arm) |
    |                      |                         |                      |
    |        ... at least one ledger, at most arm_window ...                |
    |                      |                         |                      |
@@ -73,15 +74,28 @@ A separate Sandbox contract is needed because a Soroban contract cannot call its
    |                      |                         |<-- refreeze ---------|   | undone
    |                      |<------------------------------- fail(code) -----|  /
    |                      |                         |                      |
-   |                      |  proven: pay payee by loss, return bond, pool stays frozen
-   |                      |  nothing proven: bond to the protocol, unfreeze
+   |                      |  proven: pay payee by loss, return bond, pool held frozen
+   |                      |  1003, 1006, 1007, pin change: return bond, pool held frozen
+   |                      |  1002, 1004, 1005: bond to the protocol, a strike, lift the arm's own freeze
 ```
+
+`arm` is refused (`Frozen`, 29) on a pool that is already frozen, by anyone: the team, an earlier claim, or a target
+that reports itself paused. So the only freeze an arm's end ever lifts is the one that arm made. Every other freeze
+is a **hold** (`Owner`, `Proven`, `FoundBroken`, `PinChanged`) that only the owner lifts, with `Guard.release`
+(`cli/bg release`) or a `forward` of a one-call unfreeze list. Sealed claims and the probe still work on a held pool:
+the Sandbox lifts the freeze inside its frame first. A pool registered again with a new Guard while the old Guard
+holds it is refused until the owner holds it through the new Guard.
+
+**The bond rises.** `arm` takes `arm_bond(pool)` = `terms.bond` x 2^strikes. A slashed or expired arm adds a strike, at
+most 6 (64 times the bond); one strike decays every 720 ledgers after the last; an arm whose bond comes back adds
+none; a new registration starts at the registered bond.
 
 The commitment is `sha256` over the payee, the pool, the exploit Wasm's hash and a salt. The reveal needs no
 signature, so anyone may submit it and nobody can redirect the money.
 
-If nobody reveals within the window, anyone calls `expire`: the bond goes to the protocol and the pool is unfrozen.
-If the protocol has taken the role back, the bond returns to the finder.
+If nobody reveals within the window, anyone calls `expire`: the bond goes to the protocol, a strike is added and the
+arm's own freeze is lifted (a hold stays). If the protocol has taken the role back, the bond returns to the finder.
+If a pinned code hash changed meanwhile, `expire` returns the bond and leaves the pool held (`PinChanged`).
 
 ## Plain sealed claim
 
@@ -95,8 +109,8 @@ For a Guard that cannot unfreeze (`bond = 0`).
 
 `claim_sealed_at` is the same for an exploit that is already deployed, for attacks that need setup.
 
-Anyone can report a pool that is already broken with a do-nothing Wasm: the code is 1003 and the pool freezes.
-Nothing is paid.
+Anyone can report a pool that is already broken with a do-nothing Wasm: the code is 1003 and the pool freezes under
+a hold. Nothing is paid. An empty pool (no shares) reads healthy, so emptying a pool is not a free 1003.
 
 ## Who is trusted with what
 
@@ -111,8 +125,9 @@ Nothing is paid.
 | Token issuer | A Stellar asset issuer keeps clawback and authorization powers | |
 | Client and RPC | Simulating and padding resources correctly ([soroban-facts.md](soroban-facts.md)) | Redirect a claim |
 
-The owner keeps full control of their own protocol: they can unfreeze, take the role back or upgrade. What they
-cannot do is take the escrow out quickly.
+The owner keeps full control of their own protocol: they can hold or release the freeze, take the role back or
+upgrade. What they cannot do is take the escrow out quickly. What a finder must still trust the protocol for is in
+[threat-model.md](threat-model.md#what-a-finder-must-still-trust-finding-f10).
 
 ## Code pins
 
