@@ -1,4 +1,4 @@
-# Break Glass contract API (frozen 2026-12-25)
+# Break Glass contract API (frozen 2026-12-25; amended the same day: `RoleLost`, commitments never deleted by others, verifier records cap and SAC-only tokens, `bump` records pin changes)
 
 This is the interface of the contracts in `contracts/`. The SDK (`sdk/`), CLI (`cli/`), site and attack suite are
 written against it. Generated TypeScript bindings for every contract are in `bindings/` (see the end of this page).
@@ -76,19 +76,19 @@ It reads `sandbox.launcher()` and stores it.
 | `new_guard(owner, target, freeze: Vec<Call>, unfreeze: Vec<Call>, role: Symbol, salt: BytesN<32>)` | `owner` | Guard address | Deploys a Guard on `target` with this Registry as pauser and this kit's Sandbox as thawer. Deploy salt = sha256(owner XDR ‖ salt). Event `guard_deployed`. |
 | `register(pool, guard, verifier, token, terms: Terms)` | the protocol (the Guard's owner) | - | Checks the terms, that `token` is a Stellar Asset Contract, that `guard` is one of this Registry's Guards (and runs the Guard Wasm), that it targets `pool`, that its owner is this kit's protocol, that it holds the role now (`pauser() == registry`), and if `bond > 0` that it can unfreeze. Pins the Wasm hashes of verifier, pool and Guard. Moves `terms.bounty` of `token` from the protocol into escrow. Event `registered`. |
 | `request_withdraw(pool)` | owner | first ledger `withdraw` may run | Starts the notice period. Claims keep paying. Event `withdraw_requested`. |
-| `withdraw(pool)` | owner | amount returned | Returns the escrow and deletes the registration. Refused while armed (21); without a paid claim only after the notice (10, 11); after a pin change only a full notice after the change (27), even after a payout. Event `withdrawn`. |
+| `withdraw(pool)` | owner | amount returned | Returns the escrow and deletes the registration. Refused while armed (21); without a paid claim only after the notice (10, 11); after a pin change only a full notice after the ledger the change was recorded (27), even after a payout; a change no claim or `bump` has recorded yet also refuses with 27 (call `bump` to record it). Event `withdrawn`. |
 
 ### Finder side
 
 | Function | Auth | Returns | What it does |
 |---|---|---|---|
-| `commit(by, pool, hash: BytesN<32>)` | `by` | ledger first recorded | Records a commitment on a registered, unpaid pool (temporary storage, `MAX_COMMIT_AGE` = 17,280 ledgers). **One open commitment per account and pool**: a new one replaces `by`'s previous one. Re-committing the same hash does not refresh its age. |
+| `commit(by, pool, hash: BytesN<32>)` | `by` | ledger first recorded | Records a commitment on a registered, unpaid pool (temporary storage, `MAX_COMMIT_AGE` = 17,280 ledgers; `by` pays its fee and rent). Nothing removes a commitment except the claim that uses it, so a copier who front-runs the same hash cannot delete it. Re-committing the same hash does not refresh its age. |
 | `claim_sealed(payee, pool, wasm: Bytes, salt: BytesN<32>)` | none | `Outcome` | Inline sealed claim on an unarmed pool. Needs a commitment `commitment(payee, pool, wasm, salt)` at least one ledger old (12, 13, 14). Runs `Sandbox.run_inline`. Pays `payee`. |
 | `claim_sealed_at(payee, pool, exploit: Address, salt: BytesN<32>)` | none | `Outcome` | Sealed claim with an already-deployed exploit (for attacks that need setup state). Commitment `commitment_at(payee, pool, exploit, salt)`. Runs `Sandbox.run`. |
 | `arm(finder, pool, hash: BytesN<32>)` | `finder` | last ledger of the window | Freeze first. Needs `bond > 0` (20), no open arm (21), the cooldown passed (23), pins intact (26). Moves the bond from `finder`, freezes the pool through the Guard (a plain call: if the freeze fails, the whole arm fails). `hash` is the **inline** commitment. Event `armed`. |
-| `claim_armed(payee, pool, wasm, salt)` | none | `Outcome` | Reveal. `commitment(payee, pool, wasm, salt)` must equal the arm's hash (12); at least one ledger after the arm (13) and within the window (24). Runs `Sandbox.run_armed`. Proven: paid, bond back to the finder, pool stays frozen. 1003 or a pin change: bond back, stays frozen. Anything else: bond to the protocol, pool unfrozen. Events `claimed`, `disarmed`. |
-| `expire(pool)` | none | the bond | After the window: bond to the protocol, pool unfrozen (25 before). Event `disarmed` (reason `Expired`). |
-| `bump(pool)` | none | - | Keep-alive: extends this Registry, the registration and every contract a claim on `pool` runs. |
+| `claim_armed(payee, pool, wasm, salt)` | none | `Outcome` | Reveal. `commitment(payee, pool, wasm, salt)` must equal the arm's hash (12); at least one ledger after the arm (13) and within the window (24). Runs `Sandbox.run_armed`. Proven: paid, bond back to the finder, the pool is frozen again (in case the owner lifted it) and stays frozen. 1003 or a pin change: bond back, stays frozen. 1008 (the protocol took the Guard's role back, so the thaw failed): bond back (`RoleLost`). Anything else: bond to the protocol, pool unfrozen. Events `claimed`, `disarmed`. |
+| `expire(pool)` | none | the bond | After the window: bond to the protocol, pool unfrozen (25 before), reason `Expired`. If the Guard no longer holds the role, the bond goes back to the finder instead (reason `RoleLost`). Event `disarmed`. |
+| `bump(pool)` | none | - | Keep-alive: extends this Registry, the registration and every contract a claim on `pool` runs. If a pinned hash changed and nothing recorded it yet, records it instead (event `pins_changed`), which starts the withdraw notice. |
 
 Every claim settles in the same transaction: payout, freeze and events. One payout per registration
 (`AlreadyPaid`, 3); a claim under the floor (1007) or not proven uses nothing up. A sealed (unarmed) claim that
@@ -126,7 +126,7 @@ struct Pins { verifier: BytesN<32>, pool: BytesN<32>, guard: BytesN<32> }
 struct ArmState { finder: Address, hash: BytesN<32>, at: u32, until: u32, bond: i128 }
 struct CommitState { by: Address, at: u32 }
 enum ClaimKind { Inline, ByAddress, Armed }
-enum DisarmReason { Proven, FoundBroken, PinChanged, Slashed, Expired }
+enum DisarmReason { Proven, FoundBroken, PinChanged, Slashed, Expired, RoleLost }  // bond to the finder except Slashed, Expired
 ```
 
 ### Registry errors (`RegistryError`, contract error codes)
@@ -264,10 +264,11 @@ Errors (`CometKitError`): 1 NotAnAttack, 2 NoRunsLeft, 3 BadSpec.
 ## Comet value-per-share verifier (the template instance)
 
 `__constructor(pool, tokens: Vec<Address>, weights: Vec<u32>)` (2 to 8 tokens, integer weights summing to at most
-5). `reading(pool) -> Reading`: `value` = (Π held_i^w_i)^(1/Σw) × 1e9 / LP supply, from real token balances; `ok`
-= value ≥ floor × (1 − 1 bp). `ratchet() -> i128` (open to anyone) raises the floor to the current value; `floor()`,
-`pool()`, `tokens()`, `weights()`. Errors: 1 BadWeights, 2 WrongPool. Rules a verifier must follow, and the
-conformance test, in `crates/tests/src/verifier.rs` and the verifier's crate docs.
+5). `reading(pool) -> Reading`: `value` = (Π held_i^w_i)^(1/Σw) × 1e9 / LP supply, with held_i = min(token balance,
+Comet's record) so a donation without `gulp` counts for nothing; `ok` = value ≥ floor × (1 − 1 bp). `ratchet() -> i128` (open to anyone) raises the floor to the current value; `floor()`,
+`pool()`, `tokens()`, `weights()`. Errors: 1 BadWeights, 2 WrongPool, 3 NotSac (every pool token must be a
+Stellar Asset Contract; a pool of Wasm tokens needs its own verifier). Rules a verifier must follow, and the
+conformance test, in `docs/verifier-template.md` and `crates/tests/src/verifier.rs`.
 
 ## Claim flows
 

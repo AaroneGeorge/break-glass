@@ -35,7 +35,11 @@ if (typeof window !== "undefined") {
 
 export const CometVerifierError = {
   1: {message:"BadWeights"},
-  2: {message:"WrongPool"}
+  2: {message:"WrongPool"},
+  /**
+   * A pool token is not a Stellar Asset Contract.
+   */
+  3: {message:"NotSac"}
 }
 
 
@@ -100,7 +104,7 @@ export class Client extends ContractClient {
   }
   constructor(public readonly options: ContractClientOptions) {
     super(
-      new ContractSpec([ "AAAABAAAAAAAAAAAAAAAEkNvbWV0VmVyaWZpZXJFcnJvcgAAAAAAAgAAAAAAAAAKQmFkV2VpZ2h0cwAAAAAAAQAAAAAAAAAJV3JvbmdQb29sAAAAAAAAAg==",
+      new ContractSpec([ "AAAABAAAAAAAAAAAAAAAEkNvbWV0VmVyaWZpZXJFcnJvcgAAAAAAAwAAAAAAAAAKQmFkV2VpZ2h0cwAAAAAAAQAAAAAAAAAJV3JvbmdQb29sAAAAAAAAAgAAAC1BIHBvb2wgdG9rZW4gaXMgbm90IGEgU3RlbGxhciBBc3NldCBDb250cmFjdC4AAAAAAAAGTm90U2FjAAAAAAAD",
         "AAAAAAAAAAAAAAAEcG9vbAAAAAAAAAABAAAAEw==",
         "AAAAAAAAAAAAAAAFZmxvb3IAAAAAAAAAAAAAAQAAAAs=",
         "AAAAAAAAAAAAAAAGdG9rZW5zAAAAAAAAAAAAAQAAA+oAAAAT",

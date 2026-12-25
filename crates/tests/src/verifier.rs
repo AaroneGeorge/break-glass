@@ -6,7 +6,8 @@
 //! 3. it is bounded: one reading costs under 5M instructions;
 //! 4. it is read-only: a reading writes no ledger entry;
 //! 5. it catches the canonical attack: after the 25 Aug 2026 attack runs for real, it reads broken and its value
-//!    has fallen.
+//!    has fallen;
+//! 6. it refuses a pool token that is not a Stellar Asset Contract.
 //!
 //! `bg-verifier-comet` (value per share) passes all five. `bg-verifier-weak-records` (records equal holdings)
 //! fails 5: after the attack's `gulp` the records match the holdings again, so it reads `ok` on a drained pool.
@@ -125,6 +126,7 @@ enum Op {
     SwapBA(u8),
     Join(u8),
     Exit(u8),
+    Donate(u8),
     Ratchet,
 }
 
@@ -134,6 +136,7 @@ fn op() -> impl Strategy<Value = Op> {
         (1u8..=100).prop_map(Op::SwapBA),
         (1u8..=100).prop_map(Op::Join),
         (1u8..=100).prop_map(Op::Exit),
+        (1u8..=100).prop_map(Op::Donate),
         Just(Op::Ratchet),
     ]
 }
@@ -142,7 +145,7 @@ proptest! {
     #![proptest_config(ProptestConfig { cases: 48, ..ProptestConfig::default() })]
 
     /// Anyone may `ratchet` the floor up to the current value. Rounding in Comet (swaps, joins, exits of any size,
-    /// down to tiny pools) and in the verifier itself must never take the value below the ratcheted floor by more
+    /// down to tiny pools), donations without `gulp`, and rounding in the verifier itself must never take the value below the ratcheted floor by more
     /// than the 1 bp tolerance; otherwise a ratchet at a lucky peak would turn into "already broken", a free freeze.
     #[test]
     fn ratchet_never_turns_normal_use_into_found_broken(ops in prop::collection::vec(op(), 1..14)) {
@@ -167,6 +170,14 @@ proptest! {
                     let mine = lp.balance(&t.who);
                     done += t.exit(&w, &sp.pool, (mine * p as i128 / 101).max(1)) as u32;
                 }
+                Op::Donate(p) => {
+                    // Tokens sent to the pool without gulp: they must not lift the value (F2).
+                    let tok = if p % 2 == 0 { a.clone() } else { b.clone() };
+                    let amt = (c.get_balance(&tok) * p as i128 / 100).max(1);
+                    w.sign(&t.who, w.transfer_inv(&tok, &t.who, &sp.pool, amt));
+                    soroban_sdk::token::TokenClient::new(&w.env, &tok).transfer(&t.who, &sp.pool, &amt);
+                    done += 1;
+                }
                 Op::Ratchet => {
                     vc.ratchet();
                     done += 1;
@@ -177,4 +188,22 @@ proptest! {
         }
         prop_assert!(done > 0, "at least one operation ran");
     }
+}
+
+#[test]
+fn verifier_refuses_a_pool_token_that_is_not_a_sac() {
+    // Check 6: a Wasm "token" (here any contract) in the token list fails construction with NotSac (3).
+    let mut w = W::new();
+    let pool = w.twin();
+    let not_sac = w.env.register(VERIFIER_OK, ());
+    let e = w.env.clone();
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        e.register(
+            verifier::WASM,
+            (pool.clone(), soroban_sdk::vec![&e, w.a.clone(), not_sac.clone()], soroban_sdk::vec![&e, 1u32, 4u32]),
+        )
+    }));
+    assert!(r.is_err(), "construction refused");
+    // The same pool with its two SACs is accepted.
+    let _ = w.comet_verifier(&pool);
 }

@@ -188,3 +188,23 @@ fn e5_commitment_is_bound_to_pool_wasm_and_salt() {
     w.unsigned();
     assert_eq!(err(w.reg().try_claim_sealed(&w.whitehat, &p3.pool, &wasm, &s3)), 21, "Armed");
 }
+
+#[test]
+fn e4_undetected_pin_change_holds_the_escrow_until_recorded_and_a_full_notice() {
+    // F4: no claim saw the change; withdraw refuses (27) until `bump` records it, then waits a full notice.
+    let mut w = W::new();
+    let (rp, sp) = crate::spoofs::behind_ref(&mut w, 0);
+    w.request_withdraw(&sp.pool);
+    w.advance(NOTICE - 1);
+    crate::spoofs::repoint_to_ok(&w, &rp);
+    w.advance(1);
+    assert_eq!(w.try_withdraw(&sp.pool), 27, "unrecorded change");
+    w.unsigned();
+    w.reg().bump(&sp.pool);
+    let at = w.registration(&sp.pool).changed_at.expect("recorded by bump");
+    assert_eq!(at, w.env.ledger().sequence());
+    w.advance(NOTICE - 1);
+    assert_eq!(w.try_withdraw(&sp.pool), 27, "notice from the recorded change");
+    w.advance(1);
+    assert_eq!(w.withdraw(&sp.pool), BOUNTY);
+}

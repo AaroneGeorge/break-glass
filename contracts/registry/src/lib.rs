@@ -147,6 +147,9 @@ pub enum DisarmReason {
     Slashed,
     /// Not revealed within the window: bond to the protocol, pool unfrozen.
     Expired,
+    /// The Guard lost the pool's role while armed (the thaw failed, or it is no longer armed at expiry): the
+    /// protocol took its role back, so the bond goes back to the finder. The Registry cannot change the freeze.
+    RoleLost,
 }
 
 #[contracttype]
@@ -161,7 +164,6 @@ enum Key {
     Listed(Address),
     PoolAt(u32),
     Commit(Address, BytesN<32>),
-    Slot(Address, Address),
     Arm(Address),
 }
 
@@ -360,12 +362,15 @@ fn try_freeze(env: &Env, guard: &Address) -> bool {
     matches!(GuardClient::new(env, guard).try_pause(), Ok(Ok(())))
 }
 
-/// End an open arm. The bond goes to the finder (`Proven`, `FoundBroken`, `PinChanged`) or to the protocol
-/// (`Slashed`, `Expired`); the latter two also ask the Guard to lift the freeze (a `try_` call).
+/// End an open arm. The bond goes to the finder (`Proven`, `FoundBroken`, `PinChanged`, `RoleLost`) or to the
+/// protocol (`Slashed`, `Expired`); the latter two also ask the Guard to lift the freeze (a `try_` call).
 fn disarm(env: &Env, pool: &Address, r: &mut Registration, reason: DisarmReason) {
     let Some(arm) = get_arm(env, pool) else { return };
     env.storage().persistent().remove(&Key::Arm(pool.clone()));
-    let back = matches!(reason, DisarmReason::Proven | DisarmReason::FoundBroken | DisarmReason::PinChanged);
+    let back = matches!(
+        reason,
+        DisarmReason::Proven | DisarmReason::FoundBroken | DisarmReason::PinChanged | DisarmReason::RoleLost
+    );
     let to = if back { arm.finder.clone() } else { r.owner.clone() };
     pay(env, &r.token, &to, arm.bond);
     let unfrozen = !back && matches!(GuardClient::new(env, &r.guard).try_unpause(), Ok(Ok(())));
@@ -402,8 +407,9 @@ fn settle(
     if let Some(bps) = proven {
         if bps >= reg.terms.min_loss_bps {
             let amount = payout(reg.terms.bounty, bps, reg.terms.full_at_bps);
-            // Armed: frozen by `arm` already; the thaw happened only inside the erased frame.
-            let frozen = armed || try_freeze(env, &reg.guard);
+            // Armed or not, freeze now: under an arm the owner may have lifted the freeze in the meantime, and the
+            // result reports what is true (false when the Guard no longer holds the role).
+            let frozen = try_freeze(env, &reg.guard);
             pay(env, &reg.token, &payee, amount);
             reg.escrow -= amount;
             reg.paid = true;
@@ -418,7 +424,15 @@ fn settle(
     let out = if proven.is_some() { code::BELOW_FLOOR } else { raw };
     let broken = raw == code::ALREADY_BROKEN;
     let frozen = if armed {
-        disarm(env, &pool, &mut reg, if broken { DisarmReason::FoundBroken } else { DisarmReason::Slashed });
+        let reason = if broken {
+            DisarmReason::FoundBroken
+        } else if raw == code::THAW_FAILED {
+            // Only the protocol can make the thaw fail (it took the Guard's role back): never slash for it.
+            DisarmReason::RoleLost
+        } else {
+            DisarmReason::Slashed
+        };
+        disarm(env, &pool, &mut reg, reason);
         save(env, &pool, &reg);
         broken
     } else {
@@ -479,10 +493,6 @@ fn take_commit(env: &Env, pool: &Address, hash: BytesN<32>) {
         panic_with_error!(env, RegistryError::CommitTooOld);
     }
     t.remove(&k);
-    let slot = Key::Slot(pool.clone(), c.by);
-    if t.get::<_, BytesN<32>>(&slot) == Some(hash) {
-        t.remove(&slot);
-    }
 }
 
 fn check_terms(env: &Env, t: &Terms) {
@@ -627,14 +637,19 @@ impl Registry {
     }
 
     /// Return the escrow to the protocol and end the registration. Not while armed. Without a paid claim, only
-    /// after the notice period. After a pin change, not before a full notice period from the change, even after
-    /// a paid claim.
+    /// after the notice period. After a pin change, not before a full notice period from the ledger the change was
+    /// recorded (by a claim or `bump`), even after a paid claim; a change not recorded yet refuses with 27.
     pub fn withdraw(env: Env, pool: Address) -> i128 {
         bump_instance(&env);
         let reg = load(&env, &pool);
         reg.owner.require_auth();
         not_armed(&env, &pool);
         let now = env.ledger().sequence();
+        if reg.changed_at.is_none() && !pins_hold(&pool, &reg) {
+            // A change nobody has recorded yet: refuse until `bump` (open to anyone) records it, then a full
+            // notice from that ledger.
+            panic_with_error!(&env, RegistryError::ChangeNoticeNotOver);
+        }
         if let Some(c) = reg.changed_at {
             if now < c.saturating_add(reg.terms.notice_ledgers) {
                 panic_with_error!(&env, RegistryError::ChangeNoticeNotOver);
@@ -656,21 +671,15 @@ impl Registry {
     // ------------------------------------------------------------ finder side
 
     /// Record a commitment `hash` for a sealed claim on `pool`; returns the ledger it was first recorded at.
-    /// Needs `by`'s authorization. One open commitment per account and pool: a new one replaces the old one, so
-    /// an account cannot fill the Registry with commitments. Reveal at least one ledger later and within
+    /// Needs `by`'s authorization; `by` pays the fee and the rent of the temporary entry, which expires on its own
+    /// after `MAX_COMMIT_AGE` ledgers. No call removes a commitment except the claim that uses it, so a copier who
+    /// front-runs the same hash cannot delete it later. Reveal at least one ledger later and within
     /// `MAX_COMMIT_AGE` ledgers.
     pub fn commit(env: Env, by: Address, pool: Address, hash: BytesN<32>) -> u32 {
         by.require_auth();
         bump_instance(&env);
         live(&env, &pool);
         let t = env.storage().temporary();
-        let slot = Key::Slot(pool.clone(), by.clone());
-        if let Some(old) = t.get::<_, BytesN<32>>(&slot) {
-            let ok = Key::Commit(pool.clone(), old.clone());
-            if old != hash && t.get::<_, CommitState>(&ok).map(|c| c.by == by).unwrap_or(false) {
-                t.remove(&ok);
-            }
-        }
         let ck = Key::Commit(pool.clone(), hash.clone());
         let at = match t.get::<_, CommitState>(&ck) {
             Some(c) => c.at,
@@ -681,8 +690,6 @@ impl Registry {
             }
         };
         t.extend_ttl(&ck, MAX_COMMIT_AGE, MAX_COMMIT_AGE);
-        t.set(&slot, &hash);
-        t.extend_ttl(&slot, MAX_COMMIT_AGE, MAX_COMMIT_AGE);
         at
     }
 
@@ -784,21 +791,29 @@ impl Registry {
         if env.ledger().sequence() <= arm.until {
             panic_with_error!(&env, RegistryError::ArmNotExpired);
         }
-        disarm(&env, &pool, &mut reg, DisarmReason::Expired);
+        let reason =
+            if GuardClient::new(&env, &reg.guard).armed() { DisarmReason::Expired } else { DisarmReason::RoleLost };
+        disarm(&env, &pool, &mut reg, reason);
         save(&env, &pool, &reg);
         arm.bond
     }
 
     /// Keep-alive, open to anyone: extend the TTL of this Registry, the registration of `pool` and every contract
-    /// a claim on it runs.
+    /// a claim on it runs. It also records a pin change no claim has seen yet (event `pins_changed`), which starts
+    /// the full notice `withdraw` then waits for.
     pub fn bump(env: Env, pool: Address) {
         bump_instance(&env);
-        let reg = load(&env, &pool);
+        let mut reg = load(&env, &pool);
         keep(&env, &Key::Guard(reg.guard.clone()));
         if get_arm(&env, &pool).is_some() {
             keep(&env, &Key::Arm(pool.clone()));
         }
+        // Extend first: the pin check below must see live code, never an archived entry.
         keep_contracts(&env, &pool, &reg);
+        if reg.changed_at.is_none() && !pins_hold(&pool, &reg) {
+            mark_changed(&env, &pool, &mut reg);
+            save(&env, &pool, &reg);
+        }
     }
 
     // ------------------------------------------------------------ views

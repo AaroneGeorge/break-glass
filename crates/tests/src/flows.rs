@@ -97,25 +97,21 @@ fn copier_cannot_redirect_a_sealed_claim() {
 }
 
 #[test]
-fn commit_is_signed_one_slot_per_account_and_bounded_in_age() {
+fn commit_is_signed_never_deleted_by_others_and_bounded_in_age() {
     let mut w = W::new();
     let sp = w.spawn(w.terms(0));
     let h1 = BytesN::from_array(&w.env, &[1; 32]);
     let h2 = BytesN::from_array(&w.env, &[2; 32]);
+    // A copier front-runs the whitehat's hash, then commits something else: the hash stays committed.
+    w.commit(&w.thief, &sp.pool, &h1);
     w.commit(&w.whitehat, &sp.pool, &h1);
+    w.commit(&w.thief, &sp.pool, &h2);
     assert!(w.reg().commit_of(&sp.pool, &h1).is_some());
-    // A second commitment by the same account on the same pool replaces the first.
-    w.commit(&w.whitehat, &sp.pool, &h2);
-    assert!(w.reg().commit_of(&sp.pool, &h1).is_none());
     assert!(w.reg().commit_of(&sp.pool, &h2).is_some());
     // Re-committing does not refresh the age.
-    let at = w.reg().commit_of(&sp.pool, &h2).unwrap().at;
+    let at = w.reg().commit_of(&sp.pool, &h1).unwrap().at;
     w.advance(3);
-    assert_eq!(w.commit(&w.whitehat, &sp.pool, &h2), at);
-    // Another account's replacement never removes someone else's commitment.
-    w.commit(&w.finder, &sp.pool, &h2);
-    w.commit(&w.finder, &sp.pool, &h1);
-    assert!(w.reg().commit_of(&sp.pool, &h2).is_some(), "the whitehat's commitment survives");
+    assert_eq!(w.commit(&w.whitehat, &sp.pool, &h1), at);
     // Only on a registered, unpaid pool.
     let stranger = w.twin();
     assert_eq!(w.try_commit(&w.whitehat, &stranger, &h1), 1, "NotRegistered");
@@ -355,4 +351,44 @@ fn events_on_register_arm_claim_expire_and_pin_change() {
     crate::spoofs::repoint_to_ok(&w, &rp);
     w.sealed(&w.whitehat, &sp.pool, HARMLESS, 3);
     assert!(names(&w).contains(&"pins_changed".into()), "{:?}", names(&w));
+}
+
+#[test]
+fn proven_armed_claim_refreezes_if_the_owner_lifted_the_freeze() {
+    // F5: the owner lifts the freeze through the Guard during the arm; the proven claim freezes again and says so.
+    let mut w = W::new();
+    let sp = w.spawn(w.terms(BOND));
+    w.fund_inline(EXPLOIT_COMET);
+    let s = w.armed(&sp.pool, EXPLOIT_COMET, 31);
+    let args = w.v((false,));
+    w.forward(&sp.guard, "set_freeze_status", args);
+    assert!(!w.frozen(&sp.pool));
+    w.advance(1);
+    let Outcome::Paid(_, _, frozen) = w.claim_armed(&sp.pool, EXPLOIT_COMET, &s) else { panic!() };
+    assert!(frozen && w.frozen(&sp.pool));
+}
+
+#[test]
+fn role_taken_back_during_an_arm_returns_the_bond() {
+    // F1: the protocol takes the role back while armed: the thaw fails (1008) and the bond goes back to the
+    // finder; the same at expiry.
+    for expire in [false, true] {
+        let mut w = W::new();
+        let sp = w.spawn(w.terms(BOND));
+        let f0 = w.bal(&w.xlm, &w.finder);
+        let s = w.armed(&sp.pool, EXPLOIT_COMET, 32);
+        let args = w.v((w.owner.clone(),));
+        w.forward(&sp.guard, "set_controller", args);
+        let o0 = w.bal(&w.xlm, &w.owner);
+        if expire {
+            w.advance(WINDOW + 1);
+            assert_eq!(w.expire(&sp.pool), BOND);
+        } else {
+            w.advance(1);
+            assert_eq!(w.claim_armed(&sp.pool, EXPLOIT_COMET, &s), Outcome::NotPaid(1008));
+        }
+        assert_eq!(w.bal(&w.xlm, &w.finder), f0, "bond back (expire: {expire})");
+        assert_eq!(w.bal(&w.xlm, &w.owner), o0);
+        assert!(w.reg().arm_of(&sp.pool).is_none());
+    }
 }
