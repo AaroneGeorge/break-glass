@@ -104,7 +104,10 @@ is frozen (we did not run them).
 What we add, and did not find in HoneyPause or ProofOfHack (our search was not exhaustive):
 
 1. **Freeze first.** The finder freezes the pool before showing the attack, and the freeze is lifted only inside the
-   sandbox frame. In 16 testnet races the thief lost all 16 ([attack report](docs/attack-report.md), row 4).
+   sandbox frame. On testnet the thief's run, signed before the arm and sent together with the reveal, failed on
+   the frozen pool 16 of 16 times ([attack report](docs/attack-report.md), row 4); with a plain sealed claim (no
+   freeze first) the thief won 8 of 16 ([spike, E5](docs/spike/RESULTS.md)). Freeze first wins by design, not by
+   luck: the arm has landed a ledger before the attack is public, so the thief always meets a frozen pool.
 2. **A reward sized by the measured loss**, not a fixed amount.
 3. **A replay of a real exploit** (Comet, 25 August) against Comet's own code.
 4. **Code-hash pins that hold under shared references.** The pin reads `executable()` (added in Protocol 23).
@@ -138,7 +141,7 @@ Installed by npm: `@stellar/stellar-sdk` 17.4.0.
 |---|---|
 | `./run.sh` | Build, deploy a fresh stack, play the story, assert the 18 checks below |
 | `./run.sh --prebuilt` | **No Rust and no Stellar CLI needed, only Node and npm (and curl).** Fetches every Wasm from testnet by its recorded hash |
-| `./run.sh --race` | Also 16 freeze-first races, thief and finder sent at once. Prints who won; never fails on it |
+| `./run.sh --race` | Also 16 freeze-first trials: the thief's run, signed before the arm, is sent together with the reveal. Prints the outcome; never fails on it |
 | `./run.sh --full` | Also the DeFindex drill |
 | `./run.sh --tests` | Also the contract tests (`cargo test`) first |
 

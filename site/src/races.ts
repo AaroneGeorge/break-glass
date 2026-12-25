@@ -1,5 +1,7 @@
-// The recorded same-ledger races for the "Why freeze first" panel. Copied from the repository's evidence files;
-// nothing races live on the page. Each race: the thief copied the attack and sent it for real in the same ledger.
+// The recorded trials for the "Why freeze first" panel. Copied from the repository's evidence files; nothing races
+// live on the page. Each trial: the thief ran the attack for real, sent together with the finder's claim. Sealed:
+// a true race (nothing is frozen until the claim lands). Freeze first: the arm landed a ledger before either was
+// sent, so the thief always meets a frozen pool (by design, not luck).
 //   sealed  plain sealed claim (commit, wait a ledger, reveal): docs/spike/RESULTS.md, E5, spike round 2
 //   freeze  freeze first (arm, wait a ledger, claim_armed): docs/attack-report.md, row 4, attack run 1
 
@@ -57,7 +59,7 @@ export const RACES: RaceSet[] = [
     when: "Attack run 1 on testnet, 25 Dec 2026, commit 2e9a68f",
     source: "docs/attack-report.md, row 4",
     doc: "docs/attack-report.md",
-    anchor: "row-4-freeze-first-races",
+    anchor: "row-4-freeze-first-against-a-pre-signed-thief",
     runs: [
       {
         label: "attack run 1",
@@ -81,6 +83,6 @@ export const RACES: RaceSet[] = [
         ],
       },
     ],
-    note: "The thief's run was simulated and signed before the arm. Every time Comet refused it with #14 (frozen); the pool kept every token.",
+    note: "The thief's run was simulated and signed before the arm and sent together with the reveal, a ledger after the arm had landed. Every time Comet refused it with #14 (frozen); the pool kept every token. This is not luck: the pool was already frozen.",
   },
 ];

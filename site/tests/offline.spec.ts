@@ -32,11 +32,11 @@ test("recorded run renders at 0 s with all network calls blocked", async ({ page
   await expect(page.locator("#ours-label")).toContainText("ours, written to break it on purpose");
   // The race panel under "How it works": recorded tables, dated, linked to the report.
   await expect(page.locator("#race .race-lede")).toHaveText("HoneyPause-style claims race the thief; Break Glass freezes first.");
-  await expect(page.locator('#race .race-row[data-kind="sealed"] .race-score')).toHaveText("finder won 8 of 16");
-  await expect(page.locator('#race .race-row[data-kind="freeze"] .race-score')).toHaveText("finder won 16 of 16");
+  await expect(page.locator('#race .race-row[data-kind="sealed"] .race-score')).toHaveText("thief won 8 of 16");
+  await expect(page.locator('#race .race-row[data-kind="freeze"] .race-score')).toHaveText("the thief's run failed on the frozen pool 16 of 16");
   await expect(page.locator('#race .race-row[data-kind="freeze"]')).toContainText("25 Dec 2026, commit 2e9a68f");
   await expect(page.locator('#race .race-row[data-kind="sealed"]')).toContainText("18 Dec 2026, spike code");
-  await expect(page.locator('#race a[href$="docs/attack-report.md#row-4-freeze-first-races"]')).toHaveCount(1);
+  await expect(page.locator('#race a[href$="docs/attack-report.md#row-4-freeze-first-against-a-pre-signed-thief"]')).toHaveCount(1);
   await expect(page.locator("#race .race-cell")).toHaveCount(32);
   // No jargon before "How it works" (card's walkthrough rule).
   const above = await page.evaluate(() => {

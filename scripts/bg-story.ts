@@ -185,7 +185,7 @@ async function main() {
   // ---------- race ----------
   const race: any[] = [];
   if (RACE) {
-    console.log(`\n== race: ${RACES} freeze-first races (the thief's run is signed before the arm; reported, never asserted)`);
+    console.log(`\n== race: ${RACES} freeze-first trials (the thief's run is signed before the arm and sent with the reveal; reported, never asserted)`);
     const tR = Date.now();
     for (let i = 1; i <= RACES; i++) {
       const p = await spawnProtected(bg, s, owner, terms, book, `r${i}`);
@@ -216,7 +216,7 @@ async function main() {
     }
     lap("race", tR);
     const wins = race.filter((r) => r.winner === "finder").length;
-    console.log(`   finder won ${wins} of ${RACES}; thief won ${race.filter((r) => r.winner === "THIEF").length}`);
+    console.log(`   the thief's run failed on the frozen pool ${wins} of ${RACES} times; thief won ${race.filter((r) => r.winner === "THIEF").length} (by design: the arm landed first)`);
   }
 
   // ---------- drill ----------

@@ -150,8 +150,10 @@
           1,000 bps" pays 24.1% of 50 XLM: 12.05 XLM. The bond goes back to the finder, and the pool stays frozen for
           the team.</li>
         <li><b>A thief who copies the attack hits a frozen pool.</b> Comet itself refuses the swap with its own error
-          #14, "frozen: only withdrawals". In 16 measured races on testnet the thief lost 16 (attack run 1, 25 Dec
-          2026, commit 2e9a68f; the races are below).</li>
+          #14, "frozen: only withdrawals". On testnet the thief's run, signed before the arm and sent together with
+          the reveal, failed on the frozen pool 16 of 16 times; with a plain sealed claim (no freeze first) the thief
+          won 8 of 16. Freeze first wins by design, not by luck (<span id="race-run">attack run 1, 25 Dec 2026,
+          commit 2e9a68f</span>; details below).</li>
         <li><b>Why value per share, not the token count.</b> After this attack the pool's records match its holdings
           again, so a "records equal holdings" check passes on a drained pool. The verifier measures V = (TUSDC^0.2 ×
           TBLND^0.8) / LP supply, which ordinary trading never lowers.</li>
@@ -164,8 +166,10 @@
         <h3 id="race-title">Why freeze first: the races</h3>
         <p class="race-lede">HoneyPause-style claims race the thief; Break Glass freezes first.</p>
         <p class="muted">
-          In each race the thief copied the attack and sent it, for real, in the same ledger as the finder's claim.
-          Recorded on testnet; nothing races live on this page (<code>./run.sh --race</code> runs it yourself).
+          In each trial the thief ran the attack for real, sent together with the finder's claim. With a plain sealed
+          claim that is a true race: nothing is frozen until the claim lands, and whoever lands first wins. Under freeze
+          first the arm has already landed a ledger earlier, so the thief always meets a frozen pool: it wins by design,
+          not by luck. Recorded on testnet; nothing races live on this page (<code>./run.sh --race</code> runs it yourself).
         </p>
         <div class="race-rows" id="race-rows"></div>
       </div>

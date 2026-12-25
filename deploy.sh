@@ -21,7 +21,7 @@ for a in "$@"; do
     --prebuilt) PREBUILT=1; ARGS+=("$a") ;;
     --no-drill) ARGS+=("$a") ;;
     --keepalive) exec cli/bg keepalive ;;
-    -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,/^[^#]/p' "$0" | sed -n 's/^# \{0,1\}//p'; exit 0 ;;
     *) echo "deploy.sh: unknown option $a" >&2; exit 2 ;;
   esac
 done

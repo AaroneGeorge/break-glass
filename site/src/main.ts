@@ -616,7 +616,9 @@ function initRaces() {
     name.textContent = set.title;
     const score = document.createElement("span");
     score.className = "race-score";
-    score.textContent = `finder won ${won} of ${all.length}`;
+    // Sealed is a true race (say who won); freeze first is not (the pool is frozen before the thief's run applies).
+    score.textContent =
+      set.key === "freeze" ? `the thief's run failed on the frozen pool ${won} of ${all.length}` : `thief won ${all.length - won} of ${all.length}`;
     head.append(name, " ", score);
     const how = document.createElement("p");
     how.className = "muted";

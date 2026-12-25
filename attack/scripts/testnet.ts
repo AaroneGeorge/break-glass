@@ -154,7 +154,7 @@ async function main() {
     if (only.includes("race")) {
       // A race counts only if the thief's transaction reached the ledger and failed there.
       const wins = race.filter((r) => r.winner === "finder" && r.poolUnchanged && r.frozenAfter && r.thief.ledger !== undefined).length;
-      result(4, `freeze-first races: the finder wins, the thief's pre-signed run fails on-chain`, wins === race.length && race.length === RACES, `finder ${wins} of ${race.length}; thief ${race.filter((r) => r.winner === "THIEF").length}; same ledger ${race.filter((r) => r.claim.ledger === r.thief.ledger).length}`, race.slice(0, 2).flatMap((r) => [r.claim.hash, r.thief.hash]));
+      result(4, `freeze first: the thief's run, signed before the arm and sent with the reveal, fails on the frozen pool`, wins === race.length && race.length === RACES, `thief's run failed ${wins} of ${race.length}; thief ${race.filter((r) => r.winner === "THIEF").length}; same ledger ${race.filter((r) => r.claim.ledger === r.thief.ledger).length}`, race.slice(0, 2).flatMap((r) => [r.claim.hash, r.thief.hash]));
     }
   }
 

@@ -34,8 +34,10 @@ prototype, without a freeze first, a thief whose transaction was in the same led
 [spike/RESULTS.md](spike/RESULTS.md)).
 
 So with freeze first the finder posts a bond and freezes the pool before showing anything. The freeze is lifted only
-inside the sandbox frame, which is always undone. In the final attack run the thief lost 16 of 16 races, with his
-transaction simulated and signed before the freeze ([attack-report.md](attack-report.md), row 4).
+inside the sandbox frame, which is always undone. In the attack run the thief's run, simulated and signed before the
+arm and sent together with the reveal, failed on the frozen pool 16 of 16 times ([attack-report.md](attack-report.md),
+row 4). That is by design, not luck: the arm had landed and a ledger had passed before either transaction was sent,
+so the thief always met a frozen pool. The comparison that matters is with the plain sealed claim above (8 of 16).
 
 This does not help against a thief who strikes before the finder freezes the pool.
 

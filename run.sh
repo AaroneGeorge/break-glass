@@ -5,7 +5,8 @@
 #                         the unprotected twin is drained; the protected pool is armed, frozen and paid by the size
 #                         of its loss with its balance unchanged; a thief's pre-signed attack is refused with Comet's
 #                         own error; a one-round exploit is paid a different (smaller) amount
-#   ./run.sh --race       also 16 freeze-first races (thief and finder sent at once); prints who won, never fails on it
+#   ./run.sh --race       also 16 freeze-first trials (the thief's run, signed before the arm, sent with the reveal);
+#                         prints the outcome, never fails on it
 #   ./run.sh --full       also the DeFindex drill (an unmodified DeFindex vault behind our Guard)
 #   ./run.sh --prebuilt   no Rust: fetch every Wasm by its hash from testnet (or BG_RELEASE_URL for our own files);
 #                         Comet's Wasm is only ever fetched from testnet, never stored in this repository
@@ -25,7 +26,7 @@ for a in "$@"; do
     --prebuilt) PREBUILT=1; STORY+=(--prebuilt) ;;
     --tests) TESTS=1 ;;
     --race|--full) STORY+=("$a") ;;
-    -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,/^[^#]/p' "$0" | sed -n 's/^# \{0,1\}//p'; exit 0 ;;
     *) echo "run.sh: unknown option $a (see ./run.sh --help)" >&2; exit 2 ;;
   esac
 done
