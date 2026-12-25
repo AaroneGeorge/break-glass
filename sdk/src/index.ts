@@ -22,6 +22,8 @@ export {
   accountKey,
   keyId,
   entryVal,
+  withRetry,
+  transientRpcError,
 } from "./client.js";
 export type { BreakGlassOptions, TxResult, SendOptions, Prepared, ClaimInput, ClaimResult, HealthState, HealthReport, Resources, TermsInput } from "./client.js";
 export {
@@ -32,6 +34,7 @@ export {
   REGISTRY_ERRORS,
   COMETKIT_ERRORS,
   GUARD_ERRORS,
+  COMET_VERIFIER_ERRORS,
   COMET_FROZEN_ERROR,
   decodeLoss,
   describeCode,

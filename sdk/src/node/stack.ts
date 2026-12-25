@@ -167,8 +167,18 @@ export async function fundRunnerSalt(bg: BreakGlass, s: Stack, owner: Keypair, b
 }
 
 /** A spare pair for the site: spawn_pair plus two funded Runner salts. */
+// CometKit numbers its pairs (PairAt(n), pair_count), so two spawns simulated against the same count collide and
+// only one survives the ledger. Spawns are therefore queued one at a time; the salt funding around them runs in
+// parallel across channel accounts.
+let spawnQueue: Promise<unknown> = Promise.resolve();
+function serialSpawn<T>(f: () => Promise<T>): Promise<T> {
+  const run = spawnQueue.then(f, f);
+  spawnQueue = run.catch(() => undefined);
+  return run;
+}
+
 export async function sparePair(bg: BreakGlass, s: Stack, owner: Keypair, terms: TermsInput, book: Book, id: string, source: Keypair = owner): Promise<DeployedPair> {
-  const p = await spawnPair(bg, s, owner, terms, book, id, source);
+  const p = await serialSpawn(() => spawnPair(bg, s, owner, terms, book, id, source));
   const twinSalt = await fundRunnerSalt(bg, s, owner, book, id, "fund twinSalt (2,000 TUSDC at the Runner's address)", source);
   const stealSalt = await fundRunnerSalt(bg, s, owner, book, id, "fund stealSalt (2,000 TUSDC)", source);
   return { id, protected: p.pool, guard: p.guard, verifier: p.verifier, twin: p.twin, twinSalt, stealSalt, spawnTx: p.tx };

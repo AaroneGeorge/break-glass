@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { RegistryError } from "../../bindings/registry/src/index.js";
-import { CODE, OUTCOME_TABLE, REGISTRY_ERRORS, decodeLoss, decodeOutcome, describeCode, errorText, explainOutcome, fmtBps, parseError, payoutFor } from "../src/index.js";
+import { CometVerifierError } from "../../bindings/verifier-comet/src/index.js";
+import { COMET_VERIFIER_ERRORS, CODE, OUTCOME_TABLE, REGISTRY_ERRORS, decodeLoss, decodeOutcome, describeCode, errorText, explainOutcome, fmtBps, parseError, payoutFor } from "../src/index.js";
 
 test("decodeLoss: only 100_001..=110_000 is a proven loss", () => {
   assert.equal(decodeLoss(100_000), undefined);
@@ -69,4 +70,8 @@ test("parseError and errorText", () => {
 test("Registry error names match the generated bindings", () => {
   const fromBindings = Object.fromEntries(Object.entries(RegistryError).map(([k, v]: [string, any]) => [Number(k), v.message]));
   assert.deepEqual(REGISTRY_ERRORS, fromBindings);
+});
+
+test("CometVerifier error names match the generated bindings", () => {
+  assert.deepEqual(COMET_VERIFIER_ERRORS, Object.fromEntries(Object.entries(CometVerifierError).map(([k, v]: [string, any]) => [Number(k), v.message])));
 });

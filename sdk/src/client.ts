@@ -80,6 +80,8 @@ export type TxResult<T = any> = {
   error?: string;
   /** Contract error code if the error is one. */
   errorCode?: number;
+  /** The transaction was never included before its time bound (send() then retries once with 10x the fee). */
+  dropped?: boolean;
   events: DecodedEvent[];
   /** Fee charged on-chain, stroops. */
   feeCharged?: bigint;
@@ -170,10 +172,11 @@ export class BreakGlass {
     this.explorer = o.explorer ?? d?.explorer ?? TESTNET.explorer;
     this.registryId = o.registry ?? d?.contracts.registry;
     this.viewSource = o.viewSource ?? d?.viewSource ?? NULL_ACCOUNT;
-    this.inclusionFee = o.inclusionFee ?? BASE_FEE;
+    // 10,000 stroops (0.001 XLM): enough to clear testnet surge pricing; only the clearing price is charged.
+    this.inclusionFee = o.inclusionFee ?? "10000";
     this.pollMs = o.pollMs ?? 500;
-    this.timeoutSec = o.timeoutSec ?? 120;
-    this.server = new rpc.Server(this.rpcUrl, { allowHttp: this.rpcUrl.startsWith("http://") });
+    this.timeoutSec = o.timeoutSec ?? 60;
+    this.server = withRetry(new rpc.Server(this.rpcUrl, { allowHttp: this.rpcUrl.startsWith("http://") }));
   }
 
   // ---------- bindings ----------
@@ -319,7 +322,11 @@ export class BreakGlass {
         const diag = firstDiagnosticError(r);
         return { ok: false, ...base, error: `failed on-chain (${resultCode(r.resultXdr)})${diag ? `: ${diag}` : ""}`, errorCode: parseError(diag)?.code };
       }
-      if (now() - t0 > 90_000) return { ok: false, hash: sent.hash, error: "not found after 90 s", events: [], ms: ms(p.t0) };
+      // Past its time bound a transaction can no longer be included: it was dropped (fee too low under surge
+      // pricing, or lost), and building it again is safe.
+      const maxTime = Number(get(p.tx, "timeBounds")?.maxTime ?? 0) * 1000;
+      if (now() > (maxTime > 0 ? maxTime + 15_000 : t0 + 90_000))
+        return { ok: false, hash: sent.hash, dropped: true, error: `dropped: not included before its time bound (${Math.round((now() - t0) / 1000)} s)`, events: [], ms: ms(p.t0) };
       await sleep(this.pollMs);
     }
   }
@@ -333,17 +340,33 @@ export class BreakGlass {
       const rv = sim.result?.retval;
       return { ok: true, value: rv ? (opts.decode ? opts.decode(rv) : scValToNative(rv)) : undefined, events: [], resources: resourcesOf(sim), ms: ms(t0) };
     }
-    const p = await this.prepare(signer, op, opts);
-    const r = await this.submit<T>(p);
-    if (!r.ok && /txBadSeq/.test(r.error ?? "")) return this.submit<T>(await this.prepare(signer, op, opts));
+    return this.resending(opts.inclusionFee ?? this.inclusionFee, async (inclusionFee) => this.submit<T>(await this.prepare(signer, op, { ...opts, inclusionFee })));
+  }
+
+  /**
+   * Build and send again, from a fresh sequence number, when the network says the sequence was stale (txBadSeq:
+   * another transaction from the same account landed first) up to 3 times, or when the transaction was dropped
+   * (once, with 10x the inclusion fee).
+   */
+  private async resending<T>(fee: string, attempt: (fee: string) => Promise<TxResult<T>>): Promise<TxResult<T>> {
+    let r = await attempt(fee);
+    for (let i = 0; i < 3 && !r.ok && /txBadSeq|tx_bad_seq/.test(r.error ?? ""); i++) {
+      await sleep(500 + Math.random() * 1500);
+      r = await attempt(fee);
+    }
+    if (r.dropped) r = await attempt(String(Number(fee) * 10));
     return r;
   }
 
   /** A plain classic transaction (payments, createAccount, trustlines). */
-  async sendClassic(signer: Keypair, ops: xdr.Operation[]): Promise<TxResult> {
+  async sendClassic(signer: Keypair, ops: xdr.Operation[], fee = this.inclusionFee): Promise<TxResult> {
+    return this.resending(fee, (f) => this.sendClassicOnce(signer, ops, f));
+  }
+
+  private async sendClassicOnce(signer: Keypair, ops: xdr.Operation[], fee: string): Promise<TxResult> {
     const t0 = now();
     const acct = await this.server.getAccount(signer.publicKey());
-    const b = new TransactionBuilder(acct, { fee: this.inclusionFee, networkPassphrase: this.passphrase });
+    const b = new TransactionBuilder(acct, { fee, networkPassphrase: this.passphrase });
     for (const o of ops) b.addOperation(o);
     const tx = b.setTimeout(this.timeoutSec).build();
     tx.sign(signer);
@@ -673,11 +696,15 @@ export class BreakGlass {
     return this.footprintOp(signer, Operation.restoreFootprint({}), keys, "readWrite");
   }
 
-  private async footprintOp(signer: Keypair, op: xdr.Operation, keys: xdr.LedgerKey[], side: "readOnly" | "readWrite"): Promise<TxResult> {
+  private async footprintOp(signer: Keypair, op: xdr.Operation, keys: xdr.LedgerKey[], side: "readOnly" | "readWrite", fee = this.inclusionFee): Promise<TxResult> {
+    return this.resending(fee, (f) => this.footprintOpOnce(signer, op, keys, side, f));
+  }
+
+  private async footprintOpOnce(signer: Keypair, op: xdr.Operation, keys: xdr.LedgerKey[], side: "readOnly" | "readWrite", fee: string): Promise<TxResult> {
     const t0 = now();
     const acct = await this.server.getAccount(signer.publicKey());
     const data = side === "readOnly" ? new SorobanDataBuilder().setReadOnly(keys).build() : new SorobanDataBuilder().setReadWrite(keys).build();
-    const tx = new TransactionBuilder(acct, { fee: this.inclusionFee, networkPassphrase: this.passphrase }).addOperation(op).setSorobanData(data).setTimeout(this.timeoutSec).build();
+    const tx = new TransactionBuilder(acct, { fee, networkPassphrase: this.passphrase }).addOperation(op).setSorobanData(data).setTimeout(this.timeoutSec).build();
     const sim = await this.server.simulateTransaction(tx);
     if (rpc.Api.isSimulationError(sim)) return { ok: false, error: errorText(sim.error), events: [], ms: ms(t0) };
     const prepared = rpc.assembleTransaction(tx, sim).build();
@@ -837,6 +864,37 @@ function feeCharged(r: any): bigint | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** True for RPC errors worth retrying: overload (-32004 "queue full", 429, 503), timeouts and dropped connections. */
+export function transientRpcError(e: any): boolean {
+  const code = e?.code ?? e?.response?.status ?? e?.status;
+  const msg = String(e?.message ?? e?.response?.data?.error?.message ?? e ?? "");
+  return code === -32004 || code === 429 || code === 502 || code === 503 || code === 504 || /queue full|retry later|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|timeout|Too Many Requests|fetch failed/i.test(msg);
+}
+
+/**
+ * The RPC server with every call retried on transient errors (up to 6 tries, 0.5 s doubling to 8 s with jitter).
+ * Public testnet RPC sheds load with -32004 "preflight queue full; retry later" when many transactions are
+ * simulated at once. sendTransaction is not wrapped: submit() has its own TRY_AGAIN_LATER handling.
+ */
+export function withRetry(server: rpc.Server, tries = 6): rpc.Server {
+  return new Proxy(server, {
+    get(target, prop, recv) {
+      const v = Reflect.get(target, prop, recv);
+      if (typeof v !== "function" || prop === "sendTransaction" || typeof prop === "symbol") return v;
+      return async (...a: any[]) => {
+        for (let i = 1; ; i++) {
+          try {
+            return await v.apply(target, a);
+          } catch (e) {
+            if (i >= tries || !transientRpcError(e)) throw e;
+            await sleep(Math.min(8000, 500 * 2 ** (i - 1)) * (0.75 + Math.random() / 2));
+          }
+        }
+      };
+    },
+  });
 }
 
 /** Name of a TransactionResult's code, e.g. "txFailed: resource_limit_exceeded" (either XDR object style). */

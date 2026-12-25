@@ -223,6 +223,8 @@ export const REGISTRY_ERRORS: Record<number, string> = {
 };
 
 export const COMETKIT_ERRORS: Record<number, string> = { 1: "NotAnAttack", 2: "NoRunsLeft", 3: "BadSpec" };
+/** CometVerifier (value per share) errors. NotSac: a pool token is not a Stellar Asset Contract (registration refuses it). */
+export const COMET_VERIFIER_ERRORS: Record<number, string> = { 1: "BadWeights", 2: "WrongPool", 3: "NotSac" };
 export const GUARD_ERRORS: Record<number, string> = { 1: "EmptyFreeze", 2: "TooManyCalls", 3: "TooManyArgs", 4: "NoUnfreeze" };
 /** Comet (ef4cbfad) refuses swaps on a frozen pool with this contract error. */
 export const COMET_FROZEN_ERROR = 14;

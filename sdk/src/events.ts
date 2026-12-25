@@ -85,7 +85,8 @@ export function firstDiagnosticError(r: any): string | undefined {
 // ---------- typed Registry events ----------
 
 export type ClaimKind = "Inline" | "ByAddress" | "Armed";
-export type DisarmReason = "Proven" | "FoundBroken" | "PinChanged" | "Slashed" | "Expired";
+/** RoleLost: the protocol took the Guard's role back while armed; the bond goes back to the finder. */
+export type DisarmReason = "Proven" | "FoundBroken" | "PinChanged" | "Slashed" | "Expired" | "RoleLost";
 
 export type RegistryEvent =
   | { name: "claimed"; contract: string; pool: string; payee: string; kind: ClaimKind; code: number; lossBps: number; paid: bigint; frozen: boolean; info: CodeInfo }

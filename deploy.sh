@@ -3,7 +3,7 @@
 #
 #   ./deploy.sh                  the stack, a canonical pair, 30 spare pairs for site visitors (each with its own
 #                                funded Runner salts), the DeFindex drill, and every entry extended to the maximum TTL
-#   PAIRS=40 ./deploy.sh         more spare pairs; CHANNELS (default 6) sets how many are spawned at once
+#   PAIRS=40 ./deploy.sh         more spare pairs; CHANNELS (default 4) sets how many are spawned at once
 #   ./deploy.sh --prebuilt       deploy Wasm fetched by hash from testnet instead of a local build
 #   ./deploy.sh --no-drill       skip the DeFindex drill
 #   ./deploy.sh --keepalive      only extend the TTL of the deployment in deployments/testnet.json (cli/bg keepalive)
@@ -38,7 +38,7 @@ fi
   if [ ! -d node_modules ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then npm ci --no-audit --no-fund --silent; fi
   npx tsc -p tsconfig.json )
 set +e
-node sdk/dist/scripts/bg-deploy.js --pairs "${PAIRS:-30}" --channels "${CHANNELS:-6}" "${ARGS[@]}"
+node sdk/dist/scripts/bg-deploy.js --pairs "${PAIRS:-30}" --channels "${CHANNELS:-4}" "${ARGS[@]}"
 rc=$?
 set -e
 [ $rc = 3 ] && die "Friendbot is rate-limiting (HTTP 429); wait a few minutes and run again"

@@ -104,3 +104,17 @@ test("the browser-safe core imports no Node API", () => {
     assert.doesNotMatch(src, /from "node:|require\(|process\.|\bBuffer\.from\b/, f);
   }
 });
+
+test("RPC calls are retried on transient errors, not on others", async () => {
+  const { withRetry, transientRpcError } = await import("../src/index.js");
+  let n = 0;
+  const fake: any = { getLatestLedger: async () => { if (++n < 3) throw { code: -32004, message: "preflight queue full; retry later" }; return { sequence: 7 }; }, getAccount: async () => { n++; throw new Error("Account not found"); } };
+  const s: any = withRetry(fake);
+  assert.deepEqual(await s.getLatestLedger(), { sequence: 7 });
+  assert.equal(n, 3);
+  n = 0;
+  await assert.rejects(s.getAccount("G"), /Account not found/);
+  assert.equal(n, 1);
+  assert.equal(transientRpcError({ code: -32004 }), true);
+  assert.equal(transientRpcError(new Error("Error(Contract, #14)")), false);
+});
