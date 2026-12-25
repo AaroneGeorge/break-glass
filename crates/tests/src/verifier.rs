@@ -296,8 +296,10 @@ fn verifier_reading_is_total_at_extreme_balances() {
         if r.value < i128::MAX {
             assert!(got <= want * (1.0 + 1e-9) + 1.0, "case {i}: reads above the true value ({got} > {want})");
         }
-        // Accurate too: within 1e-9 of the reference (each large balance keeps at least 47 top bits, small ones
-        // are not shifted at all). A value above i128 reads as i128::MAX.
+        // Accurate too, for these cases: within 1e-9 of the reference (each large balance keeps at least 47 top
+        // bits, small ones are not shifted at all). The root is floored after the shift, so a pool whose heavy
+        // token is tiny next to a shifted one reads lower: e.g. [i128::MAX, 1] at weights [1, 4] reads about
+        // 0.09% low (at most 1/675, about 0.15%, since a shifted balance keeps 47 bits). A value above i128 reads as i128::MAX.
         if want >= i128::MAX as f64 {
             assert_eq!(r.value, i128::MAX, "case {i}: saturates");
         } else {

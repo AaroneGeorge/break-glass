@@ -538,7 +538,10 @@ export class BreakGlass {
     return this.invoke(submitter, this.registryClient(), "bump", { pool });
   }
 
-  /** Fund the exploit's in-claim address with its capital (never consumed: the claim's run is rolled back). */
+  /**
+   * Fund the exploit's in-claim address with its capital. The capital is locked there for good: no claim spends it
+   * (the run is rolled back) and nothing can withdraw it; later claims with the same Wasm on this kit reuse it.
+   */
   async fundExploit(signer: Keypair, wasm: Uint8Array, token: string, amount: bigint) {
     const to = await this.exploitAddress(wasm);
     return { ...(await this.transfer(signer, token, to, amount)), address: to };

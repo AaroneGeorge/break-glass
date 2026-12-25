@@ -33,7 +33,8 @@ fn reading(env: Env, pool: Address) -> Reading   // Reading { ok: bool, value: i
    failing verifier gives code 1004: no claim on the pool can pay. Watch the arithmetic: the template's product of
    `held_i ^ w_i` would overflow I256 once a balance passes 2^(255 / sum w) (2^51 for 80/20), so it shifts each
    larger balance right by a multiple of `sum w` before multiplying and takes the shift back out of the root
-   exactly. Below that bound the reading is exact; above it each large balance keeps at least 47 top bits.
+   exactly. Below that bound the reading is exact; above it each large balance keeps at least 47 top bits, and the reading
+   only ever rounds down (by under 1e-9 for the pools tested; by up to about 0.15% for an absurdly lopsided one).
 6. **Read-only, no outside settings.** `reading` writes nothing and reads only the pool, its tokens and the
    verifier's own fixed configuration, so the Registry's code pin covers its whole behaviour. No admin, no
    upgrade, no oracle.
@@ -45,7 +46,7 @@ fn reading(env: Env, pool: Address) -> Reading   // Reading { ok: bool, value: i
 | # | Check |
 |---|---|
 | 1 | Reads `ok` with a positive value on a fresh pool |
-| 2 | Total: swaps both ways, a join and an exit never make it fail or read broken; and (`verifier_reading_is_total_at_extreme_balances`, on a records-only pool) it reads, within 1e-9 of a reference, at balances up to `i128::MAX` |
+| 2 | Total: swaps both ways, a join and an exit never make it fail or read broken; and (`verifier_reading_is_total_at_extreme_balances`, on a records-only pool) it reads at balances up to `i128::MAX`, within 1e-9 of a reference for the 15 pools tested (a pool that lopsided, e.g. `i128::MAX` of one token against 1 unit of the heavy one, reads up to about 0.15% low, never high) |
 | 3 | Bounded: one reading costs under 5M instructions |
 | 4 | Read-only: a reading writes no ledger entry |
 | 5 | Catches the canonical attack: after the attack runs for real, it reads broken and its value has fallen |

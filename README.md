@@ -54,7 +54,7 @@ Deploy transactions:
 [Runner](https://stellar.expert/explorer/testnet/tx/29d40e8aabcb6fe2c6a468a02a2877e40a1a9b86fff95f4ffbfe52edb37a18b0).
 The deployment has 30 spare pairs for site visitors, every entry extended to the maximum TTL (live until
 ledger 9547418, about 180 days), and cost 1805.67 testnet XLM
-(125.67 in fees, of which 102.63 TTL rent, and 1570 in escrow).
+(125.67 in fees, of which 102.63 TTL rent; 1570 in escrow; and 110 in DeFindex deposits).
 
 Two "Make my own pair" runs on the same deployment are in [site/smoke-runs/](site/smoke-runs/)
 (`own-2026-12-25T14-32-35-816Z.json` and `own-fallback-2026-12-25T14-33-31-481Z.json`); the older files there are from
