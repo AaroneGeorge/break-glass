@@ -1,11 +1,11 @@
 {
   "about": "The DeFindex drill from one ./run.sh --full: an unmodified DeFindex vault (testnet factory) behind our Guard, frozen through its own EmergencyManager `rescue` by a sealed claim against a tripwire verifier. DeFindex has no bug here; the verifier is a tripwire (docs/integration-guide.md). Every hash links to stellar.expert.",
-  "date": "2026-12-25T16:07:55.698Z",
-  "commit": "540fc01257a9e7105e6f6f12be7ef91504b5a4b5",
+  "date": "2026-12-25T19:40:26.248Z",
+  "commit": "61ff659aa5b8334dbce4d9d23b24edf183a2e58f",
   "note": "run.sh deploys its own fresh stack and drill kit from this commit (not the published deployments/testnet.json); the contracts are the same Wasm as that deployment.",
   "sameWasmAsDeployment": {
-    "deployment": "11b17f155ac6b71cb9c24d0a19a71025cf7bd102",
-    "registry": "CDBWCUDNSTCXJ7QQ3WQSD6ZBQJK4ZVJE32NQ5KYDMS4D7H6O7ISSC3UZ"
+    "deployment": "af84890bb33f4fdfde74bc2bb45ce3cbb41e0fd4",
+    "registry": "CCOIXE5EVAVOEOIALBF6HYVRGYTPGTWUJPWLE5OCX2TE2LGG66RRO7U7"
   },
   "mode": {
     "prebuilt": false,
@@ -17,12 +17,12 @@
     "factory": "CDSCWE4GLNBYYTES2OCYDFQA2LLY4RBIAX6ZI32VSUXD7GO6HRPO4A32",
     "strategy": "CDVLOSPJPQOTB6ZCWO5VSGTOLGMKTXSFWYTUP572GTPNOWX4F76X3HPM",
     "router": "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
-    "vault": "CD6IZUM5CNSAZINQSIKZUTDHT5VDIVJYUP2HJQPJKTYMZBVA564GJCUS",
-    "guard": "CBATREZJ4DXG5CTAZPE6IDSGKAK6XKY76NMOE45D5S4FPXQLNWDFBNGN",
-    "floorVerifier": "CCMAG4RL2C2X27N42CYNZMSLZ7HZZ4WPUUOBHFDQB252V3HG2XQEHD5F",
-    "exploit": "CCHN7ONQLCSGDWAG7HMW4YACQHAPFOUUQIJUY6BKRIMQ6T3RTNK6MPFQ",
-    "registry": "CDHFLPNZJ3F3HJFTVZFP3DH32R4UEU6H2EA7Z3XRYRODH7NMB2BRP657",
-    "sandbox": "CCCTJJASM5UBKULXJZ62X5YWAG2DC234DKE6AHAMF4RA7MZOHYNSYSU4",
+    "vault": "CDSLD2UJS5Z63GET7OU67BJHDMFDLJPXWETPENOK73QA2QXGQU4VCPIV",
+    "guard": "CCNZ6LZ6QWVHO2QHQQP7RIYGO7JVPPHRP3TMJXDNINMELG2SYX2SPF5J",
+    "floorVerifier": "CD34E3BPKDHZ4RAOABXWPGVRCNYOW2YV3PA6BZAGW2HGSQKTUM33OROY",
+    "exploit": "CBGDFXZUVUBBPOJZFNHSMQT2GLQ5MNC7JPEZZVHAQYJM56UYC5YUAT2Q",
+    "registry": "CAKNO2AOWM436G2SGLMDO2PU7OUDIG56VCA66EOR4HQ44XURQNWCBTJ7",
+    "sandbox": "CCORF2O6QAPVPY3T6T2F2TJVRZV7WVITE7IFI4TDR5ZR2RVGCP4REGDY",
     "bountyXlm": 20,
     "floorXlm": 105,
     "depositXlm": 100
@@ -65,91 +65,91 @@
       "actor": "owner",
       "call": "factory.deploy_kit(owner) for the DeFindex drill",
       "ok": true,
-      "hash": "9a350ff63a5ae0c8eae5b1261a6ee76ffb249e9fdaff29842ad30ccaf8695a05",
-      "url": "https://stellar.expert/explorer/testnet/tx/9a350ff63a5ae0c8eae5b1261a6ee76ffb249e9fdaff29842ad30ccaf8695a05",
-      "ledger": 6438230
+      "hash": "33522d4c2c2723a3b6ff29b5af39427860775be06907e0d696099da556f27733",
+      "url": "https://stellar.expert/explorer/testnet/tx/33522d4c2c2723a3b6ff29b5af39427860775be06907e0d696099da556f27733",
+      "ledger": 6440762
     },
     {
       "step": "dfx.2",
       "actor": "owner",
       "call": "DeFindex factory.create_defindex_vault (unmodified vault)",
       "ok": true,
-      "hash": "21bc1fcf2a0aad5705828c44349ed8f8f36941fff056113a4c3682f3fb98e7d4",
-      "url": "https://stellar.expert/explorer/testnet/tx/21bc1fcf2a0aad5705828c44349ed8f8f36941fff056113a4c3682f3fb98e7d4",
-      "ledger": 6438231
+      "hash": "90499fc41fbe9c5116d4fed15c031136df117d33033d4ae1aa3b068b9710d478",
+      "url": "https://stellar.expert/explorer/testnet/tx/90499fc41fbe9c5116d4fed15c031136df117d33033d4ae1aa3b068b9710d478",
+      "ledger": 6440763
     },
     {
       "step": "dfx.3",
       "actor": "owner",
       "call": "vault.deposit(100 XLM, invest=false)",
       "ok": true,
-      "hash": "783ba3798d332f955f3366b1fc10873932b525836e3023e5f9cb666fc90337df",
-      "url": "https://stellar.expert/explorer/testnet/tx/783ba3798d332f955f3366b1fc10873932b525836e3023e5f9cb666fc90337df",
-      "ledger": 6438232
+      "hash": "71bebb22ffd41d7cfd3703d30a3bb1af850e5b8f6592410557b8109e5c2e029f",
+      "url": "https://stellar.expert/explorer/testnet/tx/71bebb22ffd41d7cfd3703d30a3bb1af850e5b8f6592410557b8109e5c2e029f",
+      "ledger": 6440764
     },
     {
       "step": "dfx.4",
       "actor": "owner",
       "call": "registry.new_guard(vault, freeze = [rescue(strategy, self)])",
       "ok": true,
-      "hash": "a7e486beefa00d06dc1cc3b3bf9c213799188c402dfb53a73769be45e4cd9c0a",
-      "url": "https://stellar.expert/explorer/testnet/tx/a7e486beefa00d06dc1cc3b3bf9c213799188c402dfb53a73769be45e4cd9c0a",
-      "ledger": 6438233
+      "hash": "da9504f1024e75002441975704fc7cca2c55094662ff2e4c2786318111a8bc6c",
+      "url": "https://stellar.expert/explorer/testnet/tx/da9504f1024e75002441975704fc7cca2c55094662ff2e4c2786318111a8bc6c",
+      "ledger": 6440765
     },
     {
       "step": "dfx.5",
       "actor": "owner",
       "call": "vault.set_emergency_manager(guard) (the vault's Manager)",
       "ok": true,
-      "hash": "0c844eaea6daffeada3b43d43ef9b823bdab8adde4929b5e10a16e21720ab44e",
-      "url": "https://stellar.expert/explorer/testnet/tx/0c844eaea6daffeada3b43d43ef9b823bdab8adde4929b5e10a16e21720ab44e",
-      "ledger": 6438234
+      "hash": "6a214139cd2dc36cfc1ebc2c048227380e1bbf23c5f6654e4145eb080cb7312e",
+      "url": "https://stellar.expert/explorer/testnet/tx/6a214139cd2dc36cfc1ebc2c048227380e1bbf23c5f6654e4145eb080cb7312e",
+      "ledger": 6440766
     },
     {
       "step": "dfx.6",
       "actor": "finder",
       "call": "exploit.fund(10 XLM into the vault)",
       "ok": true,
-      "hash": "c24c670c517e73fa6b8c4113633bff059f56c5ebc6c73cc59f4c1cfd30ca58dd",
-      "url": "https://stellar.expert/explorer/testnet/tx/c24c670c517e73fa6b8c4113633bff059f56c5ebc6c73cc59f4c1cfd30ca58dd",
-      "ledger": 6438237
+      "hash": "ae9013a89018f5afb20340cefe6fa87221bed335876cde00871c3419e538df07",
+      "url": "https://stellar.expert/explorer/testnet/tx/ae9013a89018f5afb20340cefe6fa87221bed335876cde00871c3419e538df07",
+      "ledger": 6440769
     },
     {
       "step": "dfx.7",
       "actor": "owner",
       "call": "registry.register(vault, guard, tripwire, 20 XLM, bond 0)",
       "ok": true,
-      "hash": "8450693ee03058a33862f84e706b3e30bbe60fddd7cdf321b2b791d4400a2b1a",
-      "url": "https://stellar.expert/explorer/testnet/tx/8450693ee03058a33862f84e706b3e30bbe60fddd7cdf321b2b791d4400a2b1a",
-      "ledger": 6438238
+      "hash": "855ff80d9fb3872ee19564ffadeb11d6f6afc5f4c1efd07e609d6c022c6d6880",
+      "url": "https://stellar.expert/explorer/testnet/tx/855ff80d9fb3872ee19564ffadeb11d6f6afc5f4c1efd07e609d6c022c6d6880",
+      "ledger": 6440770
     },
     {
       "step": "dfx.8",
       "actor": "finder",
       "call": "registry.commit(commitment_at)",
       "ok": true,
-      "hash": "ad33df73b418bbb4cf118fa46b10c03683c582a5fbca0cda10af3037298e863c",
-      "url": "https://stellar.expert/explorer/testnet/tx/ad33df73b418bbb4cf118fa46b10c03683c582a5fbca0cda10af3037298e863c",
-      "ledger": 6438239
+      "hash": "3ae9226f0c9eb9abb37579c7024b6c730ae7e1c7f56bc732a94f88ecd419bc9e",
+      "url": "https://stellar.expert/explorer/testnet/tx/3ae9226f0c9eb9abb37579c7024b6c730ae7e1c7f56bc732a94f88ecd419bc9e",
+      "ledger": 6440771
     },
     {
       "step": "dfx.9",
       "actor": "finder",
       "call": "registry.claim_sealed_at(vault, drill exploit)",
       "ok": true,
-      "hash": "3efa19bd4bdc1d26a3bcc4d53c626918dfd79b5b00e006d53938f5e598845b01",
-      "url": "https://stellar.expert/explorer/testnet/tx/3efa19bd4bdc1d26a3bcc4d53c626918dfd79b5b00e006d53938f5e598845b01",
-      "ledger": 6438241
+      "hash": "0689f315cdf6fd0025920bf277ec42995aa83805d247032e5f4e6b2e6129f73e",
+      "url": "https://stellar.expert/explorer/testnet/tx/0689f315cdf6fd0025920bf277ec42995aa83805d247032e5f4e6b2e6129f73e",
+      "ledger": 6440773
     },
     {
       "step": "dfx.10",
       "actor": "owner",
       "call": "vault.withdraw(10% of the depositor's shares) after the freeze",
       "ok": true,
-      "hash": "830beacdcf7f1e4033396e16db12b3a76330b70ab7a38d5d43361828f4fb84d4",
-      "url": "https://stellar.expert/explorer/testnet/tx/830beacdcf7f1e4033396e16db12b3a76330b70ab7a38d5d43361828f4fb84d4",
-      "ledger": 6438243
+      "hash": "08f0848100c4834b8cc7f8fc12356ae7db257a1478ff079d28905133b6140885",
+      "url": "https://stellar.expert/explorer/testnet/tx/08f0848100c4834b8cc7f8fc12356ae7db257a1478ff079d28905133b6140885",
+      "ledger": 6440774
     }
   ],
-  "runReport": "run-2026-12-25T16-07-55-697Z.json"
+  "runReport": "run-2026-12-25T19-40-26-246Z.json"
 }
