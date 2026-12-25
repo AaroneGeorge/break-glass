@@ -27,6 +27,25 @@ test("describeCode follows the API table: paid and frozen flags", () => {
   for (const c of [0, 1, 1001, 1010, 99_999, 110_001]) assert.equal(row(c).name, "Unknown");
 });
 
+test("the armed column follows the Registry: who gets the bond, and whether the freeze is lifted", () => {
+  // registry settle(): FoundBroken, RoleLost (1008), PinChanged and Proven return the bond and never unpause;
+  // every other result is Slashed: bond to the protocol and the freeze lifted.
+  const back = [100_241, CODE.ALREADY_BROKEN, CODE.UNFREEZE_FAILED, CODE.PIN_CHANGED];
+  const slashed = [CODE.NOT_PROVEN, CODE.VERIFIER_FAILED, CODE.DEPLOY_FAILED, CODE.PROVEN_NO_LOSS, CODE.UNDER_FLOOR, 0, 1010];
+  for (const c of back) {
+    assert.match(describeCode(c).armed, /bond back to the finder/, `code ${c}`);
+    assert.doesNotMatch(describeCode(c).armed, /unfrozen|to the protocol/, `code ${c}`);
+  }
+  for (const c of slashed) assert.equal(describeCode(c).armed, "unfrozen, bond to the protocol", `code ${c}`);
+  assert.match(describeCode(CODE.UNFREEZE_FAILED).armed, /RoleLost/);
+  const row1008 = OUTCOME_TABLE.find((r) => r.code === "1008");
+  assert.equal(row1008?.armed, describeCode(CODE.UNFREEZE_FAILED).armed);
+  for (const r of OUTCOME_TABLE) {
+    const c = r.code === "other" ? 1010 : r.code.includes("..") ? 100_241 : Number(r.code);
+    assert.equal(r.armed, describeCode(c).armed, r.name);
+  }
+});
+
 test("the plain-language table has a row per code and avoids jargon", () => {
   assert.equal(OUTCOME_TABLE.length, 10);
   for (const r of OUTCOME_TABLE) assert.doesNotMatch(r.text, /\b(sandbox|verdict|rollback|bps|LP)\b/i, r.name);

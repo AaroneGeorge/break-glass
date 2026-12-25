@@ -53,14 +53,14 @@ The Sandbox fails with exactly one u32 contract error code. `bg_iface::decode_lo
 |---|---|---|---|
 | 1002 | Not proven: the verifier still reads `ok` after the exploit | no | no (armed: unfrozen, bond slashed) |
 | 1003 | Already broken before the exploit ran ("found broken") | no | **yes** (armed: kept, bond back) |
-| 1004 | The verifier failed | no | no |
-| 1005 | Inline Wasm could not be uploaded or deployed | no | no |
-| 1006 | The verifier reads broken but its value did not fall | no | no |
-| 1007 | Registry only: proven, but under `min_loss_bps`. Nothing used up | no | no |
-| 1008 | Armed claim: the Guard could not lift the freeze inside the frame | no | no |
+| 1004 | The verifier failed | no | no (armed: unfrozen, bond slashed) |
+| 1005 | Inline Wasm could not be uploaded or deployed | no | no (armed: unfrozen, bond slashed) |
+| 1006 | The verifier reads broken but its value did not fall | no | no (armed: unfrozen, bond slashed) |
+| 1007 | Registry only: proven, but under `min_loss_bps`. Nothing used up | no | no (armed: unfrozen, bond slashed) |
+| 1008 | Armed claim only: the Guard could not lift the freeze inside the frame (the protocol took its role back) | no | no (armed: bond back to the finder, `RoleLost`; the Registry makes no unfreeze call) |
 | 1009 | Registry only: a pinned code hash changed since `register` | no | no (armed: kept, bond back) |
-| 100_001..=110_000 | Proven, loss = code - 100_000 bps | **yes** | **yes** |
-| anything else (incl. 0) | Unknown, Ok, or a non-contract error | no | no |
+| 100_001..=110_000 | Proven, loss = code - 100_000 bps | **yes** | **yes** (armed: bond back; `frozen` is false if the Guard no longer holds the role) |
+| anything else (incl. 0) | Unknown, Ok, or a non-contract error | no | no (armed: unfrozen, bond slashed) |
 
 `NotPaid(code)` returns this code. `Claimed` events carry it.
 

@@ -31,7 +31,7 @@ export type CodeInfo = {
   paid: boolean;
   /** A sealed (unarmed) claim with this code freezes the pool. */
   frozen: boolean;
-  /** What happens to an armed claim's freeze and bond. */
+  /** What happens to an armed claim's freeze and bond (registry `settle` and `disarm`). */
   armed: string;
   /** One plain-language sentence for people who do not read code. */
   text: string;
@@ -84,8 +84,9 @@ const TABLE: Record<number, Omit<CodeInfo, "code">> = {
     name: "UnfreezeFailed",
     paid: false,
     frozen: false,
-    armed: "unfrozen, bond to the protocol",
-    text: "The pool's own unfreeze call failed inside the test run, so the attack could not be tried.",
+    // registry `settle`: THAW_FAILED -> DisarmReason::RoleLost (bond back, no unpause call)
+    armed: "bond back to the finder (RoleLost); the Registry lifts no freeze, the protocol holds its role again",
+    text: "The protocol took its emergency role back during the freeze, so the attack could not be tried. The finder's bond is returned.",
   },
   [CODE.PIN_CHANGED]: {
     name: "PinChanged",
