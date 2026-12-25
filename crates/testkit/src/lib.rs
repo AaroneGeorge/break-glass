@@ -72,6 +72,12 @@ pub mod toy_verifier {
 pub mod weak {
     soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_verifier_weak_records.wasm");
 }
+pub mod oz_vault {
+    soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_oz_vault.wasm");
+}
+pub mod vault_verifier {
+    soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_verifier_vault.wasm");
+}
 
 macro_rules! wasm_bytes {
     ($c:ident, $f:literal) => {
@@ -88,6 +94,9 @@ wasm_bytes!(DRAIN, "bg_exploit_drain");
 wasm_bytes!(SKIM, "bg_exploit_skim");
 wasm_bytes!(TO_ACCOUNT, "bg_exploit_to_account");
 wasm_bytes!(GUARD_WASM, "bg_guard");
+wasm_bytes!(EXPLOIT_OZ, "bg_exploit_oz_vault");
+wasm_bytes!(EXPLOIT_OZ_SYNC, "bg_exploit_oz_vault_sync");
+wasm_bytes!(OZ_NORMAL, "bg_exploit_oz_normal");
 
 pub use registry::{ClaimKind, DisarmReason, Outcome, Registration, Terms};
 
@@ -101,6 +110,11 @@ pub const FULL_AT: u32 = 1_000;
 pub const NOTICE: u32 = 10;
 pub const WINDOW: u32 = 5;
 pub const FLOAT: i128 = 1_000_000 * U;
+/// What the OzVault's first depositor puts in (TUSDC), and the capital its exploit needs.
+pub const VAULT_SEED: i128 = 1_000 * U;
+pub const VAULT_EXPLOIT_CAPITAL: i128 = U;
+/// OpenZeppelin `PausableError::EnforcedPause`: what a paused OzVault answers a deposit or withdraw with.
+pub const OZ_ENFORCED_PAUSE: u32 = 1000;
 
 // ------------------------------------------------------------------------------------------- enforcing auth
 
@@ -495,15 +509,29 @@ impl W {
         s: &BytesN<32>,
     ) -> Address {
         let un = if unfreeze { self.unfreeze_calls() } else { Vec::new(&self.env) };
+        self.new_guard_with(registry, owner, pool, &self.freeze_calls(), &un, &self.role(), s)
+    }
+
+    /// The owner deploys a Guard on `pool` in `registry` with any call lists and role getter.
+    pub fn new_guard_with(
+        &self,
+        registry: &Address,
+        owner: &Address,
+        pool: &Address,
+        freeze: &Vec<registry::Call>,
+        unfreeze: &Vec<registry::Call>,
+        role: &Symbol,
+        s: &BytesN<32>,
+    ) -> Address {
         self.sign(
             owner,
             inv(
                 registry,
                 "new_guard",
-                self.v((owner.clone(), pool.clone(), self.freeze_calls(), un.clone(), self.role(), s.clone())),
+                self.v((owner.clone(), pool.clone(), freeze.clone(), unfreeze.clone(), role.clone(), s.clone())),
             ),
         );
-        self.reg_at(registry).new_guard(owner, pool, &self.freeze_calls(), &un, &self.role(), s)
+        self.reg_at(registry).new_guard(owner, pool, freeze, unfreeze, role, s)
     }
 
     /// Comet's own `set_controller`, signed by the current controller.
@@ -763,5 +791,123 @@ impl W {
         self.advance(1);
         self.unsigned();
         r.claim_sealed(payee, pool, &Bytes::from_slice(&self.env, wasm), &s)
+    }
+}
+
+// ------------------------------------------------------------------------------------------- OzVault
+
+/// The second pool shape: `contracts/examples/oz-vault`, a share vault on OpenZeppelin Pausable with a `pauser`
+/// role. The Guard holds `pauser`: freeze `[pause(__self)]`, unfreeze `[unpause(__self)]`, role getter `pauser`.
+impl W {
+    pub fn vault(&self, p: &Address) -> oz_vault::Client<'_> {
+        oz_vault::Client::new(&self.env, p)
+    }
+
+    pub fn oz_freeze_calls(&self) -> Vec<registry::Call> {
+        let e = &self.env;
+        soroban_sdk::vec![
+            e,
+            registry::Call { func: Symbol::new(e, "pause"), args: soroban_sdk::vec![e, self.sym("__self")] }
+        ]
+    }
+    pub fn oz_unfreeze_calls(&self) -> Vec<registry::Call> {
+        let e = &self.env;
+        soroban_sdk::vec![
+            e,
+            registry::Call { func: Symbol::new(e, "unpause"), args: soroban_sdk::vec![e, self.sym("__self")] }
+        ]
+    }
+    pub fn oz_role(&self) -> Symbol {
+        Symbol::new(&self.env, "pauser")
+    }
+
+    /// `who` deposits `amt` TUSDC (minted to it first), signing the deposit and the vault's pull.
+    pub fn vault_deposit(&self, pool: &Address, who: &Address, amt: i128) -> i128 {
+        self.mint(&self.a, who, amt);
+        self.sign(
+            who,
+            inv(pool, "deposit", self.v((who.clone(), amt))).child(self.transfer_inv(&self.a, who, pool, amt)),
+        );
+        self.vault(pool).deposit(who, &amt)
+    }
+
+    /// `who` withdraws `amt` TUSDC; the contract error code on failure.
+    pub fn try_vault_withdraw(&self, pool: &Address, who: &Address, amt: i128) -> Result<i128, u32> {
+        self.sign(who, inv(pool, "withdraw", self.v((who.clone(), amt))));
+        match self.vault(pool).try_withdraw(who, &amt) {
+            Ok(Ok(s)) => Ok(s),
+            r => Err(err(r)),
+        }
+    }
+
+    /// A fresh OzVault on TUSDC owned by the protocol owner, with `pauser` as its pauser and `VAULT_SEED` deposited
+    /// by a depositor (returned too). Not registered.
+    pub fn bare_vault(&mut self, pauser: &Address) -> (Address, Address) {
+        self.n += 1;
+        let p = self.env.register(oz_vault::WASM, (self.owner.clone(), self.a.clone(), pauser.clone()));
+        let depositor = Address::generate(&self.env);
+        self.vault_deposit(&p, &depositor, VAULT_SEED);
+        (p, depositor)
+    }
+
+    /// The owner's `set_pauser` (OZ `#[only_owner]`).
+    pub fn set_pauser(&self, pool: &Address, to: &Address) {
+        self.sign(&self.owner, inv(pool, "set_pauser", self.v((to.clone(),))));
+        self.vault(pool).set_pauser(to);
+    }
+
+    pub fn vault_verifier(&self, pool: &Address) -> Address {
+        self.env.register(vault_verifier::WASM, (pool.clone(),))
+    }
+
+    /// A protected OzVault in the main Registry: Guard (OZ call lists), `set_pauser(guard)`, verifier, `register(t)`.
+    pub fn spawn_vault(&mut self, t: Terms) -> Spawned {
+        let owner = self.owner.clone();
+        let (pool, _) = self.bare_vault(&owner);
+        let v = self.vault_verifier(&pool);
+        let s = salt(&self.env, 100u8.wrapping_add(self.n));
+        let g = self.new_guard_with(
+            &self.registry,
+            &owner,
+            &pool,
+            &self.oz_freeze_calls(),
+            &self.oz_unfreeze_calls(),
+            &self.oz_role(),
+            &s,
+        );
+        self.set_pauser(&pool, &g);
+        self.register_in(&self.registry, &pool, &g, &v, &self.xlm, &t);
+        Spawned { pool, guard: g, verifier: v }
+    }
+
+    /// An unprotected twin: the owner is its pauser, nothing registered.
+    pub fn vault_twin(&mut self) -> Address {
+        let owner = self.owner.clone();
+        self.bare_vault(&owner).0
+    }
+
+    pub fn vault_value(&self, sp: &Spawned) -> i128 {
+        vault_verifier::Client::new(&self.env, &sp.verifier).reading(&sp.pool).value
+    }
+
+    pub fn vault_paused(&self, pool: &Address) -> bool {
+        self.vault(pool).paused()
+    }
+
+    /// Fund `wasm`'s in-claim address with `amt` TUSDC.
+    pub fn fund_inline_with(&self, wasm: &[u8], amt: i128) {
+        let at = self.inline_addr(wasm);
+        self.mint(&self.a, &at, amt);
+    }
+
+    /// A thief runs `wasm` for real against `pool` through the Runner: the exploit's address, or the contract error.
+    pub fn try_run_for_real(&self, wasm: &[u8], pool: &Address, n: u8) -> Result<Address, u32> {
+        let s = salt(&self.env, n);
+        self.mint(&self.a, &self.runner_addr(&s), CAPITAL);
+        self.unsigned();
+        match runner::Client::new(&self.env, &self.runner).try_run(&Bytes::from_slice(&self.env, wasm), pool, &s) {
+            Ok(Ok(a)) => Ok(a),
+            r => Err(err(r)),
+        }
     }
 }

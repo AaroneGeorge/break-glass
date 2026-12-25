@@ -8,6 +8,8 @@
 //! - `sandbox`: the Sandbox under a hostile outer caller.
 //! - `verifier`: the verifier template's conformance test and the ratchet property.
 //! - `props`: properties of the code table and payout maths.
+//! - `ozvault`: the second pool shape, a share vault on OpenZeppelin `Pausable` with a `pauser` role held by the
+//!   Guard: claims, normal use, donations, the role, and its verifier's conformance.
 //!
 //! Needs `stellar contract build` and `scripts/fetch-comet.sh` first.
 #![cfg(test)]
@@ -15,6 +17,7 @@ extern crate std;
 mod auth;
 mod flows;
 mod hardening;
+mod ozvault;
 mod props;
 mod sandbox;
 mod spoofs;
