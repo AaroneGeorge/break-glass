@@ -7,9 +7,12 @@ someone can still sign for and hand over. A role held by an account nobody can s
 
 ## What you need
 
-1. **A role that can freeze your contract**, with a getter that takes no arguments and returns the holder's address.
-   The Guard is "armed" only while that getter returns the Guard itself. A `has_role(address)` style check is not
-   accepted.
+1. **A role that can freeze your contract**, in one of two shapes:
+   - a getter that takes no arguments and returns the holder's address (`Registry.new_guard`). The Guard is "armed"
+     only while that getter returns the Guard itself;
+   - an OpenZeppelin `AccessControl` role, checked with `has_role(account, role) -> Option<u32>`
+     (`Registry.new_role_guard`). The Guard is "armed" only while `has_role(guard, role)` is `Some` and
+     `has_role(sandbox, role)` is `None`, so a `has_role` that ignores its account never reads armed.
 2. **Freeze calls** that fit the Guard: at most 4 calls of at most 4 arguments each, fixed when the Guard is deployed.
    `__self` in the arguments stands for the Guard's address.
 3. **Unfreeze calls**, if you want freeze first. A finder can only arm a pool whose Guard can lift the freeze.
@@ -25,10 +28,11 @@ changes, claims pay nothing and you register again.
 |---|---|---|
 | 1. Get your own Registry and Sandbox | `KitFactory.deploy_kit(protocol, salt)` | your protocol address |
 | 2. Deploy your verifier | your own crate, from the template | you |
-| 3. Deploy a Guard | `Registry.new_guard(owner, target, freeze, unfreeze, role, salt)` | owner |
-| 4. Give the Guard the role | your contract's own call (Comet: `set_controller(guard)`; the OZ vault: `set_pauser(guard)`) | current role holder |
+| 3. Deploy a Guard | `Registry.new_guard(owner, target, freeze, unfreeze, role, salt)`, or `Registry.new_role_guard(...)` with the same arguments for an `AccessControl` role | owner |
+| 4. Give the Guard the role | your contract's own call (Comet: `set_controller(guard)`; the OZ vault: `set_pauser(guard)`; an `AccessControl` vault: `grant_role(guard, "pauser", admin)`) | current role holder or admin |
 | 5. Post the bounty | `Registry.register(pool, guard, verifier, token, terms)` | your protocol address |
 | 6. Keep it alive | `Registry.bump(pool)` | anyone |
+| 7. Watch it | `cli/bg watch <pool> --webhook URL`, or the OpenZeppelin Monitor config in [monitor/](monitor/) | you |
 
 The testnet KitFactory is in [../deployments/testnet.json](../deployments/testnet.json). `cli/bg register` does step
 5, the SDK has `newGuard` for step 3, and `contracts/cometkit` (`spawn`) does the whole sequence for a Comet pool.
@@ -36,7 +40,9 @@ Full signatures: [API.md](API.md).
 
 **Terms you choose:** `bounty`, `full_at_bps` (the loss that earns the whole bounty), `min_loss_bps` (at least 10),
 `notice_ledgers` (how long before you can withdraw), `bond` and `arm_window` (freeze first; `bond = 0` turns it
-off), and the hash and URL of your bounty terms. The demo uses 50 XLM, 1000, 10, 720, 5 XLM and 12. Do not copy the
+off), `grace_ledgers` (how long the pool stays frozen after an arm that proves nothing or expires; 0 to 17,280), and
+the hash and URL of your bounty terms. The demo uses 50 XLM, 1000, 10, 720, 5 XLM, 12 and 720 (`cli/bg register
+--grace 720`). Do not copy the
 demo's bond: see [what a false freeze costs](threat-model.md#griefing-what-a-false-freeze-costs).
 
 **Afterwards:** after a payout, a found-broken claim, a pin change, or a loss the bounty does not pay under an arm
@@ -48,9 +54,23 @@ its own frame. You take the role back with `forward("set_controller", [owner])` 
 register a held pool again with a new Guard, hold it through the new Guard first; the Registry refuses it until then.
 To leave, call `request_withdraw`, wait the notice, then `withdraw`. Claims keep paying during the notice.
 
+**Grace.** When an arm ends slashed (a reveal that proves nothing, or `expire`), its freeze is kept as a grace hold
+for `grace_ledgers`, because a slashed reveal has just made its attack public: you have that long to look at the
+revealed Wasm or patch. `Guard.release` (`cli/bg release <pool>`) ends it at any time; after its last ledger anyone
+may end it (`Registry.end_grace`, `cli/bg end-grace <pool>`), and no arm starts meanwhile. A freeze you made during the
+arm is never turned into a grace: it stays a hold only you lift. Choose the grace for your team's reaction time: a
+longer one gives an absent team's griefer more frozen time per bond
+([cost table](threat-model.md#griefing-what-a-false-freeze-costs)).
+
 **Arm bond.** The bond you set is the price of the first arm. Each slashed or expired arm on your pool doubles the
 next one (`Registry.arm_bond(pool)`, at most 64 times), one step comes off every 720 ledgers (about an hour) without
-another, and a new registration starts again at your bond.
+another, counted from the end of the last grace, and a new registration starts again at your bond.
+
+**Watch your pools.** `cli/bg watch <pool>` (or `--all`) prints every `armed`, `claimed`, `disarmed`, `grace_held`,
+`pins_changed` and withdrawal event of your Registry, and your Guard's `freeze_held`, as it lands; `--webhook URL`
+POSTs each one as JSON. [monitor/](monitor/) has the same as an OpenZeppelin Monitor configuration (written from OZ
+Monitor's source; not yet run under the OZ Monitor binary). Call `expire` when an arm's window ends, and release a
+grace hold you judge harmless.
 
 ## Role table per protocol
 
@@ -62,9 +82,10 @@ Aquarius the Certora audit snapshot `03a865a`. Check your own deployed version.
 |---|---|---|---|---|---|
 | Comet-style pool | Controller (`get_controller`) | `set_freeze_status(true)` | Yes | Hand the role to another address. Nothing else | **Yes**, on testnet, with Comet's own code |
 | DeFindex vault | Emergency Manager (`get_emergency_manager`) | `rescue(strategy, __self)` | No: `rescue` moves funds and is not undone | Pause and unpause strategies | **Drill only**: the vault has no bug |
-| Aquarius pool | An `EmergencyPauseAdmin` | `kill_deposit`, `kill_swap`, `kill_claim` | No: the role cannot unkill | Nothing else | **No, and it would not work today** |
+| Aquarius pool | An `EmergencyPauseAdmin` | `kill_deposit`, `kill_swap`, `kill_claim` | No: the role cannot unkill | Nothing else | **No, and it would not work today**: no getter and no `has_role` view |
 | Blend v2 pool | The pool admin: **full admin** | `set_status(4)` | Unclear, see below | Everything the admin can do | **No** |
-| OpenZeppelin `Pausable` | A `pauser` you add (`pauser()`) | `pause(__self)` | Yes: `unpause(__self)` | Nothing else, with the recipe below | **Yes (tested on testnet)**, on OZ's own `FungibleVault` with one planted bug |
+| OpenZeppelin `Pausable` | A `pauser` you add (`pauser()`) | `pause(__self)` | Yes: `unpause(__self)` | Nothing else, with the recipe below | **Yes (tested on testnet)**, on OZ's own `FungibleVault` with one planted bug (pair oz-1) |
+| OpenZeppelin `Pausable` + `AccessControl` | The OZ role `pauser`, granted to a `has_role` Guard | `pause(__self)` | Yes: `unpause(__self)` | Nothing else: `#[only_role(caller, "pauser")]` on `pause` and `unpause` | **Yes (tested on testnet)**, on OZ's own `FungibleVault` with one planted bug (pair role-1) |
 
 ### Comet-style pool
 
@@ -114,11 +135,13 @@ The emergency pause admin is the narrowest role we read: it can stop deposits, s
 them back on ([role.rs](https://github.com/Certora/aquarius-cantina-fv/blob/03a865a2b1ccb1e8f20e2754b885f393a6c5e77d/access_control/src/role.rs#L4-L24),
 [contract.rs](https://github.com/Certora/aquarius-cantina-fv/blob/03a865a2b1ccb1e8f20e2754b885f393a6c5e77d/liquidity_pool/src/contract.rs#L853-L923)).
 
-**The current Guard cannot hold it.** The role has several members, and the getter we found returns all privileged
+**Neither Guard mode can hold it.** The role has several members, and the getter we found returns all privileged
 addresses as a map
 ([`get_privileged_addrs`](https://github.com/Certora/aquarius-cantina-fv/blob/03a865a2b1ccb1e8f20e2754b885f393a6c5e77d/liquidity_pool/src/contract.rs#L821)),
-not one address. The Guard would not read as armed, and `register` would refuse it. Supporting Aquarius needs
-either a getter on the pool or a new Guard check, plus a verifier. We built neither.
+not one address, and the pool has no `has_role(account, role)` view for the `has_role` Guard to ask. The Guard would
+not read as armed, and `register` would refuse it. Freeze first would not work either: the role can kill but not
+unkill, so a Guard could not lift its own freeze. Supporting Aquarius needs a getter or a `has_role` view on the pool,
+an unkill the role may call, and a verifier. We built none of them.
 
 ### Blend v2 pool
 
@@ -144,11 +167,12 @@ one-transaction proof cannot attack across ledgers.
 The library leaves authorization to your contract
 ([pausable/mod.rs](https://github.com/OpenZeppelin/stellar-contracts/blob/bb10b0a51dd331e6cacb6adf7bf87b706e413a12/packages/contract-utils/src/pausable/mod.rs#L58)):
 `pause(e, caller)` and `unpause(e, caller)` are yours to gate, and `#[when_not_paused]` stops a function while paused.
-In `examples/pausable` the owner pauses. For Break Glass, add a narrow `pauser` role that may only pause and unpause,
-with a getter that names it. Tested end to end on testnet with
-[`contracts/examples/oz-vault`](../contracts/examples/oz-vault/src/lib.rs), OZ's own `FungibleVault` (stock `Vault`
-contract type) with OZ `Pausable` and `Ownable` and one planted bug: [deployments/evidence/](../deployments/evidence/)
-(`oz-vault-*.json`), `./run.sh --oz`, `crates/tests/src/ozvault.rs` and attack row 22.
+In `examples/pausable` the owner pauses. For Break Glass, either add a narrow `pauser` role that may only pause and
+unpause, with a getter that names it (below), or gate `pause` and `unpause` with an OZ `AccessControl` role and grant
+it to a `has_role` Guard ([AccessControl](#openzeppelin-accesscontrol-a-has_role-guard)). Tested end to end on testnet
+with [`contracts/examples/oz-vault`](../contracts/examples/oz-vault/src/lib.rs), OZ's own `FungibleVault` (stock
+`Vault` contract type) with OZ `Pausable` and `Ownable` and one planted bug: [deployments/evidence/](../deployments/evidence/)
+(`oz-vault-2026-12-25.json`, pair oz-1), `./run.sh --oz`, `crates/tests/src/ozvault.rs` and attack row 22.
 
 What your contract must have: a `pauser()` getter naming one address, and `pause` and `unpause` callable by that
 address, plus a way to set the address to your Guard. OZ's own `pausable::pause` and `pausable::unpause` are fine:
@@ -195,14 +219,59 @@ Three things we learned building it:
 - **The pause must cover the function the bug is in.** `when_not_paused` on `withdraw` also stops honest withdrawals
   while frozen (unlike Comet, where liquidity providers can still exit). Leaving `withdraw` open would leave the
   example's bug exploitable during the freeze.
-- **A stock `FungibleVault` is supported.** `contracts/verifiers/vault-assets-per-share` calls only OZ's
-  `FungibleVault` interface (`query_asset`, `total_assets`, `total_supply`, `decimals`) and prices a share the way OZ
-  does, with the vault's virtual offset. Its floor is fixed at an empty vault's share price, with no ratchet, `sync`
-  or `prepare`: OZ's roundings never lower that price, so a healthy vault never reads under it, also after every
-  holder left (finding F9). A donation raises `total_assets` at once, so it is already in the claim's first reading
-  and can neither hide a loss nor read as one. An empty vault reads healthy, and an exploit holding every share that
-  redeems them all is not paid. `crates/tests/src/ozvault.rs` `vault_verifier_reads_a_stock_oz_fungible_vault` runs
-  it against OZ's own example vault unmodified (finding F13).
+- **A stock `FungibleVault` is supported, if it counts exactly its own balance.** `contracts/verifiers/vault-assets-per-share`
+  calls only OZ's `FungibleVault` interface (`query_asset`, `total_assets`, `total_supply`, `decimals`), the asset's
+  `balance(vault)` and its own share balance, and prices a share the way OZ does, with the vault's virtual offset.
+  Its floor is fixed at an empty vault's share price, with no ratchet, `sync` or `prepare`: OZ's roundings never lower
+  that price, so a healthy vault never reads under it, also after every holder left (finding F9). A donation raises
+  `total_assets` at once, so it is already in the claim's first reading and can neither hide a loss nor read as one.
+  `crates/tests/src/ozvault.rs` `vault_verifier_reads_a_stock_oz_fungible_vault` runs it against OZ's own example
+  vault unmodified (finding F13).
+- **Vaults that deploy capital are refused** (finding F14). OZ's default `total_assets` is the vault's own balance of
+  the asset; a vault that counts assets held elsewhere (a strategy, a lending market) would make a holder's ordinary
+  redemption, paid from the idle balance, read as a loss. The verifier's constructor refuses such a vault (`NotIdle`,
+  5); one that starts deploying after registration reads not `ok` (a claim gets 1003 and pays nothing), and capital
+  moved out inside a claim's frame reads no fall (1006). Fail closed has a cost: anyone's claim then freezes the vault
+  (1003, or 1006 under an arm: the bond comes back and the vault is held), so do not register one. A
+  capital-deploying vault needs a verifier written for it.
+- **The verifier holds a canary** (finding F15). Deposit a small amount for the verifier's precomputed address before
+  you deploy it (the SDK's `ozPair` does; the demo uses 1 TUSDC). The verifier fixes that share balance as `R` at
+  construction (`NoCanary`, 6, if zero) and reads the value per share times `min(canary_now, R) / R`, so a bug that
+  takes a holder's position at an unchanged share price (a missing authorization) is paid when it takes the canary.
+  The theft of another holder's position alone is still not paid. The canary also keeps the supply above zero, so no
+  exploit can hold every share.
 
 The role can pause and unpause, and nothing else: it cannot move funds, change settings or upgrade. The contract's
 owner keeps `set_pauser` and OZ's `Ownable` handover.
+
+### OpenZeppelin `AccessControl`: a `has_role` Guard
+
+If your vault already gates `pause` and `unpause` with an OZ role, you add nothing to its code. Tested end to end on
+testnet with [`contracts/examples/oz-role-vault`](../contracts/examples/oz-role-vault/src/lib.rs), OZ's own
+`FungibleVault` with OZ `Pausable` and `AccessControl` and one planted bug (`withdraw` never asks the holder to
+authorize): [deployments/evidence/oz-role-2026-12-25.json](../deployments/evidence/oz-role-2026-12-25.json) (pair
+role-1, 14 of 14 checks), `./run.sh --oz` and attack row 31. That bug leaves the share price alone; the claim is paid
+because the exploit takes the verifier's canary.
+
+```rust
+#[contractimpl]
+impl Pausable for MyVault {
+    fn paused(e: &Env) -> bool { pausable::paused(e) }
+    #[only_role(caller, "pauser")] fn pause(e: &Env, caller: Address) { pausable::pause(e) }
+    #[only_role(caller, "pauser")] fn unpause(e: &Env, caller: Address) { pausable::unpause(e) }
+}
+```
+
+Steps: deploy the Guard with `Registry.new_role_guard(owner, vault, [pause(__self)], [unpause(__self)], "pauser", salt)`,
+then the admin calls `grant_role(guard, "pauser", admin)`. The Guard reads OZ's own `has_role(guard, "pauser")`; it
+also asks `has_role(sandbox, "pauser")` and must get `None`, so a `has_role` that answers `Some` for anyone never reads
+armed and `register` refuses it.
+
+| Who | Can do through the Guard |
+|---|---|
+| Your Registry (proven claim, or a finder arming) | Pause. Unpause only the arm's own pause, when that arm fails or expires (after the grace) |
+| Your Sandbox | Unpause and pause again, only inside its frame that is always rolled back |
+| You (Guard owner) | `release`, `hold`, and any other call the role may make |
+| The vault's admin | `revoke_role(guard, "pauser", admin)` takes the role back; claims then stop freezing and an open arm returns the finder's bond (1008, `RoleLost`) |
+
+Other members of the role keep their power: the Guard does not need to be the only `pauser`.
