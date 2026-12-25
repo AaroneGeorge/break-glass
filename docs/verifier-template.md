@@ -45,11 +45,14 @@ claim, so it adds no power to change a reading that did not exist before.
    loss is measured from `v0`, so value above the floor cannot hide one. An open `ratchet` is safe only if normal
    use (swaps, joins, exits, donations) never lowers the value; rule 2 is what makes that true for Comet.
    **Mind the empty pool** (finding F9): when every holder leaves, the supply is 0 and a value per share has no
-   meaning. Read that as `ok` with value 0 (nothing to lose; a loss from 0 is never proven). If the pool can be
-   joined again from zero supply, the value restarts at its starting price, so a floor that a ratchet lifted above it
-   reads a healthy pool as broken (a free freeze, again and again). Either fix the floor at a price normal use can
-   never go under (the vault verifier: the empty-vault price), or do not ratchet. Comet cannot be joined at zero
-   supply, so the template keeps its ratchet.
+   meaning. Never read it as value 0: an exploit that holds every share and exits them all (nobody else loses
+   anything) then reads as a 100% loss and takes the whole bounty (row 24). Read it as `ok` with a value no exit
+   lowers: the price of the next share where the pool can be joined again (the vault verifier: OZ's own
+   `(held + 1) * 1e9`), or `i128::MAX` where it cannot (Comet: its joins divide by the supply). If the pool can be
+   joined again from zero supply, the value restarts at its starting price, so a floor that a ratchet lifted above
+   it reads a healthy pool as broken (a free freeze, again and again). Either fix the floor at a price normal use
+   can never go under (the vault verifier: the empty-vault price), or do not ratchet. Comet cannot be joined at
+   zero supply, so the template keeps its ratchet.
 4. **Trusted token code only.** Every pool token must be a Stellar Asset Contract; the template refuses anything
    else at construction (`NotSac`, 3). A Wasm token can lie in `balance` or take a fee on transfer, which makes
    normal use read as a loss (paid) or a healthy pool read broken (a free freeze). A protocol whose pool holds Wasm

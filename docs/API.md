@@ -123,7 +123,7 @@ An arm may only ever undo a freeze it created. The Guard records who froze the p
 
 | Record | Set by | Lifted by |
 |---|---|---|
-| `Nobody` | the start; `release`; a `forward` of a call in the unfreeze list | - |
+| `Nobody` | the start; `release`; a `forward` of the call of a one-call unfreeze list | - |
 | `Arm` | the Registry's `arm` (`Guard.pause`), only on an open pool | the end of that arm without a proven loss (`Guard.unpause`: Slashed, Expired), or the owner |
 | `Owner` | the owner's `Guard.hold`, or a `forward` of a call in the freeze list; an `Arm` whose Guard lost the role | the owner only |
 | `FoundBroken`, `Proven`, `PinChanged` | the Registry (`Guard.lock`) after 1003, a proven loss (paid, or `Unpaid` under an arm), a pin change under an arm | the owner only |
@@ -133,7 +133,9 @@ An arm may only ever undo a freeze it created. The Guard records who froze the p
 on a frozen pool is refused, and the end of an arm lifts nothing but that arm's own freeze. A freeze the owner makes
 around the Guard (after taking the role back) is not recorded; on a target with a `paused()` getter the Guard still
 sees it, on Comet the owner should `hold` through the Guard instead (or after handing the role back). Tests: rows
-23 (`attack/src/rows_f.rs`), invariant 7 of the state machine.
+23 (`attack/src/rows_f.rs`), invariant 7 of the state machine. A pool registered again with a new Guard (after `withdraw`) while
+the Guard of its last registration still records a hold is refused with `Frozen` too, until the owner holds it
+through the new Guard (`hold`) or releases it through the old one: a new Guard starts at `Nobody`.
 
 ### The arm bond rises (finding F12)
 
@@ -285,7 +287,7 @@ call (`MAX_ARGS`).
 | `refreeze()` | the Sandbox | runs the freeze list |
 | `hold()` | the owner | freezes and records `Owner`: no arm starts, no arm's end lifts it |
 | `release()` | the owner | lifts any freeze and records `Nobody` |
-| `forward(func: Symbol, args: Vec<Val>) -> Val` | the owner | any call on the target with the role; a call equal to one in the freeze list records `Owner`, one in the unfreeze list `Nobody`; event `forwarded` (topic target, data func) |
+| `forward(func: Symbol, args: Vec<Val>) -> Val` | the owner | any call on the target with the role; a call equal to one in the freeze list records `Owner`; one equal to a one-call unfreeze list records `Nobody` (with a longer list one call may leave the rest frozen, so the record stays until `release`); event `forwarded` (topic target, data func) |
 | `frozen_by() -> FrozenBy` | - | `Nobody`, `Arm`, `Owner`, `FoundBroken`, `Proven`, `PinChanged` |
 | `unfrozen() -> bool` | - | the record is `Nobody` and the target does not report `paused() == true` |
 | `reports_pause() -> bool` | - | the target answered `paused()` with a bool at deployment: then each list runs only when it changes something, so OZ's own `pause`/`unpause` (which fail on the state they ask for) work as they are |
@@ -365,7 +367,9 @@ holds above its record with Comet's `gulp`; the Sandbox calls it inside the clai
 reading. `ratchet() -> i128` (open to anyone) raises the floor to the current value (nothing in the product needs it); `floor()`,
 `pool()`, `tokens()`, `weights()`. Errors: 1 BadWeights, 2 WrongPool, 3 NotSac (every pool token must be a
 Stellar Asset Contract; a pool of Wasm tokens needs its own verifier). A pool with no LP share (every LP exited)
-reads `ok` with value 0: nothing to lose, and not broken (F9). Rules a verifier must follow, and the conformance
+reads `ok` with value `i128::MAX`: nobody can lose, Comet cannot be joined again, and an exit of the last share
+inside a claim's frame is a rise, not a loss (F9; a value of 0 there paid an exploit that held every share and
+exited). Rules a verifier must follow, and the conformance
 test, in `docs/verifier-template.md` and `crates/tests/src/verifier.rs`.
 
 ## Vault assets-per-share verifier (any OpenZeppelin `FungibleVault`)
@@ -382,7 +386,9 @@ test `vault_verifier_reads_a_stock_oz_fungible_vault`).
   never lower the price in normal use, so a healthy vault never reads under it, also after every holder left and a
   new deposit started the supply again (F9: with a ratchet the floor stayed above the restarted price and a
   do-nothing claim read 1003 and paused the vault for free). No `ratchet`, no `prepare`.
-- No share at all: `ok` with value 0.
+- No share at all: OZ's price for the next share, `(held + 1) * 1e9`, `ok`. The last exit never lowers the price,
+  so an exploit holding every share that redeems them all reads 1002 (a value of 0 at zero supply paid it the whole
+  bounty, row 24).
 - Donations: OZ's `total_assets` is the vault's balance, so a donation counts at once. It is in `v0`, read in the
   claim's own frame, and only raises the value: it can neither hide a loss nor read as one. There is no booking call
   (Comet's `gulp`) for an exploit to make inside the frame.
