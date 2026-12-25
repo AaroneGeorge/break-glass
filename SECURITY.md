@@ -1,0 +1,40 @@
+# Security
+
+Break Glass is a hackathon project on Stellar **testnet**. It is not audited, holds no real funds, and no protocol
+team uses it. Still, we want to hear about every bug, and the bar for "bug" is low: a way to get paid for normal use,
+to freeze a pool for free, to keep a finder's bond, to move escrow outside the formula, or to make a claim settle
+half-way is exactly what we want reported.
+
+## What we already know
+
+Read these first; a report of something listed there is still welcome if you can go further than we did.
+
+- [docs/threat-model.md](docs/threat-model.md): what Break Glass trusts, what it defends against, and its design
+  limits (for example: it proves only single-transaction attacks, and exploit capital sent in advance is locked for
+  good).
+- [docs/attack-report.md](docs/attack-report.md): our own attack on the contracts, row by row, with the findings we
+  fixed (F1 to F6) and the tests that hold them.
+
+## How to report
+
+- **Preferred:** a private report through GitHub, on the repository's **Security** tab, **Report a vulnerability**
+  (<https://github.com/AaroneGeorge/break-glass/security/advisories/new>).
+- If that form is not available, open an issue that says only that you have a security report and how to reach you,
+  and leave the details out of it; we will reply there.
+
+Please include the contract and function, the steps or a failing test (the tests in `crates/tests` and `attack/`
+run against the built Wasm and are the easiest place to show one), and what you expected to happen.
+
+## What to expect
+
+We will acknowledge a report within a few days and say whether we can reproduce it. A confirmed bug gets a fix, a
+test that fails without it, and a line in the attack report naming you if you want that. There is no paid bounty
+for this repository itself.
+
+## Scope
+
+In scope: the contracts in `contracts/`, the SDK in `sdk/`, the CLI in `cli/`, the scripts, and the site in `site/`.
+Out of scope: Comet itself (report those to CometDEX), DeFindex, the Stellar network, and the testnet deployment's
+availability (testnet is reset from time to time).
+
+Only test against the testnet deployment or your own local stack. Never against mainnet contracts.

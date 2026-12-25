@@ -88,7 +88,7 @@ Three more live runs on the same deployment are in [site/smoke-runs/](site/smoke
 - A successful claim publishes the attack. Pools with the same bug that are not registered stay exposed.
 - Testnet only. Not audited. The contracts have no upgrade function.
 
-The full list is in [docs/threat-model.md](docs/threat-model.md).
+The full list is in [docs/threat-model.md](docs/threat-model.md). To report a bug, see [SECURITY.md](SECURITY.md).
 
 ## Prior art, and what is new
 
@@ -221,8 +221,9 @@ console.log(explainOutcome(r.outcome!));
 | `attack/` | The attack suite |
 | `sdk/`, `cli/`, `bindings/` | TypeScript client, command line, contract bindings |
 | `site/` | The web page |
-| `scripts/`, `deployments/` | Story and deploy scripts, the recorded deployment |
+| `scripts/`, `deployments/` | The drivers behind `run.sh` and `deploy.sh` (`bg-*.ts`), the Comet build, the recorded deployment |
 | `docs/` | Documentation |
+| `SECURITY.md` | How to report a bug |
 
 Documentation: [architecture](docs/architecture.md), [API](docs/API.md), [integration guide](docs/integration-guide.md),
 [verifier template](docs/verifier-template.md), [why not in the contract](docs/why-not-in-contract.md),
