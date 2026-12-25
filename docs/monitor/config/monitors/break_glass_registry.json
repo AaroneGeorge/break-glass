@@ -1,0 +1,49 @@
+{
+  "name": "Break Glass Registry",
+  "paused": false,
+  "networks": [
+    "stellar_testnet"
+  ],
+  "addresses": [
+    {
+      "address": "CCOIXE5EVAVOEOIALBF6HYVRGYTPGTWUJPWLE5OCX2TE2LGG66RRO7U7"
+    },
+    {
+      "address": "CDYD44WGZ6KQZBENOD5FOQBN6HJGADQHMPXNA7REWJMUTWPWIVVJZFOS"
+    },
+    {
+      "address": "CDHE3OXNOIWRN4HKNQD66ZKXVEZWTRRG3ABXVNXY5I4S54P75IHOLI5I"
+    }
+  ],
+  "match_conditions": {
+    "functions": [],
+    "events": [
+      {
+        "signature": "Armed(Address,Address,Bytes32,U32,I128)",
+        "expression": "bond >= 0"
+      },
+      {
+        "signature": "Claimed(Address,Address,Vec<Symbol>,U32,U32,I128,Bool)",
+        "expression": "paid >= 0"
+      },
+      {
+        "signature": "Disarmed(Address,Vec<Symbol>,Address,I128,Bool)",
+        "expression": "bond >= 0"
+      },
+      {
+        "signature": "GraceHeld(Address,U32)",
+        "expression": "until >= 0"
+      }
+    ],
+    "transactions": [
+      {
+        "status": "Success",
+        "expression": null
+      }
+    ]
+  },
+  "trigger_conditions": [],
+  "triggers": [
+    "break_glass_registry_webhook"
+  ]
+}

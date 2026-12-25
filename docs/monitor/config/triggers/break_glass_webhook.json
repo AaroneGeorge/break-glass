@@ -1,0 +1,38 @@
+{
+  "break_glass_registry_webhook": {
+    "name": "Break Glass Registry event webhook",
+    "trigger_type": "webhook",
+    "config": {
+      "url": {
+        "type": "plain",
+        "value": "http://127.0.0.1:18931/hook"
+      },
+      "method": "POST",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "message": {
+        "title": "${monitor.name}: ${events.0.signature}",
+        "body": "${events.0.signature} on pool ${events.0.args.pool} | https://stellar.expert/explorer/testnet/tx/${transaction.hash}\n\n${events}"
+      }
+    }
+  },
+  "break_glass_guard_webhook": {
+    "name": "Break Glass Guard freeze_held webhook",
+    "trigger_type": "webhook",
+    "config": {
+      "url": {
+        "type": "plain",
+        "value": "http://127.0.0.1:18931/hook"
+      },
+      "method": "POST",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "message": {
+        "title": "${monitor.name}: ${events.0.signature}",
+        "body": "${events.0.signature} on pool ${events.0.args.target} | https://stellar.expert/explorer/testnet/tx/${transaction.hash}\n\n${events}"
+      }
+    }
+  }
+}
