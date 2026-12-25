@@ -1,6 +1,7 @@
 # Break Glass site
 
-One static page: no server, no stored secret, no wallet. The recorded run is on screen at 0 s and needs no network.
+One static page: no server, no stored secret, no wallet. The recorded run is on screen at 0 s and needs no network;
+"Replay the recorded run" animates it again in about 15 s, still with no network call.
 "Try it live" runs the same three steps on Stellar testnet with throwaway keys made in the visitor's browser.
 
 ## Run it locally
@@ -18,7 +19,7 @@ Node 22.18 or newer. `../sdk` and `../bindings` are compiled from source by Vite
 ## Tests
 
 ```
-npx playwright test tests/offline.spec.ts   # recorded page with every external request blocked (about 1 s)
+npx playwright test tests/offline.spec.ts   # recorded page and its replay with every external request blocked (about 20 s)
 npx playwright test tests/live.spec.ts      # the live path on public testnet: 3 clicks, freeze-and-claim ≤ 30 s
 npx playwright test tests/own.spec.ts       # "Make my own pair", and the fallback when no spare pair is fresh
 ```
@@ -49,10 +50,13 @@ fails the test. Live results are saved to `smoke-runs/`. E0 (history, spike cont
   same moment (`#21 Armed` and the like), it moves to the next pair. When none is fresh, or the visitor presses
   "Make my own pair", the visitor's keys make one through the deployed KitFactory and CometKit (`E1-O2-RESULT.md`).
   `?pairs=none` behaves as if every spare pair were used.
-- The "Works with OpenZeppelin Pausable" section of `index.html`: static links copied from
-  `../deployments/evidence/oz-vault-2026-12-25.json`. The offline test compares them with that file.
-- `src/races.ts`: the recorded trials (sealed: true races; freeze first: the thief meets a frozen pool) for the "Why freeze first" panel, copied from
-  `docs/spike/RESULTS.md` (E5) and `docs/attack-report.md` (row 4).
+- The "Works with OpenZeppelin Pausable and AccessControl" section of `index.html`: static links copied from
+  `../deployments/evidence/oz-vault-2026-12-25.json` (pair oz-1) and `oz-role-2026-12-25.json` (pair role-1). The
+  offline test compares them with those files.
+- `src/races.ts`: the recorded trials for the "Why freeze first" panel, on the final contracts: the baseline (a plain
+  sealed claim with no arm, a true race) from `../deployments/evidence/race-2026-12-25.json`, and freeze first (the
+  thief meets a frozen pool) from `docs/attack-report.md` (row 4, run 6). The prototype's 8 of 16 (`docs/spike/RESULTS.md`,
+  E5) is mentioned only as dated history.
 
 ## Hosting (Cloudflare Pages)
 
