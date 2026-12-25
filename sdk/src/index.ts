@@ -60,3 +60,4 @@ export type { FriendbotOptions } from "./friendbot.js";
 export { TESTNET } from "./deployment.js";
 export type { Deployment, DeployedPair, DeployedContract } from "./deployment.js";
 export { hexToBytes, bytesToHex, sha256, randomBytes, contractIdFor, units, parseUnits, toJson, sleep, isContractId, isAccountId } from "./util.js";
+export { watchEvents, classify, decodeRpcEvent, fieldsOf, eventFilters, formatEvent, postWebhook, webhookBody, cursorLedger, retentionRange, jsonSafe, REGISTRY_EVENTS, GUARD_EVENTS, AMOUNT_FIELDS, type WatchScope, type WatchedEvent, type WatchOptions } from "./watch.js";

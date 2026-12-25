@@ -26,7 +26,12 @@ import {
   sha256,
   toJson,
   units,
+  formatEvent,
+  postWebhook,
+  watchEvents,
+  webhookBody,
   type ClaimResult,
+  type WatchScope,
   type Deployment,
   type TxResult,
 } from "../../sdk/src/index.js";
@@ -62,6 +67,12 @@ Protocol:
            [--notice 720] [--bond 5] [--window 12] [--doc file] [--doc-url url]
   hold <pool>                            freeze through the Guard and hold it: no arm starts, no arm's end lifts it
   release <pool>                         lift any freeze through the Guard (the owner's only way after a payout)
+  watch <pool> | --all [--webhook URL] [--from <ledger>] [--interval <s>] [--once] [--json]
+                                         print every Break Glass event as it lands: the Registries' armed,
+                                         claimed, disarmed, grace_held, pins_changed, withdraw_requested,
+                                         withdrawn, registered, and the pool's Guard's freeze_held. --webhook POSTs
+                                         each event as JSON; --from defaults to the latest ledger minus 60 (about
+                                         5 minutes); --interval defaults to 5; --once reads up to now and exits
 Operations:
   health [--expiring-below <ledgers>]    deployment health: OK, EXPIRING, ARCHIVED, RESET (exit 0 only for OK)
   keepalive [--restore] [--ttl <ledgers>]
@@ -111,6 +122,11 @@ const { values: o, positionals } = parseArgs({
     "expiring-below": { type: "string" },
     restore: { type: "boolean", default: false },
     ttl: { type: "string" },
+    all: { type: "boolean", default: false },
+    webhook: { type: "string" },
+    from: { type: "string" },
+    interval: { type: "string" },
+    once: { type: "boolean", default: false },
     help: { type: "boolean", short: "h", default: false },
   },
 });
@@ -457,6 +473,66 @@ async function main() {
       const guard = (await bg.registration(pool))?.guard;
       const by = guard ? await bg.frozenBy(guard).catch(() => "?") : "?";
       return out(`end-grace ${pool}: ${r.value === false ? "nothing ended" : "grace hold ended"}; frozen by ${by}; tx ${tx(bg, r)}`, { ok: true, pool, ended: r.value !== false, frozenBy: by, tx: r.hash });
+    }
+
+    case "watch": {
+      const d = dep();
+      if (!o.all && !arg) fail("watch: give a pool (C...) or --all");
+      if (arg && !isContractId(arg)) fail(`watch: ${arg} is not a contract id (C...)`);
+      const from = o.from === undefined ? undefined : Number(o.from);
+      if (from !== undefined && !(Number.isInteger(from) && from > 0)) fail(`watch: --from ${o.from} is not a ledger number`);
+      const interval = Number(o.interval ?? 5);
+      if (!(interval > 0)) fail(`watch: --interval ${o.interval} is not a number of seconds`);
+      if (o.webhook && !/^https?:\/\//.test(o.webhook)) fail(`watch: --webhook ${o.webhook} is not an http(s) URL`);
+      const registries = o.registry ? [o.registry] : [...new Set([d.contracts.registry, d.oz?.registry, d.defindex?.registry].filter((x): x is string => !!x))];
+      // Guards known from the deployment file (guard -> pool); any other is checked against the registration.
+      const guards: Record<string, string> = {};
+      for (const p of [...d.pairs, ...(d.canonical ? [d.canonical] : []), ...(d.oz?.pairs ?? [])]) if (p.guard) guards[p.guard] = p.protected;
+      if (d.defindex) guards[d.defindex.guard] = d.defindex.vault;
+      const guardOf = async (pool: string) => {
+        for (const r of registries) {
+          const reg = await client(r).registration(pool);
+          if (reg) return reg.guard as string;
+        }
+        return undefined;
+      };
+      const bg = client();
+      if (arg && !Object.values(guards).includes(arg)) {
+        const g = await guardOf(arg).catch(() => undefined);
+        if (g) guards[g] = arg;
+        else console.error(`watch: ${arg} is not registered in ${registries.join(", ")} now; watching its Registry events (its Guard is checked when one appears)`);
+      }
+      const scope: WatchScope = { registries, pools: arg ? [arg] : undefined, guards, guardOf };
+      const ctl = new AbortController();
+      process.on("SIGINT", () => ctl.abort());
+      process.on("SIGTERM", () => ctl.abort());
+      const sleep = (ms: number) =>
+        new Promise<void>((r) => {
+          const t = setTimeout(r, ms);
+          ctl.signal.addEventListener("abort", () => (clearTimeout(t), r()), { once: true });
+        });
+      const start = from ?? (await bg.latestLedger()) - 60;
+      console.error(`watch: ${arg ?? "every pool"} on ${registries.length} Registries (${registries.join(", ")}) from ledger ${start}${o.once ? ", once" : `, every ${interval} s (Ctrl-C to stop)`}${o.webhook ? `; POST to ${o.webhook}` : ""}`);
+      const r = await watchEvents({
+        server: bg.server,
+        scope,
+        from: start,
+        intervalMs: interval * 1000,
+        once: o.once,
+        explorer: bg.explorer,
+        signal: ctl.signal,
+        sleep,
+        onNote: (m) => console.error(`watch: ${m}`),
+        onEvent: async (e) => {
+          console.log(o.json ? JSON.stringify(webhookBody(e)) : formatEvent(e));
+          if (o.webhook) {
+            const err = await postWebhook(o.webhook, e);
+            if (err) console.error(`watch: webhook ${o.webhook}: ${err} (event ${e.id} not delivered)`);
+          }
+        },
+      });
+      console.error(`watch: ${r.events} events${r.lastLedger ? ` up to ledger ${r.lastLedger}` : ""}`);
+      return;
     }
 
     case "register": {
