@@ -12,6 +12,7 @@ The Scout summary is read from docs/scout/*.md and docs/scout/COMMIT.
 import json
 import os
 import re
+import subprocess
 import sys
 
 ROWS = [
@@ -144,14 +145,25 @@ def main():
     w("the transaction is atomic either way. The test classifies by the state left behind.")
     w("")
     if tn:
+        try:
+            dep = json.loads(subprocess.run(["git", "-C", root, "show", f"{tn.get('commit') or commit}:deployments/testnet.json"], capture_output=True, text=True, check=True).stdout)
+        except Exception:
+            dep = {}
+        dep_reg = dep.get("contracts", {}).get("registry", "?")
+        stack_reg = tn.get("stack", {}).get("registry", "?")
+        acct = lambda a: f"[{a[:8]}...]({explorer}/contract/{a})" if a and a != "?" else "?"
         w("## Testnet rows")
         w("")
-        w(f"Stack deployed from commit {tn.get('commit', '?')} at {tn.get('date', '?')}; {tn.get('seconds', '?')} s; fees {tn.get('feesXlm', '?')} XLM.")
+        w(f"Rows 3, 4, 6 and 11 ran on a fresh stack the run deployed from commit {tn.get('commit', '?')} (Registry {acct(stack_reg)}),")
+        w(f"with the run's own `bg-attack-*` identities. Row 12 checked the published deployment, `deployments/testnet.json` at that")
+        w(f"commit (Registry {acct(dep_reg)}, deployed at ledger {dep.get('ledger', '?')}). Run at {tn.get('date', '?')}; {tn.get('seconds', '?')} s;")
+        w(f"fees {tn.get('feesXlm', '?')} XLM.")
         w("")
-        w("| Row | Check | Result | Detail | Transactions |")
-        w("|---|---|---|---|---|")
+        w("| Row | Check | Result | Ran on | Detail | Transactions |")
+        w("|---|---|---|---|---|---|")
         for r in tn["rows"]:
-            w(f"| {r['row']} | {r['what']} | {'PASS' if r['pass'] else 'FAIL'} | {r['detail'].replace('|', '/')} | {' '.join(link(h) for h in r['txs'])} |")
+            on = f"published deployment {acct(dep_reg)}" if r["row"] == 12 else f"fresh stack {acct(stack_reg)}"
+            w(f"| {r['row']} | {r['what']} | {'PASS' if r['pass'] else 'FAIL'} | {on} | {r['detail'].replace('|', '/')} | {' '.join(link(h) for h in r['txs'])} |")
         if tn.get("race"):
             w("")
             w("### Row 4: freeze-first races")
@@ -163,12 +175,25 @@ def main():
             w("|---|---|---|---|---|---|---|")
             for r in tn["race"]:
                 c, t = r["claim"], r["thief"]
-                w(f"| {r['trial']} | {r['sentFirst']} | {link(c['hash']) if c.get('hash') else '-'} L{c.get('ledger')} | {link(t['hash']) if t.get('hash') else '-'} L{t.get('ledger')} {'drained' if t['ok'] else t.get('error')} | {r['poolUnchanged']} | {r['frozenAfter']} | {r['winner']} |")
+                yn = lambda b: "yes" if b else "NO"
+                led = lambda x: f"L{x['ledger']}" if x.get("ledger") is not None else "not in a ledger"
+                w(f"| {r['trial']} | {r['sentFirst']} | {link(c['hash']) if c.get('hash') else '-'} {led(c)} | {link(t['hash']) if t.get('hash') else '-'} {led(t)}: {'DRAINED' if t['ok'] else t.get('error')} | {yn(r['poolUnchanged'])} | {yn(r['frozenAfter'])} | {r['winner']} |")
             wins = sum(r["winner"] == "finder" for r in tn["race"])
             same = sum(r["claim"].get("ledger") == r["thief"].get("ledger") for r in tn["race"])
             w("")
             w(f"Finder {wins} of {len(tn['race'])}, thief {sum(r['winner'] == 'THIEF' for r in tn['race'])}; {same} races had both in the same ledger.")
+            w("The thief's error #14 is Comet's own `ErrFreezeOnlyWithdrawals`: the pool was frozen by the arm before his run applied.")
         w("")
+    w("## History (superseded runs)")
+    w("")
+    w("Kept for the record; none of these results count for run 1.")
+    w("")
+    w("| When (UTC, 25 Dec) | Code | Testnet target | What ran | Outcome |")
+    w("|---|---|---|---|---|")
+    w("| 10:30-12:30 | 9d8d51c, then the working tree with fixes in progress | none | unit rows 1-20 | found F1-F6 (failing tests sent to the contract track) |")
+    w("| 12:34-12:42 | working tree before d9a17be (pre-fix stack) | fresh stack | rows 3, 6, 11, 12 | all pass; superseded: re-run on the fixed code below |")
+    w("| 12:52-13:06 | 18edffa (fixed contracts) | fresh stack | full run with 16 races | 75/75 tests, 5/5 testnet rows; superseded because race 1's pre-signed thief transaction expired (txTooLate) while the unpadded-claim check ran on the same pool, so only 15 races were contested. Fixed in 2e9a68f (the unpadded claim gets its own pool; a race counts only if the thief's transaction reached a ledger). |")
+    w("")
     w("## State machine (proptest)")
     w("")
     sm = [l for l in notes if l.startswith("[sm")]
@@ -235,11 +260,20 @@ def main():
     w("")
     w("## Measurements")
     w("")
-    w("Printed by the tests (one line each):")
+    cost = [l for l in notes if l.startswith("[cost]")]
+    if cost:
+        w("Attacker's cost per action (row 9; Soroban test host resources of the call):")
+        w("")
+        w("| Call | Instructions | Memory bytes | Disk read bytes | Write entries | Write bytes |")
+        w("|---|---|---|---|---|---|")
+        for l in cost:
+            w("| " + l[7:].strip() + " |")
+        w("")
+    w("Other measurements printed by the tests:")
     w("")
     w("```")
     for l in notes:
-        if not l.startswith("[sm") and not l.startswith("[fuzz]"):
+        if not l.startswith("[sm") and not l.startswith("[fuzz]") and not l.startswith("[cost]"):
             w(l)
     w("```")
     w("")

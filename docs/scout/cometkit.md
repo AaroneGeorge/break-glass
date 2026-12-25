@@ -1,6 +1,6 @@
 
 
-# Scout Report - Src - 2026-12-25
+# Scout Report - Src 2e9a68f - 2026-12-25
 
 ## Summary
 
@@ -13,15 +13,80 @@ Issues found:
 
 
 
+- [Integer Overflow Or Underflow](#integer-overflow-or-underflow) (3 results) (Critical)
+
+- [Dos Unexpected Revert With Storage](#dos-unexpected-revert-with-storage) (4 results) (Medium)
+
 - [Unsafe Unwrap](#unsafe-unwrap) (1 results) (Medium)
 
 - [Soroban Version](#soroban-version) (4 results) (Enhancement)
 
-- [Dos Unbounded Operation](#dos-unbounded-operation) (4 results) (Medium)
-
 - [Dynamic Storage](#dynamic-storage) (1 results) (Medium)
 
-- [Integer Overflow Or Underflow](#integer-overflow-or-underflow) (3 results) (Critical)
+
+
+## Arithmetic
+
+
+
+### Integer Overflow Or Underflow
+
+**Impact:** Critical
+
+**Issue:** Potential for integer arithmetic overflow/underflow. Consider checked, wrapping or saturating arithmetic.
+
+**Description:** An overflow/underflow is typically caught and generates an error. When it is not caught, the operation will result in an inexact result which could lead to serious problems.
+
+[**Learn More**](https://coinfabrik.github.io/scout-audit/docs/detectors/soroban/integer-overflow-or-underflow)
+
+#### Findings
+
+| ID  | Package | File Location |
+| --- | ------- | ------------- |
+| 5 | contracts | lib.rs:260:56 - 260:63 |
+| 6 | contracts | lib.rs:278:52 - 278:63 |
+| 7 | contracts | lib.rs:288:50 - 288:57 |
+
+
+
+## DoS
+
+
+
+### Dos Unexpected Revert With Storage
+
+**Impact:** Medium
+
+**Issue:** This storage (vector or map) operation is called without access control
+
+**Description:**  It occurs by preventing transactions by other users from being successfully executed forcing the blockchain state to revert to its original state.
+
+[**Learn More**](https://coinfabrik.github.io/scout-audit/docs/detectors/soroban/dos-unexpected-revert-with-storage)
+
+#### Findings
+
+| ID  | Package | File Location |
+| --- | ------- | ------------- |
+| 2 | contracts | lib.rs:143:15 - 143:24 |
+| 8 | contracts | lib.rs:304:21 - 304:30 |
+
+
+### Dos Unbounded Operation
+
+**Impact:** Medium
+
+**Issue:** In order to prevent a single transaction from consuming all the gas in a block, unbounded operations must be avoided
+
+**Description:** In order to prevent a single transaction from consuming all the gas in a block, unbounded operations must be avoided. This includes loops that do not have a bounded number of iterations, and recursive calls.    
+
+[**Learn More**](https://coinfabrik.github.io/scout-audit/docs/detectors/soroban/dos-unbounded-operation)
+
+#### Findings
+
+| ID  | Package | File Location |
+| --- | ------- | ------------- |
+| 3 | contracts | lib.rs:139:5 - 151:6 |
+| 9 | contracts | lib.rs:302:9 - 306:10 |
 
 
 
@@ -82,50 +147,9 @@ Issues found:
 
 | ID  | Package | File Location |
 | --- | ------- | ------------- |
-| 10 | contracts | lib.rs:241:5 - 249:14 |
-| 11 | contracts | lib.rs:266:5 - 266:76 |
+| 10 | contracts | lib.rs:266:5 - 266:76 |
+| 11 | contracts | lib.rs:241:5 - 249:14 |
 | 12 | contracts | lib.rs:234:5 - 234:93 |
-
-
-
-## DoS
-
-
-
-### Dos Unbounded Operation
-
-**Impact:** Medium
-
-**Issue:** In order to prevent a single transaction from consuming all the gas in a block, unbounded operations must be avoided
-
-**Description:** In order to prevent a single transaction from consuming all the gas in a block, unbounded operations must be avoided. This includes loops that do not have a bounded number of iterations, and recursive calls.    
-
-[**Learn More**](https://coinfabrik.github.io/scout-audit/docs/detectors/soroban/dos-unbounded-operation)
-
-#### Findings
-
-| ID  | Package | File Location |
-| --- | ------- | ------------- |
-| 2 | contracts | lib.rs:139:5 - 151:6 |
-| 8 | contracts | lib.rs:302:9 - 306:10 |
-
-
-### Dos Unexpected Revert With Storage
-
-**Impact:** Medium
-
-**Issue:** This storage (vector or map) operation is called without access control
-
-**Description:**  It occurs by preventing transactions by other users from being successfully executed forcing the blockchain state to revert to its original state.
-
-[**Learn More**](https://coinfabrik.github.io/scout-audit/docs/detectors/soroban/dos-unexpected-revert-with-storage)
-
-#### Findings
-
-| ID  | Package | File Location |
-| --- | ------- | ------------- |
-| 3 | contracts | lib.rs:143:15 - 143:24 |
-| 9 | contracts | lib.rs:304:21 - 304:30 |
 
 
 
@@ -148,29 +172,5 @@ Issues found:
 | ID  | Package | File Location |
 | --- | ------- | ------------- |
 | 4 | contracts | lib.rs:211:9 - 211:39 |
-
-
-
-## Arithmetic
-
-
-
-### Integer Overflow Or Underflow
-
-**Impact:** Critical
-
-**Issue:** Potential for integer arithmetic overflow/underflow. Consider checked, wrapping or saturating arithmetic.
-
-**Description:** An overflow/underflow is typically caught and generates an error. When it is not caught, the operation will result in an inexact result which could lead to serious problems.
-
-[**Learn More**](https://coinfabrik.github.io/scout-audit/docs/detectors/soroban/integer-overflow-or-underflow)
-
-#### Findings
-
-| ID  | Package | File Location |
-| --- | ------- | ------------- |
-| 5 | contracts | lib.rs:260:56 - 260:63 |
-| 6 | contracts | lib.rs:278:52 - 278:63 |
-| 7 | contracts | lib.rs:288:50 - 288:57 |
 
 

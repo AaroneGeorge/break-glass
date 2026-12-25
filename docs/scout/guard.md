@@ -1,6 +1,6 @@
 
 
-# Scout Report - Src - 2026-12-25
+# Scout Report - Src 2e9a68f - 2026-12-25
 
 ## Summary
 
@@ -13,13 +13,35 @@ Issues found:
 
 
 
-- [Soroban Version](#soroban-version) (2 results) (Enhancement)
-
 - [Unsafe Unwrap](#unsafe-unwrap) (1 results) (Medium)
+
+- [Soroban Version](#soroban-version) (2 results) (Enhancement)
 
 - [Dos Unexpected Revert With Storage](#dos-unexpected-revert-with-storage) (1 results) (Medium)
 
 - [Dynamic Storage](#dynamic-storage) (2 results) (Medium)
+
+
+
+## Error Handling
+
+
+
+### Unsafe Unwrap
+
+**Impact:** Medium
+
+**Issue:** Unsafe usage of `unwrap`
+
+**Description:** This vulnerability class pertains to the inappropriate usage of the unwrap method in Rust, which is commonly employed for error handling. The unwrap method retrieves the inner value of an Option or Result, but if an error or None occurs, it triggers a panic and crashes the program.    
+
+[**Learn More**](https://coinfabrik.github.io/scout-audit/docs/detectors/rust/unsafe-unwrap)
+
+#### Findings
+
+| ID  | Package | File Location |
+| --- | ------- | ------------- |
+| 1 | contracts | lib.rs:61:5 - 61:46 |
 
 
 
@@ -59,28 +81,6 @@ Issues found:
 | ID  | Package | File Location |
 | --- | ------- | ------------- |
 | 5 | contracts | lib.rs:158:44 - 158:58 |
-
-
-
-## Error Handling
-
-
-
-### Unsafe Unwrap
-
-**Impact:** Medium
-
-**Issue:** Unsafe usage of `unwrap`
-
-**Description:** This vulnerability class pertains to the inappropriate usage of the unwrap method in Rust, which is commonly employed for error handling. The unwrap method retrieves the inner value of an Option or Result, but if an error or None occurs, it triggers a panic and crashes the program.    
-
-[**Learn More**](https://coinfabrik.github.io/scout-audit/docs/detectors/rust/unsafe-unwrap)
-
-#### Findings
-
-| ID  | Package | File Location |
-| --- | ------- | ------------- |
-| 1 | contracts | lib.rs:61:5 - 61:46 |
 
 
 

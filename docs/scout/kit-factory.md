@@ -1,6 +1,6 @@
 
 
-# Scout Report - Src - 2026-12-25
+# Scout Report - Src 2e9a68f - 2026-12-25
 
 ## Summary
 
@@ -13,13 +13,39 @@ Issues found:
 
 
 
+- [Unsafe Unwrap](#unsafe-unwrap) (5 results) (Medium)
+
 - [Integer Overflow Or Underflow](#integer-overflow-or-underflow) (2 results) (Critical)
 
-- [Dos Unbounded Operation](#dos-unbounded-operation) (2 results) (Medium)
+- [Dos Unexpected Revert With Storage](#dos-unexpected-revert-with-storage) (2 results) (Medium)
 
 - [Soroban Version](#soroban-version) (2 results) (Enhancement)
 
-- [Unsafe Unwrap](#unsafe-unwrap) (5 results) (Medium)
+
+
+## Error Handling
+
+
+
+### Unsafe Unwrap
+
+**Impact:** Medium
+
+**Issue:** Unsafe usage of `unwrap`
+
+**Description:** This vulnerability class pertains to the inappropriate usage of the unwrap method in Rust, which is commonly employed for error handling. The unwrap method retrieves the inner value of an Option or Result, but if an error or None occurs, it triggers a panic and crashes the program.    
+
+[**Learn More**](https://coinfabrik.github.io/scout-audit/docs/detectors/rust/unsafe-unwrap)
+
+#### Findings
+
+| ID  | Package | File Location |
+| --- | ------- | ------------- |
+| 2 | contracts | lib.rs:76:26 - 76:75 |
+| 3 | contracts | lib.rs:91:22 - 91:72 |
+| 7 | contracts | lib.rs:108:22 - 108:72 |
+| 8 | contracts | lib.rs:120:9 - 120:59 |
+| 9 | contracts | lib.rs:124:9 - 124:58 |
 
 
 
@@ -58,29 +84,12 @@ Issues found:
 
 | ID  | Package | File Location |
 | --- | ------- | ------------- |
-| 2 | contracts | lib.rs:81:9 - 81:20 |
+| 4 | contracts | lib.rs:81:9 - 81:20 |
 
 
 
 ## DoS
 
-
-
-### Dos Unbounded Operation
-
-**Impact:** Medium
-
-**Issue:** In order to prevent a single transaction from consuming all the gas in a block, unbounded operations must be avoided
-
-**Description:** In order to prevent a single transaction from consuming all the gas in a block, unbounded operations must be avoided. This includes loops that do not have a bounded number of iterations, and recursive calls.    
-
-[**Learn More**](https://coinfabrik.github.io/scout-audit/docs/detectors/soroban/dos-unbounded-operation)
-
-#### Findings
-
-| ID  | Package | File Location |
-| --- | ------- | ------------- |
-| 5 | contracts | lib.rs:111:9 - 115:10 |
 
 
 ### Dos Unexpected Revert With Storage
@@ -97,7 +106,24 @@ Issues found:
 
 | ID  | Package | File Location |
 | --- | ------- | ------------- |
-| 6 | contracts | lib.rs:113:21 - 113:30 |
+| 5 | contracts | lib.rs:113:21 - 113:30 |
+
+
+### Dos Unbounded Operation
+
+**Impact:** Medium
+
+**Issue:** In order to prevent a single transaction from consuming all the gas in a block, unbounded operations must be avoided
+
+**Description:** In order to prevent a single transaction from consuming all the gas in a block, unbounded operations must be avoided. This includes loops that do not have a bounded number of iterations, and recursive calls.    
+
+[**Learn More**](https://coinfabrik.github.io/scout-audit/docs/detectors/soroban/dos-unbounded-operation)
+
+#### Findings
+
+| ID  | Package | File Location |
+| --- | ------- | ------------- |
+| 6 | contracts | lib.rs:111:9 - 115:10 |
 
 
 
@@ -137,31 +163,5 @@ Issues found:
 | ID  | Package | File Location |
 | --- | ------- | ------------- |
 | 10 | contracts | lib.rs:73:5 - 73:76 |
-
-
-
-## Error Handling
-
-
-
-### Unsafe Unwrap
-
-**Impact:** Medium
-
-**Issue:** Unsafe usage of `unwrap`
-
-**Description:** This vulnerability class pertains to the inappropriate usage of the unwrap method in Rust, which is commonly employed for error handling. The unwrap method retrieves the inner value of an Option or Result, but if an error or None occurs, it triggers a panic and crashes the program.    
-
-[**Learn More**](https://coinfabrik.github.io/scout-audit/docs/detectors/rust/unsafe-unwrap)
-
-#### Findings
-
-| ID  | Package | File Location |
-| --- | ------- | ------------- |
-| 3 | contracts | lib.rs:76:26 - 76:75 |
-| 4 | contracts | lib.rs:91:22 - 91:72 |
-| 7 | contracts | lib.rs:108:22 - 108:72 |
-| 8 | contracts | lib.rs:120:9 - 120:59 |
-| 9 | contracts | lib.rs:124:9 - 124:58 |
 
 

@@ -1,6 +1,6 @@
 
 
-# Scout Report - Src - 2026-12-25
+# Scout Report - Src 2e9a68f - 2026-12-25
 
 ## Summary
 
@@ -17,11 +17,11 @@ Issues found:
 
 - [Integer Overflow Or Underflow](#integer-overflow-or-underflow) (3 results) (Critical)
 
+- [Dynamic Storage](#dynamic-storage) (2 results) (Medium)
+
 - [Soroban Version](#soroban-version) (2 results) (Enhancement)
 
 - [Unsafe Unwrap](#unsafe-unwrap) (10 results) (Medium)
-
-- [Dynamic Storage](#dynamic-storage) (2 results) (Medium)
 
 
 
@@ -43,8 +43,8 @@ Issues found:
 
 | ID  | Package | File Location |
 | --- | ------- | ------------- |
-| 3 | contracts | lib.rs:73:5 - 75:6 |
-| 5 | contracts | lib.rs:87:5 - 93:6 |
+| 3 | contracts | lib.rs:82:5 - 84:6 |
+| 7 | contracts | lib.rs:97:5 - 108:6 |
 
 
 
@@ -66,9 +66,32 @@ Issues found:
 
 | ID  | Package | File Location |
 | --- | ------- | ------------- |
-| 1 | contracts | lib.rs:60:19 - 60:41 |
-| 2 | contracts | lib.rs:64:18 - 64:25 |
-| 4 | contracts | lib.rs:91:9 - 91:15 |
+| 1 | contracts | lib.rs:69:19 - 69:41 |
+| 2 | contracts | lib.rs:73:18 - 73:25 |
+| 8 | contracts | lib.rs:106:9 - 106:15 |
+
+
+
+## Resource Management
+
+
+
+### Dynamic Storage
+
+**Impact:** Medium
+
+**Issue:** Using dynamic types in instance or persistent storage can lead to unnecessary growth or storage-related vulnerabilities.
+
+**Description:** Using dynamic types in instance or persistent storage can lead to unnecessary growth or storage-related vulnerabilities.
+
+[**Learn More**](https://coinfabrik.github.io/scout-audit/docs/detectors/soroban/dynamic-storage)
+
+#### Findings
+
+| ID  | Package | File Location |
+| --- | ------- | ------------- |
+| 9 | contracts | lib.rs:138:9 - 138:37 |
+| 10 | contracts | lib.rs:139:9 - 139:39 |
 
 
 
@@ -107,7 +130,7 @@ Issues found:
 
 | ID  | Package | File Location |
 | --- | ------- | ------------- |
-| 18 | contracts | lib.rs:136:5 - 136:37 |
+| 18 | contracts | lib.rs:157:5 - 157:37 |
 
 
 
@@ -129,38 +152,15 @@ Issues found:
 
 | ID  | Package | File Location |
 | --- | ------- | ------------- |
-| 6 | contracts | lib.rs:81:25 - 81:51 |
-| 7 | contracts | lib.rs:82:32 - 82:60 |
-| 8 | contracts | lib.rs:83:29 - 83:58 |
-| 11 | contracts | lib.rs:125:29 - 125:78 |
-| 12 | contracts | lib.rs:130:27 - 130:77 |
-| 13 | contracts | lib.rs:138:27 - 138:77 |
-| 14 | contracts | lib.rs:145:9 - 145:59 |
-| 15 | contracts | lib.rs:149:9 - 149:58 |
-| 16 | contracts | lib.rs:153:9 - 153:60 |
-| 17 | contracts | lib.rs:157:9 - 157:61 |
-
-
-
-## Resource Management
-
-
-
-### Dynamic Storage
-
-**Impact:** Medium
-
-**Issue:** Using dynamic types in instance or persistent storage can lead to unnecessary growth or storage-related vulnerabilities.
-
-**Description:** Using dynamic types in instance or persistent storage can lead to unnecessary growth or storage-related vulnerabilities.
-
-[**Learn More**](https://coinfabrik.github.io/scout-audit/docs/detectors/soroban/dynamic-storage)
-
-#### Findings
-
-| ID  | Package | File Location |
-| --- | ------- | ------------- |
-| 9 | contracts | lib.rs:117:9 - 117:37 |
-| 10 | contracts | lib.rs:118:9 - 118:39 |
+| 4 | contracts | lib.rs:90:25 - 90:51 |
+| 5 | contracts | lib.rs:91:32 - 91:60 |
+| 6 | contracts | lib.rs:92:29 - 92:58 |
+| 11 | contracts | lib.rs:146:29 - 146:78 |
+| 12 | contracts | lib.rs:151:27 - 151:77 |
+| 13 | contracts | lib.rs:159:27 - 159:77 |
+| 14 | contracts | lib.rs:166:9 - 166:59 |
+| 15 | contracts | lib.rs:170:9 - 170:58 |
+| 16 | contracts | lib.rs:174:9 - 174:60 |
+| 17 | contracts | lib.rs:178:9 - 178:61 |
 
 
