@@ -60,8 +60,9 @@ exploit a ledger later; the thaw happens only inside the rolled-back frame.
    canary's drop, so a bug that takes a holder's position at an unchanged price (an authorization bug) is paid when
    it takes the canary (finding F15, row 29). **Which vaults the vault verifier supports:** only those whose
    `total_assets` is backed by their own balance of the asset (an idle OZ `FungibleVault`); its constructor refuses a
-   vault that deploys capital elsewhere (`NotIdle`), and one that starts doing so later reads broken and pays nothing
-   (finding F14, row 28).
+   vault that deploys capital elsewhere (`NotIdle`), one that starts doing so later reads broken and pays nothing,
+   and capital moved out inside a claim's frame reads no fall (finding F14, row 28). Failing closed means anyone's
+   claim can freeze such a vault, so it should not be registered.
 4. **Guard to target.** The Guard holds a role the target grants. The Registry asks the target's own getter who
    holds the role; a forged getter fools only a kit that registered it (row 17), and boolean getters never count
    as armed. If the protocol takes the role back, claims stop paying and the finder's bond comes back (row 20). On a

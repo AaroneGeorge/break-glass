@@ -396,11 +396,15 @@ vault must hold what it counts, 5 `NotIdle`), its own share `balance` (the canar
 `reading`: `total_supply()`, `total_assets()`, the asset's `balance(vault)` and the canary's `balance`. **Which
 vaults:** only those whose `total_assets` is backed by their own balance of the asset (`total_assets <=
 asset.balance(vault)`); a vault that deploys capital elsewhere is refused, and one that starts doing so after
-registration reads `ok = false` (a claim gets 1003 and pays nothing). It works on OZ's own example vault unmodified (`test-fixtures/oz-stock-vault`,
+registration reads `ok = false` (a claim gets 1003 and pays nothing; one that moves capital out inside a claim's
+frame reads no fall, 1006). Fail closed has a cost for such a vault: anyone's claim freezes it (1003, or 1006 under
+an arm: bond back, `Proven` hold), so do not register one. It works on OZ's own example vault unmodified (`test-fixtures/oz-stock-vault`,
 test `vault_verifier_reads_a_stock_oz_fungible_vault`).
 
 - `value` = `(held + 1) * 1e9 * 10^o / (total_supply + 10^o) * min(canary_now, R) / R`: OZ's own virtual-offset
-  price, with `held = min(asset.balance(vault), total_assets())`, times the canary's share left (`R` = the shares
+  price, with `held = total_assets()` (on a supported vault that is at most the balance; on one that counts more
+  than it holds the reading is not `ok`, and following `total_assets` means capital moved out inside a claim's frame
+  never reads as a fall), times the canary's share left (`R` = the shares
   the verifier held at construction; shares sent to it later count for nothing). Taking the canary is a loss at an
   unchanged price (F15); deposit the canary for the verifier's precomputed address before deploying it (the SDK's
   `ozPair` does).

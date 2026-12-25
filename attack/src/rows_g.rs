@@ -11,7 +11,7 @@
 //! - Row 31: the second Guard role shape, OpenZeppelin `AccessControl`'s `has_role(account, role)`.
 use bg_iface::code;
 use bg_testkit::*;
-use soroban_sdk::{contract, contractimpl, testutils::Address as _, Address, Bytes, BytesN, Env, Symbol};
+use soroban_sdk::{contract, contractimpl, testutils::Address as _, Address, Bytes, BytesN, Env, IntoVal, Symbol};
 use std::{panic, println};
 
 fn probe(w: &W, sp: &Spawned, wasm: &[u8]) -> u32 {
@@ -58,6 +58,18 @@ fn row28_capital_deployed_after_registration_never_pays_a_redemption() {
     assert_eq!(w.claim_armed(&sp.pool, OZ_REDEEM, &s), Outcome::NotPaid(code::ALREADY_BROKEN));
     assert_eq!(w.bal(&w.xlm, &w.finder), f0, "not slashed");
     assert_eq!(w.bal(&w.xlm, &w.registry), e0, "no payout left the escrow");
+}
+
+#[test]
+fn row28_an_open_earn_inside_the_claims_frame_is_never_paid() {
+    // Found by the round-6 critic pass on the F14 fix: idle at registration and at v0, the exploit is one keeper
+    // call that moves half the idle balance to the strategy inside the frame. Counting the balance paid 49.96%.
+    let mut w = W::new();
+    let sp = w.spawn_vault_of(oz_strategy::WASM, w.terms(BOND));
+    let earn = w.call_exploit(&sp.pool, "earn", soroban_sdk::vec![&w.env, (VAULT_SEED / 2).into_val(&w.env)], 0);
+    let p = err(sandbox::Client::new(&w.env, &w.sandbox).try_run(&sp.pool, &sp.verifier, &sp.guard, &earn));
+    println!("[row28] probe of an open earn() inside the frame: {p}");
+    assert_eq!(p, code::PROVEN_NO_LOSS, "reads broken after, but nothing fell (1006)");
 }
 
 // ------------------------------------------------------------------------------------------------ row 29 (F15)

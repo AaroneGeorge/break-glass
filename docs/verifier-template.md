@@ -84,8 +84,11 @@ claim, so it adds no power to change a reading that did not exist before.
    vault's idle balance, so it supports only vaults whose `total_assets` is that balance. On a vault that deploys
    capital, a holder's ordinary redemption at the vault's NAV lowers the idle balance per share and read as a loss
    (paid 12.57% in the round-6 repro). It now refuses such a vault at construction (`NotIdle`) and reads one that
-   starts deploying later as broken (`ok` false: 1003, nothing paid, no finder slashed). A protocol with a strategy
-   vault needs a verifier that reads its strategy's assets.
+   starts deploying later as broken (`ok` false: 1003, nothing paid, no finder slashed). Its value follows
+   `total_assets`, never the balance alone, so capital moved out inside a claim's frame (an open `earn`, found by the
+   round-6 critic pass: paid 49.96% before) reads no fall (1006). Failing closed still freezes such a vault on
+   anyone's claim, so do not register one: a protocol with a strategy vault needs a verifier that reads its
+   strategy's assets.
 
 ## Conformance test
 
@@ -117,7 +120,7 @@ lying tokens).
 only OZ's interface (`query_asset`, `total_assets`, `total_supply`, `decimals`, `balance`), so it reads OZ's own
 example vault unmodified (`test-fixtures/oz-stock-vault`) as well as `contracts/examples/oz-vault` and
 `contracts/examples/oz-role-vault`. `value` is OZ's own virtual-offset price,
-`(held + 1) * 1e9 * 10^o / (supply + 10^o)` with `held = min(asset.balance(vault), total_assets())` and `o` the
+`(held + 1) * 1e9 * 10^o / (supply + 10^o)` with `held = total_assets()` (at most the balance on a supported vault) and `o` the
 vault's decimals offset, times `min(canary_now, R) / R` for its canary (rule 7). It makes four calls per reading. Its floor is fixed at 1e9, the price of a share of an empty vault, which OZ's roundings never
 go under in normal use (rule 3). No `prepare` is needed: OZ's `total_assets` is the vault's balance, so a donation
 counts at once and is already in `v0`. The asset must be a SAC. It passes the same checks in
