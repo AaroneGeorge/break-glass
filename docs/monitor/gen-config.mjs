@@ -51,7 +51,7 @@ write("monitors/break_glass_registry.json", {
   triggers: ["break_glass_registry_webhook"],
 });
 
-const guards = [...new Set([...d.pairs, ...(d.canonical ? [d.canonical] : []), ...(d.oz?.pairs ?? [])].map((p) => p.guard).concat(d.defindex?.guard ?? []).filter(Boolean))];
+const guards = [...new Set([...d.pairs, ...(d.canonical ? [d.canonical] : []), ...(d.oz?.pairs ?? []), ...(d.oz?.rolePairs ?? [])].map((p) => p.guard).concat(d.defindex?.guard ?? []).filter(Boolean))];
 write("monitors/break_glass_guards.json", {
   name: "Break Glass Guards",
   paused: false,

@@ -19,11 +19,11 @@ The config has not been run against a live OZ Monitor: the event signatures belo
 |---|---|
 | `config/networks/stellar_testnet.json` | the network (testnet RPC, passphrase, a poll every minute) |
 | `config/monitors/break_glass_registry.json` | the 3 Registries; `Armed`, `Claimed`, `Disarmed`, `GraceHeld` |
-| `config/monitors/break_glass_guards.json` | the 35 Guards of the af84890 deployment; `FreezeHeld` |
+| `config/monitors/break_glass_guards.json` | the 36 Guards of the c9851d9 deployment (30 Comet pairs, the canonical pair, 3 OZ pairs, the `AccessControl` pair, DeFindex); `FreezeHeld` |
 | `config/triggers/break_glass_webhook.json` | two webhook triggers (POST, JSON `{title, body}`), one per monitor |
 | `gen-config.mjs` | writes `config/` from `deployments/testnet.json` |
 
-The contract ids are those of the deployment of 2026-12-25 (commit `af84890`). **They change on every redeploy**:
+The contract ids are those of the deployment of 2026-12-25 (commit `c9851d9`, recorded in `abbf2c6`). **They change on every redeploy**:
 run `node docs/monitor/gen-config.mjs [deployments/testnet.json] [webhook URL]` again after one. OZ Monitor reads the
 contract specs once at startup, so restart it after a new config.
 
