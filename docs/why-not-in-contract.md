@@ -52,7 +52,7 @@ floor the team sets (at least 0.1%), nothing is paid and nothing freezes.
 - You have to write a verifier, and a wrong one is dangerous. Our own template had two such bugs during the build
   (F2 and F6 in the [attack report](attack-report.md)): one paid for normal use, one let anyone freeze a healthy pool.
   Both are fixed. See [verifier-template.md](verifier-template.md).
-- A finder can freeze your pool for a short window by posting a bond.
+- A finder who posts a bond can freeze your pool until the reveal, or until anyone calls `expire` after the arm window; you can lift it through your Guard at any time.
 - Attacks that need several transactions, several ledgers or someone else's later action cannot be proven.
 - The reward sits in escrow while nothing happens.
 - A thief who does not wait for a finder is not stopped. This is a bounty with an emergency brake, not a firewall.

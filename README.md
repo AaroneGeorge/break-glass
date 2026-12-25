@@ -34,7 +34,7 @@ and one live run of the web page on it ([site/smoke-runs/live-2026-12-25T14-31-3
 |---|---|
 | The attack run for real on the unprotected pool `CDVGZ645...`: 1,000 -> 885.44 | [tx 8e931d61...](https://stellar.expert/explorer/testnet/tx/8e931d612d99ede310d8fba464756a79930b0209bf519c58a3f75712ff9248fb) |
 | The claim on the protected pool `CBSKWHKB...`: paid 12.05 XLM, 241 basis points, frozen | [tx 2484ac13...](https://stellar.expert/explorer/testnet/tx/2484ac13c317e0c41b4cea8830a7a2ca644b56fcb352966401668dc565c0a65d) |
-| A thief sends the same attack, signed before the freeze: fails with Comet's own `Error(Contract, #14)` | [tx a9f9e6c0...](https://stellar.expert/explorer/testnet/tx/a9f9e6c097b29c59cb738107aee6c451e69671071d178e42693cfc9c71492ef0) |
+| A thief sends the same attack, prepared before the freeze and sent after the claim: fails with Comet's own `Error(Contract, #14)` (`./run.sh` signs the thief's run before the arm) | [tx a9f9e6c0...](https://stellar.expert/explorer/testnet/tx/a9f9e6c097b29c59cb738107aee6c451e69671071d178e42693cfc9c71492ef0) |
 
 | Pool or contract | Id |
 |---|---|
