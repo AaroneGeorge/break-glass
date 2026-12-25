@@ -1,0 +1,82 @@
+{
+  "clicks": [
+    "attack",
+    "freeze",
+    "steal"
+  ],
+  "phase": "ready",
+  "timings": {
+    "pickMs": 308,
+    "friendbotMs": 3566,
+    "createThiefMs": 4451,
+    "setupMs": 8055,
+    "twinMs": 5165,
+    "armMs": 7149,
+    "ledgerWaitMs": 5183,
+    "claimMs": 9065,
+    "freezeToResultMs": 23797,
+    "stealMs": 3319
+  },
+  "errors": [],
+  "health": {
+    "state": "OK",
+    "minTtlDays": 180
+  },
+  "pair": "pair-18",
+  "pairKind": "spare",
+  "twin": {
+    "hash": "d915cb5ca852b79fb7e8da38618e4ffb4f9e8e0af866351a79bc6c4480e5edb3",
+    "after": 885.443047
+  },
+  "claim": {
+    "hash": "e61446025ebf4982738ca47f35b12b1247f1d8221981ff213e61575caea40eb6",
+    "armHash": "0e1ade9cf2593cbddf0059f156d7cdb849575f47da4d71d91ec6f9b2d08ab7ee",
+    "outcome": {
+      "paid": true,
+      "amount": "120500000",
+      "lossBps": 241,
+      "frozen": true,
+      "code": 100241
+    },
+    "event": {
+      "name": "claimed",
+      "contract": "CCOIXE5EVAVOEOIALBF6HYVRGYTPGTWUJPWLE5OCX2TE2LGG66RRO7U7",
+      "pool": "CASYGKY7QKCRKMOHMIRFDOLXRXGAGMGG4P4YXOWQ65CROKXRXCNIDBZ7",
+      "payee": "GCXNERZDFEKCSOGFDNSHW4NESLVKUH2KVMGSFZZQSSZJNC23WTK2LQ3R",
+      "kind": "Armed",
+      "code": 100241,
+      "lossBps": 241,
+      "paid": "120500000",
+      "frozen": true,
+      "info": {
+        "code": 100241,
+        "name": "Proven",
+        "lossBps": 241,
+        "paid": true,
+        "frozen": true,
+        "armed": "stays frozen, bond back to the finder",
+        "text": "Proven: the attack would have cut the pool's value by 2.41%. The pool was frozen and the reward paid."
+      }
+    },
+    "frozen": true,
+    "protA": 1000,
+    "pad": {
+      "simWriteBytes": 2564,
+      "pad": 4024,
+      "writeBytes": 6588,
+      "resourceFee": "88913"
+    },
+    "bond": {
+      "armed": "50000000",
+      "returned": "50000000",
+      "to": "GCXNERZDFEKCSOGFDNSHW4NESLVKUH2KVMGSFZZQSSZJNC23WTK2LQ3R",
+      "reason": "Proven"
+    }
+  },
+  "steal": {
+    "ok": false,
+    "hash": "fc071b84e7fa956b0fc747274f11dee4249b2a1fbe4272f168636b1a7e4f0c6d",
+    "error": "failed on-chain (txFailed: trapped): Error(Contract, #14)",
+    "errorCode": 14
+  }
+}
