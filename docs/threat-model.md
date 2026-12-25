@@ -57,7 +57,10 @@ exploit a ledger later; the thaw happens only inside the rolled-back frame.
    are in `docs/verifier-template.md`.
 4. **Guard to target.** The Guard holds a role the target grants. The Registry asks the target's own getter who
    holds the role; a forged getter fools only a kit that registered it (row 17), and boolean getters never count
-   as armed. If the protocol takes the role back, claims stop paying and the finder's bond comes back (row 20).
+   as armed. If the protocol takes the role back, claims stop paying and the finder's bond comes back (row 20). The
+   freeze calls must succeed in the state they meet: the Registry pauses again after a proven armed claim, so a
+   target whose pause fails when already paused (OpenZeppelin's `pausable::pause` called directly) reports a paused
+   pool as not frozen. The OZ vault's `pause` is a no-op when paused (row 22, `docs/integration-guide.md`).
 5. **Tokens.** The bounty token must be a Stellar Asset Contract (`NotSac`); the template verifier also refuses
    non-SAC pool tokens (row 13). SAC issuer powers remain (below).
 6. **Client to network.** Simulation under-counts the bytes a rolled-back frame writes; the SDK pads them (row

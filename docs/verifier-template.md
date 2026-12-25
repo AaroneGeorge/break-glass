@@ -74,6 +74,15 @@ claim, so it adds no power to change a reading that did not exist before.
 | 6 | Refuses a pool token that is not a Stellar Asset Contract (`attack/` rows 13 cover fee-on-transfer and lying tokens) |
 
 The template passes all six. `test-fixtures/verifier-weak-records` (records equal holdings) fails check 5.
+
+**A second verifier from the template:** `contracts/verifiers/vault-assets-per-share`, for a share vault that keeps
+its own record of what it owes (`contracts/examples/oz-vault`, on OpenZeppelin `Pausable`). `value` is assets per
+share, `held * 1e9 / supply` with `held = min(asset.balance(vault), total_assets())`; `prepare` calls the vault's open
+`sync`; the asset must be a SAC. It passes the same checks in `crates/tests/src/ozvault.rs`
+(`vault_verifier_conforms`, `vault_verifier_reading_is_total_at_extreme_balances`, and the property
+`oz_vault_normal_use_never_lowers_assets_per_share` over deposits, withdrawals, donations, `sync` and ratchets), and
+attack row 22 replays row 21 on it (a donation booked with `sync` under an arm, a ratchet, and a donation left for the
+exploit's own `sync`).
 Row 21 of the attack suite (`attack/src/rows_d.rs`) checks the in-frame measurement on the template: a real
 exploit after donations booked with `gulp`, after a `ratchet` and after fees from 244 normal swaps is still paid at
 its measured loss, and normal swaps inside the frame read 1002. A verifier for another pool should pass the same

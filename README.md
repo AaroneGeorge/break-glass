@@ -61,36 +61,37 @@ The pool code is Comet's own, built at the commit that was exploited. The pools,
 
 ## Proof on testnet
 
-Deployment of 25 December 2026, from commit `11b17f1` (ids in [deployments/testnet.json](deployments/testnet.json)),
-and one live run of the web page on it ([site/smoke-runs/live-2026-12-25T16-41-05-931Z.json](site/smoke-runs/live-2026-12-25T16-41-05-931Z.json)).
-In that run "Freeze and claim" took 13.8 s to the result.
+Deployment of 25 December 2026, from commit `14337b1` (ids in [deployments/testnet.json](deployments/testnet.json)),
+and one live run of the web page on it ([site/smoke-runs/live-2026-12-25T17-36-56-103Z.json](site/smoke-runs/live-2026-12-25T17-36-56-103Z.json)).
+In that run "Freeze and claim" took 18.7 s to the result.
 
 | Step of the live run | On testnet |
 |---|---|
-| The attack run for real on the unprotected pool `CDEHTXUK...`: 1,000 -> 885.44 | [tx 2da4d5b4...](https://stellar.expert/explorer/testnet/tx/2da4d5b4709383a14efc8ee0ff02e919c8bb452877af5ded3cfa95aca2d58732) |
-| The claim on the protected pool `CBUQYSSQ...`: paid 12.05 XLM, 241 basis points, frozen | [tx 5da39e47...](https://stellar.expert/explorer/testnet/tx/5da39e47874e2c02fcd5abc8d49bd573a719795b342870746227973366c0c223) |
-| A thief sends the same attack, prepared before the freeze and sent after the claim: fails with Comet's own `Error(Contract, #14)` (`./run.sh` signs the thief's run before the arm) | [tx dfcf4a6e...](https://stellar.expert/explorer/testnet/tx/dfcf4a6e833a8f23ab1ef1bfff3a00f0fc537687a7766b90f19cc9135fde5b80) |
+| The attack run for real on the unprotected pool `CAOB7S3L...`: 1,000 -> 885.44 | [tx d023c2ee...](https://stellar.expert/explorer/testnet/tx/d023c2eeec6a384a2969a9ad10ad1900d0b1f4134e2489eabcbf1c64f9847279) |
+| The claim on the protected pool `CBEANV65...`: paid 12.05 XLM, 241 basis points, frozen | [tx 4e26408b...](https://stellar.expert/explorer/testnet/tx/4e26408b2ea721b35dcfdf98038c0241f87b4dd0353b6316d9997816b287e7b7) |
+| A thief sends the same attack, prepared before the freeze and sent after the claim: fails with Comet's own `Error(Contract, #14)` (`./run.sh` signs the thief's run before the arm) | [tx 79f873b6...](https://stellar.expert/explorer/testnet/tx/79f873b6091a944931f7388e5d1be5ffeaf911f2fbc8d22a900ecbfdb57cff9b) |
 
 | Pool or contract | Id |
 |---|---|
-| Unprotected pool of that run | [CDEHTXUKWKP2D2NHURPTYZXEDL7DLLFVKY4OGK2K2OIBX4ZZEHDOBNDU](https://stellar.expert/explorer/testnet/contract/CDEHTXUKWKP2D2NHURPTYZXEDL7DLLFVKY4OGK2K2OIBX4ZZEHDOBNDU) |
-| Protected pool of that run | [CBUQYSSQKO73XPKBZYLXEVYSCDOVOWQM2YLAFJRFBL4DXWWEVWCSQ37S](https://stellar.expert/explorer/testnet/contract/CBUQYSSQKO73XPKBZYLXEVYSCDOVOWQM2YLAFJRFBL4DXWWEVWCSQ37S) |
-| Registry | [CDBWCUDNSTCXJ7QQ3WQSD6ZBQJK4ZVJE32NQ5KYDMS4D7H6O7ISSC3UZ](https://stellar.expert/explorer/testnet/contract/CDBWCUDNSTCXJ7QQ3WQSD6ZBQJK4ZVJE32NQ5KYDMS4D7H6O7ISSC3UZ) |
-| Sandbox | [CAC46VOHG4OMH3QSNDA25X5U2FZU4DDDG4E2K4OS7QZP442YJDEDUQOH](https://stellar.expert/explorer/testnet/contract/CAC46VOHG4OMH3QSNDA25X5U2FZU4DDDG4E2K4OS7QZP442YJDEDUQOH) |
-| Launcher | [CBA2XGKWKYPPM22G7UNVLGM55EW7RSNL6QX3M7SRRZXQPYLOXCDIAZ5D](https://stellar.expert/explorer/testnet/contract/CBA2XGKWKYPPM22G7UNVLGM55EW7RSNL6QX3M7SRRZXQPYLOXCDIAZ5D) |
-| KitFactory | [CCK62WQQL4FSKAXRKSL5TJUL46UVRA7LBDM2ANTT7WNW4D3WQLZ4UI32](https://stellar.expert/explorer/testnet/contract/CCK62WQQL4FSKAXRKSL5TJUL46UVRA7LBDM2ANTT7WNW4D3WQLZ4UI32) |
-| CometKit (makes the demo pools) | [CAPEXWF4UC54EAQJGSNRXVYEZXNCRIKTR7PXPH5F6NGIH5JTFIPDYYTY](https://stellar.expert/explorer/testnet/contract/CAPEXWF4UC54EAQJGSNRXVYEZXNCRIKTR7PXPH5F6NGIH5JTFIPDYYTY) |
+| Unprotected pool of that run | [CAOB7S3LVYI6VXA452MGM7I6O32DW3YRWXCXBXPGUE3QT7WABBWH63A2](https://stellar.expert/explorer/testnet/contract/CAOB7S3LVYI6VXA452MGM7I6O32DW3YRWXCXBXPGUE3QT7WABBWH63A2) |
+| Protected pool of that run | [CBEANV65USFZAW3YPYE4RDMW4TVADCDFWJY5XRL7NT7PUDHK4SUNAERD](https://stellar.expert/explorer/testnet/contract/CBEANV65USFZAW3YPYE4RDMW4TVADCDFWJY5XRL7NT7PUDHK4SUNAERD) |
+| Registry | [CDE3RKA5XJTPQXYDDNSUMBQ4NRV32OEQPUAQZ4TFBAICDEKX4OQ4EWX6](https://stellar.expert/explorer/testnet/contract/CDE3RKA5XJTPQXYDDNSUMBQ4NRV32OEQPUAQZ4TFBAICDEKX4OQ4EWX6) |
+| Sandbox | [CBJWXFG42BGPKMDOWQLFDK5KVFLSPNIWCZ7ECBNZHXXZZM7RFVHDHYGG](https://stellar.expert/explorer/testnet/contract/CBJWXFG42BGPKMDOWQLFDK5KVFLSPNIWCZ7ECBNZHXXZZM7RFVHDHYGG) |
+| Launcher | [CBYZOJ2F74Q3BMRC4GDBTDIAFESDNAY44BNFIQIWYBURNNW42X2WF2CJ](https://stellar.expert/explorer/testnet/contract/CBYZOJ2F74Q3BMRC4GDBTDIAFESDNAY44BNFIQIWYBURNNW42X2WF2CJ) |
+| KitFactory | [CDLV5RDOMW7CNWSC7JUJ5HBOACXUKYK45BBFYV5QRDVSCFCKT5EEUW6T](https://stellar.expert/explorer/testnet/contract/CDLV5RDOMW7CNWSC7JUJ5HBOACXUKYK45BBFYV5QRDVSCFCKT5EEUW6T) |
+| CometKit (makes the demo pools) | [CBL2GI4QRGVWDQTQ25NUVWCIL7DI2UR3F2XKCV7EPWC4NVPAVMLDKRXS](https://stellar.expert/explorer/testnet/contract/CBL2GI4QRGVWDQTQ25NUVWCIL7DI2UR3F2XKCV7EPWC4NVPAVMLDKRXS) |
 
 Deploy transactions:
-[Launcher](https://stellar.expert/explorer/testnet/tx/7acc26b90b4a1f9f1ba3a46b3ea309fc5040f3cd08e381c30f42d6db66b328df),
-[KitFactory](https://stellar.expert/explorer/testnet/tx/bb1ddf1db38118cfb6264a9478aa78b238af338550cbc555bde79c09410d3ff8),
-[Registry and Sandbox kit](https://stellar.expert/explorer/testnet/tx/d53bd90d6d5bba0f9e528f7552cca65c2b0c80f3d1fb1864a8392ce49de0d207),
-[CometKit](https://stellar.expert/explorer/testnet/tx/77c790dfead5b76f40f8e81831d2866d465d8a11834724c5db22f05d9c36b59a),
-[Runner](https://stellar.expert/explorer/testnet/tx/b277804b4e87dbd4581c08d1230610a5c6721e3552d00a4eab531afa0074b25d).
-The deployment lists 30 spare pairs for site visitors, every entry extended to the maximum TTL (live until
-ledger 9548558, about 180 days), and cost 1815.06 testnet XLM over 124 transactions
-(135.06 in fees, of which 108.52 TTL rent; 1570 in escrow; and 110 in DeFindex deposits). Two pairs are used:
-pair-30 by a rehearsal of the canonical run, and pair-27 by the live run above. The site and `cli/bg list --pairs`
+[Launcher](https://stellar.expert/explorer/testnet/tx/7550f3b101e868aae82d409693147fb777462a2edec766a76e5029b3405de61f),
+[KitFactory](https://stellar.expert/explorer/testnet/tx/ad13d066838948495f26a7b922b785c23b09d46563ef78da48ea878741f31ddc),
+[Registry and Sandbox kit](https://stellar.expert/explorer/testnet/tx/6bc4fad405becda2a59869d607b86907ef6ed6ba5f46e4aa7fb78c9ac4af4690),
+[CometKit](https://stellar.expert/explorer/testnet/tx/3d9a8ba7144e039c5686acb02a49b906fc0ee9e7627866f7b45292d46725edf2),
+[Runner](https://stellar.expert/explorer/testnet/tx/0cbab3603a5f228a907f689993eaeaa0f01b6b699a4fa817252a6b4a71c9a5f8).
+The deployment lists 30 spare Comet pairs for site visitors and 3 OZ vault pairs
+([below](#second-pool-shape-a-vault-on-openzeppelin-pausable)), every entry extended to the maximum TTL (live until
+ledger 9549586, about 180 days), and cost 1929.46 testnet XLM over 156 transactions
+(99.46 in fees, of which 86.39 TTL rent; 1720 in escrow; and 110 in DeFindex deposits). Used so far: pair-30 by the
+live run above, and OZ pairs oz-1 and oz-3. The site and `cli/bg list --pairs`
 check each pair on-chain (registered, not paid, not armed, twin not attacked) and skip used ones.
 
 The DeFindex drill from `./run.sh --full` on commit `540fc01` (same Wasm as this deployment) paid 0.95 XLM for a
@@ -98,9 +99,30 @@ The DeFindex drill from `./run.sh --full` on commit `540fc01` (same Wasm as this
 ([claim tx 3efa19bd...](https://stellar.expert/explorer/testnet/tx/3efa19bd4bdc1d26a3bcc4d53c626918dfd79b5b00e006d53938f5e598845b01);
 evidence in [deployments/evidence/defindex-2026-12-25.json](deployments/evidence/defindex-2026-12-25.json)).
 
-One "Make my own pair" run on the same deployment is in [site/smoke-runs/](site/smoke-runs/)
+One "Make my own pair" run, on the previous deployment (commit `11b17f1`), is in [site/smoke-runs/](site/smoke-runs/)
 (`own-2026-12-25T16-42-05-997Z.json`: the visitor's keys made a pair in 15.3 s for 0.48 XLM in fees); the older files
 there are from earlier deployments. The arm transaction is not recorded in these files.
+
+### Second pool shape: a vault on OpenZeppelin `Pausable`
+
+The same Registry, Sandbox and Guard code protect a share vault built on OpenZeppelin Stellar Contracts' `Pausable`
+and `Ownable` ([`contracts/examples/oz-vault`](contracts/examples/oz-vault/src/lib.rs)), with the Guard holding a narrow
+`pauser` role ([recipe](docs/integration-guide.md#openzeppelin-pausable)). The vault is our example with a bug we
+planted: `withdraw` clamps the shares it burns to what the caller holds instead of refusing, so one share withdraws
+everything. Run on published pair `oz-1` on 2026-12-25, 14 of 14 checks
+([deployments/evidence/oz-vault-2026-12-25.json](deployments/evidence/oz-vault-2026-12-25.json)); arm to result took
+17.6 s.
+
+| Step | On testnet |
+|---|---|
+| The bug run for real on the unprotected twin `CAOEJIYT...`: a 1 TUSDC deposit takes the vault, 1,000 -> 0 | [tx 1f32a798...](https://stellar.expert/explorer/testnet/tx/1f32a7983ad1442b1e17fe702a329f09b0847a06723069b49dc22dd8609140a5) |
+| Arm on the protected vault `CDNY56S3...`: bond posted, paused at once through OZ `Pausable` | [tx 23b2fad5...](https://stellar.expert/explorer/testnet/tx/23b2fad5d5d75c55f844dd1cbdfdf7f54ccffefd305a2756590395935d244302) |
+| The claim: paid the full 50 XLM for a 100% loss; the vault keeps its 1,000 TUSDC and stays paused | [tx e0efa593...](https://stellar.expert/explorer/testnet/tx/e0efa59352ce41257ab6d68602d9e9eaed68937add3146825c923b947e1fd876) |
+| The thief's run, signed before the arm: fails with OpenZeppelin's `EnforcedPause`, `Error(Contract, #1000)` | [tx b1f95497...](https://stellar.expert/explorer/testnet/tx/b1f95497ce7dc23abcd44c1cf19e9010134e3c4ca7bae4abc09f832fc44a6f72) |
+
+OZ vault kit: Registry [CBEDE7IUQYAX4PQSUENBC67CXBJYVI3X6IZQT5AV3IUMAWOP57EUJWAL](https://stellar.expert/explorer/testnet/contract/CBEDE7IUQYAX4PQSUENBC67CXBJYVI3X6IZQT5AV3IUMAWOP57EUJWAL), Sandbox [CCMFVVZHD43BD6BTPPNGNBMZ7ZRRCPU7A2ZN4UOAWXXJQNPPILNQGUPP](https://stellar.expert/explorer/testnet/contract/CCMFVVZHD43BD6BTPPNGNBMZ7ZRRCPU7A2ZN4UOAWXXJQNPPILNQGUPP). The deployment has three such pairs
+(`oz-1` to `oz-3`, 50 XLM bounty each); `oz-1` is used by the run above and `oz-3` by a `cli/bg arm` and `claim` test,
+so one is spare. `./run.sh --oz` plays the same story on a fresh stack.
 
 ### Canonical run
 
@@ -115,6 +137,12 @@ there are from earlier deployments. The arm transaction is not recorded in these
 The target is new deployments that keep a freeze role, and protocols whose emergency role is a single address that
 someone can still hand over.
 
+- **Any new Soroban protocol built on OpenZeppelin's `Pausable`** (OpenZeppelin Stellar Contracts, the standard
+  library most new Soroban protocols use). It adds a narrow `pauser` role, about ten lines
+  ([recipe](docs/integration-guide.md#openzeppelin-pausable)), and gives it to a Guard. Shown end to end on testnet
+  with our example share vault on OZ `Pausable` and `Ownable`, which has one planted bug: the unprotected twin is
+  drained for real, the protected vault is paused first and the finder paid, and the thief meets OZ's own
+  `EnforcedPause` ([proof above](#second-pool-shape-a-vault-on-openzeppelin-pausable)).
 - **Protocol teams with a narrow emergency role.** A Comet-style pool controller is shown here, on pools we deployed. A
   DeFindex vault manager is shown in a drill (the vault has no bug). Aquarius does not work with the current Guard.
   Blend is not tried and would mean handing over full admin. See the [integration guide](docs/integration-guide.md).
@@ -202,12 +230,13 @@ Installed by npm: `@stellar/stellar-sdk` 17.4.0.
 | `./run.sh` | Build, deploy a fresh stack, play the story, assert the 18 checks below |
 | `./run.sh --prebuilt` | **No Rust and no Stellar CLI needed, only Node and npm (and curl).** Fetches every Wasm from testnet by its recorded hash |
 | `./run.sh --race` | Also 16 freeze-first trials: the thief's run, signed before the arm, is sent together with the reveal. Prints the outcome; never fails on it |
-| `./run.sh --full` | Also the DeFindex drill (23 checks in all) |
+| `./run.sh --full` | Also the DeFindex drill and the OZ vault (37 checks in all) |
+| `./run.sh --oz` | Only the OZ vault, on a fresh stack: its bug drains the twin, the protected vault is armed, paid and stays paused, the thief gets OZ's `EnforcedPause` (14 checks) |
 | `./run.sh --tests` | Also the contract tests (`cargo test`) first |
 
-**Time:** `run.sh` takes about two minutes with a warm cache or `--prebuilt`: on 25 Dec 2026, on commit `540fc01`
-with a warm cache, 122 s, of which the story took 110.5 s and "freeze and claim" to result 15.3 s; `--full` took
-196 s. Earlier the same day `--prebuilt` from a clean clone took 144 s, and a run that compiles everything about
+**Time:** `run.sh` takes about two minutes with a warm cache or `--prebuilt`: on 25 Dec 2026, on commit `14337b1`
+with a warm cache, 120 s, of which the story took 108 s and "freeze and claim" to result 15.5 s; `--full` took
+297 s and `--oz` 165 s. Earlier the same day `--prebuilt` from a clean clone took 144 s, and a run that compiles everything about
 four minutes (228 s). A first run also compiles Comet and our contracts, so allow a few minutes
 more. `--race` takes longer. Friendbot limits requests; if you see HTTP 429, wait a few minutes and run again.
 
@@ -277,7 +306,7 @@ console.log(explainOutcome(r.outcome!));
 
 | Path | What |
 |---|---|
-| `contracts/` | Registry, Sandbox, Guard, Launcher, KitFactory, CometKit, verifiers |
+| `contracts/` | Registry, Sandbox, Guard, Launcher, KitFactory, CometKit, verifiers; `contracts/examples/oz-vault`, the example target on OpenZeppelin `Pausable` |
 | `crates/iface` | Shared types, the code table, payout maths |
 | `crates/testkit`, `crates/tests` | Test world (enforcing auth) and contract tests |
 | `test-fixtures/` | Exploits, spoofs and pools used by tests and the demo |
@@ -333,6 +362,9 @@ attack/run.sh --testnet    # also the testnet rows
   in this repository.
 - **The DeFindex drill** uses a real DeFindex vault with no bug, a tripwire verifier and an "attack" that withdraws
   its own deposit.
+- **The OZ vault** (`contracts/examples/oz-vault`) is our own example, built on the real OpenZeppelin `Pausable` and
+  `Ownable`, with a bug we planted on purpose (`withdraw` clamps the shares it burns to what the caller holds). It is
+  not a deployed protocol; no team runs it.
 
 ## If the ids do not resolve
 
@@ -359,3 +391,9 @@ Comet is [CometDEX/comet-contracts-v1](https://github.com/CometDEX/comet-contrac
 ("prep wasm release", 2 May 2024), the code exploited on 25 Aug 2026. `scripts/fetch-comet.sh` fetches that commit
 into `.cache/` (git-ignored) and builds it; no Comet source or Wasm is copied into this repository, and Comet's
 licence applies to it, not ours.
+
+The OZ vault example builds on [OpenZeppelin Stellar Contracts](https://github.com/OpenZeppelin/stellar-contracts)
+(`stellar-contract-utils`, `stellar-access`, `stellar-macros`), MIT, Copyright (c) 2024 OpenZeppelin. Cargo fetches it
+at commit [`bb10b0a`](https://github.com/OpenZeppelin/stellar-contracts/commit/bb10b0a51dd331e6cacb6adf7bf87b706e413a12)
+of `main`, because the crates.io release 0.8.0 needs soroban-sdk 28 and this repository uses 30; at that commit the
+`Pausable`, `Ownable` and macro source is the 0.8.0 release's. None of its source is copied into this repository.

@@ -26,7 +26,7 @@ changes, claims pay nothing and you register again.
 | 1. Get your own Registry and Sandbox | `KitFactory.deploy_kit(protocol, salt)` | your protocol address |
 | 2. Deploy your verifier | your own crate, from the template | you |
 | 3. Deploy a Guard | `Registry.new_guard(owner, target, freeze, unfreeze, role, salt)` | owner |
-| 4. Give the Guard the role | your contract's own call (Comet: `set_controller(guard)`) | current role holder |
+| 4. Give the Guard the role | your contract's own call (Comet: `set_controller(guard)`; the OZ vault: `set_pauser(guard)`) | current role holder |
 | 5. Post the bounty | `Registry.register(pool, guard, verifier, token, terms)` | your protocol address |
 | 6. Keep it alive | `Registry.bump(pool)` | anyone |
 
@@ -46,7 +46,8 @@ wait the notice, then `withdraw`. Claims keep paying during the notice.
 ## Role table per protocol
 
 Source commits were read on 18 December 2026: DeFindex `a0fcabf`, Blend v2 `0bf9b74`, OpenZeppelin
-stellar-contracts `c7e9cc8`, and for Aquarius the Certora audit snapshot `03a865a`. Check your own deployed version.
+stellar-contracts `c7e9cc8` (and `bb10b0a` on 25 December, the commit `contracts/examples/oz-vault` builds on), and for
+Aquarius the Certora audit snapshot `03a865a`. Check your own deployed version.
 
 | Protocol | Role the Guard holds | Freeze | Freeze first? | What else the role can do | Tried? |
 |---|---|---|---|---|---|
@@ -54,7 +55,7 @@ stellar-contracts `c7e9cc8`, and for Aquarius the Certora audit snapshot `03a865
 | DeFindex vault | Emergency Manager (`get_emergency_manager`) | `rescue(strategy, __self)` | No: `rescue` moves funds and is not undone | Pause and unpause strategies | **Drill only**: the vault has no bug |
 | Aquarius pool | An `EmergencyPauseAdmin` | `kill_deposit`, `kill_swap`, `kill_claim` | No: the role cannot unkill | Nothing else | **No, and it would not work today** |
 | Blend v2 pool | The pool admin: **full admin** | `set_status(4)` | Unclear, see below | Everything the admin can do | **No** |
-| OpenZeppelin `Pausable` | Depends on your contract | `pause(caller)` | Depends | Depends | **No** |
+| OpenZeppelin `Pausable` | A `pauser` you add (`pauser()`) | `pause(__self)` | Yes: `unpause(__self)` | Nothing else, with the recipe below | **Yes (tested on testnet)**, on our example vault with a planted bug |
 
 ### Comet-style pool
 
@@ -132,6 +133,55 @@ one-transaction proof cannot attack across ledgers.
 ### OpenZeppelin `Pausable`
 
 The library leaves authorization to your contract
-([pausable/mod.rs](https://github.com/OpenZeppelin/stellar-contracts/blob/c7e9cc845ccffc21a4caf24fca02eb84727db66f/packages/contract-utils/src/pausable/mod.rs#L59)).
-In `examples/pausable` the owner pauses. If you want a narrow role, add a `pauser` address that may only call
-`pause`, and a getter `pauser()` that returns it. Not tried.
+([pausable/mod.rs](https://github.com/OpenZeppelin/stellar-contracts/blob/bb10b0a51dd331e6cacb6adf7bf87b706e413a12/packages/contract-utils/src/pausable/mod.rs#L58)):
+`pause(e, caller)` and `unpause(e, caller)` are yours to gate, and `#[when_not_paused]` stops a function while paused.
+In `examples/pausable` the owner pauses. For Break Glass, add a narrow `pauser` role that may only pause and unpause,
+with a getter that names it. Tested end to end on testnet with
+[`contracts/examples/oz-vault`](../contracts/examples/oz-vault/src/lib.rs), a share vault on OZ `Pausable` and
+`Ownable` with one planted bug: [deployments/evidence/](../deployments/evidence/) (`oz-vault-*.json`), `./run.sh --oz`,
+`crates/tests/src/ozvault.rs` and attack row 22.
+
+What you add (on top of `stellar-contract-utils`, `stellar-access` and `stellar-macros`):
+
+```rust
+pub fn pauser(e: Env) -> Address { e.storage().instance().get(&Key::Pauser).unwrap() }
+#[only_owner] pub fn set_pauser(e: Env, p: Address) { e.storage().instance().set(&Key::Pauser, &p) }
+fn only_pauser(e: &Env, c: &Address) { c.require_auth(); if *c != pauser(e.clone()) { panic_with_error!(e, Error::NotPauser) } }
+
+#[contractimpl]
+impl Pausable for MyVault {
+    fn paused(e: &Env) -> bool { pausable::paused(e) }
+    fn pause(e: &Env, c: Address) { only_pauser(e, &c); if !pausable::paused(e) { pausable::pause(e) } }
+    fn unpause(e: &Env, c: Address) { only_pauser(e, &c); if pausable::paused(e) { pausable::unpause(e) } }
+}
+```
+
+Then put `#[when_not_paused]` on every function an exploit could use (the example: `deposit` and `withdraw`), set the
+pauser in the constructor (the owner), and call `set_pauser(guard)` after step 3.
+
+Guard configuration: freeze `[pause(__self)]`, unfreeze `[unpause(__self)]`, role `pauser`.
+
+| Who | Can do through the Guard |
+|---|---|
+| Your Registry (proven claim, or a finder arming) | Pause. Unpause when an armed claim fails or expires |
+| Your Sandbox | Unpause and pause again, only inside its frame that is always rolled back |
+| You (Guard owner) | `forward("unpause", [__self])` after a payout, or any other call the pauser may make |
+| You (contract owner) | `set_pauser(owner)` takes the role back directly; claims then stop freezing and an open arm returns the finder's bond (1008, `RoleLost`) |
+
+Three things we learned building it:
+
+- **Make `pause` and `unpause` no-ops in the state they ask for.** OZ's own `pausable::pause` fails with
+  `EnforcedPause` (#1000) on a paused contract, and `unpause` with `ExpectedPause` (#1001) on a live one. After a
+  proven armed claim the Registry pauses again (finding F5), on a vault the arm already paused; with the library
+  functions called directly, that call fails and the claim reports `frozen = false` although the vault is paused.
+  Our first build had exactly this; `crates/tests/src/ozvault.rs` and attack row 22 guard the fix.
+- **The pause must cover the function the bug is in.** `when_not_paused` on `withdraw` also stops honest withdrawals
+  while frozen (unlike Comet, where liquidity providers can still exit). Leaving `withdraw` open would leave the
+  example's bug exploitable during the freeze.
+- **The verifier needs the contract's own record.** `contracts/verifiers/vault-assets-per-share` reads assets per
+  share from `min(asset.balance(vault), total_assets())`, so the vault keeps `total_assets` as a record and books
+  donations only through an open `sync` (the template's `prepare` calls it). A vault whose `total_assets` is its token
+  balance, as in OZ's `FungibleVault`, needs another way to ignore donations before it can use this verifier.
+
+The role can pause and unpause, and nothing else: it cannot move funds, change settings or upgrade. The contract's
+owner keeps `set_pauser` and OZ's `Ownable` handover.

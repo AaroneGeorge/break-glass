@@ -19,9 +19,13 @@ u32 ledger sequence numbers.
 | KitFactory | `contracts/kit-factory` | `bg_kit_factory.wasm` | network | Deploys one Registry + Sandbox per protocol; lists kits |
 | CometKit | `contracts/cometkit` | `bg_cometkit.wasm` | network (demo) | Protected Comet pools, unprotected twins, spare pairs, attack runner |
 | Comet value-per-share verifier | `contracts/verifiers/comet-value-per-share` | `bg_verifier_comet.wasm` | pool | The verifier template's Comet instance |
+| Vault assets-per-share verifier | `contracts/verifiers/vault-assets-per-share` | `bg_verifier_vault.wasm` | pool | The template for a share vault with its own record (the OZ vault) |
+| OZ vault (example target) | `contracts/examples/oz-vault` | `bg_oz_vault.wasm` | pool (demo) | A share vault on OpenZeppelin `Pausable` with a `pauser` role and one planted bug; never for real money |
 
 Demo and test Wasm (never part of the product): `test-fixtures/*`. The two demo attacks are
-`bg_exploit_comet.wasm` (two rounds) and `bg_exploit_comet_one_round.wasm` (one round, a smaller loss).
+`bg_exploit_comet.wasm` (two rounds) and `bg_exploit_comet_one_round.wasm` (one round, a smaller loss); the OZ
+vault's is `bg_exploit_oz_vault.wasm` (deposit 1 TUSDC, withdraw everything), with `bg_exploit_oz_normal.wasm` (normal
+use only, never paid).
 Comet itself is `target/comet/comet_ef4cbfad.wasm`, built by `scripts/fetch-comet.sh` (AGPL-3.0, never committed).
 
 ## Shared types (`bg-iface`)
