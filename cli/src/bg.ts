@@ -33,10 +33,10 @@ const HELP = `bg: Break Glass on Stellar testnet
 Usage: cli/bg <command> [options]
 
 Finder:
-  list [--pairs]                         registered pools (or the site's spare pairs) and their state
+  list [--pairs]                         registered pools of every kit (or the spare pairs, Comet and OZ vault) and their state
   status <pool>                          registration, arm, pins, freeze, balances
   probe <pool> --wasm <file>             simulate the claim's Sandbox run: would it pay, and how much (nothing sent)
-  fund-exploit --wasm <file> [--token tusdc] [--amount 2000]
+  fund-exploit --wasm <file> [--token tusdc] [--amount 2000] [--pool C...]
                                          fund the exploit's in-claim address with its capital (locked there for good; reused by later claims with the same Wasm)
   arm <pool> --wasm <file> [--payee G...]
                                          freeze first: bond + freeze now; writes a claim file with the salt
@@ -55,14 +55,19 @@ Operations:
                                          extend every entry of the deployment (default: the network maximum)
   outcomes                               the plain-language outcome table
 
-Options: --as <identity> (default bg-alice; register: bg-owner), --deployment <file>, --rpc <url>, --json
-Wasm: a path, or a demo name (exploit_comet, exploit_comet_one_round, exploit_harmless) from target/.`;
+Options: --as <identity> (default bg-alice; register: bg-owner), --deployment <file>, --rpc <url>, --json,
+  --registry <C...> (default: the kit the pool belongs to in the deployment, e.g. the OZ vault kit for an oz pair)
+Wasm: a path, or a demo name (exploit_comet, exploit_comet_one_round, exploit_harmless, exploit_oz_vault,
+  exploit_oz_normal) from target/.
+Pools: a Comet pool, or an OZ vault (contracts/examples/oz-vault, OpenZeppelin Pausable with the Guard as pauser)
+  from deployments/testnet.json oz.pairs; each kind has its own kit, found from the pool id.`;
 
 const { values: o, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     as: { type: "string" },
     deployment: { type: "string" },
+    registry: { type: "string" },
     rpc: { type: "string" },
     json: { type: "boolean", default: false },
     wasm: { type: "string" },
@@ -109,8 +114,19 @@ function dep(): Deployment {
 }
 function client(registry?: string): BreakGlass {
   const d = dep();
-  return new BreakGlass({ deployment: d, rpcUrl: o.rpc ?? d.rpcUrl, registry: registry ?? d.contracts.registry });
+  return new BreakGlass({ deployment: d, rpcUrl: o.rpc ?? d.rpcUrl, registry: o.registry ?? registry ?? d.contracts.registry });
 }
+
+/** The pool's shape and its kit's Registry, from the deployment file (Comet pairs, OZ vault pairs, the DeFindex drill). */
+type PoolKind = "comet" | "vault" | "defindex";
+function kindOf(pool: string | undefined): { kind: PoolKind; registry: string } {
+  const d = dep();
+  if (pool && d.oz?.pairs.some((p) => p.protected === pool || p.twin === pool)) return { kind: "vault", registry: d.oz.registry };
+  if (pool && d.defindex?.vault === pool) return { kind: "defindex", registry: d.defindex.registry };
+  return { kind: "comet", registry: d.contracts.registry };
+}
+/** A client on the Registry of the kit `pool` belongs to. */
+const clientFor = (pool: string | undefined) => client(kindOf(pool).registry);
 const key = (fallback = "bg-alice"): Keypair => identity(o.as ?? fallback);
 const need = (v: string | undefined, what: string) => v ?? fail(`missing ${what}`);
 
@@ -154,6 +170,16 @@ async function main() {
       const bg = client();
       const d = dep();
       if (o.pairs) {
+        const oz = d.oz ? await Promise.all(
+          d.oz.pairs.map(async (p) => {
+            const kb = client(d.oz!.registry);
+            const [twinA, protA, salt] = await bg.sacBalances([{ token: d.contracts.tusdc, holder: p.twin }, { token: d.contracts.tusdc, holder: p.protected }, { token: d.contracts.tusdc, holder: bg.runnerAddress(d.contracts.runner, p.twinSalt) }]);
+            const reg = await kb.registration(p.protected);
+            const arm = await kb.armOf(p.protected);
+            const fresh = !!reg && !reg.paid && !arm && twinA === protA && salt > 0n && !(await bg.wasmHashOf(bg.runnerAddress(d.contracts.runner, p.twinSalt)));
+            return { id: p.id, kind: "vault", protected: p.protected, twin: p.twin, twinTusdc: units(twinA), protectedTusdc: units(protA), paid: !!reg?.paid, armed: !!arm, fresh };
+          }),
+        ) : [];
         const rows = await Promise.all(
           d.pairs.map(async (p) => {
             const [twinA, protA, salt] = await bg.sacBalances([{ token: d.contracts.tusdc, holder: p.twin }, { token: d.contracts.tusdc, holder: p.protected }, { token: d.contracts.tusdc, holder: bg.runnerAddress(d.contracts.runner, p.twinSalt) }]);
@@ -163,33 +189,43 @@ async function main() {
             return { id: p.id, protected: p.protected, twin: p.twin, twinTusdc: units(twinA), protectedTusdc: units(protA), paid: !!reg?.paid, armed: !!arm, fresh };
           }),
         );
-        return out(rows.map((r) => `${r.id.padEnd(8)} ${r.fresh ? "fresh" : "used "} protected ${r.protected} ${r.protectedTusdc} TUSDC${r.paid ? " PAID" : ""}${r.armed ? " ARMED" : ""}; twin ${r.twinTusdc} TUSDC`).join("\n") + `\n${rows.filter((r) => r.fresh).length} of ${rows.length} pairs fresh`, rows);
+        const both = [...rows, ...oz];
+        return out(both.map((r) => `${r.id.padEnd(8)} ${r.fresh ? "fresh" : "used "} protected ${r.protected} ${r.protectedTusdc} TUSDC${r.paid ? " PAID" : ""}${r.armed ? " ARMED" : ""}; twin ${r.twinTusdc} TUSDC`).join("\n") + `\n${rows.filter((r) => r.fresh).length} of ${rows.length} Comet pairs fresh` + (oz.length ? `; ${oz.filter((r) => r.fresh).length} of ${oz.length} OZ vault pairs fresh` : ""), both);
       }
-      const pools = await bg.pools();
-      const rows = await Promise.all(
-        pools.map(async (pool) => {
-          const reg = await bg.registration(pool);
-          const arm = reg ? await bg.armOf(pool) : undefined;
-          return { pool, registered: !!reg, paid: !!reg?.paid, escrow: reg ? units(reg.escrow) : "0", bounty: reg ? units(reg.terms.bounty) : "0", bond: reg ? units(reg.terms.bond) : "0", armed: !!arm, armUntil: arm?.until };
-        }),
-      );
-      return out(rows.map((r) => `${r.pool} ${!r.registered ? "withdrawn" : r.paid ? "PAID" : r.armed ? `ARMED until ${r.armUntil}` : "open"}; escrow ${r.escrow}, bounty ${r.bounty}, bond ${r.bond}`).join("\n") + `\n${rows.length} pools in ${bg.registryId}`, { registry: bg.registryId, pools: rows });
+      const kits: Record<string, { registry: string }> = o.registry ? { given: { registry: o.registry } } : (d.kits ?? { comet: { registry: d.contracts.registry } });
+      const all: any[] = [];
+      for (const [kit, k] of Object.entries(kits)) {
+        const kb = client(k.registry);
+        const pools = await kb.pools();
+        const rows = await Promise.all(
+          pools.map(async (pool) => {
+            const reg = await kb.registration(pool);
+            const arm = reg ? await kb.armOf(pool) : undefined;
+            return { kit, registry: k.registry, pool, registered: !!reg, paid: !!reg?.paid, escrow: reg ? units(reg.escrow) : "0", bounty: reg ? units(reg.terms.bounty) : "0", bond: reg ? units(reg.terms.bond) : "0", armed: !!arm, armUntil: arm?.until };
+          }),
+        );
+        all.push(...rows);
+      }
+      return out(all.map((r) => `${r.kit.padEnd(8)} ${r.pool} ${!r.registered ? "withdrawn" : r.paid ? "PAID" : r.armed ? `ARMED until ${r.armUntil}` : "open"}; escrow ${r.escrow}, bounty ${r.bounty}, bond ${r.bond}`).join("\n") + `\n${all.length} pools in ${Object.keys(kits).length} kits`, { pools: all });
     }
 
     case "status": {
-      const bg = client();
       const pool = need(arg, "<pool>");
+      const { kind } = kindOf(pool);
+      const bg = clientFor(pool);
       const reg = await bg.registration(pool);
-      if (!reg) return out(`${pool} is not registered in ${bg.registryId}`, { pool, registered: false });
+      if (!reg) return out(`${pool} is not registered in ${bg.registryId}`, { pool, kind, registered: false });
       const d = dep();
-      const [arm, pins, frozen, bals] = await Promise.all([bg.armOf(pool), bg.pinsOk(pool), bg.cometFrozen(pool, d.contracts.tusdc, d.contracts.tblnd), bg.sacBalances([{ token: d.contracts.tusdc, holder: pool }, { token: d.contracts.tblnd, holder: pool }])]);
+      const frozenOf = async () => (kind === "vault" ? { frozen: (await bg.vaultPaused(pool)) === true } : bg.cometFrozen(pool, d.contracts.tusdc, d.contracts.tblnd));
+      const [arm, pins, frozen, bals, book] = await Promise.all([bg.armOf(pool), bg.pinsOk(pool), frozenOf(), bg.sacBalances([{ token: d.contracts.tusdc, holder: pool }, { token: d.contracts.tblnd, holder: pool }]), kind === "vault" ? bg.vaultBook(pool) : Promise.resolve(undefined)]);
       const latest = await bg.latestLedger();
-      const s = { pool, registered: true, paid: reg.paid, escrow: units(reg.escrow), terms: reg.terms, guard: reg.guard, verifier: reg.verifier, token: reg.token, pinsOk: pins, changedAt: reg.changed_at, withdrawAt: reg.withdraw_at, nextArmAt: reg.next_arm_at, armed: arm ?? null, frozen: frozen.frozen, balances: { tusdc: units(bals[0]), tblnd: units(bals[1]) }, latestLedger: latest };
+      const s = { pool, kind, registry: bg.registryId, registered: true, paid: reg.paid, escrow: units(reg.escrow), terms: reg.terms, guard: reg.guard, verifier: reg.verifier, token: reg.token, pinsOk: pins, changedAt: reg.changed_at, withdrawAt: reg.withdraw_at, nextArmAt: reg.next_arm_at, armed: arm ?? null, frozen: frozen.frozen, balances: { tusdc: units(bals[0]), tblnd: units(bals[1]) }, ...(book ? { vault: { totalAssets: units(book.totalAssets), totalSupply: units(book.totalSupply) } } : {}), latestLedger: latest };
+      const state = kind === "vault" ? (frozen.frozen ? "PAUSED (OZ Pausable)" : "open for deposits") : frozen.frozen ? "FROZEN" : "trading";
       return out(
         [
-          `pool ${pool}`,
+          `pool ${pool} (${kind === "vault" ? "OZ vault" : kind}; registry ${bg.registryId})`,
           `  ${reg.paid ? "PAID" : "open"}; escrow ${units(reg.escrow)} of bounty ${units(reg.terms.bounty)}; full at ${reg.terms.full_at_bps} bps, floor ${reg.terms.min_loss_bps} bps; bond ${units(reg.terms.bond)}, window ${reg.terms.arm_window}`,
-          `  pins ${pins ? "intact" : "CHANGED (claims pay nothing)"}; ${frozen.frozen ? "FROZEN" : "trading"}; TUSDC ${units(bals[0])}, TBLND ${units(bals[1])}`,
+          `  pins ${pins ? "intact" : "CHANGED (claims pay nothing)"}; ${state}; ${book ? `TUSDC ${units(bals[0])} (on record ${units(book.totalAssets)}, ${units(book.totalSupply)} shares)` : `TUSDC ${units(bals[0])}, TBLND ${units(bals[1])}`}`,
           `  ${arm ? `ARMED by ${arm.finder} at ${arm.at}, until ${arm.until} (now ${latest})` : "not armed"}`,
           `  guard ${reg.guard}, verifier ${reg.verifier}`,
         ].join("\n"),
@@ -198,8 +234,8 @@ async function main() {
     }
 
     case "probe": {
-      const bg = client();
       const pool = need(arg, "<pool>");
+      const bg = clientFor(pool);
       const w = wasmArg();
       const p = await bg.probe(pool, w.bytes);
       const cap = await bg.balance(token(bg), p.exploitAddress).catch(() => 0n);
@@ -210,7 +246,7 @@ async function main() {
     }
 
     case "fund-exploit": {
-      const bg = client();
+      const bg = clientFor(o.pool);
       const w = wasmArg();
       const amount = parseUnits(o.amount ?? "2000");
       const r = await bg.fundExploit(key("bg-owner"), w.bytes, token(bg), amount);
@@ -219,8 +255,8 @@ async function main() {
     }
 
     case "arm": {
-      const bg = client();
       const pool = need(arg, "<pool>");
+      const bg = clientFor(pool);
       const finder = key();
       const w = wasmArg();
       const payee = o.payee ?? finder.publicKey();
@@ -248,8 +284,8 @@ async function main() {
     }
 
     case "claim": {
-      const bg = client();
       const pool = need(arg, "<pool>");
+      const bg = clientFor(pool);
       const submitter = key();
       const openArm = o["claim-file"] ? undefined : await bg.armOf(pool);
       const cf = o["claim-file"] ?? claimFileFor(pool, openArm ? bytesToHex(openArm.hash) : undefined);
@@ -286,15 +322,15 @@ async function main() {
     }
 
     case "expire": {
-      const bg = client();
+      const bg = clientFor(arg);
       const r = await bg.expire(key(), need(arg, "<pool>"));
       check(r, "expire");
       return out(`expired: bond ${units(r.value as bigint)} to the protocol, pool unfrozen; tx ${tx(bg, r)}`, { ok: true, bond: units(r.value as bigint), disarmed: r.disarmed, tx: r.hash });
     }
 
     case "report": {
-      const bg = client();
       const pool = need(arg, "<pool>");
+      const bg = clientFor(pool);
       const w = wasmArg(o.wasm ?? "exploit_harmless");
       const s = await bg.report(key(), pool, w.bytes, o.payee);
       check(s.commit, "commit");
@@ -304,7 +340,7 @@ async function main() {
     }
 
     case "register": {
-      const bg = client();
+      const bg = clientFor(o.pool);
       const protocol = key("bg-owner");
       const doc = o.doc ? new Uint8Array(readFileSync(o.doc)) : undefined;
       const r = await bg.register(protocol, {
@@ -332,7 +368,7 @@ async function main() {
       const d = dep();
       const signer = key("bg-owner");
       const exploit = wasmArg("exploit_comet").bytes;
-      const keys = await deploymentKeys(bg, d, exploit, (s) => !o.json && console.log(s));
+      const keys = await deploymentKeys(bg, d, exploit, (s) => !o.json && console.log(s), d.oz ? wasmArg("exploit_oz_vault").bytes : undefined);
       let restored: TxResult | undefined;
       if (o.restore) {
         const h = await bg.health(d);
