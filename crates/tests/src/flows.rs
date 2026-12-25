@@ -392,3 +392,74 @@ fn role_taken_back_during_an_arm_returns_the_bond() {
         assert!(w.reg().arm_of(&sp.pool).is_none());
     }
 }
+
+/// `frozen` of the last `claimed` event, decoded from the event's data map.
+fn claimed_frozen(w: &W) -> bool {
+    use soroban_sdk::{Map, Symbol, TryFromVal, Val};
+    let all = w.env.events().all();
+    let e = all
+        .events()
+        .iter()
+        .rev()
+        .find(|e| {
+            let soroban_sdk::xdr::ContractEventBody::V0(b) = &e.body;
+            b.topics
+                .first()
+                .and_then(|t| Val::try_from_val(&w.env, t).ok())
+                .and_then(|v| Symbol::try_from_val(&w.env, &v).ok())
+                == Some(Symbol::new(&w.env, "claimed"))
+        })
+        .expect("a claimed event");
+    let soroban_sdk::xdr::ContractEventBody::V0(b) = &e.body;
+    let data = Val::try_from_val(&w.env, &b.data).unwrap();
+    let m: Map<Symbol, Val> = Map::try_from_val(&w.env, &data).unwrap();
+    bool::try_from_val(&w.env, &m.get(Symbol::new(&w.env, "frozen")).unwrap()).unwrap()
+}
+
+#[test]
+fn pin_change_under_an_arm_publishes_the_real_freeze_state() {
+    // Review finding 4: the pin-changed path under an arm published frozen = true without checking.
+    // (a) The owner lifted the freeze during the arm: the claim freezes again and says so.
+    let mut w = W::new();
+    let (rp, sp) = crate::spoofs::behind_ref(&mut w, BOND);
+    let f0 = w.bal(&w.xlm, &w.finder);
+    let s = w.armed(&sp.pool, EXPLOIT_COMET, 41);
+    let args = w.v((false,));
+    w.forward(&sp.guard, "set_freeze_status", args);
+    assert!(!w.frozen(&sp.pool));
+    crate::spoofs::repoint_to_ok(&w, &rp);
+    w.advance(1);
+    assert_eq!(w.claim_armed(&sp.pool, EXPLOIT_COMET, &s), Outcome::NotPaid(1009));
+    assert!(claimed_frozen(&w), "published frozen");
+    assert!(w.frozen(&sp.pool), "and the pool is frozen again");
+    assert_eq!(w.bal(&w.xlm, &w.finder), f0, "bond back to the finder");
+
+    // (b) The owner took the role back during the arm: the Registry holds no freeze, so it publishes false.
+    let mut w = W::new();
+    let (rp, sp) = crate::spoofs::behind_ref(&mut w, BOND);
+    let f0 = w.bal(&w.xlm, &w.finder);
+    let s = w.armed(&sp.pool, EXPLOIT_COMET, 42);
+    let args = w.v((w.owner.clone(),));
+    w.forward(&sp.guard, "set_controller", args);
+    assert!(!w.guard(&sp.guard).armed());
+    crate::spoofs::repoint_to_ok(&w, &rp);
+    w.advance(1);
+    assert_eq!(w.claim_armed(&sp.pool, EXPLOIT_COMET, &s), Outcome::NotPaid(1009));
+    assert!(!claimed_frozen(&w), "published not frozen: the Guard no longer holds the role");
+    assert_eq!(w.bal(&w.xlm, &w.finder), f0, "bond back to the finder");
+}
+
+#[test]
+fn found_broken_under_an_arm_refreezes_if_the_owner_lifted_the_freeze() {
+    // The same rule on the FoundBroken path: published `frozen` is what is true after the claim.
+    let mut w = W::new();
+    let sp = w.spawn(w.terms(BOND));
+    assert!(w.run_for_real(EXPLOIT_COMET, &sp.pool, 85).is_some());
+    let s = w.armed(&sp.pool, HARMLESS, 86);
+    let args = w.v((false,));
+    w.forward(&sp.guard, "set_freeze_status", args);
+    assert!(!w.frozen(&sp.pool));
+    w.advance(1);
+    assert_eq!(w.claim_armed(&sp.pool, HARMLESS, &s), Outcome::NotPaid(1003));
+    assert!(claimed_frozen(&w) && w.frozen(&sp.pool), "frozen again, and published so");
+}

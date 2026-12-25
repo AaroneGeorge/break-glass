@@ -432,9 +432,12 @@ fn settle(
         } else {
             DisarmReason::Slashed
         };
+        // FoundBroken keeps the freeze: freeze again (the owner may have lifted it during the arm) and report what
+        // is true, as the proven path does. RoleLost and Slashed report false (no freeze is held for the pool).
+        let frozen = broken && try_freeze(env, &reg.guard);
         disarm(env, &pool, &mut reg, reason);
         save(env, &pool, &reg);
-        broken
+        frozen
     } else {
         broken && try_freeze(env, &reg.guard)
     };
@@ -755,7 +758,8 @@ impl Registry {
 
     /// Reveal an armed claim. Anyone may submit it; the bounty goes to the committed `payee`, the bond back to the
     /// finder. Any result other than a proven loss above the floor slashes the bond and lifts the freeze, except
-    /// "already broken" and a pin change, which keep the freeze and return the bond.
+    /// "already broken" and a pin change, which keep the freeze (freezing again if the owner lifted it) and return
+    /// the bond. The published `frozen` is the result of that freeze call, never assumed.
     pub fn claim_armed(env: Env, payee: Address, pool: Address, wasm: Bytes, salt: BytesN<32>) -> Outcome {
         bump_instance(&env);
         let mut reg = live(&env, &pool);
@@ -772,9 +776,12 @@ impl Registry {
         }
         if !pins_hold(&pool, &reg) {
             mark_changed(&env, &pool, &mut reg);
+            // The freeze stays for the team to decide: freeze again in case the owner lifted it during the arm, and
+            // publish what is true (false when the Guard no longer holds the role).
+            let frozen = try_freeze(&env, &reg.guard);
             disarm(&env, &pool, &mut reg, DisarmReason::PinChanged);
             save(&env, &pool, &reg);
-            claimed(&env, &pool, &payee, ClaimKind::Armed, code::PIN_CHANGED, 0, 0, true);
+            claimed(&env, &pool, &payee, ClaimKind::Armed, code::PIN_CHANGED, 0, 0, frozen);
             return Outcome::NotPaid(code::PIN_CHANGED);
         }
         keep_contracts(&env, &pool, &reg);

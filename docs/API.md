@@ -86,7 +86,7 @@ It reads `sandbox.launcher()` and stores it.
 | `claim_sealed(payee, pool, wasm: Bytes, salt: BytesN<32>)` | none | `Outcome` | Inline sealed claim on an unarmed pool. Needs a commitment `commitment(payee, pool, wasm, salt)` at least one ledger old (12, 13, 14). Runs `Sandbox.run_inline`. Pays `payee`. |
 | `claim_sealed_at(payee, pool, exploit: Address, salt: BytesN<32>)` | none | `Outcome` | Sealed claim with an already-deployed exploit (for attacks that need setup state). Commitment `commitment_at(payee, pool, exploit, salt)`. Runs `Sandbox.run`. |
 | `arm(finder, pool, hash: BytesN<32>)` | `finder` | last ledger of the window | Freeze first. Needs `bond > 0` (20), no open arm (21), the cooldown passed (23), pins intact (26). Moves the bond from `finder`, freezes the pool through the Guard (a plain call: if the freeze fails, the whole arm fails). `hash` is the **inline** commitment. Event `armed`. |
-| `claim_armed(payee, pool, wasm, salt)` | none | `Outcome` | Reveal. `commitment(payee, pool, wasm, salt)` must equal the arm's hash (12); at least one ledger after the arm (13) and within the window (24). Runs `Sandbox.run_armed`. Proven: paid, bond back to the finder, the pool is frozen again (in case the owner lifted it) and stays frozen. 1003 or a pin change: bond back, stays frozen. 1008 (the protocol took the Guard's role back, so the thaw failed): bond back (`RoleLost`). Anything else: bond to the protocol, pool unfrozen. Events `claimed`, `disarmed`. |
+| `claim_armed(payee, pool, wasm, salt)` | none | `Outcome` | Reveal. `commitment(payee, pool, wasm, salt)` must equal the arm's hash (12); at least one ledger after the arm (13) and within the window (24). Runs `Sandbox.run_armed`. Proven: paid, bond back to the finder, the pool is frozen again (in case the owner lifted it) and stays frozen. 1003 or a pin change: bond back, frozen again (in case the owner lifted it) and stays frozen. 1008 (the protocol took the Guard's role back, so the thaw failed): bond back (`RoleLost`). Anything else: bond to the protocol, pool unfrozen. Events `claimed`, `disarmed`. |
 | `expire(pool)` | none | the bond | After the window: bond to the protocol, pool unfrozen (25 before), reason `Expired`. If the Guard no longer holds the role, the bond goes back to the finder instead (reason `RoleLost`). Event `disarmed`. |
 | `bump(pool)` | none | - | Keep-alive: extends this Registry, the registration and every contract a claim on `pool` runs. If a pinned hash changed and nothing recorded it yet, records it instead (event `pins_changed`), which starts the withdraw notice. |
 
@@ -94,7 +94,8 @@ Every claim settles in the same transaction: payout, freeze and events. One payo
 (`AlreadyPaid`, 3); a claim under the floor (1007) or not proven uses nothing up. A sealed (unarmed) claim that
 finds the pool already broken (1003) freezes it: that is how anyone reports a broken pool, with a do-nothing Wasm.
 If the freeze call fails after a proven claim (the team took the role back), the bounty is still paid and
-`frozen = false` is returned and published.
+`frozen = false` is returned and published. In general `frozen` (in `Paid` and in the `claimed` event) is true only
+when the Registry's own freeze call succeeded in that transaction; it is never assumed.
 
 ### Views
 
