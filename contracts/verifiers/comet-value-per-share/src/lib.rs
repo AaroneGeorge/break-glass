@@ -13,8 +13,10 @@
 //! - **Trusted token code only.** Every pool token must be a Stellar Asset Contract (`NotSac` otherwise). A Wasm
 //!   token can lie in `balance` or take a fee on transfer; a pool of Wasm tokens needs its own verifier. A SAC
 //!   issuer with clawback or authorization powers can still move balances: that stays a trust assumption.
-//! - **Total and bounded.** `reading` never fails for its pool and does a fixed amount of work (at most 8 tokens,
-//!   weights summing to at most 5, a 128-step bisection).
+//! - **Total and bounded.** `reading` never fails for its pool, at any balance up to `i128::MAX`, and does a fixed
+//!   amount of work (at most 8 tokens, weights summing to at most 5, a bisection of at most 128 steps). A balance
+//!   above 2^(255 / sum w) (2^51 for 80/20) is shifted right before the product so it fits in I256; below that
+//!   the reading is exact, above it the reading keeps each large balance's top bits and rounds down.
 //! - **Read-only, no outside settings.** `reading` writes nothing and reads only the pool, its tokens and this
 //!   contract's own fixed configuration, so the Registry's code pin covers its whole behaviour.
 //!
@@ -29,7 +31,7 @@
 //!
 //! The records cap is what makes the open ratchet safe: without it a donation lifts V, a ratchet locks the floor
 //! there, and the next normal swap (which trades on records) reads as a loss. Integer weights only, summing to at
-//! most 5 (80/20 = 4 + 1), so the product fits in I256.
+//! most 5 (80/20 = 4 + 1).
 #![no_std]
 use bg_iface::{CometClient, Reading};
 use soroban_sdk::{
@@ -66,7 +68,8 @@ pub struct CometValuePerShare;
 fn nth_root(env: &Env, x: &I256, n: u32, hi: i128) -> i128 {
     let (mut lo, mut hi) = (0i128, hi.max(1));
     while lo < hi {
-        let mid = lo + (hi - lo + 1) / 2;
+        let d = hi - lo;
+        let mid = lo + (d - d / 2); // the upper middle, ceil(d / 2), without overflow at hi = i128::MAX
         if pow(env, mid, n) <= *x {
             lo = mid;
         } else {
@@ -85,34 +88,57 @@ fn pow(env: &Env, b: i128, n: u32) -> I256 {
     r
 }
 
+/// Bits of a non-negative amount (0 for 0).
+fn bits(x: i128) -> u32 {
+    128 - (x.max(0) as u128).leading_zeros()
+}
+
 fn value_of(env: &Env) -> i128 {
     let s = env.storage().instance();
     let pool: Address = s.get(&Key::Pool).unwrap();
     let tokens: Vec<Address> = s.get(&Key::Tokens).unwrap();
     let weights: Vec<u32> = s.get(&Key::Weights).unwrap();
     let comet = CometClient::new(env, &pool);
-    let mut prod = I256::from_i32(env, 1);
+    let len = tokens.len() as usize; // 2..=MAX_TOKENS, checked at construction
+    let mut held = [0i128; MAX_TOKENS as usize];
+    let mut ws = [0u32; MAX_TOKENS as usize];
     let mut n = 0u32;
-    let mut hi = 1i128;
-    for i in 0..tokens.len() {
+    for i in 0..len {
         // Count each token as the smaller of what the pool holds and what it has on record. A donation (tokens
         // sent without `gulp`) raises the holdings but not the records, so it counts for nothing: nobody can lift
         // the value, ratchet the floor at the lifted value, and then have normal swaps read as a loss (or a
         // healthy pool read as broken). An attack that drains holdings below the records still reads as a loss.
-        let t = tokens.get_unchecked(i);
-        let held = token::TokenClient::new(env, &t).balance(&pool).min(comet.get_balance(&t)).max(0);
-        let w = weights.get_unchecked(i);
-        prod = prod.mul(&pow(env, held, w));
-        n += w;
-        hi = hi.max(held);
+        let t = tokens.get_unchecked(i as u32);
+        held[i] = token::TokenClient::new(env, &t).balance(&pool).min(comet.get_balance(&t)).max(0);
+        ws[i] = weights.get_unchecked(i as u32);
+        n += ws[i];
     }
     let supply = comet.get_total_supply();
     if supply <= 0 {
         return 0;
     }
-    let v = nth_root(env, &prod, n, hi);
-    // v <= max held (< 2^100 for any real token), so v * 1e9 fits in i128.
-    v.saturating_mul(SCALE) / supply
+    // Total at any balance. Shift each balance right by k_i, a multiple of n, so it keeps at most T = 255 / n bits:
+    // then the product is below 2^(n*T) <= 2^255, and so is mid^n in the bisection (mid <= the largest shifted
+    // balance). Because every k_i is a multiple of n, the shifts come out of the root exactly:
+    // V = (prod (y_i * 2^k_i)^w_i)^(1/n) = (prod y_i^w_i)^(1/n) * 2^(sum w_i k_i / n). Balances under 2^T are not
+    // shifted (for 80/20 weights T = 51: such a pool reads exactly as before); a larger one keeps at least T - n + 1
+    // top bits, and every step rounds down.
+    let t = 255 / n;
+    let mut prod = I256::from_i32(env, 1);
+    let (mut e, mut hi) = (0u32, 0i128);
+    for i in 0..len {
+        let k = bits(held[i]).saturating_sub(t).div_ceil(n) * n;
+        let y = held[i] >> k;
+        prod = prod.mul(&pow(env, y, ws[i]));
+        e += ws[i] * k;
+        hi = hi.max(y);
+    }
+    // root * 2^(e / n) is at most the true V, which is at most the largest balance: no overflow.
+    let v = nth_root(env, &prod, n, hi) << (e / n);
+    // v * 1e9 / supply in I256, so a huge pool with a huge supply still reads exactly; a result above i128 (a pool
+    // worth more than 2^127 / 1e9 per share) reads as i128::MAX.
+    let scaled = I256::from_i128(env, v).mul(&I256::from_i128(env, SCALE)).div(&I256::from_i128(env, supply));
+    scaled.to_i128().unwrap_or(i128::MAX)
 }
 
 #[contractimpl]

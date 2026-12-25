@@ -207,3 +207,101 @@ fn verifier_refuses_a_pool_token_that_is_not_a_sac() {
     // The same pool with its two SACs is accepted.
     let _ = w.comet_verifier(&pool);
 }
+
+/// A pool that reports whatever records the test sets: enough of Comet's interface for the verifier
+/// (`get_balance`, `get_total_supply`), at balances no real Comet pool could reach.
+mod records_pool {
+    use soroban_sdk::{contract, contractimpl, symbol_short, Address, Env};
+
+    #[contract]
+    pub struct RecordsPool;
+
+    #[contractimpl]
+    impl RecordsPool {
+        pub fn set(env: Env, token: Address, record: i128) {
+            env.storage().instance().set(&token, &record);
+        }
+        pub fn set_supply(env: Env, supply: i128) {
+            env.storage().instance().set(&symbol_short!("supply"), &supply);
+        }
+        pub fn get_balance(env: Env, token: Address) -> i128 {
+            env.storage().instance().get(&token).unwrap_or(0)
+        }
+        pub fn get_total_supply(env: Env) -> i128 {
+            env.storage().instance().get(&symbol_short!("supply")).unwrap_or(0)
+        }
+    }
+}
+
+/// V * 1e9 / supply from logarithms (f64): the reference the verifier's integer reading is checked against.
+fn reference(held: &[i128], weights: &[u32], supply: i128) -> f64 {
+    let n: u32 = weights.iter().sum();
+    let ln: f64 = held.iter().zip(weights).map(|(h, w)| *w as f64 * (*h as f64).ln()).sum::<f64>() / n as f64;
+    (ln + 1e9f64.ln() - (supply as f64).ln()).exp()
+}
+
+#[test]
+fn verifier_reading_is_total_at_extreme_balances() {
+    // Check 2 at the edge: `reading` must never fail for its pool, at any balance up to i128::MAX. Before the
+    // per-token shift an 80/20 pool holding more than about 2^51 of a token overflowed I256 and the reading failed.
+    let w = W::new();
+    let toks: std::vec::Vec<Address> =
+        (0..5).map(|_| w.env.register_stellar_asset_contract_v2(w.issuer.clone()).address()).collect();
+    let big = i128::MAX;
+    let cases: &[(&[i128], &[u32], i128)] = &[
+        (&[1 << 50, 1 << 50], &[4, 1], 1_000_000_000),
+        ((&[(1 << 51) - 1, (1 << 51) - 1]), &[4, 1], 1_000_000_000),
+        (&[1 << 51, 1 << 51], &[4, 1], 1_000_000_000),
+        (&[1 << 60, 1 << 20], &[4, 1], 1_000_000_000),
+        (&[1 << 20, 1 << 60], &[4, 1], 1_000_000_000),
+        (&[1 << 100, 1 << 100], &[1, 4], 1 << 90),
+        (&[big, big], &[4, 1], 1_000_000_000),
+        (&[big, big], &[4, 1], big),
+        (&[big, big], &[1, 1], 1 << 100),
+        (&[big, big], &[2, 3], 1 << 100),
+        (&[big, 1 << 80], &[4, 1], 1 << 100),
+        (&[big, 1], &[4, 1], 1),
+        (&[big, 0], &[4, 1], 1),
+        (&[big, big, big, big, big], &[1, 1, 1, 1, 1], big),
+        (&[1 << 52, 1 << 70, 1 << 90, 1 << 110, big], &[1, 1, 1, 1, 1], 1 << 60),
+    ];
+    for (i, (held, weights, supply)) in cases.iter().enumerate() {
+        let e = w.env.clone();
+        let pool = e.register(records_pool::RecordsPool, ());
+        let pc = records_pool::RecordsPoolClient::new(&e, &pool);
+        let tokens = &toks[..held.len()];
+        for (t, h) in tokens.iter().zip(held.iter()) {
+            if *h > 0 {
+                w.mint(t, &pool, *h);
+            }
+            pc.set(t, h);
+        }
+        pc.set_supply(supply);
+        let mut tv = soroban_sdk::Vec::new(&e);
+        let mut wv = soroban_sdk::Vec::new(&e);
+        for (t, x) in tokens.iter().zip(weights.iter()) {
+            tv.push_back(t.clone());
+            wv.push_back(*x);
+        }
+        let v = e.register(verifier::WASM, (pool.clone(), tv, wv));
+        let vc = verifier::Client::new(&e, &v);
+        let r = vc.try_reading(&pool);
+        assert!(matches!(r, Ok(Ok(_))), "case {i}: reading failed: {r:?}");
+        let r = vc.reading(&pool);
+        assert!(r.ok, "case {i}: a fresh pool reads ok");
+        assert!(vc.try_ratchet().is_ok(), "case {i}: ratchet failed");
+        let want = reference(held, weights, *supply);
+        let got = r.value as f64;
+        println!("[extreme] case {i}: value {} reference {:.6e}", r.value, want);
+        if r.value < i128::MAX {
+            assert!(got <= want * (1.0 + 1e-9) + 1.0, "case {i}: reads above the true value ({got} > {want})");
+        }
+        // Accurate too: within 1e-9 of the reference (each large balance keeps at least 47 top bits, small ones
+        // are not shifted at all). A value above i128 reads as i128::MAX.
+        if want >= i128::MAX as f64 {
+            assert_eq!(r.value, i128::MAX, "case {i}: saturates");
+        } else {
+            assert!(got >= want * (1.0 - 1e-9) - 1.0, "case {i}: {got} too far under {want}");
+        }
+    }
+}

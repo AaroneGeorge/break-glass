@@ -29,8 +29,11 @@ fn reading(env: Env, pool: Address) -> Reading   // Reading { ok: bool, value: i
    normal use read as a loss (paid) or a healthy pool read broken (a free freeze). A protocol whose pool holds Wasm
    tokens needs its own verifier that accounts for them. Residual: a SAC issuer with clawback or authorization
    powers can still move balances; that is a trust assumption about the issuer.
-5. **Total and bounded.** `reading` never fails for its pool and does a fixed amount of work. A failing verifier
-   gives code 1004: no claim on the pool can pay.
+5. **Total and bounded.** `reading` never fails for its pool, at any balance, and does a fixed amount of work. A
+   failing verifier gives code 1004: no claim on the pool can pay. Watch the arithmetic: the template's product of
+   `held_i ^ w_i` would overflow I256 once a balance passes 2^(255 / sum w) (2^51 for 80/20), so it shifts each
+   larger balance right by a multiple of `sum w` before multiplying and takes the shift back out of the root
+   exactly. Below that bound the reading is exact; above it each large balance keeps at least 47 top bits.
 6. **Read-only, no outside settings.** `reading` writes nothing and reads only the pool, its tokens and the
    verifier's own fixed configuration, so the Registry's code pin covers its whole behaviour. No admin, no
    upgrade, no oracle.
@@ -42,7 +45,7 @@ fn reading(env: Env, pool: Address) -> Reading   // Reading { ok: bool, value: i
 | # | Check |
 |---|---|
 | 1 | Reads `ok` with a positive value on a fresh pool |
-| 2 | Total: swaps both ways, a join and an exit never make it fail or read broken |
+| 2 | Total: swaps both ways, a join and an exit never make it fail or read broken; and (`verifier_reading_is_total_at_extreme_balances`, on a records-only pool) it reads, within 1e-9 of a reference, at balances up to `i128::MAX` |
 | 3 | Bounded: one reading costs under 5M instructions |
 | 4 | Read-only: a reading writes no ledger entry |
 | 5 | Catches the canonical attack: after the attack runs for real, it reads broken and its value has fallen |
