@@ -1,0 +1,18 @@
+[package]
+name = "bg-oz-strategy-vault"
+description = "TEST FIXTURE, never deploy as product: an OpenZeppelin FungibleVault that deploys capital (total_assets counts assets held elsewhere)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+stellar-contract-utils = { workspace = true }
+stellar-access = { workspace = true }
+stellar-macros = { workspace = true }
+stellar-tokens = { workspace = true }

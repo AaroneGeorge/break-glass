@@ -78,6 +78,12 @@ pub mod oz_vault {
 pub mod oz_stock {
     soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_oz_stock_vault.wasm");
 }
+pub mod oz_strategy {
+    soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_oz_strategy_vault.wasm");
+}
+pub mod oz_noauth {
+    soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_oz_noauth_vault.wasm");
+}
 pub mod vault_verifier {
     soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_verifier_vault.wasm");
 }
@@ -99,6 +105,23 @@ wasm_bytes!(TO_ACCOUNT, "bg_exploit_to_account");
 wasm_bytes!(GUARD_WASM, "bg_guard");
 wasm_bytes!(EXPLOIT_OZ, "bg_exploit_oz_vault");
 wasm_bytes!(OZ_NORMAL, "bg_exploit_oz_normal");
+wasm_bytes!(OZ_STEAL, "bg_exploit_oz_steal");
+wasm_bytes!(OZ_REDEEM, "bg_exploit_oz_redeem");
+
+/// The placeholder `test-fixtures/exploit-oz-steal` carries where its victim's address goes (56 bytes).
+pub const VICTIM_PLACEHOLDER: &[u8; 56] = b"CVICTIMPLACEHOLDERBREAKGLASSXXXXXXXXXXXXXXXXXXXXXXXXXXXX";
+
+/// `wasm` (an exploit with `VICTIM_PLACEHOLDER`) with the victim's strkey compiled in, as a finder would build it.
+pub fn with_victim(wasm: &[u8], victim: &Address) -> StdVec<u8> {
+    let s = victim.to_string();
+    let mut key = [0u8; 56];
+    assert_eq!(s.len(), 56, "a strkey is 56 characters");
+    s.copy_into_slice(&mut key);
+    let at = wasm.windows(56).position(|w| w == VICTIM_PLACEHOLDER).expect("the Wasm carries the victim placeholder");
+    let mut out = wasm.to_vec();
+    out[at..at + 56].copy_from_slice(&key);
+    out
+}
 
 pub use guard::FrozenBy;
 pub use registry::{ClaimKind, DisarmReason, Outcome, Registration, Terms};
@@ -116,6 +139,8 @@ pub const FLOAT: i128 = 1_000_000 * U;
 /// What the OzVault's first depositor puts in (TUSDC), and the capital its exploit needs.
 pub const VAULT_SEED: i128 = 1_000 * U;
 pub const VAULT_EXPLOIT_CAPITAL: i128 = U;
+/// The canary position the vault verifier holds itself: TUSDC deposited for its address before it is constructed.
+pub const CANARY: i128 = U;
 /// OpenZeppelin `PausableError::EnforcedPause`: what a paused OzVault answers a deposit or withdraw with.
 pub const OZ_ENFORCED_PAUSE: u32 = 1000;
 
@@ -578,9 +603,22 @@ impl W {
         err(self.reg_at(registry).try_register(pool, guard, verifier, tok, t))
     }
 
+    /// The owner sends 1/1000 of its LP shares of `pool` to `at`, where a Comet verifier will be deployed.
+    pub fn comet_canary(&self, pool: &Address, at: &Address) {
+        let lp = token::TokenClient::new(&self.env, pool);
+        let amt = lp.balance(&self.owner) / 1_000;
+        self.sign(&self.owner, self.transfer_inv(pool, &self.owner, at, amt));
+        lp.transfer(&self.owner, at, &amt);
+    }
+
+    /// The Comet verifier for a pool whose LP shares the owner holds, with its canary: 1/1000 of the owner's LP
+    /// shares sent to the verifier's address before it is constructed (what CometKit does).
     pub fn comet_verifier(&self, pool: &Address) -> Address {
         let e = &self.env;
-        e.register(
+        let at = Address::generate(e);
+        self.comet_canary(pool, &at);
+        e.register_at(
+            &at,
             verifier::WASM,
             (pool.clone(), soroban_sdk::vec![e, self.a.clone(), self.b.clone()], soroban_sdk::vec![e, 1u32, 4u32]),
         )
@@ -875,11 +913,57 @@ impl W {
     /// A fresh OzVault on TUSDC owned by the protocol owner, with `pauser` as its pauser and `VAULT_SEED` deposited
     /// by a depositor (returned too). Not registered.
     pub fn bare_vault(&mut self, pauser: &Address) -> (Address, Address) {
+        self.bare_vault_of(oz_vault::WASM, pauser)
+    }
+
+    /// `bare_vault` with any vault Wasm whose constructor is `(owner, asset, pauser)` (the OzVault, the strategy
+    /// and the no-auth fixtures).
+    pub fn bare_vault_of(&mut self, wasm: &[u8], pauser: &Address) -> (Address, Address) {
         self.n += 1;
-        let p = self.env.register(oz_vault::WASM, (self.owner.clone(), self.a.clone(), pauser.clone()));
+        let p = self.env.register(wasm, (self.owner.clone(), self.a.clone(), pauser.clone()));
         let depositor = Address::generate(&self.env);
         self.vault_deposit(&p, &depositor, VAULT_SEED);
         (p, depositor)
+    }
+
+    /// A fresh depositor puts `amt` TUSDC into `pool` with the shares minted to `receiver` (any address, a contract
+    /// that does not exist yet included).
+    pub fn vault_deposit_for(&self, pool: &Address, receiver: &Address, amt: i128) -> i128 {
+        let who = Address::generate(&self.env);
+        self.mint(&self.a, &who, amt);
+        self.sign(
+            &who,
+            inv(pool, "deposit", self.v((amt, receiver.clone(), who.clone(), who.clone())))
+                .child(self.transfer_inv(&self.a, &who, pool, amt)),
+        );
+        self.vault(pool).deposit(&amt, receiver, &who, &who)
+    }
+
+    /// The strategy fixture's owner moves `amt` of its idle balance to the strategy (still counted in
+    /// `total_assets`).
+    pub fn deploy_capital(&self, pool: &Address, amt: i128) {
+        self.sign(&self.owner, inv(pool, "deploy_capital", self.v((amt,))));
+        oz_strategy::Client::new(&self.env, pool).deploy_capital(&amt);
+    }
+
+    /// A protected vault of any `(owner, asset, pauser)` vault Wasm in the main Registry, as `spawn_vault` does.
+    pub fn spawn_vault_of(&mut self, wasm: &[u8], t: Terms) -> Spawned {
+        let owner = self.owner.clone();
+        let (pool, _) = self.bare_vault_of(wasm, &owner);
+        let v = self.vault_verifier(&pool);
+        let s = salt(&self.env, 100u8.wrapping_add(self.n));
+        let g = self.new_guard_with(
+            &self.registry,
+            &owner,
+            &pool,
+            &self.oz_freeze_calls(),
+            &self.oz_unfreeze_calls(),
+            &self.oz_role(),
+            &s,
+        );
+        self.set_pauser(&pool, &g);
+        self.register_in(&self.registry, &pool, &g, &v, &self.xlm, &t);
+        Spawned { pool, guard: g, verifier: v }
     }
 
     /// The owner's `set_pauser` (OZ `#[only_owner]`).
@@ -888,7 +972,16 @@ impl W {
         self.vault(pool).set_pauser(to);
     }
 
+    /// The vault verifier for `pool`, with its canary: `CANARY` of vault shares deposited for the verifier's
+    /// address before it is constructed (the order the SDK uses on testnet: precompute, deposit, deploy).
     pub fn vault_verifier(&self, pool: &Address) -> Address {
+        let at = Address::generate(&self.env);
+        self.vault_deposit_for(pool, &at, CANARY);
+        self.env.register_at(&at, vault_verifier::WASM, (pool.clone(),))
+    }
+
+    /// The vault verifier for `pool` with no canary placed (the constructor refuses it).
+    pub fn vault_verifier_bare(&self, pool: &Address) -> Address {
         self.env.register(vault_verifier::WASM, (pool.clone(),))
     }
 

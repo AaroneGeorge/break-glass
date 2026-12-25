@@ -13,4 +13,5 @@ doctest = false
 soroban-sdk = { workspace = true, features = ["testutils"] }
 bg-iface = { workspace = true }
 bg-testkit = { workspace = true }
+bg-verifier-conformance = { path = "../verifier-conformance" }
 proptest = "1"

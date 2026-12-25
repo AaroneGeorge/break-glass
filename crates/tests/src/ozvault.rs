@@ -212,7 +212,7 @@ fn oz_vault_a_donation_under_an_arm_does_not_block_the_claim() {
     println!("[oz] 20% donated under an arm: {out:?}");
     assert_eq!(out, Outcome::Paid(payout_full(&w), code::MAX_BPS, true));
     assert_eq!(w.bal(&w.xlm, &w.finder), f0);
-    assert_eq!(w.bal(&w.a, &sp.pool), VAULT_SEED + VAULT_SEED / 5, "rolled back, donation still there");
+    assert_eq!(w.bal(&w.a, &sp.pool), VAULT_SEED + CANARY + VAULT_SEED / 5, "rolled back, donation still there");
 }
 
 #[test]
@@ -312,33 +312,73 @@ impl WasmAssetVault {
     }
 }
 
+/// The OzVault twin for the conformance check (`bg-verifier-conformance`): deposits, withdrawals and redemptions
+/// by two holders, a donation, then the planted drain run for real. With `steal`, the attack is instead the
+/// missing-auth theft of the canary on the no-auth fixture (`test-fixtures/oz-noauth-vault`).
+struct VaultSubject {
+    w: W,
+    pool: Address,
+    v: Address,
+    holders: [Address; 2],
+    attack: std::vec::Vec<u8>,
+}
+
+impl bg_verifier_conformance::Subject for VaultSubject {
+    fn env(&self) -> &Env {
+        &self.w.env
+    }
+    fn pool(&self) -> &Address {
+        &self.pool
+    }
+    fn verifier(&self) -> &Address {
+        &self.v
+    }
+    fn steps(&self) -> usize {
+        6
+    }
+    fn step(&mut self, i: usize) -> bool {
+        let (w, p, [a, b]) = (&self.w, &self.pool, &self.holders);
+        match i {
+            0 => w.vault_deposit(p, a, 77 * U) > 0,
+            1 => w.vault_deposit(p, b, 3 * U + 1) > 0,
+            2 => w.try_vault_withdraw(p, a, 20 * U).is_ok(),
+            3 => {
+                w.donate(&w.a, p, 5 * U);
+                true
+            }
+            4 => w.try_vault_withdraw(p, b, U).is_ok(),
+            _ => w.try_vault_withdraw(p, a, w.vault(p).max_withdraw(a)).is_ok(),
+        }
+    }
+    fn attack(&mut self) -> bool {
+        self.w.try_run_for_real(&self.attack, &self.pool, 33).is_ok()
+    }
+}
+
+fn vault_subject(wasm: &[u8], steal: bool) -> VaultSubject {
+    let mut w = W::new();
+    let owner = w.owner.clone();
+    let (pool, _) = w.bare_vault_of(wasm, &owner);
+    let v = w.vault_verifier(&pool);
+    let holders = [Address::generate(&w.env), Address::generate(&w.env)];
+    let attack = if steal { with_victim(OZ_STEAL, &v) } else { EXPLOIT_OZ.to_vec() };
+    VaultSubject { w, pool, v, holders, attack }
+}
+
 #[test]
 fn vault_verifier_conforms() {
-    let mut w = W::new();
-    let twin = w.vault_twin();
-    let v = w.vault_verifier(&twin);
-    let vv = vault_verifier::Client::new(&w.env, &v);
-    // 1. fresh: ok, positive.
-    let r0 = vv.reading(&twin);
-    assert!(r0.ok && r0.value == 1_000_000_000, "{r0:?}");
-    // 2. total under normal use (also the proptest above), and at extreme balances.
-    let alice = Address::generate(&w.env);
-    w.vault_deposit(&twin, &alice, 77 * U);
-    assert!(w.try_vault_withdraw(&twin, &alice, 20 * U).is_ok());
-    assert!(vv.reading(&twin).ok);
-    // 3. bounded and 4. read-only.
-    w.env.cost_estimate().budget().reset_unlimited();
-    let _ = vv.reading(&twin);
-    let res = w.env.cost_estimate().resources();
-    println!("[conformance] vault reading: {} instructions, {} write entries", res.instructions, res.write_entries);
-    assert!(res.instructions < 5_000_000);
-    assert_eq!(res.write_entries, 0);
-    // 5. catches the real attack, run for real.
-    let before = vv.reading(&twin).value;
-    assert!(w.try_run_for_real(EXPLOIT_OZ, &twin, 33).is_ok());
-    let after = vv.reading(&twin);
-    assert!(!after.ok && after.value < before && after.value == 0, "{after:?}");
-    // 6. refuses an asset that is not a Stellar Asset Contract, in the verifier and in the vault.
+    let mut s = vault_subject(oz_vault::WASM, false);
+    let r = bg_verifier_conformance::check(&mut s, &bg_verifier_conformance::Options::default());
+    println!("[conformance] vault, planted drain: {r:?}");
+    assert!(r.all(), "{r:?}");
+    assert_eq!(r.after_attack, 0, "the drain takes everything");
+    // The same checks with the canary theft as the attack, on the no-auth vault.
+    let mut s = vault_subject(oz_noauth::WASM, true);
+    let r = bg_verifier_conformance::check(&mut s, &bg_verifier_conformance::Options::default());
+    println!("[conformance] vault, missing-auth theft of the canary: {r:?}");
+    assert!(r.all(), "{r:?}");
+    // 7. refuses an asset that is not a Stellar Asset Contract, in the verifier and in the vault.
+    let w = W::new();
     let wasm_asset = w.registry.clone();
     let fake = w.env.register(WasmAssetVault, (wasm_asset.clone(),));
     let e = w.env.clone();
@@ -356,22 +396,24 @@ fn vault_verifier_reading_is_total_at_extreme_balances() {
     let v = w.vault_verifier(&p);
     let vv = vault_verifier::Client::new(&w.env, &v);
     let r0 = vv.reading(&p);
-    assert!(r0.ok && r0.value == 1_000_000_000, "an empty vault reads OZ's price for its next share: {r0:?}");
+    println!("[conformance] a vault holding only the canary: {r0:?}");
+    assert!(r0.ok && r0.value == 1_000_000_000, "OZ's price for a share: {r0:?}");
     let tiny = Address::generate(&w.env);
     w.vault_deposit(&p, &tiny, 1);
-    // i128::MAX - 1 donated over a supply of one share: the reading saturates, it does not fail.
-    w.donate(&w.a, &p, i128::MAX - 1);
+    // Donated up to i128::MAX over the canary and one more share: the reading saturates, it does not fail.
+    w.donate(&w.a, &p, i128::MAX - CANARY - 1);
     let r = vv.try_reading(&p);
-    println!("[conformance] vault at i128::MAX assets over 1 share: {r:?}");
+    println!("[conformance] vault at i128::MAX assets: {r:?}");
     assert!(matches!(r, Ok(Ok(ref x)) if x.value == i128::MAX && x.ok));
     assert_eq!(vv.floor(), 1_000_000_000, "the floor is fixed");
-    // The same at zero supply: a huge donation into an empty vault saturates too.
+    // A canary of i128::MAX - 1 shares (the largest the asset allows) at one asset per share: exact, no overflow.
     let q = w.env.register(oz_vault::WASM, (owner.clone(), w.a.clone(), owner.clone()));
-    let qv = vault_verifier::Client::new(&w.env, &w.vault_verifier(&q));
-    w.donate(&w.a, &q, i128::MAX - 1);
+    let at = Address::generate(&w.env);
+    w.vault_deposit_for(&q, &at, i128::MAX - 1);
+    let qv = vault_verifier::Client::new(&w.env, &w.env.register_at(&at, vault_verifier::WASM, (q.clone(),)));
     let r = qv.try_reading(&q);
-    println!("[conformance] empty vault holding i128::MAX - 1 assets: {r:?}");
-    assert!(matches!(r, Ok(Ok(ref x)) if x.value == i128::MAX && x.ok));
+    println!("[conformance] canary of i128::MAX - 1 shares: {r:?}");
+    assert!(matches!(r, Ok(Ok(ref x)) if x.value == 1_000_000_000 && x.ok));
 }
 
 // ------------------------------------------------------------------------------------------- OZ's own vault
@@ -405,8 +447,18 @@ fn vault_verifier_reads_a_stock_oz_fungible_vault() {
     );
     let alice = Address::generate(e);
     oz_deposit(&w, &p, &alice, 1_000 * U);
-    let made =
-        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| e.register(vault_verifier::WASM, (p.clone(),))));
+    // The canary: shares deposited for the verifier's address before it is constructed.
+    let at = Address::generate(e);
+    w.mint(&w.a, &alice, CANARY);
+    w.sign(
+        &alice,
+        inv(&p, "deposit", w.v((CANARY, at.clone(), alice.clone(), alice.clone())))
+            .child(w.transfer_inv(&w.a, &alice, &p, CANARY)),
+    );
+    oz_stock::Client::new(e, &p).deposit(&CANARY, &at, &alice, &alice);
+    let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        e.register_at(&at, vault_verifier::WASM, (p.clone(),))
+    }));
     println!("[oz] vault verifier on OZ's own FungibleVault: constructed = {}", made.is_ok());
     let v = made.expect("the vault verifier cannot be constructed on OZ's own FungibleVault");
     let vv = vault_verifier::Client::new(e, &v);

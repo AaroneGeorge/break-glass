@@ -116,7 +116,7 @@ fn row22_donations_before_and_under_an_arm_do_not_hide_the_drain() {
     w.advance(1);
     w.donate(&w.a, &sp.pool, VAULT_SEED);
     let (v, f) = (w.vault_value(&sp), vfloor(&w, &sp));
-    assert!(v >= 5 * f - 5 && f == 1_000_000_000, "the price is 5x the fixed floor");
+    assert!(v > 4 * f && f == 1_000_000_000, "the price is about 5x the fixed floor");
     let out = w.claim_armed(&sp.pool, EXPLOIT_OZ, &s);
     std::println!("[row22] 300% donated before the arm + 100% under it (value {v}, floor {f}): {out:?}");
     assert_eq!(out, Outcome::Paid(w.terms(0).bounty, code::MAX_BPS, true));

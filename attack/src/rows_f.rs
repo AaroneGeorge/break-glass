@@ -270,64 +270,36 @@ fn row24_emptied_vault_reads_healthy() {
 
 #[test]
 fn row24_emptied_comet_pool_reads_healthy() {
-    // The same zero-supply class on Comet: every LP exits. Comet cannot be joined again (its join divides by the
-    // supply), so the pool is dead, not broken.
+    // The zero-supply class on Comet: every LP exits. The verifier's canary is an LP share no exit can take, so the
+    // pool never empties: it stays alive at the canary's share, reads healthy, and takes joins again.
     let mut w = W::new();
     let sp = w.spawn(w.terms(0));
+    let (_, v0) = reading(&w, &sp);
     let shares = lp_balance(&w, &sp.pool, &w.owner);
     let min = vec![&w.env, 0i128, 0i128];
     w.sign(&w.owner, inv(&sp.pool, "exit_pool", w.v((shares, min.clone(), w.owner.clone()))));
     w.comet(&sp.pool).exit_pool(&shares, &min, &w.owner);
-    assert_eq!(w.comet(&sp.pool).get_total_supply(), 0);
+    let canary = verifier::Client::new(&w.env, &sp.verifier).canary();
+    assert_eq!(w.comet(&sp.pool).get_total_supply(), canary, "only the canary is left");
     let (ok, value) = reading(&w, &sp);
     let out = w.sealed(&w.whitehat.clone(), &sp.pool, HARMLESS, 17);
-    std::println!("[row24] emptied Comet pool: reading ok={ok} value={value}; do-nothing claim {out:?}");
-    assert!(ok && value == i128::MAX);
+    std::println!(
+        "[row24] every LP but the canary exited: reading ok={ok} value={value} (was {v0}); do-nothing claim {out:?}"
+    );
+    assert!(ok && bg_iface::loss_bps(v0, value) <= code::TOLERANCE_BPS, "exits lower the value by rounding at most");
     assert_eq!(out, Outcome::NotPaid(code::NOT_PROVEN));
     assert!(!w.frozen(&sp.pool));
-    // Comet cannot be joined again (the same fully signed join works on a live pool: the state machine's round
-    // trips), so the reading never comes back down from i128::MAX.
     let lp = Trader::new(&w);
-    assert!(!lp.join(&w, &sp.pool, 1_0000000), "an emptied Comet pool took a join");
-    assert_eq!(reading(&w, &sp), (true, i128::MAX));
-    let live = w.spawn(w.terms(0));
-    assert!(lp.join(&w, &live.pool, 1_0000000), "the control: the same join on a live pool");
-    // Comet's two single-sided joins: no LP share is minted on the empty pool (each fails), while the same signed
-    // calls mint shares on a live pool.
-    for pool in [&live.pool, &sp.pool] {
-        let s0 = w.comet(pool).get_total_supply();
-        let amt = 10 * U;
-        let ap = inv(&w.a, "approve", w.v((lp.who.clone(), pool.clone(), amt, live_until(&w))));
-        w.sign(
-            &lp.who,
-            inv(pool, "dep_tokn_amt_in_get_lp_tokns_out", w.v((w.a.clone(), amt, 0i128, lp.who.clone()))).child(ap),
-        );
-        let r1 = w.comet(pool).try_dep_tokn_amt_in_get_lp_tokns_out(&w.a, &amt, &0, &lp.who);
-        let s1 = w.comet(pool).get_total_supply();
-        let out = 1_000i128;
-        let max_in = 10 * U;
-        let ap = inv(&w.a, "approve", w.v((lp.who.clone(), pool.clone(), max_in, live_until(&w))));
-        w.sign(
-            &lp.who,
-            inv(pool, "dep_lp_tokn_amt_out_get_tokn_in", w.v((w.a.clone(), out, max_in, lp.who.clone()))).child(ap),
-        );
-        let r2 = w.comet(pool).try_dep_lp_tokn_amt_out_get_tokn_in(&w.a, &out, &max_in, &lp.who);
-        let s2 = w.comet(pool).get_total_supply();
-        std::println!("[row24] single-sided joins (supply {s0}): token in -> {r1:?} (supply {s1}); LP out -> {r2:?} (supply {s2})");
-        if *pool == live.pool {
-            assert!(s1 > s0 && s2 > s1, "the control: both single-sided joins mint on a live pool");
-        } else {
-            assert_eq!((s1, s2), (0, 0), "an emptied Comet pool minted an LP share");
-            assert_eq!(reading(&w, &sp), (true, i128::MAX));
-        }
-    }
+    assert!(lp.join(&w, &sp.pool, canary), "the pool is alive: it takes a join");
+    assert!(reading(&w, &sp).0);
 }
 
 #[test]
 fn row24_an_exploit_holding_every_vault_share_redeems_them_and_is_not_paid() {
     // The round-3 review of the F9 fix: a vault with no share read value 0, so an exploit that held every share
     // of an otherwise empty vault and redeemed them all (normal use: nobody else loses anything) read as a 100%
-    // loss and took the whole bounty. OZ's own price at zero supply, `(held + 1) * SCALE`, never falls on an exit.
+    // loss and took the whole bounty. Now the verifier's canary is a share no exit takes, and the price never falls
+    // on an exit: the exploit holds every share but the canary.
     let mut w = W::new();
     let t = w.terms(0);
     let (sp, depositor) = vault_with_depositor(&mut w, t);
@@ -339,7 +311,7 @@ fn row24_an_exploit_holding_every_vault_share_redeems_them_and_is_not_paid() {
     let ex = caller(&w, &sp.pool, "redeem", vec![&w.env, shares.into_val(&w.env), me, me, me]);
     w.sign(&alice, inv(&sp.pool, "transfer", w.v((alice.clone(), ex.clone(), shares))));
     token::TokenClient::new(&w.env, &sp.pool).transfer(&alice, &ex, &shares);
-    assert_eq!(w.vault(&sp.pool).total_supply(), shares, "the exploit holds every share");
+    assert_eq!(w.vault(&sp.pool).total_supply(), shares + CANARY, "the exploit holds every share but the canary");
     let out = sealed_at(&w, &w.whitehat.clone(), &sp.pool, &ex, 18);
     std::println!("[row24] an exploit holding every vault share redeems them all: {out:?}");
     assert_eq!(out, Outcome::NotPaid(code::NOT_PROVEN));
@@ -348,7 +320,7 @@ fn row24_an_exploit_holding_every_vault_share_redeems_them_and_is_not_paid() {
 
 #[test]
 fn row24_an_exploit_holding_every_comet_lp_share_exits_and_is_not_paid() {
-    // The same on Comet: an exploit that holds every LP share and exits them all harms nobody.
+    // The same on Comet: an exploit that holds every LP share but the canary and exits them all harms nobody.
     let mut w = W::new();
     let sp = w.spawn(w.terms(0));
     let shares = lp_balance(&w, &sp.pool, &w.owner);
@@ -358,7 +330,12 @@ fn row24_an_exploit_holding_every_comet_lp_share_exits_and_is_not_paid() {
     let ex = caller(&w, &sp.pool, "exit_pool", vec![&e, shares.into_val(&e), min.into_val(&e), me]);
     w.sign(&w.owner, inv(&sp.pool, "transfer", w.v((w.owner.clone(), ex.clone(), shares))));
     token::TokenClient::new(&e, &sp.pool).transfer(&w.owner, &ex, &shares);
-    assert_eq!(w.comet(&sp.pool).get_total_supply(), shares, "the exploit holds every LP share");
+    let canary = verifier::Client::new(&e, &sp.verifier).canary();
+    assert_eq!(
+        w.comet(&sp.pool).get_total_supply(),
+        shares + canary,
+        "the exploit holds every LP share but the canary"
+    );
     let out = sealed_at(&w, &w.whitehat.clone(), &sp.pool, &ex, 19);
     std::println!("[row24] an exploit holding every Comet LP share exits them all: {out:?}");
     assert_eq!(out, Outcome::NotPaid(code::NOT_PROVEN));

@@ -251,7 +251,7 @@ fn row17_forged_role_getter_fools_only_its_own_kit() {
     let g = w.new_guard_in(&k.registry, &squatter, &liar, true, &salt(&e, 91));
     lc.claim_role(&g);
     assert!(w.guard(&g).armed());
-    let v = w.comet_verifier(&liar);
+    let v = w.env.register(VERIFIER_OK, ());
     let t = w.terms(0);
     let reg_inv = |reg: &Address, pool: &Address, guard: &Address| {
         inv(reg, "register", w.v((pool.clone(), guard.clone(), v.clone(), w.xlm.clone(), t.clone())))
@@ -303,7 +303,7 @@ fn row17_boolean_role_getters_are_never_armed() {
     assert!(liar::Client::new(&e, &liar).frozen());
     assert!(!w.guard(&g).armed(), "a `true` is not this Guard's address");
     assert_eq!(w.guard(&g).pauser(), None);
-    let v = w.comet_verifier(&liar);
+    let v = w.env.register(VERIFIER_OK, ());
     assert_eq!(w.try_register_in(&w.registry.clone(), &liar, &g, &v, &w.xlm.clone(), &w.terms(0)), 5);
 }
 

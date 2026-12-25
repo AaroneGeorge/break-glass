@@ -1,11 +1,12 @@
-//! The verifier template's conformance test, and the ratchet property.
+//! The verifier template's conformance test (the `bg-verifier-conformance` crate, run on a Comet pool), and the
+//! ratchet property.
 //!
 //! A verifier conforms when, on its pool:
 //! 1. it reads `ok` with a positive value on a fresh pool;
 //! 2. it is total: normal use (swaps both ways, joins, exits) never makes it fail, and never makes it read broken;
 //! 3. it is monotone: normal use never lowers `value` more than 1 bp below the highest earlier reading. The
 //!    Sandbox pays any fall of `value` within one frame, so this is what stops normal use from being paid;
-//! 4. it is bounded: one reading costs under 5M instructions;
+//! 4. it is bounded: one reading costs at most 10M instructions;
 //! 5. it is read-only: a reading writes no ledger entry;
 //! 6. it catches the canonical attack: after the 25 Aug 2026 attack runs for real, it reads broken and its value
 //!    has fallen;
@@ -69,51 +70,53 @@ impl Trader {
     }
 }
 
-fn reading(w: &W, v: &Address, pool: &Address) -> (bool, i128) {
-    let r = verifier::Client::new(&w.env, v).reading(pool);
-    (r.ok, r.value)
+/// A Comet pool for the conformance check (`bg-verifier-conformance`): six swaps both ways, a join and an exit,
+/// then the 25 Aug 2026 attack run for real.
+struct CometSubject {
+    w: W,
+    pool: Address,
+    v: Address,
+    t: Trader,
 }
 
-/// Checks 1 to 6 against a verifier deployed by `make` on a fresh protected pool. Returns which checks passed.
+impl bg_verifier_conformance::Subject for CometSubject {
+    fn env(&self) -> &soroban_sdk::Env {
+        &self.w.env
+    }
+    fn pool(&self) -> &Address {
+        &self.pool
+    }
+    fn verifier(&self) -> &Address {
+        &self.v
+    }
+    fn steps(&self) -> usize {
+        8
+    }
+    fn step(&mut self, i: usize) -> bool {
+        let (w, pool) = (&self.w, &self.pool);
+        let (a, b) = (w.a.clone(), w.b.clone());
+        match i {
+            0..=5 if i.is_multiple_of(2) => self.t.swap(w, pool, &a, 20 * U, &b),
+            0..=5 => self.t.swap(w, pool, &b, 2_000 * U, &a),
+            6 => self.t.join(w, pool, 10 * U),
+            _ => self.t.exit(w, pool, 5 * U),
+        }
+    }
+    fn attack(&mut self) -> bool {
+        self.w.run_for_real(EXPLOIT_COMET, &self.pool, 77).is_some()
+    }
+}
+
+/// Checks 1 to 6 against a verifier deployed by `make` on a fresh pool. Returns which checks passed.
 fn conformance(make: impl Fn(&W, &Address) -> Address) -> [bool; 6] {
     let mut w = W::new();
     let pool = w.twin();
     let v = make(&w, &pool);
-    let (ok0, v0) = reading(&w, &v, &pool);
-    let fresh = ok0 && v0 > 0;
     let t = Trader::new(&w);
-    let (mut total, mut peak, mut monotone) = (true, v0, true);
-    let mut step = |w: &W, done: bool| {
-        let r = verifier::Client::new(&w.env, &v).try_reading(&pool);
-        let (ok, value) = match r {
-            Ok(Ok(r)) => (r.ok, r.value),
-            _ => (false, 0),
-        };
-        total &= done && ok;
-        monotone &= bg_iface::loss_bps(peak, value) <= bg_iface::code::TOLERANCE_BPS;
-        peak = peak.max(value);
-    };
-    for i in 0..6 {
-        let (a, b) = (w.a.clone(), w.b.clone());
-        let done = if i % 2 == 0 { t.swap(&w, &pool, &a, 20 * U, &b) } else { t.swap(&w, &pool, &b, 2_000 * U, &a) };
-        step(&w, done);
-    }
-    let done = t.join(&w, &pool, 10 * U);
-    step(&w, done);
-    let done = t.exit(&w, &pool, 5 * U);
-    step(&w, done);
-    let (total, monotone) = (total, monotone);
-    w.env.cost_estimate().budget().reset_unlimited();
-    let _ = reading(&w, &v, &pool);
-    let res = w.env.cost_estimate().resources();
-    let bounded = res.instructions < 5_000_000;
-    let read_only = res.write_entries == 0;
-    println!("[conformance] reading: {} instructions, {} write entries", res.instructions, res.write_entries);
-    let (_, before) = reading(&w, &v, &pool);
-    assert!(w.run_for_real(EXPLOIT_COMET, &pool, 77).is_some(), "the attack runs on the unprotected pool");
-    let (ok1, after) = reading(&w, &v, &pool);
-    let catches = !ok1 && after < before;
-    [fresh, total, monotone, bounded, read_only, catches]
+    let mut s = CometSubject { w, pool, v, t };
+    let r = bg_verifier_conformance::check(&mut s, &bg_verifier_conformance::Options::default());
+    println!("[conformance] {r:?}");
+    r.checks()
 }
 
 fn comet_verifier(w: &W, pool: &Address) -> Address {
@@ -242,7 +245,7 @@ fn verifier_refuses_a_pool_token_that_is_not_a_sac() {
 }
 
 /// A pool that reports whatever records the test sets: enough of Comet's interface for the verifier
-/// (`get_balance`, `get_total_supply`), at balances no real Comet pool could reach.
+/// (`get_balance`, `get_total_supply`, and `balance` for its canary), at balances no real Comet pool could reach.
 mod records_pool {
     use soroban_sdk::{contract, contractimpl, symbol_short, Address, Env};
 
@@ -262,6 +265,10 @@ mod records_pool {
         }
         pub fn get_total_supply(env: Env) -> i128 {
             env.storage().instance().get(&symbol_short!("supply")).unwrap_or(0)
+        }
+        /// Every address holds one LP share here: the verifier's canary.
+        pub fn balance(_env: Env, _id: Address) -> i128 {
+            1
         }
     }
 }

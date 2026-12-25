@@ -24,6 +24,12 @@
 //!   the reading is exact, above it the reading keeps each large balance's top bits and rounds down.
 //! - **Read-only, no outside settings.** `reading` writes nothing and reads only the pool, its tokens and this
 //!   contract's own fixed configuration, so the Registry's code pin covers its whole behaviour.
+//! - **A canary position.** A bug that takes one holder's position at the fair price (a missing authorization
+//!   check) leaves the value per share where it was. So this contract holds LP shares itself, sent to its address
+//!   before it is deployed and fixed at construction (`R`, refused if zero: `NoCanary`), and
+//!   `value = V * min(canary_now, R) / R`: the larger of the two losses. It has no function that moves its shares and
+//!   never authorizes anything, so normal use never moves the canary; shares sent to it count no more than `R`.
+//!   The canary also keeps the LP supply above zero, so an exploit can never hold every share.
 //!
 //! A Balancer-style weighted pool has one invariant that normal use never lowers: the weighted geometric mean of
 //! what it holds, per LP share, `V = (prod held_i ^ w_i) ^ (1 / sum w) / supply`, with `held_i = min(balance_i,
@@ -57,6 +63,8 @@ pub enum CometVerifierError {
     WrongPool = 2,
     /// A pool token is not a Stellar Asset Contract.
     NotSac = 3,
+    /// No canary: this contract's address holds no LP shares of the pool.
+    NoCanary = 4,
 }
 
 #[contracttype]
@@ -65,6 +73,8 @@ enum Key {
     Tokens,
     Weights,
     Floor,
+    /// `R`: the LP shares this contract held at construction.
+    Canary,
 }
 
 #[contract]
@@ -99,9 +109,9 @@ fn bits(x: i128) -> u32 {
     128 - (x.max(0) as u128).leading_zeros()
 }
 
-/// V scaled by 1e9, or `None` when no LP share exists (every LP exited: the pool holds nothing anyone owns, and
-/// Comet cannot be joined again, so it is empty, not broken).
-fn value_of(env: &Env) -> Option<i128> {
+/// V scaled by 1e9, times the canary's share of `R`. Zero when no LP share exists: the canary is part of the
+/// supply, so an empty pool means the canary was taken.
+fn value_of(env: &Env) -> i128 {
     let s = env.storage().instance();
     let pool: Address = s.get(&Key::Pool).unwrap();
     let tokens: Vec<Address> = s.get(&Key::Tokens).unwrap();
@@ -122,8 +132,10 @@ fn value_of(env: &Env) -> Option<i128> {
         n += ws[i];
     }
     let supply = comet.get_total_supply();
-    if supply <= 0 {
-        return None;
+    let r: i128 = s.get(&Key::Canary).unwrap();
+    let canary = token::TokenClient::new(env, &pool).balance(&env.current_contract_address()).clamp(0, r);
+    if supply <= 0 || canary == 0 {
+        return 0;
     }
     // Total at any balance. Shift each balance right by k_i, a multiple of n, so it keeps at most T = 255 / n bits:
     // then the product is below 2^(n*T) <= 2^255, and so is mid^n in the bisection (mid <= the largest shifted
@@ -146,7 +158,10 @@ fn value_of(env: &Env) -> Option<i128> {
     // v * 1e9 / supply in I256, so a huge pool with a huge supply still reads exactly; a result above i128 (a pool
     // worth more than 2^127 / 1e9 per share) reads as i128::MAX.
     let scaled = I256::from_i128(env, v).mul(&I256::from_i128(env, SCALE)).div(&I256::from_i128(env, supply));
-    Some(scaled.to_i128().unwrap_or(i128::MAX))
+    let scaled = scaled.to_i128().unwrap_or(i128::MAX);
+    // The capped value times the canary is below 2^254; with the canary whole it is the value exactly.
+    let i = |x: i128| I256::from_i128(env, x);
+    i(scaled).mul(&i(canary)).div(&i(r)).to_i128().unwrap_or(i128::MAX)
 }
 
 #[contractimpl]
@@ -167,25 +182,30 @@ impl CometValuePerShare {
         if tokens.iter().any(|t| t.executable() != Some(Executable::StellarAsset)) {
             panic_with_error!(&env, CometVerifierError::NotSac);
         }
+        // The canary: LP shares sent to this contract's address before it was deployed.
+        let canary = token::TokenClient::new(&env, &pool).balance(&env.current_contract_address());
+        if canary <= 0 {
+            panic_with_error!(&env, CometVerifierError::NoCanary);
+        }
         let s = env.storage().instance();
         s.set(&Key::Pool, &pool);
         s.set(&Key::Tokens, &tokens);
         s.set(&Key::Weights, &weights);
-        let v = value_of(&env).unwrap_or(0);
+        s.set(&Key::Canary, &canary);
+        let v = value_of(&env);
         env.storage().instance().set(&Key::Floor, &v);
         env.storage().instance().extend_ttl(120_960, 518_400);
     }
 
-    /// `value` V and `ok` (V at least the floor less 1 bp). A pool with no LP share reads `ok` with value
-    /// `i128::MAX`: nobody holds a share, so nobody can lose, and Comet cannot be joined again (its joins divide by
-    /// the supply), so the reading never comes back down. An exit of the last share inside a claim's frame is then a
-    /// rise, never a loss, and an emptied pool is not broken (finding F9: it used to read broken, a free freeze).
+    /// `value` (V times the canary's share of `R`) and `ok` (value at least the floor less 1 bp). Every other LP
+    /// may exit: the canary keeps a share in the pool, so the value per share stays defined and an emptied pool is
+    /// not broken (finding F9).
     pub fn reading(env: Env, pool: Address) -> Reading {
         let mine: Address = env.storage().instance().get(&Key::Pool).unwrap();
         if pool != mine {
             panic_with_error!(&env, CometVerifierError::WrongPool);
         }
-        let Some(value) = value_of(&env) else { return Reading { ok: true, value: i128::MAX } };
+        let value = value_of(&env);
         let floor: i128 = env.storage().instance().get(&Key::Floor).unwrap();
         let ok = value.saturating_mul(10_000) >= floor.saturating_mul(10_000 - TOL_BPS);
         Reading { ok, value }
@@ -210,11 +230,10 @@ impl CometValuePerShare {
         }
     }
 
-    /// Raise the floor to the current value. Open to anyone: V never falls in normal use. A pool with no LP share
-    /// keeps its floor.
+    /// Raise the floor to the current value. Open to anyone: the value never falls in normal use.
     pub fn ratchet(env: Env) -> i128 {
         let floor: i128 = env.storage().instance().get(&Key::Floor).unwrap();
-        let f = value_of(&env).map_or(floor, |v| floor.max(v));
+        let f = floor.max(value_of(&env));
         env.storage().instance().set(&Key::Floor, &f);
         f
     }
@@ -233,5 +252,10 @@ impl CometValuePerShare {
 
     pub fn weights(env: Env) -> Vec<u32> {
         env.storage().instance().get(&Key::Weights).unwrap()
+    }
+
+    /// `R`: the canary, the LP shares this contract held at construction. Its shares now are `pool.balance(this)`.
+    pub fn canary(env: Env) -> i128 {
+        env.storage().instance().get(&Key::Canary).unwrap()
     }
 }

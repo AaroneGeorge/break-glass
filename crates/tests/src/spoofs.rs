@@ -20,7 +20,9 @@ pub fn behind_ref(w: &mut W, bond: i128) -> (Address, Spawned) {
                 soroban_sdk::IntoVal::into_val(&soroban_sdk::vec![e, w.a.clone(), w.b.clone()], e),
                 soroban_sdk::IntoVal::into_val(&soroban_sdk::vec![e, 1u32, 4u32], e)
             ];
-            refpub::Client::new(e, &rp).deploy(&tag, &BytesN::from_array(e, &[5; 32]), &args)
+            let salt = BytesN::from_array(e, &[5; 32]);
+            w.comet_canary(pool, &e.deployer().with_address(rp.clone(), salt.clone()).deployed_address());
+            refpub::Client::new(e, &rp).deploy(&tag, &salt, &args)
         },
         None,
         t,

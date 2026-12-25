@@ -398,7 +398,9 @@ fn odd_comet(w: &mut W) -> (Address, soroban_sdk::Vec<Address>, Address) {
 fn verifier_refusal(w: &W, pool: &Address, tokens: &soroban_sdk::Vec<Address>) -> Option<std::string::String> {
     let e = w.env.clone();
     let (p, t) = (pool.clone(), tokens.clone());
-    let r = catch_unwind(AssertUnwindSafe(move || e.register(verifier::WASM, (p, t, vec![&e, 1u32, 4u32]))));
+    let at = Address::generate(&e);
+    w.comet_canary(pool, &at);
+    let r = catch_unwind(AssertUnwindSafe(move || e.register_at(&at, verifier::WASM, (p, t, vec![&e, 1u32, 4u32]))));
     r.err().map(|x| {
         x.downcast_ref::<std::string::String>()
             .cloned()

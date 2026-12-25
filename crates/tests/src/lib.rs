@@ -15,6 +15,7 @@
 #![cfg(test)]
 extern crate std;
 mod auth;
+mod canary;
 mod flows;
 mod hardening;
 mod ozvault;

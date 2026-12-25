@@ -7,7 +7,8 @@
 //!   this kit as first controller, deploys a value-per-share verifier, asks the owner's Registry for a Guard
 //!   (freeze = `set_freeze_status(true)`, unfreeze = `set_freeze_status(false)`, role getter =
 //!   `get_controller`), hands the controller to the Guard with Comet's own `set_controller`, gives the LP shares to
-//!   the owner and registers the pool. The owner signs one auth tree.
+//!   the owner (less 1/1000 sent to the verifier first, its canary) and registers the pool. The owner signs one
+//!   auth tree.
 //! - `spawn_twin`: an **unprotected twin** with the same spec; the owner is its controller.
 //! - `spawn_pair`: both, recorded in the kit's pair list (the site's spare pairs).
 //! - `attack`: deploys one of the kit's approved attack Wasms and runs it FOR REAL against a pool. On a twin of
@@ -26,6 +27,8 @@ use soroban_sdk::{
 
 pub const MAX_TWIN_RUNS: u32 = 3;
 pub const MAX_PAGE: u32 = 50;
+/// The verifier's canary is 1 / CANARY_PART of a protected pool's LP shares.
+pub const CANARY_PART: i128 = 1_000;
 const TTL_THRESHOLD: u32 = 120_960;
 const TTL_EXTEND: u32 = 518_400;
 
@@ -170,7 +173,13 @@ fn protected(
     salt: &BytesN<32>,
 ) -> Spawned {
     let pool = new_pool(env, owner, spec, derive(env, owner, salt, 0));
-    let verifier = env.deployer().with_current_contract(derive(env, owner, salt, 1)).deploy_contract(
+    // The verifier's canary: a part of the LP shares sent to its address before it is deployed (it reads them as
+    // its fixed position at construction).
+    let at = env.deployer().with_current_contract(derive(env, owner, salt, 1));
+    let lp = token::TokenClient::new(env, &pool);
+    let me = env.current_contract_address();
+    lp.transfer(&me, at.deployed_address(), &(lp.balance(&me) / CANARY_PART));
+    let verifier = at.deploy_contract(
         ContractExecutable::Wasm(inst(env, Key::VerifierWasm)),
         (pool.clone(), spec.tokens.clone(), spec.vweights.clone()),
     );
