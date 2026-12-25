@@ -23,6 +23,7 @@ export async function threeClicks(page: Page, clicks: string[]) {
   await expect(page.locator("#left-note a")).toHaveText("The attack, for real", { timeout: 90_000 });
   await expect(page.locator("#pool-left")).toHaveAttribute("data-state", "drained");
   await expect(page.locator("#left-num")).toHaveText("885.44", { timeout: 5_000 });
+  await expect(page.locator("#stage-line")).toBeInViewport({ ratio: 1 });
 
   // Click 2: freeze and claim.
   await page.locator("#btn-freeze").click();
@@ -32,6 +33,7 @@ export async function threeClicks(page: Page, clicks: string[]) {
   await expect(page.locator("#right-num")).toHaveText("1,000.00");
   await expect(page.locator("#r-paid")).toContainText("12.05 of 50 XLM");
   await expect(page.locator("#r-copy")).toContainText("1,000.00 → 885.44");
+  await expect(page.locator("#stage-line")).toBeInViewport({ ratio: 1 });
 
   // Click 3: the thief.
   await page.locator("#btn-steal").click();
@@ -39,6 +41,9 @@ export async function threeClicks(page: Page, clicks: string[]) {
   await expect(page.locator("#steal")).toBeVisible({ timeout: 60_000 });
   await expect(page.locator("#steal-text")).toContainText("Error(Contract, #14)");
   await expect(page.locator("#steal-text a")).toHaveText("Failed transaction");
+  await expect(page.locator("#right-thief")).toContainText("Thief refused: pool frozen (Comet #14)");
+  await expect(page.locator("#right-thief a")).toHaveText("Failed transaction");
+  await expect(page.locator("#right-thief")).toBeInViewport({ ratio: 1 });
 
   return page.evaluate(() => JSON.parse(JSON.stringify((window as any).__bg, (_k, v) => (typeof v === "bigint" ? v.toString() : v))));
 }

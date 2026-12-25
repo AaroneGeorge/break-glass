@@ -165,7 +165,10 @@ function showRecorded(r: RecordedRun) {
     pool: r.pair.protected,
     raw: r.claim.event ?? r.claim,
   });
-  if (r.steal) renderSteal(r.explorer, r.steal.tx, r.steal.error);
+  if (r.steal) {
+    renderSteal(r.explorer, r.steal.tx, r.steal.error);
+    cardThief(`Recorded: ${refusal(r.steal.error || "Error(Contract, #14)").replace(/^Thief/, "thief")}`, "refused", r.steal.tx && `${r.explorer}/tx/${r.steal.tx}`);
+  }
 }
 
 // ---------- health ----------
@@ -210,6 +213,26 @@ const usedPairs = new Set<string>();
 let pastedSecret = "";
 let busy = false;
 
+/** True while a button on one of the two cards is running: the status line under them is kept on screen. */
+let followStage = false;
+
+/** Scroll only as far as needed to show `el` (not at all if it is already on screen). */
+function reveal(el: HTMLElement) {
+  el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+/** The thief's outcome, on the protected card itself. */
+function cardThief(text: string, tone: "refused" | "busy" | "bad", tx?: string) {
+  const el = $("right-thief");
+  el.hidden = false;
+  el.dataset.tone = tone;
+  el.replaceChildren(text);
+  if (tx) el.append(" ", link(tx, "Failed transaction"));
+}
+
+/** Comet's #14 is its frozen-pool refusal; any other failure is shown as what it was. */
+const refusal = (error: string) => (/#14\b/.test(error) ? "Thief refused: pool frozen (Comet #14)." : `Thief's transaction failed: ${error}.`);
+
 /** One status line, shown in the stage (where the buttons are) and in the "Try it live" panel. */
 function liveLine(text: string, tone: "busy" | "bad" | "good" | "" = "") {
   for (const id of ["live-line", "stage-line"]) {
@@ -218,6 +241,7 @@ function liveLine(text: string, tone: "busy" | "bad" | "good" | "" = "") {
     el.dataset.tone = tone;
   }
   $("live-status").hidden = false;
+  if (followStage) reveal($("stage-line"));
 }
 
 function setButtons() {
@@ -245,6 +269,7 @@ function showLivePair(l: Live) {
   $("right-note").replaceChildren(link(chain!.explorerContract(l.pair.protected), "This pool on the explorer"));
   $("result").hidden = true;
   $("steal").hidden = true;
+  $("right-thief").hidden = true;
   setProgress("none");
   $("timer").textContent = "";
   $("k-pair").textContent = `no protection ${short(l.pair.twin)} · protected ${short(l.pair.protected)}`;
@@ -416,6 +441,7 @@ async function switchToOwn(reason = ""): Promise<boolean> {
 async function withBusy(btn: string, f: () => Promise<void>) {
   if (busy) return;
   busy = true;
+  followStage = ["btn-attack", "btn-freeze", "btn-steal"].includes(btn);
   $(btn).setAttribute("aria-busy", "true");
   setButtons();
   try {
@@ -426,6 +452,7 @@ async function withBusy(btn: string, f: () => Promise<void>) {
     liveLine(`Something failed: ${msg}`, "bad");
   } finally {
     busy = false;
+    followStage = false;
     $(btn).removeAttribute("aria-busy");
     setButtons();
   }
@@ -536,6 +563,7 @@ async function onSteal() {
     const l = live;
     if (!l?.prep || !l.claimed) return;
     liveLine("The thief sends the same attack, for real, to the frozen pool…", "busy");
+    cardThief("The thief is sending the same attack…", "busy");
     const c = chain!;
     const r = await c.steal(l.thief, l.prep);
     probe.timings.stealMs = Math.round(r.ms);
@@ -543,13 +571,16 @@ async function onSteal() {
     probe.steal = { ok: r.ok, hash: r.hash, error: r.error, errorCode: r.errorCode };
     if (r.ok) {
       liveLine("Unexpected: the thief's transaction went through.", "bad");
+      cardThief("Unexpected: the thief's transaction went through.", "bad");
       return;
     }
     const err = /Error\(\w+, #?\w+\)/.exec(r.error ?? "")?.[0] ?? r.error;
     renderSteal(c.explorer, r.hash, err);
+    cardThief(refusal(err ?? "no reason returned"), "refused", r.hash && c.explorerTx(r.hash));
     const s = await c.readPair(l.pair);
     $("right-num").textContent = fmt(units(s.protA));
     liveLine(`Refused. The protected pool still holds ${fmt(units(s.protA))} TUSDC.`, "good");
+    reveal($("right-thief"));
   });
 }
 
@@ -647,7 +678,7 @@ function initRaces() {
     }
     const note = document.createElement("p");
     note.className = "race-note";
-    note.append(`${set.note} Source: `, link(`${REPO_URL}/blob/main/${set.doc}#${set.anchor}`, set.source), ".");
+    note.append(`${set.note} Source: `, link(`${REPO_URL}/blob/HEAD/${set.doc}#${set.anchor}`, set.source), ".");
     row.append(note);
     box.append(row);
   }

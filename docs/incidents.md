@@ -89,6 +89,7 @@ hour ([Zhou and others, arXiv 2208.13035](https://arxiv.org/abs/2208.13035)).
 | User | What they do | State |
 |---|---|---|
 | A protocol team whose pool has a narrow emergency role | Lock a reward, give a Guard the freeze role, write or reuse a verifier | Shown for a Comet pool controller, on our own pools. The mainnet Comet BLND-USDC pools cannot adopt it |
+| A new vault or pool on OpenZeppelin `Pausable` | Add a `pauser` role that may only pause and unpause, give it to a Guard. Withdrawals the pause covers are blocked while frozen | Shown on our own example vault with a planted bug |
 | A vault manager (DeFindex) | Give a Guard the Emergency Manager role | Freeze path shown in a drill; DeFindex had no bug |
 | A pool admin on Aquarius | Give a Guard an emergency pause role | Role read in source; **not tried** |
 | A finder | Send an attack as a Wasm contract and get paid if it loses the pool value | Shown with our own demo attack |
@@ -120,3 +121,5 @@ evidence of demand beyond the incidents above.
 | Handles attacks no program can measure | Yes | Sometimes | No |
 
 Break Glass does not replace a disclosure process. It handles one case: a bug that can be proven by running it.
+More: [bug bounty programmes and automatic-pause monitoring](why-not-in-contract.md#next-to-bug-bounty-programmes-and-automatic-pause-monitoring),
+and [SDF's DeFi security standards](sdf-standards.md).

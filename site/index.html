@@ -17,8 +17,8 @@
     <p class="brand">Break Glass</p>
     <h1>Freeze-first bug bounties for Soroban pools</h1>
     <p class="lede">
-      A protocol posts a bounty and hands its pool's freeze switch to a small contract; a whitehat proves the exploit
-      in one transaction; the pool freezes and the whitehat is paid.
+      A whitehat posts a small deposit and the pool freezes at once; then they prove the exploit in one transaction and
+      are paid; a thief who copies it finds the pool frozen.
     </p>
   </header>
 
@@ -28,40 +28,43 @@
         <h2 id="stage-title">The same attack, two pools</h2>
         <p class="mode" id="mode-line"></p>
       </div>
+      <p class="stakes" id="stakes"><b>On 25 Aug 2026 an attack on Comet, a Stellar pool, took $717,518.92 USDC.</b> Here our copy of it runs on two test pools.</p>
       <div class="pools">
         <article class="pool" id="pool-left" data-state="idle">
           <div class="pool-tag">No protection</div>
           <div class="pool-num"><span class="num" id="left-num">1,000.00</span><span class="unit">TUSDC</span></div>
           <div class="pool-sub" id="left-sub">in the pool</div>
           <div class="pool-note" id="left-note"></div>
-          <button class="btn btn-danger" id="btn-attack" disabled>Run the August attack</button>
+          <button class="btn btn-danger" id="btn-attack" disabled>Replay the Comet attack (Aug 2026)</button>
           <p class="pool-foot">The real attacker repeated this attack for 53 minutes.</p>
         </article>
 
         <article class="pool protected" id="pool-right" data-state="idle">
-          <div class="pool-tag">50 XLM reward locked</div>
+          <div class="pool-tag">Protected · 1,000 TUSDC at stake</div>
           <div class="pool-num"><span class="num" id="right-num">1,000.00</span><span class="unit">TUSDC</span></div>
           <div class="pool-sub" id="right-sub">in the pool</div>
           <div class="pool-note" id="right-note"></div>
           <button class="btn btn-primary" id="btn-freeze" disabled>Freeze and claim</button>
           <button class="btn btn-ghost" id="btn-steal" disabled>Now try to steal it</button>
+          <p class="pool-thief" id="right-thief" aria-live="polite" hidden></p>
+          <p class="pool-foot">Break Glass: a 50 XLM reward is locked for whoever proves a bug.</p>
         </article>
       </div>
-      <p class="loss-line" id="loss-line">The attack takes 11.5% of one token's balance (TUSDC), which is a 2.41% loss in what one pool share is worth.</p>
-      <p class="labels" id="ours-label">
-        Both pools run <b>Comet's real code, the exploited version</b> (commit <code>ef4cbfad</code>), <span id="who-deployed">deployed by us on
-        testnet with our test tokens</span>. The attack is <b>ours, written to break it on purpose</b>. Testnet XLM has no
-        value. Nobody at Comet, Blend or DeFindex has seen this.
-      </p>
-
       <ol class="progress" id="progress" aria-label="Progress">
         <li data-step="freeze">Freezing the pool</li>
         <li data-step="wait">Waiting one block</li>
         <li data-step="copy">Running the attack on a throwaway copy</li>
         <li data-step="result">Result</li>
       </ol>
-      <p class="timer" id="timer"></p>
       <p class="status-line" id="stage-line" aria-live="polite"></p>
+      <p class="timer" id="timer"></p>
+
+      <p class="loss-line" id="loss-line">The attack takes 11.5% of one token's balance (TUSDC), which is a 2.41% loss in what one pool share is worth.</p>
+      <p class="labels" id="ours-label">
+        Both pools run <b>Comet's real code, the exploited version</b> (commit <code>ef4cbfad</code>), <span id="who-deployed">deployed by us on
+        testnet with our test tokens</span>. The attack is <b>ours, written to break it on purpose</b>. Testnet XLM has no
+        value. Nobody at Comet, Blend or DeFindex has seen this.
+      </p>
 
       <div class="result" id="result" hidden>
         <h3 id="result-title">Result</h3>
@@ -95,10 +98,6 @@
       <p class="muted">
         Today a bug is reported to a person, and someone presses stop afterwards. Here the stop comes first, before the
         attack is shown.
-      </p>
-      <p class="incidents" id="incidents">
-        <strong>Stellar DeFi, 2026:</strong>
-        <span>Comet, $717,518 (August). <em class="yes">Replayed here.</em></span>
       </p>
     </section>
 
@@ -141,6 +140,31 @@
       </details>
     </section>
 
+    <section class="oz" aria-labelledby="oz-title">
+      <h2 id="oz-title">Works with OpenZeppelin Pausable</h2>
+      <p>
+        A share vault on OpenZeppelin's <code>Pausable</code> and <code>Ownable</code>, protected the same way as the pool
+        above. The vault is our own example with a bug we planted: one share withdraws everything. Recorded on testnet on
+        25 Dec 2026; this page does not run it live.
+      </p>
+      <ol class="oz-steps">
+        <li>Unprotected vault: the bug run for real, 1,000 to 0 test USDC. <a id="oz-twin" href="https://stellar.expert/explorer/testnet/tx/1f32a7983ad1442b1e17fe702a329f09b0847a06723069b49dc22dd8609140a5" target="_blank" rel="noopener">tx 1f32a798…</a></li>
+        <li>Protected vault: the whitehat posts the deposit and the vault is paused at once. <a id="oz-arm" href="https://stellar.expert/explorer/testnet/tx/23b2fad5d5d75c55f844dd1cbdfdf7f54ccffefd305a2756590395935d244302" target="_blank" rel="noopener">tx 23b2fad5…</a></li>
+        <li>The claim proves the loss and pays the whitehat; the vault keeps its 1,000 and stays paused. <a id="oz-claim" href="https://stellar.expert/explorer/testnet/tx/e0efa59352ce41257ab6d68602d9e9eaed68937add3146825c923b947e1fd876" target="_blank" rel="noopener">tx e0efa593…</a></li>
+        <li>The thief's run, signed before the pause: refused with OpenZeppelin's <code>EnforcedPause</code> (#1000). <a id="oz-thief" href="https://stellar.expert/explorer/testnet/tx/b1f95497ce7dc23abcd44c1cf19e9010134e3c4ca7bae4abc09f832fc44a6f72" target="_blank" rel="noopener">tx b1f95497…</a></li>
+      </ol>
+      <p>
+        <b>What a protocol adds:</b> a <code>pauser()</code> getter naming one address, and <code>pause</code> and
+        <code>unpause</code> callable by it, each doing nothing when the vault is already in that state. It hands that
+        address to Break Glass, with a check of what its vault is worth.
+        <b>While the vault is frozen, withdrawals are blocked</b>, as well as deposits.
+      </p>
+      <p>
+        <a id="oz-guide" href="https://github.com/AaroneGeorge/break-glass/blob/HEAD/docs/integration-guide.md#openzeppelin-pausable" target="_blank" rel="noopener">Integration guide</a> ·
+        <a href="https://github.com/AaroneGeorge/break-glass/blob/HEAD/deployments/evidence/oz-vault-2026-12-25.json" target="_blank" rel="noopener">Evidence file (14 checks)</a>
+      </p>
+    </section>
+
     <section class="how" aria-labelledby="how-title">
       <h2 id="how-title">How it works</h2>
       <ol class="steps">
@@ -160,9 +184,9 @@
           the team. The loss is the one the submitted attack causes in the throwaway run, not all a thief could take:
           a bigger exploit of the same bug pays more, up to the bounty.</li>
         <li><b>A thief who copies the attack hits a frozen pool.</b> Comet itself refuses the swap with its own error
-          #14, "frozen: only withdrawals". On testnet the thief's run, signed before the arm and sent together with
-          the reveal, failed on the frozen pool 16 of 16 times; with a plain sealed claim (no freeze first) the thief
-          won 8 of 16. Freeze first wins by design, not by luck (<span id="race-run">attack run 4, 25 Dec 2026,
+          #14, "frozen: only withdrawals". Without freeze first (a plain sealed claim) a thief won 8 of 16 races. With
+          it, the thief's run, signed before the arm and sent together with the reveal, failed on the frozen pool 16 of
+          16 times. That holds by design when the reveal succeeds (<span id="race-run">attack run 4, 25 Dec 2026,
           commit 3c3778e</span>; details below).</li>
         <li><b>Why value per share, not the token count.</b> After this attack the pool's records match its holdings
           again, so a "records equal holdings" check passes on a drained pool. The verifier measures V = (TUSDC^0.2 ×
@@ -175,12 +199,12 @@
 
       <div class="race" id="race" aria-labelledby="race-title">
         <h3 id="race-title">Why freeze first: the races</h3>
-        <p class="race-lede">HoneyPause-style claims race the thief; Break Glass freezes first.</p>
+        <p class="race-lede">Without freeze first, a thief won 8 of 16 races.</p>
         <p class="muted">
           In each trial the thief ran the attack for real, sent together with the finder's claim. With a plain sealed
           claim that is a true race: nothing is frozen until the claim lands, and whoever lands first wins. Under freeze
-          first the arm has already landed a ledger earlier, so the thief always meets a frozen pool: freeze first wins by
-          design, not by luck. Recorded on testnet; nothing races live on this page (<code>./run.sh --race</code> runs it yourself).
+          first the arm has already landed a ledger earlier, so the thief meets a frozen pool: the 16 of 16 holds by
+          design when the reveal succeeds. Recorded on testnet; nothing races live on this page (<code>./run.sh --race</code> runs it yourself).
         </p>
         <div class="race-rows" id="race-rows"></div>
       </div>
@@ -206,9 +230,9 @@
   </main>
 
   <footer class="wrap foot">
-    <p>Second integration: an unmodified DeFindex vault, as a drill. The claim pauses one strategy and moves its funds back into the vault as idle; deposits and withdrawals keep working.</p>
+    <p>Also tried: an unmodified DeFindex vault, as a drill (it has no bug). The claim pauses one strategy and moves its funds back into the vault as idle; deposits and withdrawals keep working.</p>
     <p>Source: <span id="foot-repo"></span>. We attacked it ourselves: the attack report is in the repository (<code>docs/attack-report.md</code>).</p>
-    <p>Prior art: HoneyPause (the same base design), ProofOfHack, Veil, Validus.</p>
+    <p>Prior art: HoneyPause (the same base design), ProofOfHack, MakerDAO's Emergency Shutdown Module, Drosera, Veil, Validus.</p>
     <p>Run it yourself: <code>./run.sh</code>. Deploy your own copy of the contracts: <code>./deploy.sh</code>.</p>
     <p class="muted" id="foot-ids"></p>
   </footer>

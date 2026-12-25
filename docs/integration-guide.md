@@ -141,6 +141,10 @@ with a getter that names it. Tested end to end on testnet with
 `Ownable` with one planted bug: [deployments/evidence/](../deployments/evidence/) (`oz-vault-*.json`), `./run.sh --oz`,
 `crates/tests/src/ozvault.rs` and attack row 22.
 
+What your contract must have: a `pauser()` getter naming one address, and `pause` and `unpause` callable by that
+address, each doing nothing when the contract is already in that state, plus a way to set the address to your Guard.
+**While frozen, every function marked `when_not_paused` is blocked, withdrawals included** if you mark them.
+
 What you add (on top of `stellar-contract-utils`, `stellar-access` and `stellar-macros`):
 
 ```rust

@@ -1,7 +1,10 @@
 // E3 (b): the recorded run works with every network call blocked. Only the page's own static files load; every
 // request to another host (RPC, Friendbot, explorer, fonts CDN if any) is aborted and counted.
 import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import { watchPage } from "./helpers";
+
+const oz = JSON.parse(readFileSync(new URL("../../deployments/evidence/oz-vault-2026-12-25.json", import.meta.url), "utf8"));
 
 test("recorded run renders at 0 s with all network calls blocked", async ({ page, baseURL }) => {
   const origin = new URL(baseURL!).origin;
@@ -23,11 +26,21 @@ test("recorded run renders at 0 s with all network calls blocked", async ({ page
   // First screen on a 1366x768 laptop: name, line, the one sentence, and both cards with their numbers.
   await expect(page.locator(".brand")).toHaveText("Break Glass");
   await expect(page.locator("h1")).toHaveText("Freeze-first bug bounties for Soroban pools");
-  for (const sel of [".brand", "h1", ".hero .lede", "#left-num", "#left-sub", "#right-num", "#right-sub", "#btn-attack", "#btn-freeze"])
+  await expect(page.locator(".hero .lede")).toHaveText(
+    "A whitehat posts a small deposit and the pool freezes at once; then they prove the exploit in one transaction and are paid; a thief who copies it finds the pool frozen.",
+  );
+  // The stakes: what the real attack took, whose attack the button replays, and what the protected card guards.
+  await expect(page.locator("#stakes")).toContainText("25 Aug 2026");
+  await expect(page.locator("#stakes")).toContainText("Comet, a Stellar pool, took $717,518.92 USDC");
+  await expect(page.locator("#btn-attack")).toHaveText("Replay the Comet attack (Aug 2026)");
+  await expect(page.locator("#pool-right .pool-tag")).toHaveText("Protected · 1,000 TUSDC at stake");
+  // The thief's refusal is on the protected card, with the failed transaction.
+  await expect(page.locator("#right-thief")).toContainText("Recorded: thief refused: pool frozen (Comet #14)");
+  await expect(page.locator("#right-thief a")).toHaveAttribute("href", /\/tx\/[0-9a-f]{64}$/);
+  for (const sel of [".brand", "h1", ".hero .lede", "#stakes", "#pool-right .pool-tag", "#left-num", "#left-sub", "#right-num", "#right-sub", "#btn-attack", "#btn-freeze", "#btn-steal", "#right-thief"])
     await expect(page.locator(sel), `${sel} above the fold`).toBeInViewport({ ratio: 1 });
   await expect(page.locator("#loss-line")).toContainText("11.5% of one token's balance (TUSDC)");
   await expect(page.locator("#loss-line")).toContainText("2.41% loss");
-  await expect(page.locator("#incidents")).toContainText("Comet, $717,518");
   await expect(page.locator("#result")).toBeVisible();
   await expect(page.locator("#r-why")).toContainText("2.4%");
   await expect(page.locator("#r-paid")).toContainText("12.05 of 50 XLM");
@@ -39,8 +52,14 @@ test("recorded run renders at 0 s with all network calls blocked", async ({ page
   // The label on the claim screen.
   await expect(page.locator("#ours-label")).toContainText("Comet's real code, the exploited version");
   await expect(page.locator("#ours-label")).toContainText("ours, written to break it on purpose");
+  // OpenZeppelin: the four recorded transactions of the evidence file, the guide, and the withdrawal block.
+  for (const [key, hash] of [["twin", oz.twin.tx], ["arm", oz.claim.armTx], ["claim", oz.claim.tx], ["thief", oz.steal.tx]])
+    await expect(page.locator(`#oz-${key}`)).toHaveAttribute("href", `https://stellar.expert/explorer/testnet/tx/${hash}`);
+  await expect(page.locator(".oz h2")).toHaveText("Works with OpenZeppelin Pausable");
+  await expect(page.locator(".oz")).toContainText("withdrawals are blocked");
+  await expect(page.locator("#oz-guide")).toHaveAttribute("href", /docs\/integration-guide\.md#openzeppelin-pausable$/);
   // The race panel under "How it works": recorded tables, dated, linked to the report.
-  await expect(page.locator("#race .race-lede")).toHaveText("HoneyPause-style claims race the thief; Break Glass freezes first.");
+  await expect(page.locator("#race .race-lede")).toHaveText("Without freeze first, a thief won 8 of 16 races.");
   await expect(page.locator('#race .race-row[data-kind="sealed"] .race-score')).toHaveText("thief won 8 of 16");
   await expect(page.locator('#race .race-row[data-kind="freeze"] .race-score')).toHaveText("the thief's run failed on the frozen pool 16 of 16");
   await expect(page.locator('#race .race-row[data-kind="freeze"]')).toContainText("25 Dec 2026, commit 3c3778e");
@@ -61,6 +80,9 @@ test("recorded run renders at 0 s with all network calls blocked", async ({ page
     return text;
   });
   for (const w of ["sandbox", "verdict", "rollback", "sealed", "guard", "verifier", "registry", "bps", " LP "]) expect(above.toLowerCase(), `jargon "${w}" above How it works`).not.toContain(w.toLowerCase());
+  // The same first screen holds at 1440x900.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const sel of ["#stakes", "#right-num", "#btn-attack", "#btn-steal", "#right-thief"]) await expect(page.locator(sel), `${sel} above the fold at 1440x900`).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: "test-results/offline-recorded.png", fullPage: true });
   console.log(`blocked ${blocked.length} external requests: ${[...new Set(blocked.map((u) => new URL(u).host))].join(", ")}`);
   expect(problems, problems.join("\n")).toEqual([]);
@@ -84,7 +106,8 @@ test("a canonical record renders on the first screen: payout, timing and the 1,0
   // Stroops strings read as XLM: "12.05 XLM paid", not "0.00" (the payout bug) or "120,500,000".
   await expect(page.locator("#right-note")).toHaveText("Recorded: 12.05 XLM paid to the finder.");
   await expect(page.locator("#timer")).toHaveText('Recorded: "Freeze and claim" to result in 15.0 s.');
-  for (const sel of ["#mode-line", "#left-num", "#right-num", "#right-note"]) await expect(page.locator(sel), `${sel} above the fold`).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#right-thief")).toContainText("Recorded: thief refused: pool frozen (Comet #14)");
+  for (const sel of ["#mode-line", "#left-num", "#right-num", "#right-note", "#right-thief"]) await expect(page.locator(sel), `${sel} above the fold`).toBeInViewport({ ratio: 1 });
   // The explanation from `simulated`: what the attack would have done to the protected pool.
   await expect(page.locator("#result-title")).toHaveText("Result (recorded run, 2026-12-25, final code)");
   await expect(page.locator("#r-copy")).toHaveText("In the throwaway copy: 1,000.00 → 885.44 TUSDC. On the real pool: 1,000.00 TUSDC, unchanged.");

@@ -2,28 +2,43 @@
 
 Freeze-first bug bounties for Soroban pools, on Stellar testnet.
 
+A whitehat posts a small deposit and the pool freezes at once; then they prove the exploit in one transaction and are
+paid; a thief who copies it finds the pool frozen.
+
+![The site's first screen: the same attack on two pools. The unprotected pool falls from 1,000 to 885.44 test USDC; the protected pool keeps 1,000, is frozen, and the thief is refused.](docs/img/first-screen.png)
+
+*The web page's recorded run, on test tokens (screenshot taken with the network blocked).*
+
 ## Freeze first
 
-**HoneyPause-style claims race the thief; Break Glass freezes first.**
-
-A claim that pays for an exploit has to carry the exploit, and whoever sees it first can try it for real.
+**Without freeze first, a thief won 8 of 16 races.** A claim that pays for an exploit has to carry the exploit, and
+whoever sees it first can try it for real. In our early prototype a plain sealed claim (commit a hash, wait, reveal; no
+freeze) lost 8 of 16 same-ledger races to a thief who ran the same attack ([spike, E5](docs/spike/RESULTS.md)).
 [HoneyPause](https://github.com/merklejerk/honeypause)'s README says that on Ethereum mainnet a whitehat must therefore
-send the claim through a private mempool. Break Glass stops the pool before the exploit is shown: the finder posts a
-deposit and freezes the pool with only a hash public, then reveals the attack at least one ledger later. The freeze is
-lifted only inside the throwaway run, which is always undone.
+send the claim through a private mempool.
 
-On testnet the thief's run, signed before the freeze and sent together with the reveal, failed on the frozen pool 16 of
-16 times ([attack report](docs/attack-report.md), row 4). With a plain sealed claim (no freeze first) the thief won 8 of
-16 ([spike, E5](docs/spike/RESULTS.md)). Freeze first wins by design, not by luck: the pool is already frozen when the
-attack becomes public. It does not stop a thief who strikes before anyone has frozen the pool.
+HoneyPause-style claims race the thief; Break Glass freezes first. The finder posts a deposit and freezes the pool with
+only a hash public, then reveals the attack at least one ledger later. The freeze is lifted only inside the throwaway
+run, which is always undone.
 
-This is the one mechanism we add to the HoneyPause design. The replay against Comet's own code and the code-hash pins
-are evidence and hardening ([prior art](#prior-art-and-what-is-new)).
+With freeze first, the thief's run, signed before the freeze and sent together with the reveal, failed on the frozen
+pool 16 of 16 times ([attack report](docs/attack-report.md), row 4). That holds by design when the reveal succeeds: the
+pool is already frozen when the attack becomes public, and a paid claim leaves it frozen. It does not stop a thief who
+strikes before anyone has frozen the pool.
+
+This order is the one mechanism we add to the HoneyPause design (a stake-gated stop on its own is older:
+[prior art](#prior-art-and-what-is-new)). The replay against Comet's own code and the code-hash pins are evidence and
+hardening.
 
 ## Why care
 
-In 2026 Stellar pools were hit at Comet (25 August, about $717k), Aquarius (6 December) and YieldBlox (February), and
-a person who finds such a bug still sends a message and hopes. Sources and limits: [docs/incidents.md](docs/incidents.md).
+On 25 August 2026 an attack on Comet's BLND-USDC pool took $717,518.92 USDC. Stellar pools were also hit at Aquarius
+(6 December) and YieldBlox (February). A person who finds such a bug still sends a message and hopes. Sources and
+limits: [docs/incidents.md](docs/incidents.md).
+
+Where Break Glass meets SDF's July 2026 DeFi security standards, and where it does not:
+[docs/sdf-standards.md](docs/sdf-standards.md). Next to bug bounty programmes and automatic-pause monitoring:
+[the comparison](docs/why-not-in-contract.md#next-to-bug-bounty-programmes-and-automatic-pause-monitoring).
 
 Stellar has a network-level freeze, CAP-77 Quorum Freeze, decided by validators, and monitoring tools such as Blockaid.
 Break Glass is the app-level, permissionless brake: a runnable proof is checked by contracts, so there is no report to
@@ -137,12 +152,16 @@ so one is spare. `./run.sh --oz` plays the same story on a fresh stack.
 The target is new deployments that keep a freeze role, and protocols whose emergency role is a single address that
 someone can still hand over.
 
-- **Any new Soroban protocol built on OpenZeppelin's `Pausable`** (OpenZeppelin Stellar Contracts, the standard
-  library most new Soroban protocols use). It adds a narrow `pauser` role, about ten lines
-  ([recipe](docs/integration-guide.md#openzeppelin-pausable)), and gives it to a Guard. Shown end to end on testnet
-  with our example share vault on OZ `Pausable` and `Ownable`, which has one planted bug: the unprotected twin is
-  drained for real, the protected vault is paused first and the finder paid, and the thief meets OZ's own
-  `EnforcedPause` ([proof above](#second-pool-shape-a-vault-on-openzeppelin-pausable)).
+- **New vaults and pools on OpenZeppelin Stellar Contracts' `Pausable`.**
+  **While frozen, withdrawals are blocked** (in our example vault, as are deposits): depositors cannot take money out
+  until the pause is lifted. The protocol must add a `pauser()` getter that names one address, and `pause` and
+  `unpause` callable by that address, each doing nothing when the contract is already in that state (OZ's own functions
+  fail there). The team sets that address to its Guard, and needs a verifier for its contract
+  ([recipe and limits](docs/integration-guide.md#openzeppelin-pausable)). A list of role members, checked with
+  `has_role`, does not fit. Shown end to end on testnet with our example share vault on OZ
+  `Pausable` and `Ownable`, which has one planted bug: the unprotected twin is drained for real, the protected vault is
+  paused first and the finder paid, and the thief meets OZ's own `EnforcedPause`
+  ([proof above](#second-pool-shape-a-vault-on-openzeppelin-pausable)).
 - **Protocol teams with a narrow emergency role.** A Comet-style pool controller is shown here, on pools we deployed. A
   DeFindex vault manager is shown in a drill (the vault has no bug). Aquarius does not work with the current Guard.
   Blend is not tried and would mean handing over full admin. See the [integration guide](docs/integration-guide.md).
@@ -188,6 +207,14 @@ paid a researcher for breaking an invariant on a copy of a contract. On Stellar,
 [Veil](https://dorahacks.io/buidl/46240) and [Validus](https://github.com/ola196/validus-protocol) pay when a
 zero-knowledge proof of an exploit verifies; going by their pages, nothing runs against the live contract and nothing
 is frozen (we did not run them).
+
+Stopping a protocol by putting up a stake is older too. MakerDAO's
+[Emergency Shutdown Module](https://developers.skyeco.com/archive/shutdown/emergency-shutdown/) (now deprecated) let MKR
+holders who together deposited a set threshold of MKR shut down the whole protocol; the deposit could not be taken back.
+[Drosera](https://github.com/drosera-network) (Ethereum) lets developers write "traps", contracts that watch on-chain
+data and trigger on-chain responses through a network of operators. Break Glass differs in what triggers it: a small
+deposit from anyone freezes one pool, is tied to a sealed attack with a deadline, and comes back when the attack is
+proven.
 
 What we add, and did not find in HoneyPause or ProofOfHack (our search was not exhaustive), is one mechanism:
 **freeze first** ([above](#freeze-first)). The finder freezes the pool before showing the attack, and the freeze is
@@ -320,7 +347,8 @@ console.log(explainOutcome(r.outcome!));
 Documentation: [architecture](docs/architecture.md), [API](docs/API.md), [integration guide](docs/integration-guide.md),
 [verifier template](docs/verifier-template.md), [why not in the contract](docs/why-not-in-contract.md),
 [threat model](docs/threat-model.md), [attack report](docs/attack-report.md), [Soroban facts](docs/soroban-facts.md),
-[incidents and buyers](docs/incidents.md), [demo bounty terms](docs/bounty-terms.md),
+[incidents and buyers](docs/incidents.md), [SDF's DeFi security standards](docs/sdf-standards.md),
+[demo bounty terms](docs/bounty-terms.md),
 [prototype log](docs/spike/RESULTS.md).
 
 ## Attack suite

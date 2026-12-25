@@ -49,6 +49,8 @@ fails the test. Live results are saved to `smoke-runs/`. E0 (history, spike cont
   same moment (`#21 Armed` and the like), it moves to the next pair. When none is fresh, or the visitor presses
   "Make my own pair", the visitor's keys make one through the deployed KitFactory and CometKit (`E1-O2-RESULT.md`).
   `?pairs=none` behaves as if every spare pair were used.
+- The "Works with OpenZeppelin Pausable" section of `index.html`: static links copied from
+  `../deployments/evidence/oz-vault-2026-12-25.json`. The offline test compares them with that file.
 - `src/races.ts`: the recorded trials (sealed: true races; freeze first: the thief meets a frozen pool) for the "Why freeze first" panel, copied from
   `docs/spike/RESULTS.md` (E5) and `docs/attack-report.md` (row 4).
 

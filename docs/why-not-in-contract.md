@@ -25,7 +25,9 @@ whole attack, whatever mix of calls it made.
 is wrong, it blocks honest users. A verifier runs only when someone claims.
 
 **Code already audited and shipped.** Adding a check means changing the contract, reviewing it again and moving users.
-Adding a Guard uses the role the contract already has. No line of the protocol changes.
+Where the contract already has a role that fits (Comet's controller), adding a Guard uses it and no line of the protocol
+changes. Where it does not (a vault on OpenZeppelin `Pausable`), the team has to add the role before deployment
+([recipe](integration-guide.md#openzeppelin-pausable)).
 
 ## Why a freeze alone is not enough
 
@@ -35,17 +37,40 @@ transaction that proves the loss freezes the pool and pays.
 
 ## Why the freeze comes first
 
-A claim carries the attack. Anyone who sees it could run the attack for real before the freeze lands. In our early
-prototype, without a freeze first, a thief whose transaction was in the same ledger won 8 of 16 races (spike, see
-[spike/RESULTS.md](spike/RESULTS.md)).
+Without freeze first, a thief won 8 of 16 races. A claim carries the attack, and anyone who sees it could run the attack
+for real before the freeze lands: in our early prototype, with a plain sealed claim, a thief whose transaction was in the
+same ledger won half the time (spike, see [spike/RESULTS.md](spike/RESULTS.md)).
 
 So with freeze first the finder posts a bond and freezes the pool before showing anything. The freeze is lifted only
 inside the sandbox frame, which is always undone. In the attack run the thief's run, simulated and signed before the
 arm and sent together with the reveal, failed on the frozen pool 16 of 16 times ([attack-report.md](attack-report.md),
-row 4). That is by design, not luck: the arm had landed and a ledger had passed before either transaction was sent,
-so the thief always met a frozen pool. The comparison that matters is with the plain sealed claim above (8 of 16).
+row 4). That holds by design when the reveal succeeds, not by luck: the arm had landed and a ledger had passed before
+either transaction was sent, so the thief met a frozen pool.
 
 This does not help against a thief who strikes before the finder freezes the pool.
+
+## Next to bug bounty programmes and automatic-pause monitoring
+
+Both exist, and a team would run Break Glass beside them, not instead.
+
+| | A bug bounty programme | Monitoring with automatic pause | Break Glass |
+|---|---|---|---|
+| What starts it | A private report | A rule or a service noticing activity on-chain | A finder's deposit, or a proven loss |
+| Who decides | The team or the platform, after triage | Whoever wrote the rule or runs the service | The verifier's measurement and a formula |
+| Stops the pool | When the team does | As soon as the rule fires, if the pause is wired to it | At the deposit, or in the proving transaction |
+| Catches | Any bug a person can describe | What the rule looks for, once activity shows | Only a loss provable in one transaction |
+| Is the bug public | No, until the team says | Only what is already on-chain | **Yes, once a claim reveals it** |
+
+- **Bounty programmes** (on platforms such as Immunefi or HackerOne, or run by the team) cover far more kinds of bug.
+  For example, [Aquarius's programme](https://docs.aqua.network/security/bug-bounties) (read 25 December 2026) takes
+  reports by email or private message, sets rewards at its discretion, and forbids disclosing the bug to anyone else
+  before a fix is deployed. A Break Glass claim publishes the attack, which terms like these do not allow, and pools with
+  the same bug that are not registered stay exposed.
+- **Monitoring.** [OpenZeppelin Monitor](https://docs.openzeppelin.com/monitor) is open source, supports Stellar and can
+  send alerts, call webhooks or run scripts; a team could script a pause from it (our reading; we have not built it).
+  Services such as Blockaid watch and alert too. These can react to an attacker who never sends a claim, which Break
+  Glass cannot. They act on activity that has started; Break Glass can act before the first theft, if a finder gets
+  there first.
 
 ## Why the reward follows the damage
 
