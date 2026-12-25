@@ -1,8 +1,9 @@
 // bg: the Break Glass command line, on the SDK. Testnet only. Run it as cli/bg <command> (it builds the SDK first).
 //
 // Keys: `--source <name>` (a stellar CLI identity, read with `stellar keys secret`) or `--source env:VAR` (a secret
-// key in that environment variable); `--as` is the same as `--source <name>`. Secrets are never printed. keepalive
-// and fund-exploit need no key of yours: without one they use a fresh throwaway key funded by Friendbot.
+// key in that environment variable); `--as` is the same as `--source <name>`. Secrets are never printed. keepalive,
+// fund-exploit and end-grace need no key of yours: without one they use a fresh throwaway key funded by Friendbot,
+// and say so. Every other signing command needs your key and stops without the stellar CLI or `--source env:VAR`.
 // Contract ids come from deployments/testnet.json (`--deployment` to use another file). `--json` prints one JSON
 // document per command instead of text.
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
