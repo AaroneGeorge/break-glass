@@ -1,45 +1,20 @@
 {
   "about": "Break Glass on a share vault built on OpenZeppelin Stellar Contracts' Pausable and Ownable (contracts/examples/oz-vault), on the published testnet deployment: the vault's planted bug drains the unprotected twin for real; on the protected vault the Guard holds the narrow pauser role, the finder arms (paused at once), the claim is paid by the loss and the vault stays paused; the thief's run, signed before the arm, is refused with OpenZeppelin's EnforcedPause (#1000). Every hash links to stellar.expert.",
-  "date": "2026-12-25T19:41:11.472Z",
-  "commit": "61ff659aa5b8334dbce4d9d23b24edf183a2e58f",
+  "date": "2026-12-25T22:56:01.387Z",
+  "commit": "af54a0ae708429966cebb112c4682c696ef45acb",
   "deployment": {
-    "commit": "af84890bb33f4fdfde74bc2bb45ce3cbb41e0fd4",
-    "date": "2026-12-25T19:20:24.611Z",
+    "commit": "c9851d9f93243bfd7ac25233802dabd5f7dbdfa7",
+    "date": "2026-12-25T21:57:04.915Z",
     "file": "deployments/testnet.json",
-    "ozRegistry": "CDYD44WGZ6KQZBENOD5FOQBN6HJGADQHMPXNA7REWJMUTWPWIVVJZFOS",
-    "ozSandbox": "CCFLB2ETX4AHNZ7D7PUWC54HVCRUDFZGO7LFHOETCJ7Q7OK3X3UBBGRF"
-  },
-  "openzeppelin": {
-    "repo": "https://github.com/OpenZeppelin/stellar-contracts",
-    "rev": "bb10b0a51dd331e6cacb6adf7bf87b706e413a12",
-    "crates": [
-      "stellar-contract-utils (Pausable)",
-      "stellar-access (Ownable)",
-      "stellar-macros (when_not_paused, only_owner)"
-    ],
-    "licence": "MIT"
-  },
-  "guard": {
-    "freeze": "pause(__self)",
-    "unfreeze": "unpause(__self)",
-    "role": "pauser"
-  },
-  "bug": "withdraw clamps the shares it burns to what the caller holds (burn = min(needed, held)) instead of refusing: one share withdraws the whole vault",
-  "wasmSha256": {
-    "oz_vault": "78685dbe7a7739e7e903f8733612594303aa19b68fccb7faf53c1eb1f2bfc67e",
-    "verifier_vault": "b165502cf1060be00c8d36bc99b208be5cdd6ebcc411e32a5a69273f2eb3b451",
-    "exploit_oz_vault": "8e745cf445c84767f928962f84cab3823b83c6ded161a409ca7fe09eb1a48b93",
-    "exploit_oz_normal": "b77d567973fc8d9cb7682d875bc7c989f2240403320c4a66d5fd9879e8696cc4",
-    "guard": "41ee175ca47ea016d6e34e9ed610bc92c664bff0c26d3500cdf8e364de3fb717",
-    "registry": "9ff24fc7da3532579b984ca4a97743ee9200e78b7a3e46fcba765ba7761648fd",
-    "sandbox": "8ec3ca67ba60dfa1b9c4aee3b0f613b68f3af3bcd06485385794102d005ee07e"
+    "ozRegistry": "CDNKBKF2ZEFJ6EKAABYZ7QAZ3YVU5ESRNKWV6U2XNVYJRSXDMXP6UMDA",
+    "ozSandbox": "CDQMHCC4XSDWY44LNIRHSAOOP6WZ25ZAEQSQORQBUU5F3RCVGAPN6X2E"
   },
   "pair": {
     "id": "oz-1",
-    "vault": "CB3PJDVNB2OQNR5QGK6ND6J6DTPUM4SHYMKAS5K3LCQX7G2WFSZT74HI",
-    "twin": "CAJ3N4PJFYEWJKLKZX2JUBGG3NIHXQRV2XPFKPEY5E3DOPLOX3FC5YNY",
-    "guard": "CBUWUS334JX5LKLUDABHDGPAV6UACLRENG3JUCCXZPCB4525EH43O52W",
-    "verifier": "CBSM5Z6PJ46WWEFTN46ZQECQ7XQTOB746ISM2NDOGMM4EBYTTMC5VP5W"
+    "vault": "CADHZNKYNU6426XCPNJVCQ6NIUGECIR2HSXW55PYPIVGHCKHMMOMNUPH",
+    "twin": "CDDCMC3YR2EGYE4GGQFSQCMNN3AL57RDPSDB4P5LS6G5Y3UIG6SSAFLW",
+    "guard": "CDMR4KDGRHCMWJZ4LYE6ZRT5JDNCCZOSWBDRHKEYCDI4OLPDQWKUQAWI",
+    "verifier": "CAQROYWDTL3HZO7LYNCD2262CIR6YXYZQYAOSEACDIS7QR6YGLBR7EOC"
   },
   "terms": {
     "bountyXlm": 50,
@@ -47,32 +22,35 @@
     "fullAtBps": 1000,
     "minLossBps": 10,
     "armWindow": 12,
+    "graceLedgers": 720,
     "seedTusdc": 1000,
-    "capitalTusdc": 1
+    "capitalTusdc": 1,
+    "canaryTusdc": 1
   },
   "deployTxs": {
     "kit": {
-      "kit": "4053f568bc790723cff4a7be17a5883666584654a8a67911da1ad21f42c77019",
-      "fundExploit": "1da834a604b5b93a05b47870329133cb61a641c58f51203f442859d33fa1a4ca",
-      "fundNormal": "588c68f7a70a1ff3fa97ca458818c26077eecfecc7289142183f158bec06cbd0"
+      "kit": "7b8057b047759eb0c9c83edabdd499ec99450f1215f364ca4143d78652bb9628",
+      "fundExploit": "ec83ea00391116d2dfc7a7811431b69c16fb4b7d2cbee86cafa7c8fe3be08ea5",
+      "fundNormal": "4226885fad825ccb8e7b4d854decc648c243208160e7432a03877310faf0bcb9"
     },
     "pair": {
-      "vault": "59e51664ca2745add462deb806a9f95b40beff37a98c76e41033089d106b4e21",
-      "seed": "cd6a0ec868a303a6c0490d83bb69caccc4e155553a8ea5907579b5c3ea97f38c",
-      "verifier": "237ccdb22cbdeee4dee511045de6d93880a1b1ae0e2cc5de47891043431122fb",
-      "guard": "5a2c4876c32d8e639cd2e4c8c07764719dc84e2a50f45c55391533e66b168207",
-      "setPauser": "442bc23982604389bdb7dfe65f16bcf2e9b3120869ec33ed6ddc3c7320e91fe0",
-      "register": "428f1a85cd3700685e09a4ca639b436edcfc797db37282a3b1a48389afa55fa6",
-      "twin": "72f1b80e0df454b3b5c83ef82250c69ad5d1eda05bc37700660c6ae33caaaae2",
-      "twinSeed": "79ad9ff49e412b2d1c2114eb097f7fc495574cdf99e71e9d6c806439f3b2f828"
+      "vault": "95b8ea5532cae8120c86e6dad2ad1cc281a062ad69eb1677420745b0514f49e9",
+      "seed": "01444f988b56f0870b648d37e9ac7fd66afe0bb4abf679c2fe1677e05968eb1b",
+      "canary": "ae5cc513a45d1d9e4ab15f1ee2c8678f8a2d7cff6763cbc94d4b7f3c4ec09b30",
+      "verifier": "535d8c84113d789f28253c8456704796559e6260410b4d7b5293ae9668db3543",
+      "guard": "0a009215733b069f01264fdea2bfb1b3734030c7cbc02470de08157d38275fc6",
+      "setPauser": "6d8905d55ae4b2717f601ce0071e233fae8f3ba9bf660498ceead35d667af234",
+      "register": "494b91e4e403b23844176cc14d89be2c1e4c780be502e712915ae547602d5fbb",
+      "twin": "65bedad1db8dbfab27c8f8858e8a9af3a775e7759d65487fd6ad17fbb7f4b590",
+      "twinSeed": "4e50b1e16d8882b52ec9188d4b2fa761c4dfacf7e234b1207eeb8e89083a91ec"
     }
   },
   "twin": {
-    "pool": "CAJ3N4PJFYEWJKLKZX2JUBGG3NIHXQRV2XPFKPEY5E3DOPLOX3FC5YNY",
+    "pool": "CDDCMC3YR2EGYE4GGQFSQCMNN3AL57RDPSDB4P5LS6G5Y3UIG6SSAFLW",
     "before": "1000",
     "after": "0",
     "thiefGain": "1000",
-    "tx": "0a8c3eaa20cee0f16e1a4059f8663636c040a4848cfdf3fb7fca9a50313ca9fc"
+    "tx": "27faba655474acbc42b6f5acfc566d88f0248aef1937071699366b59d00ebee4"
   },
   "probe": {
     "raw": "Error(Contract, #110000)",
@@ -81,36 +59,36 @@
     "normalCode": 1002
   },
   "protected": {
-    "pool": "CB3PJDVNB2OQNR5QGK6ND6J6DTPUM4SHYMKAS5K3LCQX7G2WFSZT74HI",
-    "before": "1000",
-    "after": "1000",
-    "afterThief": "1000",
+    "pool": "CADHZNKYNU6426XCPNJVCQ6NIUGECIR2HSXW55PYPIVGHCKHMMOMNUPH",
+    "before": "1001",
+    "after": "1001",
+    "afterThief": "1001",
     "paused": true
   },
   "claim": {
-    "armTx": "1cb2a004f57eb475df06d97b865d99770d7019891dbb169b473d97347773f15d",
-    "armLedger": 6440799,
-    "tx": "b5e5fe322fe742fcb6980084de337c084f73ffbae0a0249c185a0901096dc039",
-    "ledger": 6440801,
+    "armTx": "7136fc18efc57db74084cc3574017ad4ca1237844fea711c38bd2dc31a059168",
+    "armLedger": 6443137,
+    "tx": "742461e5c5c0ce980b3cfb3b674e6b537a0cdf471673856400ba9c420ba72a71",
+    "ledger": 6443139,
     "lossBps": 10000,
     "paid": "50",
     "code": 110000,
     "frozen": true,
     "text": "Paid 50 XLM for a 100% loss; the pool is frozen.",
-    "feesXlm": "0.0287643"
+    "feesXlm": "0.0288481"
   },
   "steal": {
-    "tx": "d176c732cdc05bc9f78e4a3b07b60a815da57ffe4e426fc559f1f449c350a6e9",
-    "ledger": 6440802,
+    "tx": "b80c71b42bd1346939d86ae2b41008bfe898e9143e3f06061c408d9a86952e16",
+    "ledger": 6443140,
     "error": "failed on-chain (txFailed: trapped): Error(Contract, #1000)",
     "simulation": "Error(Contract, #1000)"
   },
   "timings": {
-    "keys": 0.6,
+    "keys": 0.7,
     "load": 2.3,
-    "story": 34,
-    "freezeToResult": 18.3,
-    "total": 36.9
+    "story": 33,
+    "freezeToResult": 18,
+    "total": 36
   },
   "checks": [
     {
@@ -171,13 +149,13 @@
       "section": "oz",
       "what": "the finder got the bond back (paid only fees)",
       "pass": true,
-      "detail": "fees 0.0287643 XLM"
+      "detail": "fees 0.0288481 XLM"
     },
     {
       "section": "oz",
       "what": "vault balance unchanged (the drain ran only in the erased frame)",
       "pass": true,
-      "detail": "TUSDC 1000"
+      "detail": "TUSDC 1001"
     },
     {
       "section": "oz",
@@ -195,7 +173,7 @@
       "section": "oz",
       "what": "vault still unchanged after the thief",
       "pass": true,
-      "detail": "TUSDC 1000"
+      "detail": "TUSDC 1001"
     }
   ],
   "transactions": [
@@ -204,42 +182,67 @@
       "actor": "thief",
       "what": "runner.run(exploit_oz_vault, twin) FOR REAL",
       "ok": true,
-      "hash": "0a8c3eaa20cee0f16e1a4059f8663636c040a4848cfdf3fb7fca9a50313ca9fc",
-      "ledger": 6440796,
-      "feeStroops": "91517",
-      "url": "https://stellar.expert/explorer/testnet/tx/0a8c3eaa20cee0f16e1a4059f8663636c040a4848cfdf3fb7fca9a50313ca9fc"
+      "hash": "27faba655474acbc42b6f5acfc566d88f0248aef1937071699366b59d00ebee4",
+      "ledger": 6443134,
+      "feeStroops": "91515",
+      "url": "https://stellar.expert/explorer/testnet/tx/27faba655474acbc42b6f5acfc566d88f0248aef1937071699366b59d00ebee4"
     },
     {
       "step": "oz.arm",
       "actor": "finder",
       "what": "registry.arm(finder, vault, commitment)  [bond, pause now]",
       "ok": true,
-      "hash": "1cb2a004f57eb475df06d97b865d99770d7019891dbb169b473d97347773f15d",
-      "ledger": 6440799,
-      "feeStroops": "240057",
-      "url": "https://stellar.expert/explorer/testnet/tx/1cb2a004f57eb475df06d97b865d99770d7019891dbb169b473d97347773f15d"
+      "hash": "7136fc18efc57db74084cc3574017ad4ca1237844fea711c38bd2dc31a059168",
+      "ledger": 6443137,
+      "feeStroops": "240085",
+      "url": "https://stellar.expert/explorer/testnet/tx/7136fc18efc57db74084cc3574017ad4ca1237844fea711c38bd2dc31a059168"
     },
     {
       "step": "oz.claim",
       "actor": "finder",
       "what": "registry.claim_armed(payee = whitehat, padded)",
       "ok": true,
-      "hash": "b5e5fe322fe742fcb6980084de337c084f73ffbae0a0249c185a0901096dc039",
-      "ledger": 6440801,
-      "feeStroops": "47586",
-      "url": "https://stellar.expert/explorer/testnet/tx/b5e5fe322fe742fcb6980084de337c084f73ffbae0a0249c185a0901096dc039"
+      "hash": "742461e5c5c0ce980b3cfb3b674e6b537a0cdf471673856400ba9c420ba72a71",
+      "ledger": 6443139,
+      "feeStroops": "48396",
+      "url": "https://stellar.expert/explorer/testnet/tx/742461e5c5c0ce980b3cfb3b674e6b537a0cdf471673856400ba9c420ba72a71"
     },
     {
       "step": "oz.steal",
       "actor": "thief",
       "what": "runner.run(exploit_oz_vault, vault) after the pause (pre-signed)",
       "ok": false,
-      "hash": "d176c732cdc05bc9f78e4a3b07b60a815da57ffe4e426fc559f1f449c350a6e9",
-      "ledger": 6440802,
-      "feeStroops": "16266",
-      "url": "https://stellar.expert/explorer/testnet/tx/d176c732cdc05bc9f78e4a3b07b60a815da57ffe4e426fc559f1f449c350a6e9",
+      "hash": "b80c71b42bd1346939d86ae2b41008bfe898e9143e3f06061c408d9a86952e16",
+      "ledger": 6443140,
+      "feeStroops": "16271",
+      "url": "https://stellar.expert/explorer/testnet/tx/b80c71b42bd1346939d86ae2b41008bfe898e9143e3f06061c408d9a86952e16",
       "error": "failed on-chain (txFailed: trapped): Error(Contract, #1000)"
     }
   ],
-  "runReport": "target/runs/oz-2026-12-25T19-41-11-472Z.md (not committed)"
+  "runReport": "target/runs/oz-2026-12-25T22-56-01-386Z.md (not committed)",
+  "openzeppelin": {
+    "repo": "https://github.com/OpenZeppelin/stellar-contracts",
+    "rev": "bb10b0a51dd331e6cacb6adf7bf87b706e413a12",
+    "crates": [
+      "stellar-contract-utils (Pausable)",
+      "stellar-access (Ownable)",
+      "stellar-macros (when_not_paused, only_owner)"
+    ],
+    "licence": "MIT"
+  },
+  "guard": {
+    "freeze": "pause(__self)",
+    "unfreeze": "unpause(__self)",
+    "role": "pauser"
+  },
+  "bug": "withdraw clamps the shares it burns to what the caller holds (burn = min(needed, held)) instead of refusing: one share withdraws the whole vault",
+  "wasmSha256": {
+    "oz_vault": "78685dbe7a7739e7e903f8733612594303aa19b68fccb7faf53c1eb1f2bfc67e",
+    "verifier_vault": "84a42bce50650a230c40e82a1e5c3cc7d52a6d86e557d911bcec9ba48d620370",
+    "exploit_oz_vault": "8e745cf445c84767f928962f84cab3823b83c6ded161a409ca7fe09eb1a48b93",
+    "exploit_oz_normal": "b77d567973fc8d9cb7682d875bc7c989f2240403320c4a66d5fd9879e8696cc4",
+    "guard": "99c85e89a3b626d512e145db99423cc80fad823a654ab745b18c2f5a0049ff95",
+    "registry": "44fa09bddbfdbd2ae729477fbab4a4ccd30763df56ac800e9bbcb28c50ce3b9d",
+    "sandbox": "8ec3ca67ba60dfa1b9c4aee3b0f613b68f3af3bcd06485385794102d005ee07e"
+  }
 }
