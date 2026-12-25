@@ -34,6 +34,8 @@ fn row08_terms_out_of_range_are_refused() {
         (Terms { arm_window: 17_281, ..base.clone() }, 19, "window over MAX_ARM_WINDOW"),
         (Terms { notice_ledgers: u32::MAX, ..base.clone() }, 9, "notice u32::MAX (the round-2 hole)"),
         (Terms { doc_url: long_url, ..base.clone() }, 28, "doc URL over 256 bytes"),
+        (Terms { grace_ledgers: 17_281, ..base.clone() }, 30, "grace over MAX_GRACE_LEDGERS"),
+        (Terms { grace_ledgers: u32::MAX, ..base.clone() }, 30, "grace u32::MAX"),
     ];
     for (t, code, what) in cases {
         let got = if t.bounty > 0 {

@@ -2,8 +2,9 @@
 //!
 //! proptest draws a sequence of operations (commit, sealed claim, copier claim, arm, armed claim, expire, request
 //! withdraw, withdraw, register again, owner unfreeze, owner hold, ratchet, a thief running the attack for real, a
-//! trader's normal round trip that pays fees, a donation, anyone's `gulp`, ledger advance) over two pools of one kit: one
-//! without a bond (sealed claims only) and one with a bond (freeze first). Every call goes to the built Wasm in
+//! trader's normal round trip that pays fees, a donation, anyone's `gulp`, anyone's `end_grace`, ledger advance) over
+//! three pools of one kit: one without a bond (sealed claims only), one with a bond (freeze first) and one with a
+//! bond and a grace hold (`GRACE` ledgers after a slashed or expired arm). Every call goes to the built Wasm in
 //! enforcing auth mode; refusals are part of the run. After every step these invariants are checked:
 //!
 //! 1. `never_pays_above_the_bounty`: a payout is at most the registration's bounty, and the payouts of one
@@ -21,8 +22,10 @@
 //!    under an arm the bond goes back to the finder: never slashed. Fees, donations, `gulp` and `ratchet` in
 //!    between must not change that. On de6d3e5 (loss judged against the deploy-time floor) the fixed walk fails it.
 //! 7. `no_one_lifts_a_freeze_they_did_not_make` (finding F8): a step that is not the owner's lifts no freeze, except
-//!    an arm's own freeze when that arm ends in that step; an arm never starts on a frozen pool; and the Guard's
-//!    record of who holds the freeze always matches the pool (frozen exactly when a holder is recorded). With the
+//!    an arm's own freeze when that arm ends in that step (never on the grace pool: there the end of an arm never
+//!    lifts a freeze) and a grace hold that `end_grace` ends after its last ledger; an arm never starts on a frozen
+//!    pool; and the Guard's record of who holds the freeze always matches the pool (frozen exactly when a holder is
+//!    recorded). With the
 //!    Guard's arm-only check removed (what 418532a did: any slashed or expired arm unfroze), the fixed walk fails it:
 //!    "Expire { pool: 1 } lifted a freeze held by Owner".
 //!
@@ -100,11 +103,15 @@ enum Op {
         pool: u8,
         tok: u8,
     },
+    /// Anyone calls the Registry's `end_grace`.
+    EndGrace {
+        pool: u8,
+    },
     Advance(u8),
 }
 
 fn op() -> impl Strategy<Value = Op> {
-    let p = 0u8..2;
+    let p = 0u8..3;
     prop_oneof![
         4 => (p.clone(), 0u8..3, 0u8..3).prop_map(|(pool, who, ex)| Op::Commit { pool, who, ex }),
         4 => (p.clone(), 0u8..3).prop_map(|(pool, who)| Op::ClaimSealed { pool, who }),
@@ -122,7 +129,9 @@ fn op() -> impl Strategy<Value = Op> {
         2 => (p.clone(), 1u8..=100).prop_map(|(pool, pct)| Op::Swap { pool, pct }),
         2 => (p.clone(), 0u8..2, 1u8..=10).prop_map(|(pool, tok, pct)| Op::Donate { pool, tok, pct }),
         2 => (p.clone(), 0u8..2).prop_map(|(pool, tok)| Op::Gulp { pool, tok }),
+        2 => p.clone().prop_map(|pool| Op::EndGrace { pool }),
         3 => (1u8..=8).prop_map(Op::Advance),
+        1 => Just(Op::Advance(GRACE as u8)),
     ]
 }
 
@@ -133,22 +142,22 @@ fn wasm(ex: u8) -> &'static [u8] {
 
 struct Ghost {
     /// Payouts of the current registration of each pool.
-    paid_in_epoch: [i128; 2],
+    paid_in_epoch: [i128; 3],
     /// The last commitment each (pool, payee) made: (ex, salt).
     commits: V<((u8, u8), (u8, BytesN<32>))>,
     /// The open arm's reveal data per pool: (payee, ex, salt), as the finder knows it.
-    arms: [Option<(Address, u8, BytesN<32>)>; 2],
+    arms: [Option<(Address, u8, BytesN<32>)>; 3],
     n: u8,
     total_xlm: i128,
     /// Counters for the report: [steps, paid, not paid, refused, armed, withdrawn, round trips, arms refused on a
-    /// frozen pool, holds that outlived an arm's end].
-    stats: [u32; 9],
+    /// frozen pool, holds that outlived an arm's end, grace holds set, grace holds ended by anyone].
+    stats: [u32; 11],
 }
 
 struct World {
     w: W,
-    pools: [Spawned; 2],
-    terms: [Terms; 2],
+    pools: [Spawned; 3],
+    terms: [Terms; 3],
     trader: Trader,
     g: Ghost,
 }
@@ -173,18 +182,27 @@ impl World {
         let mut w = W::new();
         let t0 = w.terms(0);
         let t1 = w.terms(BOND);
+        let t2 = w.terms_grace(BOND);
         let p0 = w.spawn(t0.clone());
         let p1 = w.spawn(t1.clone());
+        let p2 = w.spawn(t2.clone());
         w.fund_inline(EXPLOIT_COMET);
         w.fund_inline(EXPLOIT_COMET_ONE);
         let total_xlm = xlm_total(&w, &[]);
         let trader = Trader::new(&w);
         World {
             w,
-            pools: [p0, p1],
-            terms: [t0, t1],
+            pools: [p0, p1, p2],
+            terms: [t0, t1, t2],
             trader,
-            g: Ghost { paid_in_epoch: [0; 2], commits: V::new(), arms: [None, None], n: 0, total_xlm, stats: [0; 9] },
+            g: Ghost {
+                paid_in_epoch: [0; 3],
+                commits: V::new(),
+                arms: [None, None, None],
+                n: 0,
+                total_xlm,
+                stats: [0; 11],
+            },
         }
     }
 
@@ -270,33 +288,45 @@ impl World {
     }
 
     /// Per pool: (frozen, the Guard's record, an arm open).
-    fn freezes(&self) -> [(bool, FrozenBy, bool); 2] {
+    fn freezes(&self) -> [(bool, FrozenBy, bool); 3] {
         let f = |sp: &Spawned| {
             (self.w.frozen(&sp.pool), self.w.frozen_by(&sp.guard), self.w.reg().arm_of(&sp.pool).is_some())
         };
-        [f(&self.pools[0]), f(&self.pools[1])]
+        [f(&self.pools[0]), f(&self.pools[1]), f(&self.pools[2])]
     }
 
     /// Invariant 7 across one step.
-    fn check_freezes(&mut self, o: &Op, before: [(bool, FrozenBy, bool); 2]) {
+    fn check_freezes(&mut self, o: &Op, before: [(bool, FrozenBy, bool); 3], now: u32) {
         let after = self.freezes();
         let owners = matches!(o, Op::Unfreeze { .. } | Op::Hold { .. });
-        for p in 0..2 {
+        for p in 0..3 {
             let ((f0, by0, a0), (f1, by1, a1)) = (before[p].clone(), after[p].clone());
             assert_eq!(
                 f1,
                 by1 != FrozenBy::Nobody,
                 "no_one_lifts_a_freeze_they_did_not_make: record {by1:?}, frozen {f1}"
             );
+            if by0 != FrozenBy::Grace && by1 == FrozenBy::Grace {
+                self.g.stats[9] += 1;
+                assert!(by0 == FrozenBy::Arm && a0 && !a1, "a grace hold only ever follows an arm's own freeze");
+            }
             if owners || !f0 || f1 {
                 continue;
             }
+            let grace = self.terms[p].grace_ledgers;
+            let arm_end = by0 == FrozenBy::Arm && a0 && !a1 && grace == 0;
+            let graced = by0 == FrozenBy::Grace
+                && matches!(o, Op::EndGrace { pool } if *pool as usize == p)
+                && now > self.w.guard(&self.pools[p].guard).grace_until();
+            if graced {
+                self.g.stats[10] += 1;
+            }
             assert!(
-                by0 == FrozenBy::Arm && a0 && !a1,
-                "no_one_lifts_a_freeze_they_did_not_make: {o:?} lifted a freeze held by {by0:?} (arm open {a0} -> {a1})"
+                arm_end || graced,
+                "no_one_lifts_a_freeze_they_did_not_make: {o:?} lifted a freeze held by {by0:?} (arm open {a0} -> {a1}, grace {grace})"
             );
         }
-        for p in 0..2 {
+        for p in 0..3 {
             let ((f0, by0, a0), (f1, _, a1)) = (before[p].clone(), after[p].clone());
             if !owners && f0 && f1 && by0 != FrozenBy::Arm && a0 && !a1 {
                 self.g.stats[8] += 1;
@@ -306,8 +336,9 @@ impl World {
 
     fn step(&mut self, o: &Op) {
         let before = self.freezes();
+        let now = self.w.env.ledger().sequence();
         self.step_inner(o);
-        self.check_freezes(o, before);
+        self.check_freezes(o, before, now);
     }
 
     fn step_inner(&mut self, o: &Op) {
@@ -497,6 +528,10 @@ impl World {
                 self.w.unsigned();
                 let _ = self.w.comet(&sp).try_gulp(&t);
             }
+            Op::EndGrace { pool } => {
+                self.w.unsigned();
+                let _ = self.w.reg().try_end_grace(&self.pools[pool as usize].pool);
+            }
             Op::Advance(n) => self.w.advance(n as u32),
         }
         self.g.stats[0] += 1;
@@ -594,6 +629,32 @@ fn sm_fixed_walk_through_every_branch() {
         Advance(8),
         Expire { pool: 1 },
         Unfreeze { pool: 1 },
+        // The grace pool: a slashed arm leaves a grace hold; arms and anyone's early end_grace are refused; a real
+        // sealed claim still pays during it; after a full grace anyone ends the next one; an expiry holds again and
+        // the owner releases it early.
+        Arm { pool: 2, who: 0, ex: 2 },
+        Advance(1),
+        ClaimArmed { pool: 2 },
+        Advance(3),
+        Arm { pool: 2, who: 1, ex: 2 },
+        EndGrace { pool: 2 },
+        Advance(GRACE as u8),
+        EndGrace { pool: 2 },
+        Arm { pool: 2, who: 0, ex: 2 },
+        Advance(8),
+        Expire { pool: 2 },
+        Commit { pool: 2, who: 1, ex: 0 },
+        Advance(1),
+        ClaimSealed { pool: 2, who: 1 },
+        EndGrace { pool: 2 },
+        RequestWithdraw { pool: 2 },
+        Withdraw { pool: 2 },
+        Register { pool: 2 },
+        Unfreeze { pool: 2 },
+        Arm { pool: 2, who: 1, ex: 2 },
+        Advance(8),
+        Expire { pool: 2 },
+        Unfreeze { pool: 2 },
     ];
     let mut world = World::new();
     world.check();
@@ -603,7 +664,7 @@ fn sm_fixed_walk_through_every_branch() {
     let s = world.g.stats;
     std::println!(
         "[sm-fixed] steps {} paid {} not-paid {} arms {} withdrawals {} round-trips {} arms refused on a frozen pool {} \
-         holds kept past an arm's end {}",
+         holds kept past an arm's end {} grace holds {} ended by anyone {}",
         s[0],
         s[1],
         s[2],
@@ -611,10 +672,20 @@ fn sm_fixed_walk_through_every_branch() {
         s[5],
         s[6],
         s[7],
-        s[8]
+        s[8],
+        s[9],
+        s[10]
     );
     assert!(
-        s[1] >= 2 && s[2] >= 3 && s[4] >= 4 && s[5] >= 2 && s[6] >= 1 && s[7] >= 1 && s[8] >= 1,
+        s[1] >= 2
+            && s[2] >= 3
+            && s[4] >= 4
+            && s[5] >= 2
+            && s[6] >= 1
+            && s[7] >= 1
+            && s[8] >= 1
+            && s[9] >= 2
+            && s[10] >= 1,
         "the fixed walk reaches every branch: {s:?}"
     );
 }

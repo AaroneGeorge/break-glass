@@ -17,11 +17,13 @@
 //!   counts). Also what an `Arm` becomes when the owner took the role back during the arm.
 //! - `FoundBroken`, `Proven`, `PinChanged`: the Registry's `lock`, after a found-broken claim, a proven loss, or a pin
 //!   change under an arm.
+//! - `Grace`: the Registry's `grace(until)`, when an arm ends with its bond slashed (a claim that proved nothing, or
+//!   an expiry): the arm's own freeze stays, as a hold until ledger `until`, because the revealed Wasm may be public.
 //!
-//! The Registry's `unpause` lifts only `Arm`: it is the only freeze a third party can ever cause to be lifted (by
-//! an arm that ends without a proven loss), and it is always one that third party's own arm made. Every other
-//! freeze is a hold that only the owner lifts, with `release` or a `forward` of the call of a one-call unfreeze
-//! list. A freeze the owner makes around the Guard (after taking the role back) is not recorded; on a target with
+//! The Registry's `unpause` lifts only `Arm`, and its `end_grace` only a `Grace` whose ledger has passed: the only
+//! freezes a third party can ever cause to be lifted, and always ones an arm made. Every other freeze is a hold
+//! that only the owner lifts, with `release` or a `forward` of the call of a one-call unfreeze list (the owner
+//! may lift a `Grace` at any time the same way). A freeze the owner makes around the Guard (after taking the role back) is not recorded; on a target with
 //! an OZ style `paused()` getter the Guard still sees it, on Comet the owner must `hold` after handing the role
 //! back. A pool registered again with a new Guard while its old Guard still records a hold is refused (`Frozen`)
 //! until the owner holds through the new one.
@@ -56,7 +58,7 @@ pub enum GuardError {
     NoUnfreeze = 4,
     /// `pause` (an arm) on a pool that is already frozen, by anyone.
     Frozen = 5,
-    /// `lock` with `Nobody` or `Arm`.
+    /// `lock` with `Nobody`, `Arm` or `Grace`.
     BadHold = 6,
 }
 
@@ -72,6 +74,8 @@ enum Key {
     FrozenBy,
     /// The target answered `paused()` with a bool at deployment.
     Reports,
+    /// The last ledger of the current (or last) grace hold.
+    GraceUntil,
 }
 
 /// The owner used its role through the Guard (for example to unfreeze, or to take the role back).
@@ -246,12 +250,52 @@ impl Guard {
         true
     }
 
+    /// Registry only, when an arm ends with its bond slashed: keep the freeze if it is still the arm's own, as a
+    /// grace hold until ledger `until` (`Grace`). If the owner took the role back during the arm, the freeze is
+    /// the owner's now (`Owner`). Anything else is left as it is. True if the grace hold was set.
+    pub fn grace(env: Env, until: u32) -> bool {
+        get::<Address>(&env, Key::Registry).require_auth();
+        bump(&env);
+        if frozen_by(&env) != FrozenBy::Arm {
+            return false;
+        }
+        if !armed(&env) {
+            set_frozen_by(&env, FrozenBy::Owner);
+            return false;
+        }
+        env.storage().instance().set(&Key::GraceUntil, &until);
+        set_frozen_by(&env, FrozenBy::Grace);
+        true
+    }
+
+    /// Registry only (its `end_grace`, open to anyone): lift a grace hold once its last ledger has passed. If the
+    /// owner took the role back meanwhile, the freeze is the owner's now and nothing runs. True if it lifted it.
+    pub fn end_grace(env: Env) -> bool {
+        get::<Address>(&env, Key::Registry).require_auth();
+        bump(&env);
+        if frozen_by(&env) != FrozenBy::Grace || env.ledger().sequence() <= Self::grace_until(env.clone()) {
+            return false;
+        }
+        if !armed(&env) {
+            set_frozen_by(&env, FrozenBy::Owner);
+            return false;
+        }
+        unfreeze(&env);
+        set_frozen_by(&env, FrozenBy::Nobody);
+        true
+    }
+
+    /// The last ledger of the current (or last) grace hold; 0 if there never was one.
+    pub fn grace_until(env: Env) -> u32 {
+        env.storage().instance().get(&Key::GraceUntil).unwrap_or(0)
+    }
+
     /// Registry only: freeze (unless the target reports it is paused already) and record a hold that only the
     /// owner lifts: `FoundBroken`, `Proven` or `PinChanged`.
     pub fn lock(env: Env, why: FrozenBy) {
         get::<Address>(&env, Key::Registry).require_auth();
         bump(&env);
-        if matches!(why, FrozenBy::Nobody | FrozenBy::Arm) {
+        if matches!(why, FrozenBy::Nobody | FrozenBy::Arm | FrozenBy::Grace) {
             panic_with_error!(&env, GuardError::BadHold);
         }
         freeze(&env);
@@ -279,7 +323,7 @@ impl Guard {
         set_frozen_by(&env, FrozenBy::Owner);
     }
 
-    /// Owner only: lift any freeze (a hold, a lock or an open arm's) and record `Nobody`.
+    /// Owner only: lift any freeze (a hold, a lock, a grace hold or an open arm's) and record `Nobody`.
     pub fn release(env: Env) {
         get::<Address>(&env, Key::Owner).require_auth();
         bump(&env);

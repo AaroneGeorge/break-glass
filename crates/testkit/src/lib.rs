@@ -135,6 +135,8 @@ pub const BOND: i128 = 20 * U;
 pub const FULL_AT: u32 = 1_000;
 pub const NOTICE: u32 = 10;
 pub const WINDOW: u32 = 5;
+/// The grace hold of `terms_grace`: ledgers a pool stays frozen after a slashed or expired arm.
+pub const GRACE: u32 = 30;
 pub const FLOAT: i128 = 1_000_000 * U;
 /// What the OzVault's first depositor puts in (TUSDC), and the capital its exploit needs.
 pub const VAULT_SEED: i128 = 1_000 * U;
@@ -292,7 +294,8 @@ impl W {
         w
     }
 
-    /// The default terms of these tests with `bond` (0 = no freeze-first arming).
+    /// The default terms of these tests with `bond` (0 = no freeze-first arming) and no grace hold (the tests of
+    /// the grace hold use `terms_grace`).
     pub fn terms(&self, bond: i128) -> Terms {
         Terms {
             bounty: BOUNTY,
@@ -301,9 +304,15 @@ impl W {
             notice_ledgers: NOTICE,
             bond,
             arm_window: WINDOW,
+            grace_ledgers: 0,
             doc_hash: BytesN::from_array(&self.env, &[0xd0; 32]),
             doc_url: String::from_str(&self.env, "https://example.org/terms.md"),
         }
+    }
+
+    /// `terms(bond)` with a grace hold of `GRACE` ledgers after a slashed or expired arm.
+    pub fn terms_grace(&self, bond: i128) -> Terms {
+        Terms { grace_ledgers: GRACE, ..self.terms(bond) }
     }
 
     /// Set the auth for the NEXT call: `who` approves exactly `i` (enforcing mode).
@@ -387,6 +396,7 @@ impl W {
             notice_ledgers: t.notice_ledgers,
             bond: t.bond,
             arm_window: t.arm_window,
+            grace_ledgers: t.grace_ledgers,
             doc_hash: t.doc_hash.clone(),
             doc_url: t.doc_url.clone(),
         }

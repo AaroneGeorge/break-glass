@@ -10,13 +10,16 @@
 //!
 //! **Whose freeze it is** (F8). An arm may only ever undo a freeze it created. `arm` is refused (`Frozen`, 29)
 //! unless the pool is open: no freeze recorded by its Guard (`FrozenBy`) and the target does not report itself
-//! paused. A failed or expired arm asks the Guard to lift only the arm's own freeze (`Guard.unpause`, a no-op on
-//! anything else). A found-broken claim, a proven loss and a pin change under an arm lock the pool under a hold
-//! that only the owner lifts (`Guard.lock`); so does the owner's own freeze (`Guard.hold`, or a `forward` of a call
-//! in the freeze list).
+//! paused. A failed or expired arm (bond slashed) keeps only the arm's own freeze, as a grace hold for
+//! `terms.grace_ledgers` (`Guard.grace`, a no-op on anything else; 0 lifts it at once with `Guard.unpause`): the
+//! revealed Wasm may be public, so the pool does not reopen at once. The owner may release a grace hold at any
+//! time; anyone may end it after its last ledger (`end_grace`). A found-broken claim, a proven loss and a pin
+//! change under an arm lock the pool under a hold that only the owner lifts (`Guard.lock`); so does the owner's
+//! own freeze (`Guard.hold`, or a `forward` of a call in the freeze list).
 //!
 //! **Rising bond** (F12). The bond an arm costs is `terms.bond * 2^strikes`: each slashed or expired arm on the
-//! pool adds a strike (at most `MAX_STRIKES`), and one strike decays every `STRIKE_DECAY_LEDGERS` after the last.
+//! pool adds a strike (at most `MAX_STRIKES`), and one strike decays every `STRIKE_DECAY_LEDGERS` after the last
+//! one's grace hold ended.
 //! An arm that ends with the bond returned adds none. `arm_bond(pool)` is the price of the next arm.
 //!
 //! **Settlement.** The Sandbox always fails with one u32 code; `bg_iface::decode_loss` is the only parser.
@@ -27,9 +30,9 @@
 //!   bond goes back, because the exploit is public now; the same for 1006 (the verifier reads broken after).
 //! - Found broken (1003, the verifier already reads broken before the exploit runs): freeze, pay nothing. Any
 //!   finder can report a broken pool with a do-nothing sealed claim.
-//! - Anything else: nothing happens (an armed claim is slashed: bond to the protocol, the arm's own freeze lifted,
-//!   a strike added), except a thaw that failed (1008) under an arm: only the protocol can cause it, so the bond
-//!   goes back (`RoleLost`).
+//! - Anything else: nothing happens (an armed claim is slashed: bond to the protocol, the arm's own freeze kept
+//!   for the grace, a strike added), except a thaw that failed (1008) under an arm: only the protocol can cause
+//!   it, so the bond goes back (`RoleLost`).
 //! - Every claim lifts the freeze inside its own erased frame first (the Sandbox's `thaw`), so a pool the owner
 //!   froze still proves a loss (F10); after a proof the pool stays frozen (`Proven`).
 //! - "Proven" is decided in the Sandbox against the reading taken in the same frame just before the exploit,
@@ -67,8 +70,10 @@ pub const MAX_ARM_WINDOW: u32 = 17_280;
 pub const ARM_COOLDOWN: u32 = 2;
 /// Most strikes a pool's arm bond counts: the bond is at most `2^MAX_STRIKES` (64) times `terms.bond`.
 pub const MAX_STRIKES: u32 = 6;
-/// One strike decays this many ledgers after the last slashed or expired arm (about one hour).
+/// One strike decays this many ledgers after the last slashed or expired arm's grace hold ended (about one hour).
 pub const STRIKE_DECAY_LEDGERS: u32 = 720;
+/// Longest grace hold a registration may choose (about one day).
+pub const MAX_GRACE_LEDGERS: u32 = 17_280;
 pub const MAX_DOC_URL: u32 = 256;
 pub const MAX_PAGE: u32 = 50;
 const TTL_THRESHOLD: u32 = 120_960;
@@ -109,6 +114,12 @@ pub enum RegistryError {
     /// `arm` on a pool that is already frozen (by the owner, a found-broken claim, a proven loss, anyone); or
     /// `register` with a new Guard on a pool its last registration's Guard still holds (hold through the new one).
     Frozen = 29,
+    /// `terms.grace_ledgers` above `MAX_GRACE_LEDGERS`.
+    BadGrace = 30,
+    /// `end_grace` on a pool whose Guard records no grace hold.
+    NotInGrace = 31,
+    /// `end_grace` before the grace hold's last ledger has passed.
+    GraceNotOver = 32,
 }
 
 #[contracttype]
@@ -255,6 +266,14 @@ pub struct Disarmed {
     pub bond_to: Address,
     pub bond: i128,
     pub unfrozen: bool,
+}
+
+/// An arm ended with its bond slashed and the arm's freeze is kept as a grace hold until ledger `until`.
+#[contractevent]
+pub struct GraceHeld {
+    #[topic]
+    pub pool: Address,
+    pub until: u32,
 }
 
 #[contractevent]
@@ -417,21 +436,32 @@ fn bond_now(env: &Env, r: &Registration) -> i128 {
 }
 
 /// End an open arm. The bond goes to the finder (`Proven`, `FoundBroken`, `PinChanged`, `RoleLost`, `Unpaid`) or
-/// to the protocol (`Slashed`, `Expired`, which also add a strike). The Guard is asked to lift the freeze only for
-/// `Slashed`, `Expired` and `RoleLost`, and it lifts it only if it is still the arm's own (`FrozenBy::Arm`): never an
-/// owner's hold or a lock (for `RoleLost` it records the freeze as the owner's). A `try_` call.
+/// to the protocol (`Slashed`, `Expired`, which also add a strike). For `Slashed` and `Expired` the Guard keeps the
+/// arm's own freeze (`FrozenBy::Arm`) as a grace hold for `terms.grace_ledgers` (with 0, and for `RoleLost`, it
+/// lifts it); never an owner's hold or a lock (for `RoleLost` it records the freeze as the owner's). `try_` calls.
 fn disarm(env: &Env, pool: &Address, r: &mut Registration, reason: DisarmReason) {
     let Some(arm) = get_arm(env, pool) else { return };
     env.storage().persistent().remove(&Key::Arm(pool.clone()));
     let slashed = matches!(reason, DisarmReason::Slashed | DisarmReason::Expired);
     let to = if slashed { r.owner.clone() } else { arm.finder.clone() };
     pay(env, &r.token, &to, arm.bond);
-    let unfrozen = (slashed || reason == DisarmReason::RoleLost)
-        && matches!(GuardClient::new(env, &r.guard).try_unpause(), Ok(Ok(true)));
     let now = env.ledger().sequence();
+    let g = GuardClient::new(env, &r.guard);
+    let grace = if slashed { r.terms.grace_ledgers } else { 0 };
+    let until = now.saturating_add(grace);
+    let unfrozen = if grace > 0 {
+        if matches!(g.try_grace(&until), Ok(Ok(true))) {
+            GraceHeld { pool: pool.clone(), until }.publish(env);
+        }
+        false
+    } else {
+        (slashed || reason == DisarmReason::RoleLost) && matches!(g.try_unpause(), Ok(Ok(true)))
+    };
     if slashed {
+        // Strikes start to decay when the grace hold ends, so a pool held for its grace after each slash still
+        // costs a griefer a doubling bond per arm.
         r.strikes = strikes_now(env, r).saturating_add(1).min(MAX_STRIKES);
-        r.strike_at = now;
+        r.strike_at = until;
     }
     r.next_arm_at = now.saturating_add(ARM_COOLDOWN);
     Disarmed { pool: pool.clone(), reason, bond_to: to, bond: arm.bond, unfrozen }.publish(env);
@@ -586,6 +616,9 @@ fn check_terms(env: &Env, t: &Terms) {
     }
     if t.doc_url.len() > MAX_DOC_URL {
         panic_with_error!(env, RegistryError::BadDocUrl);
+    }
+    if t.grace_ledgers > MAX_GRACE_LEDGERS {
+        panic_with_error!(env, RegistryError::BadGrace);
     }
 }
 
@@ -909,6 +942,22 @@ impl Registry {
         disarm(&env, &pool, &mut reg, reason);
         save(&env, &pool, &reg);
         arm.bond
+    }
+
+    /// Open to anyone: lift the grace hold an arm left on `pool` once its last ledger has passed (`NotInGrace`,
+    /// `GraceNotOver` otherwise). The owner may release it earlier with its Guard's `release`. True if the Guard
+    /// lifted it (false: the owner took the role back meanwhile, so the freeze is the owner's now).
+    pub fn end_grace(env: Env, pool: Address) -> bool {
+        bump_instance(&env);
+        let reg = load(&env, &pool);
+        let g = GuardClient::new(&env, &reg.guard);
+        if g.frozen_by() != FrozenBy::Grace {
+            panic_with_error!(&env, RegistryError::NotInGrace);
+        }
+        if env.ledger().sequence() <= g.grace_until() {
+            panic_with_error!(&env, RegistryError::GraceNotOver);
+        }
+        g.end_grace()
     }
 
     /// Keep-alive, open to anyone: extend the TTL of this Registry, the registration of `pool` and every contract

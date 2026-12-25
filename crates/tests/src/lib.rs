@@ -17,6 +17,7 @@ extern crate std;
 mod auth;
 mod canary;
 mod flows;
+mod grace;
 mod hardening;
 mod ozvault;
 mod props;

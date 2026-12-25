@@ -157,6 +157,10 @@ pub struct Terms {
     pub bond: i128,
     /// Ledgers an arm stays open. 1..=17,280 when `bond` > 0.
     pub arm_window: u32,
+    /// Ledgers the pool stays frozen after an arm ends with the bond slashed (a claim that proved nothing, or no
+    /// claim before the window closed): the revealed Wasm may be public. 0..=17,280; 0 lifts the arm's freeze at
+    /// once. The owner may release the hold at any time; anyone may end it after these ledgers.
+    pub grace_ledgers: u32,
     /// sha256 of the protocol's bounty terms document.
     pub doc_hash: BytesN<32>,
     /// Where that document is published. At most 256 bytes.
@@ -240,6 +244,9 @@ pub enum FrozenBy {
     Proven,
     /// A pinned code hash changed under an arm.
     PinChanged,
+    /// An arm ended with its bond slashed and the arm's freeze became a grace hold: the owner lifts it at any time,
+    /// anyone after `grace_until` (the Registry's `end_grace`).
+    Grace,
 }
 
 #[contractclient(name = "GuardClient")]
@@ -259,6 +266,13 @@ pub trait GuardIface {
     fn pause(env: Env);
     /// Registry only: lift the freeze if, and only if, it is the arm's own. True if it lifted it.
     fn unpause(env: Env) -> bool;
+    /// Registry only, when an arm ends with its bond slashed: turn the arm's own freeze into a grace hold until
+    /// ledger `until`. True if it did (false: the freeze was not the arm's, or the role was taken back).
+    fn grace(env: Env, until: u32) -> bool;
+    /// Registry only: lift a grace hold whose ledger has passed. True if it lifted it.
+    fn end_grace(env: Env) -> bool;
+    /// The last ledger of the grace hold (0 if there never was one).
+    fn grace_until(env: Env) -> u32;
     /// Registry only: freeze (if not already) and record a hold: `FoundBroken`, `Proven` or `PinChanged`.
     fn lock(env: Env, why: FrozenBy);
     fn thaw(env: Env);
