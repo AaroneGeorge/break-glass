@@ -118,7 +118,7 @@ pub fn inv(contract: &Address, func: &'static str, args: Vec<Val>) -> Inv {
 }
 
 impl Inv {
-    pub fn sub(mut self, s: Inv) -> Inv {
+    pub fn child(mut self, s: Inv) -> Inv {
         self.subs.push(s);
         self
     }
@@ -404,7 +404,7 @@ impl W {
             "register",
             self.v((pool.clone(), guard.clone(), verifier.clone(), self.xlm.clone(), t.clone())),
         )
-        .sub(self.transfer_inv(&self.xlm, owner, registry, t.bounty));
+        .child(self.transfer_inv(&self.xlm, owner, registry, t.bounty));
         (std::vec![pa, pb, ng, rg], Spawned { pool, guard, verifier })
     }
 
@@ -477,8 +477,8 @@ impl W {
                 "init",
                 self.v((owner.clone(), s.tokens.clone(), s.weights.clone(), s.balances.clone(), s.swap_fee)),
             )
-            .sub(self.transfer_inv(&self.a, &owner, &p, POOL_A))
-            .sub(self.transfer_inv(&self.b, &owner, &p, POOL_B)),
+            .child(self.transfer_inv(&self.a, &owner, &p, POOL_A))
+            .child(self.transfer_inv(&self.b, &owner, &p, POOL_B)),
         );
         self.comet(&p).init(&owner, &s.tokens, &s.weights, &s.balances, &s.swap_fee);
         p
@@ -524,7 +524,7 @@ impl W {
         self.sign(
             &self.owner,
             inv(registry, "register", self.v((pool.clone(), guard.clone(), verifier.clone(), tok.clone(), t.clone())))
-                .sub(self.transfer_inv(tok, &self.owner, registry, t.bounty)),
+                .child(self.transfer_inv(tok, &self.owner, registry, t.bounty)),
         );
         self.reg_at(registry).register(pool, guard, verifier, tok, t);
     }
@@ -541,7 +541,7 @@ impl W {
         self.sign(
             &self.owner,
             inv(registry, "register", self.v((pool.clone(), guard.clone(), verifier.clone(), tok.clone(), t.clone())))
-                .sub(self.transfer_inv(tok, &self.owner, registry, t.bounty)),
+                .child(self.transfer_inv(tok, &self.owner, registry, t.bounty)),
         );
         err(self.reg_at(registry).try_register(pool, guard, verifier, tok, t))
     }
@@ -599,7 +599,7 @@ impl W {
     }
 
     pub fn arm_inv(&self, finder: &Address, pool: &Address, hash: &BytesN<32>, bond: i128) -> Inv {
-        inv(&self.registry, "arm", self.v((finder.clone(), pool.clone(), hash.clone()))).sub(self.transfer_inv(
+        inv(&self.registry, "arm", self.v((finder.clone(), pool.clone(), hash.clone()))).child(self.transfer_inv(
             &self.xlm,
             finder,
             &self.registry,
@@ -675,13 +675,13 @@ impl W {
     }
 
     /// Run `wasm` for real against `pool` (what a thief does). Funds the deploy address first.
-    pub fn run_for_real(&self, wasm: &[u8], pool: &Address, n: u8) -> Result<Address, ()> {
+    pub fn run_for_real(&self, wasm: &[u8], pool: &Address, n: u8) -> Option<Address> {
         let s = salt(&self.env, n);
         self.mint(&self.a, &self.runner_addr(&s), CAPITAL);
         self.unsigned();
         match runner::Client::new(&self.env, &self.runner).try_run(&Bytes::from_slice(&self.env, wasm), pool, &s) {
-            Ok(Ok(a)) => Ok(a),
-            _ => Err(()),
+            Ok(Ok(a)) => Some(a),
+            _ => None,
         }
     }
 
@@ -724,13 +724,18 @@ impl W {
     pub fn registry_with_sandbox(&mut self, sandbox_like: &Address) -> (Address, Address) {
         let gh = self.env.deployer().upload_contract_wasm(GUARD_WASM);
         let reg = self.env.register(registry::WASM, (self.owner.clone(), sandbox_like.clone(), gh));
+        let pool = self.pool_in(&reg);
+        (reg, pool)
+    }
+
+    /// A fresh Comet pool with a Guard of `reg`, registered there with the default terms and no bond.
+    pub fn pool_in(&mut self, reg: &Address) -> Address {
         let pool = self.twin();
         let v = self.comet_verifier(&pool);
-        self.n += 1;
-        let g = self.new_guard_in(&reg, &self.owner, &pool, true, &salt(&self.env, 180u8.wrapping_add(self.n)));
+        let g = self.new_guard_in(reg, &self.owner, &pool, true, &salt(&self.env, self.n));
         self.set_controller(&pool, &self.owner, &g);
-        self.register_in(&reg, &pool, &g, &v, &self.xlm, &self.terms(0));
-        (reg, pool)
+        self.register_in(reg, &pool, &g, &v, &self.xlm, &self.terms(0));
+        pool
     }
 
     /// Sealed claim through any Registry (commit, one ledger, claim).

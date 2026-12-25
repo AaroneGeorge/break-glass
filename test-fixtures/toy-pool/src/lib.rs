@@ -72,7 +72,7 @@ impl ToyPool {
         if amount <= 0 {
             panic_with_error!(&env, PoolError::BadAmount);
         }
-        token::TokenClient::new(&env, &token_addr(&env)).transfer(&from, &env.current_contract_address(), &amount);
+        token::TokenClient::new(&env, &token_addr(&env)).transfer(&from, env.current_contract_address(), &amount);
         let k = Key::Dep(from);
         let d: i128 = env.storage().persistent().get(&k).unwrap_or(0);
         env.storage().persistent().set(&k, &(d + amount));

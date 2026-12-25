@@ -32,7 +32,7 @@ fn auth_register_needs_the_protocol() {
     // A stranger signing the same tree with his own escrow.
     w.sign(
         &w.thief,
-        inv(&w.registry, "register", args.clone()).sub(w.transfer_inv(&w.xlm, &w.thief, &w.registry, BOUNTY)),
+        inv(&w.registry, "register", args.clone()).child(w.transfer_inv(&w.xlm, &w.thief, &w.registry, BOUNTY)),
     );
     assert!(auth_err(w.reg().try_register(&pool, &g, &v, &w.xlm, &t)));
     w.unsigned();
@@ -51,7 +51,7 @@ fn auth_register_needs_the_protocol() {
     w.sign(
         &other,
         inv(&w.registry, "register", w.v((pool2.clone(), g2.clone(), v2.clone(), w.xlm.clone(), t.clone())))
-            .sub(w.transfer_inv(&w.xlm, &other, &w.registry, BOUNTY)),
+            .child(w.transfer_inv(&w.xlm, &other, &w.registry, BOUNTY)),
     );
     assert_eq!(err(w.reg().try_register(&pool2, &g2, &v2, &w.xlm, &t)), 17, "NotProtocol");
 }

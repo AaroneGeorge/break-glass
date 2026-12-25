@@ -3,6 +3,7 @@
 //! - `flows`: the claim flows of the final API (sealed inline, sealed by address, armed), found broken, pin
 //!   changes, events, the demo kit (pairs, twins, the attack runner, two attacks with two amounts).
 //! - `spoofs`: the round-1 and round-2 spoof and payout tests, ported to the final Registry.
+//! - `hardening`: who may register what, terms checks, notice periods, commitment binding.
 //! - `auth`: the auth matrix, one negative test per "must not".
 //! - `sandbox`: the Sandbox under a hostile outer caller.
 //! - `verifier`: the verifier template's conformance test and the ratchet property.
@@ -13,6 +14,7 @@
 extern crate std;
 mod auth;
 mod flows;
+mod hardening;
 mod props;
 mod sandbox;
 mod spoofs;

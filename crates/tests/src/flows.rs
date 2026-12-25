@@ -21,7 +21,7 @@ fn sealed_inline_claim_freezes_and_pays_by_loss() {
     assert_eq!(w.bal(&w.xlm, &w.whitehat) - x0, amount);
     assert_eq!((w.bal(&w.a, &sp.pool), w.bal(&w.b, &sp.pool)), (a0, b0), "the drain was in the erased frame");
     assert!(w.frozen(&sp.pool), "frozen through Comet's own set_freeze_status");
-    assert!(w.run_for_real(EXPLOIT_COMET, &sp.pool, 91).is_err(), "the same attack for real is refused");
+    assert!(w.run_for_real(EXPLOIT_COMET, &sp.pool, 91).is_none(), "the same attack for real is refused");
     let r = w.registration(&sp.pool);
     assert!(r.paid);
     assert_eq!(r.escrow, BOUNTY - amount);
@@ -135,21 +135,21 @@ fn found_broken_freezes_and_pays_nothing() {
     // sealed claim: frozen at once, nothing paid, the registration stays live; the thief's next round is refused.
     let mut w = W::new();
     let sp = w.spawn(w.terms(0));
-    assert!(w.run_for_real(EXPLOIT_COMET, &sp.pool, 80).is_ok(), "the first round drains for real");
+    assert!(w.run_for_real(EXPLOIT_COMET, &sp.pool, 80).is_some(), "the first round drains for real");
     let esc = w.bal(&w.xlm, &w.registry);
     let out = w.sealed(&w.finder, &sp.pool, HARMLESS, 81);
     assert_eq!(out, Outcome::NotPaid(1003));
     assert!(w.frozen(&sp.pool));
     assert_eq!(w.bal(&w.xlm, &w.registry), esc);
     assert!(!w.registration(&sp.pool).paid);
-    assert!(w.run_for_real(EXPLOIT_COMET, &sp.pool, 82).is_err(), "the next round meets a frozen pool");
+    assert!(w.run_for_real(EXPLOIT_COMET, &sp.pool, 82).is_none(), "the next round meets a frozen pool");
 }
 
 #[test]
 fn found_broken_under_an_arm_keeps_the_freeze_and_returns_the_bond() {
     let mut w = W::new();
     let sp = w.spawn(w.terms(BOND));
-    assert!(w.run_for_real(EXPLOIT_COMET, &sp.pool, 83).is_ok());
+    assert!(w.run_for_real(EXPLOIT_COMET, &sp.pool, 83).is_some());
     let f0 = w.bal(&w.xlm, &w.finder);
     let s = w.armed(&sp.pool, HARMLESS, 84);
     w.advance(1);

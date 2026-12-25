@@ -38,7 +38,7 @@ impl Trader {
     /// Swap `amt` of `t_in` for `t_out` (Comet pulls with approve + transfer_from).
     fn swap(&self, w: &W, pool: &Address, t_in: &Address, amt: i128, t_out: &Address) -> bool {
         let args = w.v((t_in.clone(), amt, t_out.clone(), 0i128, i128::MAX, self.who.clone()));
-        w.sign(&self.who, inv(pool, "swap_exact_amount_in", args).sub(approve(w, t_in, &self.who, pool, amt)));
+        w.sign(&self.who, inv(pool, "swap_exact_amount_in", args).child(approve(w, t_in, &self.who, pool, amt)));
         w.comet(pool).try_swap_exact_amount_in(t_in, &amt, t_out, &0, &i128::MAX, &self.who).is_ok()
     }
 
@@ -47,7 +47,7 @@ impl Trader {
         let args = w.v((shares, max.clone(), self.who.clone()));
         w.sign(
             &self.who,
-            inv(pool, "join_pool", args).sub(approve(w, &w.a, &self.who, pool, i128::MAX / 4)).sub(approve(
+            inv(pool, "join_pool", args).child(approve(w, &w.a, &self.who, pool, i128::MAX / 4)).child(approve(
                 w,
                 &w.b,
                 &self.who,
@@ -98,7 +98,7 @@ fn conformance(make: impl Fn(&W, &Address) -> Address) -> [bool; 5] {
     let read_only = res.write_entries == 0;
     println!("[conformance] reading: {} instructions, {} write entries", res.instructions, res.write_entries);
     let (_, before) = reading(&w, &v, &pool);
-    assert!(w.run_for_real(EXPLOIT_COMET, &pool, 77).is_ok(), "the attack runs on the unprotected pool");
+    assert!(w.run_for_real(EXPLOIT_COMET, &pool, 77).is_some(), "the attack runs on the unprotected pool");
     let (ok1, after) = reading(&w, &v, &pool);
     let catches = !ok1 && after < before;
     [fresh, total, bounded, read_only, catches]

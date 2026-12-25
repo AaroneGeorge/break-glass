@@ -1,0 +1,68 @@
+# Rust jobs: build every contract, test against the built Wasm, fmt and clippy. The TypeScript and Scout/fuzz
+# jobs live in their own workflow files.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  STELLAR_CLI_VERSION: 30.0.1
+
+jobs:
+  comet:
+    # Comet (AGPL-3.0) is fetched and built at build time with the rustc its mainnet Wasm was built with; only the
+    # Wasm is cached and handed to the other jobs. It is never committed.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: target/comet/comet_ef4cbfad.wasm
+          key: comet-ef4cbfad-rustc1.77.2-v1
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.77.2
+          targets: wasm32-unknown-unknown
+      - if: steps.cache.outputs.cache-hit != 'true'
+        name: stellar CLI
+        run: |
+          curl -sSfL "https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI_VERSION}/stellar-cli-${STELLAR_CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz" | sudo tar xz -C /usr/local/bin stellar
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: ./scripts/fetch-comet.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: comet-wasm
+          path: target/comet/comet_ef4cbfad.wasm
+
+  rust:
+    needs: comet
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+          targets: wasm32v1-none
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - name: stellar CLI
+        run: |
+          curl -sSfL "https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI_VERSION}/stellar-cli-${STELLAR_CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz" | sudo tar xz -C /usr/local/bin stellar
+      - uses: actions/download-artifact@v4
+        with:
+          name: comet-wasm
+          path: target/comet
+      - name: fmt
+        run: cargo fmt --all --check
+      - name: build contracts
+        run: stellar contract build
+      - name: clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: test
+        run: cargo test --workspace
+      - name: bindings are current
+        run: ./scripts/gen-bindings.sh && git diff --exit-code bindings/
