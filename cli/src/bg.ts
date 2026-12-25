@@ -28,7 +28,7 @@ import {
   type Deployment,
   type TxResult,
 } from "../../sdk/src/index.js";
-import { deploymentKeys, deploymentPath, identity, loadDeployment, repoRoot, wasmSource } from "../../sdk/src/node/index.js";
+import { deploymentKeys, deploymentPath, hasTool, identity, loadDeployment, repoRoot, wasmSource } from "../../sdk/src/node/index.js";
 
 const HELP = `bg: Break Glass on Stellar testnet
 
@@ -141,7 +141,9 @@ function kindOf(pool: string | undefined): { kind: PoolKind; registry: string } 
 const clientFor = (pool: string | undefined) => client(kindOf(pool).registry);
 /**
  * The signing key: `--source` (an identity name, or `env:VAR` with a secret key in that variable), else `--as`, else
- * the `fallback` identity. A secret is never printed.
+ * the `fallback` identity. A secret is never printed. Never a random key: every command that signs with it moves
+ * funds or posts a bond (arm, claim, report, expire, register, hold, release), so without the stellar CLI and without
+ * `--source env:VAR` it stops with what to do (BG_KEYS=ephemeral is for the scripts, not for this).
  */
 function key(fallback = "bg-alice"): Keypair {
   const src = o.source ?? o.as;
@@ -156,8 +158,12 @@ function key(fallback = "bg-alice"): Keypair {
   }
   if (src && /^S[A-Z2-7]{55}$/.test(src)) return fail("--source: give a secret as env:VAR, not on the command line (it would show in the process list)");
   const name = src ?? fallback;
+  if (!hasTool("stellar"))
+    return fail(
+      `${cmd} signs with your key, and there is no Stellar CLI here to read the identity "${name}" from. Install the Stellar CLI (https://developers.stellar.org/docs/tools/cli/install-cli) and create the identity (stellar keys generate ${name} --network testnet --fund), or pass --source env:VAR with a secret key (S...) in that variable. A random key is never used for a command that moves funds or posts a bond.`,
+    );
   try {
-    return identity(name);
+    return identity(name, "stellar");
   } catch {
     return fail(`no stellar CLI identity "${name}" here: pass --source <identity> or --source env:VAR (a secret key in that variable)`);
   }
@@ -402,9 +408,9 @@ async function main() {
     case "release": {
       const pool = need(arg, "<pool>");
       const bg = clientFor(pool);
+      const owner = key("bg-owner");
       const reg = await bg.registration(pool);
       const guard = o.guard ?? reg?.guard ?? fail(`${pool} is not registered here: give --guard C...`);
-      const owner = key("bg-owner");
       const r = cmd === "hold" ? await bg.hold(owner, guard) : await bg.release(owner, guard);
       check(r, cmd, false);
       const by = await bg.frozenBy(guard).catch(() => "?");
@@ -414,8 +420,9 @@ async function main() {
     case "report": {
       const pool = need(arg, "<pool>");
       const bg = clientFor(pool);
+      const reporter = key();
       const w = wasmArg(o.wasm ?? "exploit_harmless");
-      const s = await bg.report(key(), pool, w.bytes, o.payee);
+      const s = await bg.report(reporter, pool, w.bytes, o.payee);
       check(s.commit, "commit");
       check(s.claim!, "report");
       const oc = s.claim!.outcome!;

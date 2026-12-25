@@ -44,13 +44,26 @@ export function keyMode(): KeyMode {
 
 const ephemeral = new Map<string, Keypair>();
 
-/** The key of a stellar CLI identity (e.g. "bg-alice"). Never printed. */
-export function identity(alias: string, mode = keyMode()): Keypair {
-  if (mode === "ephemeral") {
+/** No stellar CLI to read an identity from, and throwaway keys were not asked for. */
+export class NoStellarCliError extends Error {}
+
+/**
+ * The key of a stellar CLI identity (e.g. "bg-alice"). Never printed. A throwaway in-memory key is made only when
+ * asked for: `mode` "ephemeral" (ensureFunded passes keyMode(), so the scripts keep their throwaway keys without the
+ * CLI) or BG_KEYS=ephemeral. Otherwise, without the stellar CLI it throws NoStellarCliError: it never invents a key
+ * that would sign as someone nobody funded.
+ */
+export function identity(alias: string, mode?: KeyMode): Keypair {
+  const m = mode ?? (process.env.BG_KEYS === "ephemeral" ? "ephemeral" : "stellar");
+  if (m === "ephemeral") {
     let k = ephemeral.get(alias);
     if (!k) ephemeral.set(alias, (k = Keypair.random()));
     return k;
   }
+  if (!hasTool("stellar"))
+    throw new NoStellarCliError(
+      `no Stellar CLI here to read the identity "${alias}" from: install it (https://developers.stellar.org/docs/tools/cli/install-cli), or use throwaway keys with BG_KEYS=ephemeral`,
+    );
   const secret = execFileSync("stellar", ["keys", "secret", alias], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
   return Keypair.fromSecret(secret);
 }
