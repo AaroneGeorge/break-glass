@@ -260,8 +260,9 @@ attack/run.sh --testnet    # also the testnet rows
 - **The attack** is our own contract that repeats the August technique. Its capital is funded beforehand instead of
   borrowed.
 - **Keys** in the browser are throwaway keys made on the spot and funded by Friendbot.
-- **Comet** is built from its own AGPL-3.0 source at the exploited commit. It is fetched at build time and never
-  stored in this repository.
+- **Comet** is built from its own AGPL-3.0 source at the exploited commit,
+  `ef4cbfad0a35202ad267c14d163d2f362995a8d3` (see [Licence](#licence)). It is fetched at build time and never stored
+  in this repository.
 - **The DeFindex drill** uses a real DeFindex vault with no bug, a tripwire verifier and an "attack" that withdraws
   its own deposit.
 
@@ -281,5 +282,12 @@ reset).
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). Comet (CometDEX/comet-contracts-v1) is AGPL-3.0. It is fetched and built by
-`scripts/fetch-comet.sh` and is not copied into this repository.
+MIT, see [LICENSE](LICENSE).
+
+Comet is [CometDEX/comet-contracts-v1](https://github.com/CometDEX/comet-contracts-v1), licensed under the
+[GNU Affero General Public License v3.0](https://github.com/CometDEX/comet-contracts-v1/blob/ef4cbfad0a35202ad267c14d163d2f362995a8d3/LICENSE)
+(AGPL-3.0). We use it unmodified, at commit
+[`ef4cbfad0a35202ad267c14d163d2f362995a8d3`](https://github.com/CometDEX/comet-contracts-v1/commit/ef4cbfad0a35202ad267c14d163d2f362995a8d3)
+("prep wasm release", 2 May 2024), the code exploited on 25 Aug 2026. `scripts/fetch-comet.sh` fetches that commit
+into `.cache/` (git-ignored) and builds it; no Comet source or Wasm is copied into this repository, and Comet's
+licence applies to it, not ours.
