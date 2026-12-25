@@ -1,0 +1,75 @@
+{
+  "clicks": [
+    "attack",
+    "freeze",
+    "steal"
+  ],
+  "phase": "ready",
+  "timings": {
+    "pickMs": 314,
+    "friendbotMs": 5861,
+    "createThiefMs": 4453,
+    "setupMs": 10355,
+    "twinMs": 5654,
+    "armMs": 6341,
+    "ledgerWaitMs": 5501,
+    "claimMs": 3832,
+    "freezeToResultMs": 18345,
+    "stealMs": 3623
+  },
+  "errors": [],
+  "health": {
+    "state": "OK",
+    "minTtlDays": 180
+  },
+  "pair": "pair-30",
+  "pairKind": "spare",
+  "twin": {
+    "hash": "ac24faccb6766d4b238f22af21cb621e8fbb9584368b2eca47f5e59587f1f4e1",
+    "after": 885.443047
+  },
+  "claim": {
+    "hash": "5eec0f44be96682efa2748365b42d1772ea9303a2e1f0feecdd88b170fa2d2b1",
+    "outcome": {
+      "paid": true,
+      "amount": "120500000",
+      "lossBps": 241,
+      "frozen": true,
+      "code": 100241
+    },
+    "event": {
+      "name": "claimed",
+      "contract": "CCOIXE5EVAVOEOIALBF6HYVRGYTPGTWUJPWLE5OCX2TE2LGG66RRO7U7",
+      "pool": "CBUKUFOFK5F53OSDS4H54GTHCGCDZ74JEMR3XLO4AZRK3EN2CA4NE76Q",
+      "payee": "GC5QKS7SYWKD32Q5J23CIHBTDCFATVZXX4KINBZLU57UCE2B2GCIFEUQ",
+      "kind": "Armed",
+      "code": 100241,
+      "lossBps": 241,
+      "paid": "120500000",
+      "frozen": true,
+      "info": {
+        "code": 100241,
+        "name": "Proven",
+        "lossBps": 241,
+        "paid": true,
+        "frozen": true,
+        "armed": "stays frozen, bond back to the finder",
+        "text": "Proven: the attack would have cut the pool's value by 2.41%. The pool was frozen and the reward paid."
+      }
+    },
+    "frozen": true,
+    "protA": 1000,
+    "pad": {
+      "simWriteBytes": 2564,
+      "pad": 4024,
+      "writeBytes": 6588,
+      "resourceFee": "88903"
+    }
+  },
+  "steal": {
+    "ok": false,
+    "hash": "6c9e2fe381b366755ed69c0741d85430d80af41d8cd764113d41219db459cb97",
+    "error": "failed on-chain (txFailed: trapped): Error(Contract, #14)",
+    "errorCode": 14
+  }
+}
