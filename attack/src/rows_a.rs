@@ -235,7 +235,9 @@ fn under_limits(w: &W, cpu: u64, mem: u64, f: impl FnOnce() -> Outcome) -> Optio
     r.ok()
 }
 
-const TX_CPU: u64 = 600_000_000;
+// The testnet per-transaction limits (`stellar network settings`, 25 Dec 2026: tx_max_instructions 400,000,000,
+// tx_memory_limit 41,943,040). A bomb must fail whole or settle under the limits a real claim gets.
+const TX_CPU: u64 = 400_000_000;
 const TX_MEM: u64 = 41_943_040;
 
 #[test]
