@@ -37,6 +37,7 @@ ROWS = [
     (19, "Arm window and bond", "Reveal window edges; late reveal; one arm at a time; cooldown; where the bond goes; arm after a pin change"),
     (20, "Thaw failed / role taken back", "The protocol takes the Guard's role back during an arm; expiry after that; the owner unfreezing under an arm"),
     (21, "Floor lag / in-frame loss (F7)", "Donate + gulp and ratchet under an arm, a donation left for the exploit's own gulp, fees from 244 normal swaps, then the real exploit: paid at the measured bps, frozen, bond back; normal swaps in the frame never paid; the floor still marks a drained pool"),
+    (22, "Second pool shape: OZ Pausable vault", "A share vault on OpenZeppelin Pausable with the Guard as `pauser`: the thief refused with OZ's EnforcedPause (#1000); the owner moving the role with its own `set_pauser` under an arm; a re-pause on a vault the arm already paused; a squatter's Guard; `sync` and the ratchet under an arm; normal use and dust in the frame"),
 ]
 TOOL = {3: "unit + testnet", 4: "unit + testnet", 6: "unit + testnet", 11: "unit + testnet", 12: "unit + testnet"}
 
