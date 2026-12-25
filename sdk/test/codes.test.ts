@@ -1,0 +1,72 @@
+// The code table and the Outcome decoder (docs/API.md "The code table").
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { RegistryError } from "../../bindings/registry/src/index.js";
+import { CODE, OUTCOME_TABLE, REGISTRY_ERRORS, decodeLoss, decodeOutcome, describeCode, errorText, explainOutcome, fmtBps, parseError, payoutFor } from "../src/index.js";
+
+test("decodeLoss: only 100_001..=110_000 is a proven loss", () => {
+  assert.equal(decodeLoss(100_000), undefined);
+  assert.equal(decodeLoss(100_001), 1);
+  assert.equal(decodeLoss(100_241), 241);
+  assert.equal(decodeLoss(110_000), 10_000);
+  assert.equal(decodeLoss(110_001), undefined);
+  assert.equal(decodeLoss(0), undefined);
+  assert.equal(decodeLoss(1002), undefined);
+});
+
+test("describeCode follows the API table: paid and frozen flags", () => {
+  const row = (c: number) => describeCode(c);
+  assert.deepEqual([row(100_241).paid, row(100_241).frozen, row(100_241).lossBps], [true, true, 241]);
+  assert.deepEqual([row(CODE.NOT_PROVEN).paid, row(CODE.NOT_PROVEN).frozen], [false, false]);
+  assert.deepEqual([row(CODE.ALREADY_BROKEN).paid, row(CODE.ALREADY_BROKEN).frozen], [false, true]);
+  for (const c of [1004, 1005, 1006, 1007, 1008, 1009]) assert.deepEqual([row(c).paid, row(c).frozen], [false, false], `code ${c}`);
+  assert.match(row(CODE.ALREADY_BROKEN).armed, /stays frozen, bond back/);
+  assert.match(row(CODE.PIN_CHANGED).armed, /stays frozen, bond back/);
+  assert.match(row(CODE.NOT_PROVEN).armed, /unfrozen, bond to the protocol/);
+  for (const c of [0, 1, 1001, 1010, 99_999, 110_001]) assert.equal(row(c).name, "Unknown");
+});
+
+test("the plain-language table has a row per code and avoids jargon", () => {
+  assert.equal(OUTCOME_TABLE.length, 10);
+  for (const r of OUTCOME_TABLE) assert.doesNotMatch(r.text, /\b(sandbox|verdict|rollback|bps|LP)\b/i, r.name);
+});
+
+test("payoutFor: bounty x min(loss, full_at) / full_at", () => {
+  const XLM = 10_000_000n;
+  assert.equal(payoutFor(50n * XLM, 241, 1000), 120_500_000n); // 12.05 XLM, the demo
+  assert.equal(payoutFor(50n * XLM, 121, 1000), 60_500_000n); // 6.05 XLM, the one-round attack
+  assert.equal(payoutFor(50n * XLM, 5000, 1000), 50n * XLM); // capped at the bounty
+  assert.equal(payoutFor(20n * XLM, 909, 10_000), 18_180_000n); // DeFindex drill
+});
+
+test("decodeOutcome reads every native form", () => {
+  const fromBindings = decodeOutcome({ tag: "Paid", values: [120_500_000n, 241, true] });
+  const fromNative = decodeOutcome(["Paid", 120_500_000n, 241, true]);
+  assert.deepEqual(fromBindings, fromNative);
+  assert.deepEqual(fromNative, { paid: true, amount: 120_500_000n, lossBps: 241, frozen: true, code: 100_241 });
+  const np = decodeOutcome({ tag: "NotPaid", values: [1003] });
+  assert.equal(np.paid, false);
+  assert.equal(np.code, 1003);
+  assert.equal(np.frozen, true);
+  assert.equal(decodeOutcome(np), np);
+  assert.throws(() => decodeOutcome({ tag: "Other", values: [] }));
+});
+
+test("explainOutcome: one sentence", () => {
+  assert.equal(explainOutcome(decodeOutcome(["Paid", 120_500_000n, 241, true])), "Paid 12.05 XLM for a 2.41% loss; the pool is frozen.");
+  assert.match(explainOutcome(decodeOutcome(["Paid", 120_500_000n, 241, false])), /NOT frozen/);
+  assert.match(explainOutcome(decodeOutcome(["NotPaid", 1002])), /^Not proven/);
+  assert.equal(fmtBps(1000), "10%");
+});
+
+test("parseError and errorText", () => {
+  assert.deepEqual(parseError("HostError: Error(Contract, #14)\n..."), { kind: "Contract", code: 14, text: "Error(Contract, #14)" });
+  assert.equal(parseError("Error(WasmVm, InvalidAction)")?.text, "Error(WasmVm, InvalidAction)");
+  assert.equal(parseError("nothing"), undefined);
+  assert.equal(errorText("first line\nsecond"), "first line");
+});
+
+test("Registry error names match the generated bindings", () => {
+  const fromBindings = Object.fromEntries(Object.entries(RegistryError).map(([k, v]: [string, any]) => [Number(k), v.message]));
+  assert.deepEqual(REGISTRY_ERRORS, fromBindings);
+});

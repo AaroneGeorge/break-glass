@@ -1,0 +1,25 @@
+{
+  // Node build of the SDK, the bg CLI and the scripts. Output: dist/<same tree as the repo>.
+  // Files outside sdk/ (cli/, scripts/, bindings/) resolve the SDK's dependencies through `paths`; at run time the
+  // compiled files live under sdk/dist/ and find them in sdk/node_modules.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "rootDir": "..",
+    "outDir": "dist",
+    "declaration": true,
+    "strict": true,
+    "noImplicitAny": false,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "typeRoots": ["./node_modules/@types"],
+    "paths": {
+      "@stellar/stellar-sdk": ["./node_modules/@stellar/stellar-sdk/lib/esm/index.d.ts"],
+      "@stellar/stellar-sdk/contract": ["./node_modules/@stellar/stellar-sdk/lib/esm/contract/index.d.ts"],
+      "@stellar/stellar-sdk/rpc": ["./node_modules/@stellar/stellar-sdk/lib/esm/rpc/index.d.ts"],
+      "buffer": ["./node_modules/buffer/index.d.ts"]
+    }
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts", "../cli/src/**/*.ts", "../scripts/bg-*.ts", "../bindings/*/src/index.ts"]
+}

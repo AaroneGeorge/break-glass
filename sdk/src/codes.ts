@@ -1,0 +1,247 @@
+// The code table, the Outcome decoder and the plain-language outcome table (docs/API.md, "The code table").
+// The Sandbox fails with exactly one u32 code; the Registry returns `NotPaid(code)` or `Paid(amount, loss, frozen)`
+// and publishes the code in its `claimed` event. This file is the SDK's only parser of those codes.
+
+export const LOSS_BASE = 100_000;
+export const MAX_BPS = 10_000;
+
+export const CODE = {
+  NOT_PROVEN: 1002,
+  ALREADY_BROKEN: 1003,
+  VERIFIER_FAILED: 1004,
+  DEPLOY_FAILED: 1005,
+  PROVEN_NO_LOSS: 1006,
+  UNDER_FLOOR: 1007,
+  UNFREEZE_FAILED: 1008,
+  PIN_CHANGED: 1009,
+} as const;
+
+/** Loss in bps for a "proven" code (100_001..=110_000), else undefined. Mirrors `bg_iface::decode_loss`. */
+export function decodeLoss(code: number): number | undefined {
+  return code > LOSS_BASE && code <= LOSS_BASE + MAX_BPS ? code - LOSS_BASE : undefined;
+}
+
+export type CodeInfo = {
+  code: number;
+  /** Short name, e.g. "Proven", "NotProven", "FoundBroken". */
+  name: string;
+  /** Loss in the verifier's unit (bps) when proven. */
+  lossBps?: number;
+  /** A sealed (unarmed) claim with this code pays. */
+  paid: boolean;
+  /** A sealed (unarmed) claim with this code freezes the pool. */
+  frozen: boolean;
+  /** What happens to an armed claim's freeze and bond. */
+  armed: string;
+  /** One plain-language sentence for people who do not read code. */
+  text: string;
+};
+
+const TABLE: Record<number, Omit<CodeInfo, "code">> = {
+  [CODE.NOT_PROVEN]: {
+    name: "NotProven",
+    paid: false,
+    frozen: false,
+    armed: "unfrozen, bond to the protocol",
+    text: "Not proven: the pool still looked healthy after the attack ran.",
+  },
+  [CODE.ALREADY_BROKEN]: {
+    name: "FoundBroken",
+    paid: false,
+    frozen: true,
+    armed: "stays frozen, bond back to the finder",
+    text: "The pool was already broken before the attack ran, so it was frozen and nothing was paid.",
+  },
+  [CODE.VERIFIER_FAILED]: {
+    name: "VerifierFailed",
+    paid: false,
+    frozen: false,
+    armed: "unfrozen, bond to the protocol",
+    text: "The pool's health check failed to run, so nothing could be proven.",
+  },
+  [CODE.DEPLOY_FAILED]: {
+    name: "DeployFailed",
+    paid: false,
+    frozen: false,
+    armed: "unfrozen, bond to the protocol",
+    text: "The attack code could not be uploaded or started.",
+  },
+  [CODE.PROVEN_NO_LOSS]: {
+    name: "ProvenNoLoss",
+    paid: false,
+    frozen: false,
+    armed: "unfrozen, bond to the protocol",
+    text: "The health check flagged the pool, but its value did not fall, so there is no loss to pay for.",
+  },
+  [CODE.UNDER_FLOOR]: {
+    name: "UnderFloor",
+    paid: false,
+    frozen: false,
+    armed: "unfrozen, bond to the protocol",
+    text: "The attack worked but did less damage than the smallest loss the reward covers. Nothing was used up.",
+  },
+  [CODE.UNFREEZE_FAILED]: {
+    name: "UnfreezeFailed",
+    paid: false,
+    frozen: false,
+    armed: "unfrozen, bond to the protocol",
+    text: "The pool's own unfreeze call failed inside the test run, so the attack could not be tried.",
+  },
+  [CODE.PIN_CHANGED]: {
+    name: "PinChanged",
+    paid: false,
+    frozen: false,
+    armed: "stays frozen, bond back to the finder",
+    text: "The pool, its health check or its guard changed code since the reward was posted, so nothing was paid.",
+  },
+};
+
+/** Everything the code table says about one code. Unknown codes (including 0) are "Unknown", unpaid, unfrozen. */
+export function describeCode(code: number): CodeInfo {
+  const loss = decodeLoss(code);
+  if (loss !== undefined)
+    return {
+      code,
+      name: "Proven",
+      lossBps: loss,
+      paid: true,
+      frozen: true,
+      armed: "stays frozen, bond back to the finder",
+      text: `Proven: the attack would have cut the pool's value by ${fmtBps(loss)}. The pool was frozen and the reward paid.`,
+    };
+  const row = TABLE[code];
+  if (row) return { code, ...row };
+  return {
+    code,
+    name: "Unknown",
+    paid: false,
+    frozen: false,
+    armed: "unfrozen, bond to the protocol",
+    text: `Unknown result (code ${code}): treated as not proven.`,
+  };
+}
+
+/** 241 -> "2.41%". */
+export function fmtBps(bps: number): string {
+  return `${(bps / 100).toFixed(2).replace(/\.?0+$/, "")}%`;
+}
+
+/** The plain-language outcome table, one row per code (proven shown once, as a range). For the site and docs. */
+export const OUTCOME_TABLE: { code: string; name: string; paid: string; frozen: string; armed: string; text: string }[] = [
+  {
+    code: "100001..=110000",
+    name: "Proven",
+    paid: "yes",
+    frozen: "yes",
+    armed: "stays frozen, bond back to the finder",
+    text: "Proven: the attack would have cut the pool's value by the loss shown. The pool is frozen and the reward is paid by the size of the loss.",
+  },
+  ...Object.entries(TABLE).map(([c, r]) => ({ code: c, name: r.name, paid: "no", frozen: r.frozen ? "yes" : "no", armed: r.armed, text: r.text })),
+  { code: "other", name: "Unknown", paid: "no", frozen: "no", armed: "unfrozen, bond to the protocol", text: "Any other result counts as not proven." },
+];
+
+/** Payout for a proven loss: `bounty * min(loss, full_at_bps) / full_at_bps` (bg_iface::payout). */
+export function payoutFor(bounty: bigint, lossBps: number, fullAtBps: number): bigint {
+  return (bounty * BigInt(Math.min(lossBps, fullAtBps))) / BigInt(fullAtBps);
+}
+
+// ---------- Outcome ----------
+
+/** The Registry's `Outcome`, decoded. */
+export type Outcome =
+  | { paid: true; amount: bigint; lossBps: number; frozen: boolean; code: number }
+  | { paid: false; code: number; frozen: boolean; info: CodeInfo };
+
+/**
+ * Decode an `Outcome` from any of its native forms: the bindings' `{tag, values}`, `scValToNative`'s
+ * `["Paid", amount, bps, frozen]`, or an already decoded Outcome. `frozen` on NotPaid is what the code table says
+ * for a sealed claim (1003 freezes); the `claimed` event carries the exact value.
+ */
+export function decodeOutcome(v: any): Outcome {
+  if (v && typeof v === "object" && "paid" in v && "code" in v) return v as Outcome;
+  let tag: string | undefined;
+  let vals: any[] = [];
+  if (Array.isArray(v)) [tag, ...vals] = v;
+  else if (v && typeof v === "object" && "tag" in v) {
+    tag = v.tag;
+    vals = Array.isArray(v.values) ? [...v.values] : [v.values];
+  }
+  if (tag === "Paid") {
+    const lossBps = Number(vals[1]);
+    return { paid: true, amount: BigInt(vals[0]), lossBps, frozen: Boolean(vals[2]), code: LOSS_BASE + lossBps };
+  }
+  if (tag === "NotPaid") {
+    const code = Number(vals[0]);
+    const info = describeCode(code);
+    return { paid: false, code, frozen: info.frozen, info };
+  }
+  throw new Error(`not an Outcome: ${JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? x.toString() : x))}`);
+}
+
+/** One sentence for an Outcome, e.g. "Paid 12.05 XLM for a 2.41% loss; the pool is frozen." */
+export function explainOutcome(o: Outcome, opts: { symbol?: string; decimals?: number } = {}): string {
+  const sym = opts.symbol ?? "XLM";
+  if (o.paid) {
+    const amt = Number(o.amount) / 10 ** (opts.decimals ?? 7);
+    return `Paid ${amt.toFixed(2).replace(/\.?0+$/, "")} ${sym} for a ${fmtBps(o.lossBps)} loss; the pool is ${o.frozen ? "frozen" : "NOT frozen (the protocol had taken its emergency role back)"}.`;
+  }
+  return o.info.text;
+}
+
+// ---------- contract errors ----------
+
+/** Registry errors (docs/API.md "Registry errors"). */
+export const REGISTRY_ERRORS: Record<number, string> = {
+  1: "NotRegistered",
+  2: "AlreadyRegistered",
+  3: "AlreadyPaid",
+  4: "BadBounty",
+  5: "NotPauser",
+  6: "NotGuard",
+  7: "GuardTargetMismatch",
+  8: "BadFullAt",
+  9: "BadNotice",
+  10: "NoWithdrawRequest",
+  11: "NoticeNotOver",
+  12: "NoCommitment",
+  13: "CommitTooYoung",
+  14: "CommitTooOld",
+  15: "NotSac",
+  16: "NotWasm",
+  17: "NotProtocol",
+  18: "BadMinLoss",
+  19: "BadBond",
+  20: "ArmingDisabled",
+  21: "Armed",
+  22: "NotArmed",
+  23: "ArmCooldown",
+  24: "ArmExpired",
+  25: "ArmNotExpired",
+  26: "PinChanged",
+  27: "ChangeNoticeNotOver",
+  28: "BadDocUrl",
+};
+
+export const COMETKIT_ERRORS: Record<number, string> = { 1: "NotAnAttack", 2: "NoRunsLeft", 3: "BadSpec" };
+export const GUARD_ERRORS: Record<number, string> = { 1: "EmptyFreeze", 2: "TooManyCalls", 3: "TooManyArgs", 4: "NoUnfreeze" };
+/** Comet (ef4cbfad) refuses swaps on a frozen pool with this contract error. */
+export const COMET_FROZEN_ERROR = 14;
+
+export type ContractError = { kind: string; code: number; text: string };
+
+/** Find "Error(Contract, #14)" (or "Error(WasmVm, InvalidAction)") in a simulation or diagnostic message. */
+export function parseError(msg: string | undefined): ContractError | undefined {
+  if (!msg) return undefined;
+  const m = /Error\((\w+), #?(\w+)\)/.exec(msg);
+  if (!m) return undefined;
+  const code = /^\d+$/.test(m[2]) ? Number(m[2]) : NaN;
+  return { kind: m[1], code, text: `Error(${m[1]}, ${Number.isNaN(code) ? m[2] : `#${code}`})` };
+}
+
+/** Short form of an error message: the contract error if there is one, else its first line. */
+export function errorText(msg: string): string {
+  return parseError(msg)?.text ?? msg.split("\n")[0].slice(0, 200);
+}
+
+/** Name a Registry contract error, e.g. 21 -> "Armed". */
+export const registryErrorName = (code: number) => REGISTRY_ERRORS[code] ?? `RegistryError#${code}`;

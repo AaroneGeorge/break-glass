@@ -1,0 +1,856 @@
+// BreakGlass: the SDK's client. Browser-safe (fetch, Web Crypto, @stellar/stellar-sdk only).
+//
+// It is built on the generated bindings in bindings/: every contract call is encoded with the binding's contract
+// spec (`spec.funcArgsToScVals`) and its result decoded with it (`spec.funcResToNative`), so names and types come
+// from the contracts. The transaction path itself is ours, because claims need the write-byte pad between
+// simulation and assembly (pad.ts), which the bindings' AssembledTransaction cannot do.
+import {
+  Account,
+  Address,
+  BASE_FEE,
+  Contract,
+  Keypair,
+  Operation,
+  SorobanDataBuilder,
+  Transaction,
+  TransactionBuilder,
+  authorizeEntry,
+  rpc,
+  scValToNative,
+  xdr,
+} from "@stellar/stellar-sdk";
+import { Client as RegistryClient } from "../../bindings/registry/src/index.js";
+import { Client as SandboxClient } from "../../bindings/sandbox/src/index.js";
+import { Client as GuardClient } from "../../bindings/guard/src/index.js";
+import { Client as CometKitClient } from "../../bindings/cometkit/src/index.js";
+import { Client as KitFactoryClient } from "../../bindings/kit-factory/src/index.js";
+import { Client as LauncherClient } from "../../bindings/launcher/src/index.js";
+import { Client as VerifierClient } from "../../bindings/verifier-comet/src/index.js";
+import { COMET_FROZEN_ERROR, decodeOutcome, errorText, parseError, type Outcome } from "./codes.js";
+import { decodeEvents, firstDiagnosticError, registryEvents, type DecodedEvent, type RegistryEvent } from "./events.js";
+import { padWriteBytes, type PadResult } from "./pad.js";
+import { TESTNET, type Deployment } from "./deployment.js";
+import { friendbot, type FriendbotOptions } from "./friendbot.js";
+import {
+  asXdrBytes,
+  bytesToHex,
+  concatBytes,
+  contractIdFor,
+  get,
+  hashBytes,
+  hexToBytes,
+  randomBytes,
+  scAddress,
+  scI128,
+  sha256,
+  sleep,
+} from "./util.js";
+
+/** A source of read-only simulations when no key is given (any account id works; it need not exist). */
+export const NULL_ACCOUNT = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
+
+export type BreakGlassOptions = {
+  rpcUrl?: string;
+  passphrase?: string;
+  friendbotUrl?: string;
+  explorer?: string;
+  /** The kit's Registry. Taken from `deployment.contracts.registry` if absent. */
+  registry?: string;
+  /** deployments/testnet.json, parsed. Gives the registry, explorer and the health check's targets. */
+  deployment?: Deployment;
+  /** Source account of read-only simulations (default: the deployment's viewSource, else a null account). */
+  viewSource?: string;
+  /** Inclusion fee per transaction in stroops (default BASE_FEE, 100). */
+  inclusionFee?: string;
+  /** Poll interval for getTransaction, ms (default 500). */
+  pollMs?: number;
+  /** Transaction timeout, seconds (default 120). */
+  timeoutSec?: number;
+};
+
+export type Resources = { instructions: number; diskReadBytes: number; writeBytes: number; readOnly: number; readWrite: number; resourceFee: string };
+
+export type TxResult<T = any> = {
+  ok: boolean;
+  hash?: string;
+  ledger?: number;
+  /** Return value, decoded with the contract's spec when the call went through `invoke`. */
+  value?: T;
+  /** Error text, e.g. "Error(Contract, #21)" or "failed on-chain: Error(Contract, #14)". */
+  error?: string;
+  /** Contract error code if the error is one. */
+  errorCode?: number;
+  events: DecodedEvent[];
+  /** Fee charged on-chain, stroops. */
+  feeCharged?: bigint;
+  /** What padWriteBytes changed (claims). */
+  pad?: PadResult;
+  resources?: Resources;
+  /** Wall time from the first RPC call to the final result. */
+  ms: number;
+};
+
+export type SendOptions = {
+  /** Pad write bytes after simulation (default false; claims set it). */
+  pad?: boolean;
+  /** Stop after simulation; nothing is signed or sent. */
+  simulateOnly?: boolean;
+  /** Keys that sign address-credential auth entries the simulation asks for (when they are not the source). */
+  authSigners?: Keypair[];
+  /** Override the inclusion fee for this transaction (stroops). */
+  inclusionFee?: string;
+  /** Decode the return value with this function. */
+  decode?: (v: xdr.ScVal) => any;
+};
+
+/** A prepared (simulated, padded, signed) transaction, ready to send later. */
+export type Prepared = { ok: true; tx: Transaction; pad?: PadResult; resources: Resources; t0: number; decode?: (v: xdr.ScVal) => any } | { ok: false; error: string; errorCode?: number; t0: number };
+
+export type ClaimInput = { pool: string; payee: string; wasm: Uint8Array; salt: Uint8Array };
+export type ClaimResult = TxResult & { outcome?: Outcome; claimed?: Extract<RegistryEvent, { name: "claimed" }>; disarmed?: Extract<RegistryEvent, { name: "disarmed" }> };
+
+export type HealthState = "OK" | "EXPIRING" | "ARCHIVED" | "RESET" | "RPC_DOWN";
+export type HealthReport = {
+  state: HealthState;
+  /** One sentence for people. */
+  message: string;
+  latestLedger?: number;
+  /** Fewest ledgers any checked entry has left. */
+  minTtl?: number;
+  /** About how many days that is (5 s ledgers). */
+  minTtlDays?: number;
+  checked: number;
+  missing: string[];
+  wrongCode: { name: string; id: string; expected: string; found: string }[];
+  expiring: { name: string; ttl: number }[];
+};
+
+const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
+const ms = (t0: number) => Math.round(now() - t0);
+
+// ---------- ledger keys ----------
+
+export const contractDataKey = (contract: string, key: xdr.ScVal, durability: any = xdr.ContractDataDurability.persistent) =>
+  xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({ contract: Address.fromString(contract).toScAddress(), key, durability }));
+export const instanceKey = (id: string) => contractDataKey(id, xdr.ScVal.scvLedgerKeyContractInstance());
+export const codeKey = (wasmHash: Uint8Array | string) =>
+  xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: asXdrBytes(typeof wasmHash === "string" ? hexToBytes(wasmHash) : wasmHash) }));
+/** A Stellar Asset Contract balance entry of a contract holder. */
+export const balanceKey = (sac: string, holder: string) => contractDataKey(sac, xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Balance"), scAddress(holder)]));
+/** A Registry storage entry keyed by one value: Reg(pool), Arm(pool), Guard(guard), Listed(pool), PoolAt(u32). */
+export const registryKey = (registry: string, variant: string, arg: xdr.ScVal) => contractDataKey(registry, xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(variant), arg]));
+export const accountKey = (g: string) => xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId: Keypair.fromPublicKey(g).xdrPublicKey() }));
+export const keyId = (k: xdr.LedgerKey) => k.toXDR("base64");
+
+/** The contract data value stored in a ledger entry. */
+export const entryVal = (entryData: any): xdr.ScVal => get(get(entryData, "contractData"), "val");
+
+// ---------- the client ----------
+
+export class BreakGlass {
+  readonly server: rpc.Server;
+  readonly rpcUrl: string;
+  readonly passphrase: string;
+  readonly friendbotUrl: string;
+  readonly explorer: string;
+  readonly deployment?: Deployment;
+  registryId?: string;
+  viewSource: string;
+  inclusionFee: string;
+  pollMs: number;
+  timeoutSec: number;
+  private clients = new Map<string, any>();
+
+  constructor(o: BreakGlassOptions = {}) {
+    const d = o.deployment;
+    this.deployment = d;
+    this.rpcUrl = o.rpcUrl ?? d?.rpcUrl ?? TESTNET.rpcUrl;
+    this.passphrase = o.passphrase ?? d?.passphrase ?? TESTNET.passphrase;
+    this.friendbotUrl = o.friendbotUrl ?? d?.friendbotUrl ?? TESTNET.friendbotUrl;
+    this.explorer = o.explorer ?? d?.explorer ?? TESTNET.explorer;
+    this.registryId = o.registry ?? d?.contracts.registry;
+    this.viewSource = o.viewSource ?? d?.viewSource ?? NULL_ACCOUNT;
+    this.inclusionFee = o.inclusionFee ?? BASE_FEE;
+    this.pollMs = o.pollMs ?? 500;
+    this.timeoutSec = o.timeoutSec ?? 120;
+    this.server = new rpc.Server(this.rpcUrl, { allowHttp: this.rpcUrl.startsWith("http://") });
+  }
+
+  // ---------- bindings ----------
+
+  private client<T>(Ctor: new (o: any) => T, id: string): T {
+    const k = `${Ctor.name}:${id}`;
+    let c = this.clients.get(k);
+    if (!c) {
+      c = new Ctor({ contractId: id, networkPassphrase: this.passphrase, rpcUrl: this.rpcUrl, allowHttp: this.rpcUrl.startsWith("http://") });
+      this.clients.set(k, c);
+    }
+    return c;
+  }
+  registryClient = (id = this.reg()) => this.client(RegistryClient, id);
+  sandboxClient = (id: string) => this.client(SandboxClient, id);
+  guardClient = (id: string) => this.client(GuardClient, id);
+  cometKitClient = (id: string) => this.client(CometKitClient, id);
+  kitFactoryClient = (id: string) => this.client(KitFactoryClient, id);
+  launcherClient = (id: string) => this.client(LauncherClient, id);
+  verifierClient = (id: string) => this.client(VerifierClient, id);
+
+  private reg(): string {
+    if (!this.registryId) throw new Error("no registry: pass `registry` or a deployment");
+    return this.registryId;
+  }
+
+  /** Build the operation for `fn` on contract `id`, with args encoded by the binding's spec. */
+  op(c: { spec: any; options: { contractId: string } }, fn: string, args: Record<string, any> = {}): xdr.Operation {
+    return new Contract(c.options.contractId).call(fn, ...c.spec.funcArgsToScVals(fn, args));
+  }
+
+  /** Simulate `fn` and decode its result with the binding's spec. Throws with the contract error on failure. */
+  async view<T = any>(c: { spec: any; options: { contractId: string } }, fn: string, args: Record<string, any> = {}, source = this.viewSource): Promise<T> {
+    const sim = await this.simulate(source, this.op(c, fn, args));
+    if (rpc.Api.isSimulationError(sim)) throw new ContractCallError(`${fn}: ${errorText(sim.error)}`, parseError(sim.error)?.code);
+    return c.spec.funcResToNative(fn, sim.result?.retval ?? xdr.ScVal.scvVoid());
+  }
+
+  /** Sign, send and wait for `fn`, decoding the result with the binding's spec. */
+  invoke<T = any>(signer: Keypair, c: { spec: any; options: { contractId: string } }, fn: string, args: Record<string, any> = {}, opts: SendOptions = {}): Promise<TxResult<T>> {
+    return this.send(signer, this.op(c, fn, args), { decode: (v) => c.spec.funcResToNative(fn, v), ...opts });
+  }
+
+  // ---------- transactions ----------
+
+  async latestLedger(): Promise<number> {
+    return (await this.server.getLatestLedger()).sequence;
+  }
+
+  /** Wait until the network's latest ledger is at least `seq`. */
+  async waitForLedger(seq: number, onTick?: (latest: number) => void, timeoutMs = 120_000): Promise<number> {
+    const t0 = now();
+    for (;;) {
+      const l = await this.latestLedger();
+      onTick?.(l);
+      if (l >= seq) return l;
+      if (now() - t0 > timeoutMs) throw new Error(`ledger ${seq} not reached in ${timeoutMs / 1000} s (latest ${l})`);
+      await sleep(this.pollMs);
+    }
+  }
+
+  private async sourceAccount(pub: string): Promise<Account> {
+    try {
+      return await this.server.getAccount(pub);
+    } catch {
+      return new Account(pub, "0");
+    }
+  }
+
+  private build(source: Account, op: xdr.Operation, fee = this.inclusionFee) {
+    return new TransactionBuilder(source, { fee, networkPassphrase: this.passphrase }).addOperation(op).setTimeout(this.timeoutSec).build();
+  }
+
+  /** Simulate one operation from `source` (an account id; it need not exist for read-only calls). */
+  async simulate(source: string, op: xdr.Operation) {
+    return this.server.simulateTransaction(this.build(await this.sourceAccount(source), op));
+  }
+
+  /**
+   * Simulate, optionally sign foreign auth entries and pad write bytes, assemble and sign. Nothing is sent, so
+   * the result can be sent later (the strongest thief signs his run before the freeze).
+   */
+  async prepare(signer: Keypair, op: xdr.Operation, opts: SendOptions = {}): Promise<Prepared> {
+    const t0 = now();
+    const acct = await this.server.getAccount(signer.publicKey());
+    const fee = opts.inclusionFee ?? this.inclusionFee;
+    let tx = this.build(new Account(acct.accountId(), acct.sequenceNumber()), op, fee);
+    let sim = await this.server.simulateTransaction(tx);
+    if (rpc.Api.isSimulationError(sim)) return { ok: false, error: errorText(sim.error), errorCode: parseError(sim.error)?.code, t0 };
+    if (opts.authSigners?.length) {
+      const signed = await this.signAuth(sim.result?.auth ?? [], opts.authSigners);
+      const body = get(get(op, "body"), "invokeHostFunctionOp");
+      tx = this.build(new Account(acct.accountId(), acct.sequenceNumber()), Operation.invokeHostFunction({ func: get(body, "hostFunction"), auth: signed }), fee);
+      sim = await this.server.simulateTransaction(tx);
+      if (rpc.Api.isSimulationError(sim)) return { ok: false, error: errorText(sim.error), errorCode: parseError(sim.error)?.code, t0 };
+    }
+    const pad = opts.pad && !opts.simulateOnly ? await padWriteBytes(sim, this.server) : undefined;
+    const resources = resourcesOf(sim);
+    const prepared = rpc.assembleTransaction(tx, sim).build();
+    prepared.sign(signer);
+    return { ok: true, tx: prepared, pad, resources, t0, decode: opts.decode };
+  }
+
+  /** Sign address-credential auth entries for the given keys; source-account entries are left as they are. */
+  async signAuth(entries: xdr.SorobanAuthorizationEntry[], signers: Keypair[]): Promise<xdr.SorobanAuthorizationEntry[]> {
+    const until = (await this.latestLedger()) + 200;
+    const byPub = new Map(signers.map((k) => [k.publicKey(), k]));
+    const out: xdr.SorobanAuthorizationEntry[] = [];
+    for (const e of entries) {
+      const creds = get(e, "credentials");
+      const addr = get(creds, "address");
+      if (!addr) {
+        out.push(e);
+        continue;
+      }
+      const who = Address.fromScAddress(get(addr, "address")).toString();
+      const kp = byPub.get(who);
+      out.push(kp ? await authorizeEntry(e, kp, until, this.passphrase) : e);
+    }
+    return out;
+  }
+
+  /** Send a prepared transaction and wait for its result. */
+  async submit<T = any>(p: Prepared): Promise<TxResult<T>> {
+    if (!p.ok) return { ok: false, error: p.error, errorCode: p.errorCode, events: [], ms: ms(p.t0) };
+    let sent = await this.server.sendTransaction(p.tx);
+    for (let i = 0; sent.status === "TRY_AGAIN_LATER" && i < 10; i++) {
+      await sleep(1000 + i * 500);
+      sent = await this.server.sendTransaction(p.tx);
+    }
+    if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER")
+      return { ok: false, hash: sent.hash, error: `send ${sent.status}${sent.status === "ERROR" ? ` ${resultCode(get(sent, "errorResult"))}` : ""}`, events: [], ms: ms(p.t0), pad: p.pad, resources: p.resources };
+    const t0 = now();
+    for (;;) {
+      const r: any = await this.server.getTransaction(sent.hash);
+      if (r.status !== rpc.Api.GetTransactionStatus.NOT_FOUND) {
+        const base = { hash: sent.hash, ledger: r.ledger as number, events: decodeEvents(r), feeCharged: feeCharged(r), pad: p.pad, resources: p.resources, ms: ms(p.t0) };
+        if (r.status === rpc.Api.GetTransactionStatus.SUCCESS) {
+          const rv: xdr.ScVal | undefined = r.returnValue;
+          return { ok: true, ...base, value: rv ? (p.decode ? p.decode(rv) : scValToNative(rv)) : undefined };
+        }
+        const diag = firstDiagnosticError(r);
+        return { ok: false, ...base, error: `failed on-chain (${resultCode(r.resultXdr)})${diag ? `: ${diag}` : ""}`, errorCode: parseError(diag)?.code };
+      }
+      if (now() - t0 > 90_000) return { ok: false, hash: sent.hash, error: "not found after 90 s", events: [], ms: ms(p.t0) };
+      await sleep(this.pollMs);
+    }
+  }
+
+  /** Simulate, (pad,) sign, send, wait. With `simulateOnly` it stops after simulation. */
+  async send<T = any>(signer: Keypair, op: xdr.Operation, opts: SendOptions = {}): Promise<TxResult<T>> {
+    if (opts.simulateOnly) {
+      const t0 = now();
+      const sim = await this.simulate(signer.publicKey(), op);
+      if (rpc.Api.isSimulationError(sim)) return { ok: false, error: errorText(sim.error), errorCode: parseError(sim.error)?.code, events: [], ms: ms(t0) };
+      const rv = sim.result?.retval;
+      return { ok: true, value: rv ? (opts.decode ? opts.decode(rv) : scValToNative(rv)) : undefined, events: [], resources: resourcesOf(sim), ms: ms(t0) };
+    }
+    const p = await this.prepare(signer, op, opts);
+    const r = await this.submit<T>(p);
+    if (!r.ok && /txBadSeq/.test(r.error ?? "")) return this.submit<T>(await this.prepare(signer, op, opts));
+    return r;
+  }
+
+  /** A plain classic transaction (payments, createAccount, trustlines). */
+  async sendClassic(signer: Keypair, ops: xdr.Operation[]): Promise<TxResult> {
+    const t0 = now();
+    const acct = await this.server.getAccount(signer.publicKey());
+    const b = new TransactionBuilder(acct, { fee: this.inclusionFee, networkPassphrase: this.passphrase });
+    for (const o of ops) b.addOperation(o);
+    const tx = b.setTimeout(this.timeoutSec).build();
+    tx.sign(signer);
+    return this.submit({ ok: true, tx, resources: { instructions: 0, diskReadBytes: 0, writeBytes: 0, readOnly: 0, readWrite: 0, resourceFee: "0" }, t0 });
+  }
+
+  explorerTx = (h: string) => `${this.explorer}/tx/${h}`;
+  explorerContract = (id: string) => `${this.explorer}/contract/${id}`;
+  explorerAccount = (id: string) => `${this.explorer}/account/${id}`;
+
+  // ---------- keys and funding ----------
+
+  /** Fund a testnet account with Friendbot, with retry and backoff ("already funded" counts as success). */
+  friendbot(pub: string, opts: FriendbotOptions = {}) {
+    return friendbot(this.friendbotUrl, pub, opts);
+  }
+
+  async accountExists(pub: string): Promise<boolean> {
+    return (await this.server.getLedgerEntries(accountKey(pub))).entries.length > 0;
+  }
+
+  /** XLM balance of an account (G...) in stroops; 0 if it does not exist. */
+  async xlmBalance(pub: string): Promise<bigint> {
+    const r = await this.server.getLedgerEntries(accountKey(pub));
+    return r.entries.length ? BigInt(String(get(get(r.entries[0].val, "account"), "balance"))) : 0n;
+  }
+
+  /** Token balance of any holder, by simulating `token.balance(holder)` (works for SACs and Wasm tokens). */
+  async balance(token: string, holder: string): Promise<bigint> {
+    const sim = await this.simulate(this.viewSource, new Contract(token).call("balance", scAddress(holder)));
+    if (rpc.Api.isSimulationError(sim)) throw new ContractCallError(`balance: ${errorText(sim.error)}`, parseError(sim.error)?.code);
+    return BigInt(scValToNative(sim.result!.retval));
+  }
+
+  /** SAC balances of contract holders in one `getLedgerEntries` call (missing entry = 0). */
+  async sacBalances(pairs: { token: string; holder: string }[]): Promise<bigint[]> {
+    const keys = pairs.map((p) => balanceKey(p.token, p.holder));
+    const r = await this.server.getLedgerEntries(...keys);
+    const by = new Map(r.entries.map((e) => [keyId(e.key), e.val]));
+    return keys.map((k) => {
+      const v = by.get(keyId(k));
+      return v ? BigInt(scValToNative(entryVal(v)).amount) : 0n;
+    });
+  }
+
+  /** Transfer `amount` of `token` from the signer to `to` (an issuer's transfer of its own asset mints). */
+  transfer(signer: Keypair, token: string, to: string, amount: bigint, from = signer.publicKey(), authSigners?: Keypair[]) {
+    return this.send(signer, new Contract(token).call("transfer", scAddress(from), scAddress(to), scI128(amount)), { authSigners });
+  }
+
+  // ---------- Registry: views ----------
+
+  registration(pool: string) {
+    return this.view<any>(this.registryClient(), "registration", { pool });
+  }
+  armOf(pool: string) {
+    return this.view<any>(this.registryClient(), "arm_of", { pool });
+  }
+  pinsOk(pool: string) {
+    return this.view<boolean>(this.registryClient(), "pins_ok", { pool });
+  }
+  async pools(): Promise<string[]> {
+    const out: string[] = [];
+    for (let start = 0; ; start += 50) {
+      const page: string[] = await this.view(this.registryClient(), "pools", { start, limit: 50 });
+      out.push(...page);
+      if (page.length < 50) return out;
+    }
+  }
+  /** Where an inline exploit with this Wasm runs during a claim on this kit (fund it with the attack's capital). */
+  exploitAddress(wasm: Uint8Array): Promise<string> {
+    return this.view<string>(this.registryClient(), "exploit_address", { wasm_hash: sha256(wasm) });
+  }
+
+  /** Commitment for an inline or armed claim, computed locally (matches `Registry.commitment`). */
+  commitment(payee: string, pool: string, wasm: Uint8Array, salt: Uint8Array): Uint8Array {
+    return sha256(concatBytes(new TextEncoder().encode("bg1/wasm"), xdrOf(payee), xdrOf(pool), sha256(wasm), salt));
+  }
+  /** Commitment for a claim by address (matches `Registry.commitment_at`). */
+  commitmentAt(payee: string, pool: string, exploit: string, salt: Uint8Array): Uint8Array {
+    return sha256(concatBytes(new TextEncoder().encode("bg1/addr"), xdrOf(payee), xdrOf(pool), xdrOf(exploit), salt));
+  }
+
+  /**
+   * Pin check before sending: every code hash pinned at `register` (verifier, pool, Guard) still matches. A claim
+   * after a pin change pays nothing (1009), so the claim helpers refuse to send unless `allowPinChange`.
+   */
+  async pinCheck(pool: string): Promise<{ ok: boolean; registered: boolean; detail: string }> {
+    const reg = await this.registration(pool);
+    if (!reg) return { ok: false, registered: false, detail: "pool is not registered in this Registry" };
+    const ok = await this.pinsOk(pool);
+    return { ok, registered: true, detail: ok ? "pins match" : "a pinned code hash (verifier, pool or Guard) changed since register: a claim would be NotPaid(1009)" };
+  }
+
+  // ---------- finder side ----------
+
+  /** Record a commitment for a plain sealed claim. Returns the ledger it was first recorded at. */
+  commit(by: Keypair, pool: string, hash: Uint8Array) {
+    return this.invoke<number>(by, this.registryClient(), "commit", { by: by.publicKey(), pool, hash });
+  }
+
+  /**
+   * Freeze first: arm `pool` with the commitment of (payee, wasm, salt). The bond moves from the finder and the
+   * pool is frozen in this transaction. Keep `salt`: the reveal needs it.
+   */
+  async arm(finder: Keypair, c: Omit<ClaimInput, "salt"> & { salt?: Uint8Array }, opts: { allowPinChange?: boolean } = {}) {
+    const salt = c.salt ?? randomBytes(32);
+    await this.guardPins(c.pool, opts.allowPinChange);
+    const commitment = this.commitment(c.payee, c.pool, c.wasm, salt);
+    const r = await this.invoke<number>(finder, this.registryClient(), "arm", { finder: finder.publicKey(), pool: c.pool, hash: commitment });
+    return { ...r, salt, commitment, until: r.value, armed: registryEvents(r.events, this.registryId).find((e) => e.name === "armed") };
+  }
+
+  /** Reveal an armed claim. Waits until one ledger after the arm. Anyone may submit it; no signature is needed. */
+  async claimArmed(submitter: Keypair, c: ClaimInput, opts: { allowPinChange?: boolean; armedAtLedger?: number } = {}): Promise<ClaimResult> {
+    await this.guardPins(c.pool, opts.allowPinChange);
+    const at = opts.armedAtLedger ?? (await this.armOf(c.pool))?.at;
+    if (at !== undefined) await this.waitForLedger(Number(at) + 1);
+    return this.claimResult(await this.invoke(submitter, this.registryClient(), "claim_armed", { payee: c.payee, pool: c.pool, wasm: c.wasm, salt: c.salt }, { pad: true }));
+  }
+
+  /** A plain sealed claim whose commitment is already recorded (at least one ledger ago). */
+  async claimSealed(submitter: Keypair, c: ClaimInput, opts: { allowPinChange?: boolean } = {}): Promise<ClaimResult> {
+    await this.guardPins(c.pool, opts.allowPinChange);
+    return this.claimResult(await this.invoke(submitter, this.registryClient(), "claim_sealed", { payee: c.payee, pool: c.pool, wasm: c.wasm, salt: c.salt }, { pad: true }));
+  }
+
+  /** A sealed claim with an already-deployed exploit (commitment_at must be recorded). */
+  async claimSealedAt(submitter: Keypair, c: { pool: string; payee: string; exploit: string; salt: Uint8Array }, opts: { allowPinChange?: boolean } = {}): Promise<ClaimResult> {
+    await this.guardPins(c.pool, opts.allowPinChange);
+    return this.claimResult(await this.invoke(submitter, this.registryClient(), "claim_sealed_at", { payee: c.payee, pool: c.pool, exploit: c.exploit, salt: c.salt }, { pad: true }));
+  }
+
+  /** Commit, wait one ledger, claim (plain sealed, inline Wasm). `by` signs the commit and submits the claim. */
+  async sealedClaim(by: Keypair, c: Omit<ClaimInput, "salt"> & { salt?: Uint8Array }, opts: { allowPinChange?: boolean } = {}) {
+    const salt = c.salt ?? randomBytes(32);
+    await this.guardPins(c.pool, opts.allowPinChange);
+    const commit = await this.commit(by, c.pool, this.commitment(c.payee, c.pool, c.wasm, salt));
+    if (!commit.ok) return { commit, claim: undefined, salt };
+    await this.waitForLedger(Number(commit.value) + 1);
+    const claim = await this.claimSealed(by, { ...c, salt }, { allowPinChange: true });
+    return { commit, claim, salt };
+  }
+
+  /** Commit, wait, claim by address. */
+  async sealedClaimAt(by: Keypair, c: { pool: string; payee: string; exploit: string; salt?: Uint8Array }, opts: { allowPinChange?: boolean } = {}) {
+    const salt = c.salt ?? randomBytes(32);
+    await this.guardPins(c.pool, opts.allowPinChange);
+    const commit = await this.commit(by, c.pool, this.commitmentAt(c.payee, c.pool, c.exploit, salt));
+    if (!commit.ok) return { commit, claim: undefined, salt };
+    await this.waitForLedger(Number(commit.value) + 1);
+    const claim = await this.claimSealedAt(by, { ...c, salt }, { allowPinChange: true });
+    return { commit, claim, salt };
+  }
+
+  /** Report a broken pool: a plain sealed claim with a do-nothing Wasm. Expect NotPaid(1003) and a frozen pool. */
+  report(by: Keypair, pool: string, harmlessWasm: Uint8Array, payee = by.publicKey()) {
+    return this.sealedClaim(by, { pool, payee, wasm: harmlessWasm }, { allowPinChange: true });
+  }
+
+  /** After the arm window: bond to the protocol, pool unfrozen. Anyone may call it. */
+  async expire(submitter: Keypair, pool: string) {
+    const r = await this.invoke<bigint>(submitter, this.registryClient(), "expire", { pool });
+    return { ...r, disarmed: registryEvents(r.events, this.registryId).find((e) => e.name === "disarmed") };
+  }
+
+  /** Keep-alive: extend the Registry, the registration and every contract a claim on `pool` runs. */
+  bump(submitter: Keypair, pool: string) {
+    return this.invoke(submitter, this.registryClient(), "bump", { pool });
+  }
+
+  /** Fund the exploit's in-claim address with its capital (never consumed: the claim's run is rolled back). */
+  async fundExploit(signer: Keypair, wasm: Uint8Array, token: string, amount: bigint) {
+    const to = await this.exploitAddress(wasm);
+    return { ...(await this.transfer(signer, token, to, amount)), address: to };
+  }
+
+  /**
+   * Probe, nothing sent: simulate `Sandbox.run_inline(pool, verifier, wasm)` and read the code. It answers
+   * "would this claim pay, and how much loss would it prove", against the live pool, for free.
+   */
+  async probe(pool: string, wasm: Uint8Array, source = this.viewSource) {
+    const reg = await this.registration(pool);
+    if (!reg) throw new Error(`pool ${pool} is not registered in ${this.registryId}`);
+    const sandbox: string = await this.view(this.registryClient(), "sandbox");
+    const sim = await this.simulate(source, this.op(this.sandboxClient(sandbox), "run_inline", { pool, verifier: reg.verifier, wasm }));
+    const err = rpc.Api.isSimulationError(sim) ? parseError(sim.error) : undefined;
+    const code = err?.kind === "Contract" ? err.code : 0;
+    const outcome = decodeOutcome(code >= 100_001 && code <= 110_000 ? ["Paid", payoutOf(reg.terms, code - 100_000), code - 100_000, true] : ["NotPaid", code]);
+    const terms = reg.terms;
+    const underFloor = outcome.paid && outcome.lossBps < Number(terms.min_loss_bps);
+    return {
+      pool,
+      code,
+      raw: rpc.Api.isSimulationError(sim) ? errorText(sim.error) : "Ok (unexpected: the Sandbox never returns Ok)",
+      outcome: underFloor ? decodeOutcome(["NotPaid", 1007]) : outcome,
+      paid: reg.paid as boolean,
+      exploitAddress: await this.exploitAddress(wasm),
+    };
+  }
+
+  private async guardPins(pool: string, allow?: boolean) {
+    if (allow) return;
+    const p = await this.pinCheck(pool);
+    if (!p.ok) throw new PinCheckError(`pin check failed for ${pool}: ${p.detail}`);
+  }
+
+  private claimResult(r: TxResult): ClaimResult {
+    const evs = registryEvents(r.events, this.registryId);
+    return {
+      ...r,
+      outcome: r.ok && r.value !== undefined ? decodeOutcome(r.value) : undefined,
+      claimed: evs.find((e) => e.name === "claimed") as any,
+      disarmed: evs.find((e) => e.name === "disarmed") as any,
+    };
+  }
+
+  // ---------- protocol side ----------
+
+  /** Deploy a Guard on `target` through the Registry (Comet: freeze set_freeze_status(true), role get_controller). */
+  newGuard(owner: Keypair, a: { target: string; freeze: { func: string; args: xdr.ScVal[] }[]; unfreeze: { func: string; args: xdr.ScVal[] }[]; role: string; salt?: Uint8Array }) {
+    // Guard call args are Vec<Val>; encode them by hand so any ScVal (including the `__self` symbol) passes through.
+    const callVec = (l: typeof a.freeze) =>
+      xdr.ScVal.scvVec(l.map((c) => xdr.ScVal.scvMap([new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("args"), val: xdr.ScVal.scvVec(c.args) }), new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("func"), val: xdr.ScVal.scvSymbol(c.func) })])));
+    const op = new Contract(this.reg()).call("new_guard", scAddress(owner.publicKey()), scAddress(a.target), callVec(a.freeze), callVec(a.unfreeze), xdr.ScVal.scvSymbol(a.role), xdr.ScVal.scvBytes(asXdrBytes(a.salt ?? randomBytes(32))));
+    return this.send<string>(owner, op);
+  }
+
+  /** Register a pool: escrow `terms.bounty` of `token` and pin the code hashes. Signed by the protocol. */
+  register(protocol: Keypair, a: { pool: string; guard: string; verifier: string; token: string; terms: TermsInput }) {
+    return this.invoke(protocol, this.registryClient(), "register", { pool: a.pool, guard: a.guard, verifier: a.verifier, token: a.token, terms: termsArg(a.terms) });
+  }
+
+  requestWithdraw(owner: Keypair, pool: string) {
+    return this.invoke<number>(owner, this.registryClient(), "request_withdraw", { pool });
+  }
+  withdraw(owner: Keypair, pool: string) {
+    return this.invoke<bigint>(owner, this.registryClient(), "withdraw", { pool });
+  }
+
+  // ---------- Comet helpers (the demo's pools) ----------
+
+  /**
+   * Comet's freeze, read the way a trader meets it: simulate a 1-unit swap of the pool's first token. Comet's
+   * #14 means frozen. `source` should hold the token (the deployer, its issuer, does).
+   */
+  async cometFrozen(pool: string, tokenIn: string, tokenOut: string, source = this.viewSource): Promise<{ frozen: boolean; error?: string }> {
+    const op = new Contract(pool).call("swap_exact_amount_in", scAddress(tokenIn), scI128(10_000_000n), scAddress(tokenOut), scI128(0n), scI128(2n ** 126n), scAddress(source));
+    const sim = await this.simulate(source, op);
+    if (!rpc.Api.isSimulationError(sim)) return { frozen: false };
+    const e = parseError(sim.error);
+    return { frozen: e?.kind === "Contract" && e.code === COMET_FROZEN_ERROR, error: e?.text ?? errorText(sim.error) };
+  }
+
+  // ---------- code, TTL and health ----------
+
+  /** The Wasm hash a contract instance runs (hex), "stellar_asset" for a SAC, or undefined if not found. */
+  async wasmHashOf(id: string): Promise<string | undefined> {
+    const r = await this.server.getLedgerEntries(instanceKey(id));
+    return r.entries.length ? executableOf(r.entries[0].val) : undefined;
+  }
+
+  /** Download a Wasm from the network by its hash and check it. Browser-safe. */
+  async fetchWasm(wasmHash: string): Promise<Uint8Array> {
+    const r = await this.server.getLedgerEntries(codeKey(wasmHash));
+    if (!r.entries.length) throw new Error(`code ${wasmHash.slice(0, 16)}... is not on this network (archived, or the network was reset)`);
+    const code = get(get(r.entries[0].val, "contractCode"), "code") as Uint8Array;
+    const got = bytesToHex(sha256(code));
+    if (got !== wasmHash) throw new Error(`code ${wasmHash.slice(0, 16)}... came back with sha256 ${got.slice(0, 16)}...`);
+    return new Uint8Array(code);
+  }
+
+  /** Entries that exist, with their live-until ledger, in batches of 200 keys. */
+  async entries(keys: xdr.LedgerKey[]) {
+    const out = new Map<string, { val: any; liveUntil?: number }>();
+    let latest = 0;
+    for (let i = 0; i < keys.length; i += 200) {
+      const r = await this.server.getLedgerEntries(...keys.slice(i, i + 200));
+      latest = r.latestLedger;
+      for (const e of r.entries) out.set(keyId(e.key), { val: e.val, liveUntil: e.liveUntilLedgerSeq });
+    }
+    return { found: out, latest };
+  }
+
+  /** The network's maximum entry TTL (state archival setting), and the largest `extendTo` it allows. */
+  async maxTtl(): Promise<{ maxEntryTtl: number; extendTo: number }> {
+    try {
+      const k = xdr.LedgerKey.configSetting(new xdr.LedgerKeyConfigSetting({ configSettingId: xdr.ConfigSettingId.configSettingStateArchival }));
+      const r = await this.server.getLedgerEntries(k);
+      const sa = get(get(r.entries[0].val, "configSetting"), "stateArchivalSettings") ?? get(get(r.entries[0].val, "configSetting"), "stateArchival");
+      const max = Number(get(sa, "maxEntryTtl"));
+      if (max > 0) return { maxEntryTtl: max, extendTo: max - 1 };
+    } catch {
+      /* fall through to the value read on 2026-12-25 */
+    }
+    return { maxEntryTtl: 3_110_400, extendTo: 3_110_399 };
+  }
+
+  /**
+   * Extend the TTL of `keys` to `extendTo` ledgers from now, in batches (one ExtendFootprintTTL per batch).
+   * Entries already live that long cost nothing. Returns the fees charged.
+   */
+  async extendTtl(signer: Keypair, keys: xdr.LedgerKey[], extendTo?: number, batch = 60, onBatch?: (done: number, r: TxResult) => void) {
+    const to = extendTo ?? (await this.maxTtl()).extendTo;
+    let fee = 0n;
+    const results: TxResult[] = [];
+    const uniq = [...new Map(keys.map((k) => [keyId(k), k])).values()];
+    for (let i = 0; i < uniq.length; i += batch) {
+      const part = uniq.slice(i, i + batch);
+      const r = await this.footprintOp(signer, Operation.extendFootprintTtl({ extendTo: to }), part, "readOnly");
+      if (!r.ok && batch > 5 && /limit|exceed|size|resource/i.test(r.error ?? "")) {
+        const sub = await this.extendTtl(signer, part, to, Math.ceil(batch / 3), onBatch);
+        fee += sub.fee;
+        results.push(...sub.results);
+        continue;
+      }
+      results.push(r);
+      fee += r.feeCharged ?? 0n;
+      onBatch?.(Math.min(i + batch, uniq.length), r);
+      if (!r.ok) throw new Error(`extend TTL batch ${i / batch + 1}: ${r.error}`);
+    }
+    return { fee, results, extendTo: to, entries: uniq.length };
+  }
+
+  /** Restore archived entries (RestoreFootprint). */
+  restore(signer: Keypair, keys: xdr.LedgerKey[]) {
+    return this.footprintOp(signer, Operation.restoreFootprint({}), keys, "readWrite");
+  }
+
+  private async footprintOp(signer: Keypair, op: xdr.Operation, keys: xdr.LedgerKey[], side: "readOnly" | "readWrite"): Promise<TxResult> {
+    const t0 = now();
+    const acct = await this.server.getAccount(signer.publicKey());
+    const data = side === "readOnly" ? new SorobanDataBuilder().setReadOnly(keys).build() : new SorobanDataBuilder().setReadWrite(keys).build();
+    const tx = new TransactionBuilder(acct, { fee: this.inclusionFee, networkPassphrase: this.passphrase }).addOperation(op).setSorobanData(data).setTimeout(this.timeoutSec).build();
+    const sim = await this.server.simulateTransaction(tx);
+    if (rpc.Api.isSimulationError(sim)) return { ok: false, error: errorText(sim.error), events: [], ms: ms(t0) };
+    const prepared = rpc.assembleTransaction(tx, sim).build();
+    prepared.sign(signer);
+    return this.submit({ ok: true, tx: prepared, resources: resourcesOf(sim), t0 });
+  }
+
+  /**
+   * Health check against a deployment: every instance exists and runs the Wasm the file records, every code entry
+   * exists, and how long they have left. States: OK; EXPIRING (under `expiringBelow` ledgers left, default 7 days);
+   * ARCHIVED (some entries gone or past their TTL); RESET (none left, a ledger number below the deploy's, or an id
+   * running other code); RPC_DOWN (the RPC did not answer).
+   */
+  async health(d: Deployment | undefined = this.deployment, opts: { expiringBelow?: number } = {}): Promise<HealthReport> {
+    if (!d) throw new Error("health needs a deployment (deployments/testnet.json)");
+    const below = opts.expiringBelow ?? 120_960;
+    const base = { checked: 0, missing: [] as string[], wrongCode: [] as HealthReport["wrongCode"], expiring: [] as HealthReport["expiring"] };
+    let latest: number;
+    try {
+      latest = await this.latestLedger();
+    } catch (e: any) {
+      return { state: "RPC_DOWN", message: `The testnet RPC (${this.rpcUrl}) did not answer: ${String(e?.message ?? e).slice(0, 120)}`, ...base };
+    }
+    const recorded = `watch the recorded run of ${d.date.slice(0, 10)}, or run ./deploy.sh`;
+    if (latest < d.ledger) return { state: "RESET", latestLedger: latest, message: `Testnet was reset (ledger ${latest} is below the deploy's ${d.ledger}); ${recorded}.`, ...base };
+    const names = Object.keys(d.instances);
+    const codes = [...new Set([...Object.values(d.instances).map((c) => c.wasm), ...Object.values(d.wasmSha256 ?? {})].filter((w) => /^[0-9a-f]{64}$/.test(w)))];
+    const keys = [...names.map((n) => instanceKey(d.instances[n].id)), ...codes.map((h) => codeKey(h))];
+    const { found } = await this.entries(keys);
+    const r: HealthReport = { state: "OK", message: "", latestLedger: latest, ...base, checked: keys.length };
+    let minTtl = Number.MAX_SAFE_INTEGER;
+    const look = (label: string, k: xdr.LedgerKey) => {
+      const e = found.get(keyId(k));
+      if (!e || (e.liveUntil !== undefined && e.liveUntil < latest)) {
+        r.missing.push(label);
+        return undefined;
+      }
+      const ttl = (e.liveUntil ?? latest) - latest;
+      minTtl = Math.min(minTtl, ttl);
+      if (ttl < below) r.expiring.push({ name: label, ttl });
+      return e;
+    };
+    for (const n of names) {
+      const e = look(n, instanceKey(d.instances[n].id));
+      const want = d.instances[n].wasm;
+      if (e && want) {
+        const got = executableOf(e.val);
+        if (got !== want) r.wrongCode.push({ name: n, id: d.instances[n].id, expected: want, found: got ?? "?" });
+      }
+    }
+    for (const h of codes) look(`code ${h.slice(0, 12)}`, codeKey(h));
+    if (minTtl !== Number.MAX_SAFE_INTEGER) {
+      r.minTtl = minTtl;
+      r.minTtlDays = Math.round((minTtl * 5) / 86_400);
+    }
+    if (r.missing.length === keys.length) return { ...r, state: "RESET", message: `None of the deployment's contracts exist on testnet: it was probably reset; ${recorded}.` };
+    if (r.wrongCode.length) return { ...r, state: "RESET", message: `${r.wrongCode.length} contract id(s) run other code than deployments/testnet.json records (${r.wrongCode[0].name}); ${recorded}.` };
+    if (r.missing.length) return { ...r, state: "ARCHIVED", message: `${r.missing.length} of ${keys.length} entries are archived or gone (${r.missing.slice(0, 3).join(", ")}); restore them with \`bg keepalive --restore\` or run ./deploy.sh.` };
+    if (r.expiring.length) return { ...r, state: "EXPIRING", message: `${r.expiring.length} entries expire in under ${Math.round((below * 5) / 86_400)} days (soonest ${r.expiring[0].name}, ${Math.round((minTtl * 5) / 3600)} h); run \`bg keepalive\`.` };
+    return { ...r, state: "OK", message: `All ${keys.length} entries live; the soonest expires in about ${r.minTtlDays} days (testnet ledger ${latest}).` };
+  }
+
+  // ---------- addresses ----------
+
+  /** Contract id `deployer` gets for `salt` on this network. */
+  contractIdFor(deployer: string, salt: Uint8Array) {
+    return contractIdFor(deployer, salt, this.passphrase);
+  }
+  /** Where the Runner deploys an attack for `salt` (fund it before a real run). */
+  runnerAddress(runner: string, salt: Uint8Array | string) {
+    return contractIdFor(runner, typeof salt === "string" ? hexToBytes(salt) : salt, this.passphrase);
+  }
+  /** `Launcher.address_for(caller, wasm_hash)` computed locally (Registry.exploit_address uses caller = Sandbox). */
+  launcherAddressFor(launcher: string, caller: string, wasmHash: Uint8Array) {
+    return contractIdFor(launcher, sha256(concatBytes(xdrOf(caller), wasmHash)), this.passphrase);
+  }
+}
+
+// ---------- helpers ----------
+
+export class PinCheckError extends Error {}
+export class ContractCallError extends Error {
+  constructor(msg: string, public readonly code?: number) {
+    super(msg);
+  }
+}
+
+/** Terms as the CLI and scripts give them (amounts in the token's smallest unit). */
+export type TermsInput = {
+  bounty: bigint;
+  fullAtBps: number;
+  minLossBps: number;
+  noticeLedgers: number;
+  bond: bigint;
+  armWindow: number;
+  docHash?: Uint8Array;
+  docUrl?: string;
+};
+
+/** Terms in the bindings' shape. */
+export function termsArg(t: TermsInput) {
+  return {
+    bounty: t.bounty,
+    full_at_bps: t.fullAtBps,
+    min_loss_bps: t.minLossBps,
+    notice_ledgers: t.noticeLedgers,
+    bond: t.bond,
+    arm_window: t.armWindow,
+    doc_hash: t.docHash ?? new Uint8Array(32),
+    doc_url: t.docUrl ?? "",
+  };
+}
+
+function payoutOf(terms: any, lossBps: number): bigint {
+  const full = Number(terms.full_at_bps);
+  return (BigInt(terms.bounty) * BigInt(Math.min(lossBps, full))) / BigInt(full);
+}
+
+/**
+ * The demo Runner's real (unsandboxed) run of an attack Wasm against `pool`, deployed at the Runner's address for
+ * `salt` (hex or bytes; fund that address first). It is what a thief who copied the Wasm would send.
+ */
+export function runnerOp(runner: string, wasm: Uint8Array, pool: string, salt: string | Uint8Array): xdr.Operation {
+  const s = typeof salt === "string" ? hexToBytes(salt) : salt;
+  return new Contract(runner).call("run", xdr.ScVal.scvBytes(asXdrBytes(wasm)), scAddress(pool), xdr.ScVal.scvBytes(asXdrBytes(s)));
+}
+
+/** ScVal XDR of an address, as the contracts hash it (`Address::to_xdr`). */
+export const xdrOf = (a: string) => new Uint8Array(scAddress(a).toXDR());
+
+function executableOf(entryData: any): string | undefined {
+  const inst = get(entryVal(entryData), "instance");
+  const exe = get(inst, "executable");
+  const t = String(get(exe, "type") ?? get(exe, "switch")?.name ?? "");
+  if (/stellarAsset/i.test(t)) return "stellar_asset";
+  const h = get(exe, "wasmHash");
+  return h ? bytesToHex(hashBytes(h)) : undefined;
+}
+
+function resourcesOf(sim: rpc.Api.SimulateTransactionSuccessResponse): Resources {
+  const res = get(sim.transactionData.build(), "resources");
+  const fp = get(res, "footprint");
+  return {
+    instructions: Number(get(res, "instructions")),
+    diskReadBytes: Number(get(res, "diskReadBytes")),
+    writeBytes: Number(get(res, "writeBytes")),
+    readOnly: (get(fp, "readOnly") ?? []).length,
+    readWrite: (get(fp, "readWrite") ?? []).length,
+    resourceFee: String(sim.minResourceFee),
+  };
+}
+
+function feeCharged(r: any): bigint | undefined {
+  try {
+    const v = get(r.resultXdr, "feeCharged");
+    return v === undefined ? undefined : BigInt(String(v));
+  } catch {
+    return undefined;
+  }
+}
+
+/** Name of a TransactionResult's code, e.g. "txFailed: resource_limit_exceeded" (either XDR object style). */
+function resultCode(res: any): string {
+  try {
+    const r = get(res, "result");
+    const top = String(get(r, "type") ?? get(r, "switch")?.name ?? "?");
+    const ops = get(r, "results");
+    if (Array.isArray(ops) && ops.length) {
+      const j = JSON.stringify(ops[0], (_k, v) => (typeof v === "bigint" ? String(v) : v));
+      const inner = /"([A-Za-z_]+)"\}*$/.exec(j ?? "")?.[1];
+      return inner ? `${top}: ${inner}` : top;
+    }
+    return top;
+  } catch {
+    return "?";
+  }
+}

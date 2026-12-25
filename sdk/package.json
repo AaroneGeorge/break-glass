@@ -1,0 +1,27 @@
+{
+  "name": "@break-glass/sdk",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Break Glass client: claims, probes, events, outcomes and health checks for the Break Glass contracts (browser-safe core).",
+  "engines": { "node": ">=22.18.0" },
+  "exports": {
+    ".": { "types": "./dist/sdk/src/index.d.ts", "default": "./dist/sdk/src/index.js" },
+    "./node": { "types": "./dist/sdk/src/node/index.d.ts", "default": "./dist/sdk/src/node/index.js" }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "check:browser": "tsc -p tsconfig.browser.json",
+    "test": "npm run build && node --test \"dist/sdk/test/*.test.js\"",
+    "bg": "node dist/cli/src/bg.js"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.4.0",
+    "buffer": "6.0.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "7.1.2"
+  }
+}
