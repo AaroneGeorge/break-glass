@@ -32,6 +32,8 @@ export async function threeClicks(page: Page, clicks: string[]) {
   await expect(page.locator("#pool-right")).toHaveAttribute("data-state", "frozen");
   await expect(page.locator("#right-num")).toHaveText("1,000.00");
   await expect(page.locator("#r-paid")).toContainText("12.05 of 50 XLM");
+  // The bond the arm actually took and the claim gave back (the `disarmed` event), not the registered terms.
+  await expect(page.locator("#r-paid")).toContainText("The 5 XLM deposit went back to the finder.");
   await expect(page.locator("#r-copy")).toContainText("1,000.00 → 885.44");
   await expect(page.locator("#stage-line")).toBeInViewport({ ratio: 1 });
 

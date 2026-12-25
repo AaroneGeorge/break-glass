@@ -44,6 +44,8 @@ test("recorded run renders at 0 s with all network calls blocked", async ({ page
   await expect(page.locator("#result")).toBeVisible();
   await expect(page.locator("#r-why")).toContainText("2.4%");
   await expect(page.locator("#r-paid")).toContainText("12.05 of 50 XLM");
+  // The E0 recording has no `disarmed` event, so no bond amount is claimed for it.
+  await expect(page.locator("#r-paid")).toContainText("The deposit went back to the finder.");
   await expect(page.locator("#steal")).toBeVisible();
   await expect(page.locator("#steal-text")).toContainText("Error(Contract, #14)");
   // The health banner says the network is unreachable and points at the recorded run.
@@ -62,7 +64,7 @@ test("recorded run renders at 0 s with all network calls blocked", async ({ page
   await expect(page.locator("#race .race-lede")).toHaveText("Without freeze first, a thief won 8 of 16 races.");
   await expect(page.locator('#race .race-row[data-kind="sealed"] .race-score')).toHaveText("thief won 8 of 16");
   await expect(page.locator('#race .race-row[data-kind="freeze"] .race-score')).toHaveText("the thief's run failed on the frozen pool 16 of 16");
-  await expect(page.locator('#race .race-row[data-kind="freeze"]')).toContainText("25 Dec 2026, commit 3c3778e");
+  await expect(page.locator('#race .race-row[data-kind="freeze"]')).toContainText("25 Dec 2026, commit a9cbe7e");
   await expect(page.locator('#race .race-row[data-kind="sealed"]')).toContainText("18 Dec 2026, spike code");
   await expect(page.locator('#race a[href$="docs/attack-report.md#row-4-freeze-first-against-a-pre-signed-thief"]')).toHaveCount(1);
   await expect(page.locator("#race .race-cell")).toHaveCount(32);
@@ -115,6 +117,8 @@ test("a canonical record renders on the first screen: payout, timing and the 1,0
   await expect(page.locator("#r-why")).toContainText("fell 2.4%");
   await expect(page.locator("#r-formula")).toContainText("(885.44 ÷ 1,000)^0.2 = 0.976");
   await expect(page.locator("#r-paid")).toContainText("12.05 of 50 XLM");
+  // The bond from the record's `disarmed` event (50000000 stroops).
+  await expect(page.locator("#r-paid")).toContainText("The 5 XLM deposit went back to the finder.");
   await expect(page.locator('#r-links a[href$="/tx/507eecc37ff8e3432bc2001aa48ecc95586df753653d59e868471b4789904225"]')).toHaveText("Claim transaction");
   await expect(page.locator("#steal-text")).toContainText("Error(Contract, #14)");
   await page.screenshot({ path: "test-results/offline-canonical.png" });

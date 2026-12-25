@@ -17,6 +17,8 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const fmt = (n: number, d = 2) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 const short = (s: string) => `${s.slice(0, 6)}…${s.slice(-4)}`;
 const xlm = (stroops: string | bigint | number) => Number(stroops) / 1e7;
+/** A bond from an event (bigint stroops) as a stroops string, or undefined. */
+const bondOf = (b?: bigint) => (b === undefined ? undefined : b.toString());
 const WAIT_BUDGET_MS = 30_000;
 
 /** For the smoke tests: what the page is doing, and the measured waits. */
@@ -78,7 +80,8 @@ type ResultView = {
   paidStroops: string;
   bountyXlm: number;
   fullAtBps: number;
-  bondXlm: number;
+  /** The bond the arm actually took and the claim returned (stroops), from the chain's events; never the terms. */
+  bondStroops?: string;
   frozen: boolean;
   explorer: string;
   claimTx?: string;
@@ -86,6 +89,13 @@ type ResultView = {
   pool: string;
   raw: any;
 };
+
+/** "The 5 XLM deposit went back to the finder.", with the amount the arm took (it rises after failed arms). */
+function bondBack(stroops?: string) {
+  if (!stroops || !/^\d+$/.test(stroops)) return "The deposit went back to the finder.";
+  const b = xlm(stroops);
+  return `The ${fmt(b, Number.isInteger(b) ? 0 : 2)} XLM deposit went back to the finder.`;
+}
 
 function renderResult(v: ResultView) {
   $("result").hidden = false;
@@ -108,7 +118,7 @@ function renderResult(v: ResultView) {
     $("r-why").textContent = `One pool share lost ${pct}% of its value (${v.lossBps} basis points, measured on-chain). The reward is sized on that number.`;
   }
   const paid = xlm(v.paidStroops);
-  $("r-paid").textContent = `${fmt(paid)} of ${fmt(v.bountyXlm, 0)} XLM: ${fmt(v.bountyXlm, 0)} × ${(v.lossBps / 100).toFixed(2)}% ÷ ${v.fullAtBps / 100}% (this pool pays the full reward at a ${v.fullAtBps / 100}% loss). The ${fmt(v.bondXlm, 0)} XLM deposit went back to the finder.`;
+  $("r-paid").textContent = `${fmt(paid)} of ${fmt(v.bountyXlm, 0)} XLM: ${fmt(v.bountyXlm, 0)} × ${(v.lossBps / 100).toFixed(2)}% ÷ ${v.fullAtBps / 100}% (this pool pays the full reward at a ${v.fullAtBps / 100}% loss). ${bondBack(v.bondStroops)}`;
   setLinks([
     ["Claim transaction", v.claimTx && `${v.explorer}/tx/${v.claimTx}`],
     ["Freeze (arm) transaction", v.armTx && `${v.explorer}/tx/${v.armTx}`],
@@ -157,7 +167,7 @@ function showRecorded(r: RecordedRun) {
     paidStroops: r.claim.paid,
     bountyXlm: r.terms.bountyXlm,
     fullAtBps: r.terms.fullAtBps,
-    bondXlm: r.terms.bondXlm,
+    bondStroops: r.claim.bond,
     frozen: r.protected.frozen,
     explorer: r.explorer,
     claimTx: r.claim.tx,
@@ -488,7 +498,7 @@ async function onFreeze() {
     try {
       $("result").hidden = true;
       setProgress("freeze");
-      liveLine("Freezing the pool: the finder posts the 5 XLM deposit and the hash of the attack…", "busy");
+      liveLine("Freezing the pool: the finder posts the deposit and the hash of the attack…", "busy");
       // Before the freeze: what this attack would do to this pool (simulated, nothing sent). Also keeps the
       // thief's ready-made transaction for "Now try to steal it".
       const c = chain!;
@@ -508,7 +518,8 @@ async function onFreeze() {
       $("pool-right").dataset.state = "frozen";
       $("right-sub").textContent = "frozen: trading stopped, withdrawals still work";
       setProgress("wait");
-      liveLine("Pool frozen. Waiting one block before the attack is revealed…", "busy");
+      const armBond = bondOf(arm.armed?.bond);
+      liveLine(`Pool frozen${armBond ? `; the finder's ${fmt(xlm(armBond), 0)} XLM deposit is held` : ""}. Waiting one block before the attack is revealed…`, "busy");
       const tw = performance.now();
       await c.waitForLedger(arm.ledger! + 1);
       probe.timings.ledgerWaitMs = Math.round(performance.now() - tw);
@@ -526,7 +537,7 @@ async function onFreeze() {
       const s = await c.readPair(l.pair);
       const frozen = (await c.isFrozen(l.pair)).frozen;
       l.claimed = true;
-      probe.claim = { hash: claim.hash, outcome: o, event: claim.claimed, frozen, protA: units(s.protA), pad: claim.pad };
+      probe.claim = { hash: claim.hash, armHash: arm.hash, outcome: o, event: claim.claimed, frozen, protA: units(s.protA), pad: claim.pad, bond: { armed: arm.armed?.bond, returned: claim.disarmed?.bond, to: claim.disarmed?.bondTo, reason: claim.disarmed?.reason } };
       $("right-num").textContent = fmt(units(s.protA));
       $("right-sub").textContent = `was ${fmt(units(l.state.protA))} · still ${fmt(units(s.protA))}`;
       $("right-note").textContent = explainOutcome(o);
@@ -543,7 +554,7 @@ async function onFreeze() {
         paidStroops: String(o.amount),
         bountyXlm: d.terms.bountyXlm,
         fullAtBps: d.terms.fullAtBps,
-        bondXlm: d.terms.bondXlm,
+        bondStroops: bondOf(claim.disarmed?.bond ?? arm.armed?.bond),
         frozen,
         explorer: c.explorer,
         claimTx: claim.hash,

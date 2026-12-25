@@ -89,11 +89,12 @@
 
     <section class="rules" aria-label="The rules">
       <p>
-        Freezing the pool costs a <b>5 XLM deposit</b>, so anyone can do it, but not for free. If the attack is real,
-        the pool stays frozen and the finder gets the deposit back plus a reward. The reward is sized by the loss the
+        Freezing the pool costs a <b>5 XLM deposit</b>, so anyone can do it, but not for free. The deposit doubles
+        after each freeze that proves nothing, up to 320 XLM. If the attack is real, the pool stays frozen until its
+        team reopens it, and the finder gets the deposit back plus a reward. The reward is sized by the loss the
         submitted attack causes in the throwaway copy, up to the 50 XLM cap (reached at a 10% loss). A bigger exploit
         of the same bug pays more, which is a reason to submit the full one. If nothing is proven, the pool owners keep
-        the deposit and the pool reopens.
+        the deposit and the pool reopens, unless the team had frozen it already.
       </p>
       <p class="muted">
         Today a bug is reported to a person, and someone presses stop afterwards. Here the stop comes first, before the
@@ -143,20 +144,21 @@
     <section class="oz" aria-labelledby="oz-title">
       <h2 id="oz-title">Works with OpenZeppelin Pausable</h2>
       <p>
-        A share vault on OpenZeppelin's <code>Pausable</code> and <code>Ownable</code>, protected the same way as the pool
-        above. The vault is our own example with a bug we planted: one share withdraws everything. Recorded on testnet on
-        25 Dec 2026; this page does not run it live.
+        OpenZeppelin's own share vault (<code>FungibleVault</code>) with OpenZeppelin's <code>Pausable</code> and
+        <code>Ownable</code>, protected the same way as the pool above. It is our example with one bug we planted: one
+        share withdraws everything. Recorded on testnet on 25 Dec 2026; this page does not run it live.
       </p>
       <ol class="oz-steps">
-        <li>Unprotected vault: the bug run for real, 1,000 to 0 test USDC. <a id="oz-twin" href="https://stellar.expert/explorer/testnet/tx/1f32a7983ad1442b1e17fe702a329f09b0847a06723069b49dc22dd8609140a5" target="_blank" rel="noopener">tx 1f32a798…</a></li>
-        <li>Protected vault: the whitehat posts the deposit and the vault is paused at once. <a id="oz-arm" href="https://stellar.expert/explorer/testnet/tx/23b2fad5d5d75c55f844dd1cbdfdf7f54ccffefd305a2756590395935d244302" target="_blank" rel="noopener">tx 23b2fad5…</a></li>
-        <li>The claim proves the loss and pays the whitehat; the vault keeps its 1,000 and stays paused. <a id="oz-claim" href="https://stellar.expert/explorer/testnet/tx/e0efa59352ce41257ab6d68602d9e9eaed68937add3146825c923b947e1fd876" target="_blank" rel="noopener">tx e0efa593…</a></li>
-        <li>The thief's run, signed before the pause: refused with OpenZeppelin's <code>EnforcedPause</code> (#1000). <a id="oz-thief" href="https://stellar.expert/explorer/testnet/tx/b1f95497ce7dc23abcd44c1cf19e9010134e3c4ca7bae4abc09f832fc44a6f72" target="_blank" rel="noopener">tx b1f95497…</a></li>
+        <li>Unprotected vault: the bug run for real, 1,000 to 0 test USDC. <a id="oz-twin" href="https://stellar.expert/explorer/testnet/tx/0a8c3eaa20cee0f16e1a4059f8663636c040a4848cfdf3fb7fca9a50313ca9fc" target="_blank" rel="noopener">tx 0a8c3eaa…</a></li>
+        <li>Protected vault: the whitehat posts the deposit and the vault is paused at once. <a id="oz-arm" href="https://stellar.expert/explorer/testnet/tx/1cb2a004f57eb475df06d97b865d99770d7019891dbb169b473d97347773f15d" target="_blank" rel="noopener">tx 1cb2a004…</a></li>
+        <li>The claim proves the loss and pays the whitehat; the vault keeps its 1,000 and stays paused. <a id="oz-claim" href="https://stellar.expert/explorer/testnet/tx/b5e5fe322fe742fcb6980084de337c084f73ffbae0a0249c185a0901096dc039" target="_blank" rel="noopener">tx b5e5fe32…</a></li>
+        <li>The thief's run, signed before the pause: refused with OpenZeppelin's <code>EnforcedPause</code> (#1000). <a id="oz-thief" href="https://stellar.expert/explorer/testnet/tx/d176c732cdc05bc9f78e4a3b07b60a815da57ffe4e426fc559f1f449c350a6e9" target="_blank" rel="noopener">tx d176c732…</a></li>
       </ol>
       <p>
-        <b>What a protocol adds:</b> a <code>pauser()</code> getter naming one address, and <code>pause</code> and
-        <code>unpause</code> callable by it, each doing nothing when the vault is already in that state. It hands that
-        address to Break Glass, with a check of what its vault is worth.
+        <b>What a protocol adds:</b> a <code>pauser()</code> getter naming one address, and OpenZeppelin's own
+        <code>pause</code> and <code>unpause</code> callable by it (Break Glass reads <code>paused()</code> first, so
+        it never asks for a state the vault is already in). It hands that address to Break Glass, with a check of what
+        its vault is worth.
         <b>While the vault is frozen, withdrawals are blocked</b>, as well as deposits.
       </p>
       <p>
@@ -172,22 +174,25 @@
           it and pass the role on. The team gives that role to a <i>Guard</i> contract, registers the pool with a
           <i>verifier</i> and locks a bounty in the <i>Registry</i>. The Guard lets Break Glass only freeze the pool and lift
           its own freeze, and the team keeps every other power, including taking the role back.</li>
-        <li><b>Arm: deposit and freeze at once.</b> The finder sends a hash of the attack and a 5 XLM bond. The pool
-          freezes in that transaction. Nothing about the attack is public yet.</li>
+        <li><b>Arm: deposit and freeze at once.</b> The finder sends a hash of the attack and a bond: 5 XLM here, doubled
+          after each arm on the pool that was slashed or expired (at most 64 times, 320 XLM), one step lower again for
+          every 720 ledgers (about an hour) without one, and back to 5 XLM when the pool is registered again. The pool
+          freezes in that transaction. Nothing about the attack is public yet. An arm is refused (#29) on a pool that
+          is already frozen.</li>
         <li><b>Claim: the attack runs where it cannot stick.</b> One ledger later the finder reveals the attack. The
           <i>Sandbox</i> lifts the freeze, runs the attack against the live pool, asks the verifier how much one
           pool share is now worth, puts the freeze back, and then always fails. Failing rolls back everything the
-          attack did. Only the failure code survives, and it carries the measured loss.</li>
+          attack did. This works on a pool the team has frozen too, and so does the free simulation (the probe). Only the failure code survives, and it carries the measured loss.</li>
         <li><b>Paid by the measured loss.</b> The Registry reads the loss out of that code, in basis points of the value of
           one LP share, and pays <code>bounty × min(loss, full_at) / full_at</code>. Here 241 bps against "full at
-          1,000 bps" pays 24.1% of 50 XLM: 12.05 XLM. The bond goes back to the finder, and the pool stays frozen for
-          the team. The loss is the one the submitted attack causes in the throwaway run, not all a thief could take:
+          1,000 bps" pays 24.1% of 50 XLM: 12.05 XLM. The bond goes back to the finder, and the pool stays frozen
+          until the team releases it (<code>Guard.release</code>). The loss is the one the submitted attack causes in the throwaway run, not all a thief could take:
           a bigger exploit of the same bug pays more, up to the bounty.</li>
         <li><b>A thief who copies the attack hits a frozen pool.</b> Comet itself refuses the swap with its own error
           #14, "frozen: only withdrawals". Without freeze first (a plain sealed claim) a thief won 8 of 16 races. With
           it, the thief's run, signed before the arm and sent together with the reveal, failed on the frozen pool 16 of
-          16 times. That holds by design when the reveal succeeds (<span id="race-run">attack run 4, 25 Dec 2026,
-          commit 3c3778e</span>; details below).</li>
+          16 times. That holds by design when the reveal succeeds (<span id="race-run">attack run 5, 25 Dec 2026,
+          commit a9cbe7e</span>; details below).</li>
         <li><b>Why value per share, not the token count.</b> After this attack the pool's records match its holdings
           again, so a "records equal holdings" check passes on a drained pool. The verifier measures V = (TUSDC^0.2 ×
           TBLND^0.8) / LP supply, which ordinary trading does not lower (swap fees raise it; the check allows 1 bp of
@@ -221,8 +226,9 @@
         <li>Single-transaction attacks only. YieldBlox (February) took several blocks and would not have been covered. The six Aquarius pools hit in December are not shown.</li>
         <li>The real Comet BLND-USDC pools on mainnet (the exploited one and its v1.1 replacement) cannot adopt this: the accounts that control them can no longer sign (checked 25 Dec 2026), so nobody can hand the role over. The target is new deployments, and protocols whose emergency role is a single address they can still hand over.</li>
         <li>The finder brings the attack's capital (here 2,000 test TUSDC, sent in advance). There is no flash loan inside the throwaway run, and that capital is locked for good: no claim spends it, but nothing can ever withdraw it. Later claims with the same attack code can reuse it. Getting the capital back (a vault, or a flash loan inside the throwaway run) is future work, not built.</li>
-        <li>A failed claim makes the attack public and unfreezes the pool; the finder loses the deposit.</li>
-        <li>Anyone with the deposit can stop a pool's trading. The freeze lasts until the reveal, or until someone calls <code>expire</code> after the arm window (<span id="arm-window">a few ledgers</span> here); it does not end on its own, though the team can lift it at any time. The deposit, window and cooldown price that (cost table: <code>docs/threat-model.md</code>).</li>
+        <li>A claim that proves nothing makes the attack public; the finder loses the deposit, and the next arm on that pool costs twice as much. Its end lifts only the freeze that arm made: a pool the team or an earlier claim froze stays frozen.</li>
+        <li>After a payout, a pool found already broken, a change of pinned code, or a result the bounty does not pay under an arm (a loss under the pool's minimum, or a health check that flags the pool with no fall in value), the pool stays frozen and the bond goes back. Only the team reopens it (<code>Guard.release</code>, <code>cli/bg release</code>).</li>
+        <li>Anyone with the deposit can stop a pool's trading. The freeze lasts until the reveal, or until someone calls <code>expire</code> after the arm window (<span id="arm-window">a few ledgers</span> here); it does not end on its own, though the team can lift it at any time. Each expired arm doubles the next deposit, so keeping a pool frozen from a 5 XLM start costs 13,755 XLM for an hour and 367,035 XLM for a day (it was 240 and 5,760 at a fixed deposit; cost table: <code>docs/threat-model.md</code>).</li>
         <li>The pools, tokens, sizes and attack are ours. Comet's code is unmodified but not byte-identical to the mainnet build.</li>
         <li>Unaudited. Testnet only. No protocol team has been contacted.</li>
       </ul>

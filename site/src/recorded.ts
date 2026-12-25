@@ -13,7 +13,8 @@ export type RecordedRun = {
   twin: { before: number; after: number; thiefProfit: number; tx?: string };
   simulated?: { before: number; after: number };
   protected: { before: number; after: number; frozen: boolean };
-  claim: { tx?: string; armTx?: string; lossBps: number; paid: string; code?: number; frozen?: boolean; event?: any };
+  /** bond: what the arm took and the claim gave back (stroops), from the claim's `disarmed` event. */
+  claim: { tx?: string; armTx?: string; lossBps: number; paid: string; code?: number; frozen?: boolean; event?: any; bond?: string };
   terms: { bountyXlm: number; bondXlm: number; fullAtBps: number };
   steal?: { tx?: string; error?: string };
   waits?: { freezeToResultMs?: number };
@@ -65,6 +66,7 @@ export function normalizeCanonical(raw: any): RecordedRun | undefined {
       code: num(pick(raw, "claim.code", "claimed.code")),
       frozen: pick(raw, "claim.frozen", "claimed.frozen"),
       event: pick(raw, "claim.event", "events.claimed"),
+      bond: ((b) => (b === undefined ? undefined : String(b)))(pick(raw, "events.disarmed.bond", "claim.bond")),
     },
     terms: { bountyXlm: num(pick(raw, "terms.bountyXlm")) ?? 50, bondXlm: num(pick(raw, "terms.bondXlm")) ?? 5, fullAtBps: num(pick(raw, "terms.fullAtBps", "terms.full_at_bps")) ?? 1000 },
     waits: raw.waits,
