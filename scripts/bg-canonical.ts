@@ -41,7 +41,9 @@ type State = {
   simulated?: { before: string; after: string; source: "simulation" | "twin" };
   steal?: { xdr: string };
   armPending?: { salt: string; commitment: string };
-  arm?: { tx: string; ledger: number; until: number; fee: string; pa0: string; pb0: string; w0: string; t: number };
+  // `frozen` is read right after the arm and saved, so a resumed run (after the claim re-froze the pool) cannot
+  // report it from a later reading; `t` is when the arm was sent (or the arm ledger's close time, recovered).
+  arm?: { tx: string; ledger: number; until: number; fee: string; pa0: string; pb0: string; w0: string; t: number; frozen?: boolean };
   claim?: { tx: string; ledger?: number; outcome: unknown; claimed?: unknown; disarmed?: unknown; pad?: unknown; fee: string; freezeToResultMs: number };
 };
 
@@ -52,17 +54,17 @@ function saveState(s: State) {
 }
 
 /** The hash of the transaction that armed `pool` at `ledger` (its `armed` event), if the RPC still has it. */
-async function armTxAt(bg: BreakGlass, registry: string, pool: string, ledger: number): Promise<string | undefined> {
+async function armTxAt(bg: BreakGlass, registry: string, pool: string, ledger: number): Promise<{ tx?: string; at?: number }> {
   try {
     const r = await bg.server.getEvents({ startLedger: ledger, endLedger: ledger + 1, filters: [{ type: "contract", contractIds: [registry] }], limit: 100 });
     for (const e of r.events) {
       const t = e.topic.map((x) => scValToNative(x));
-      if (e.ledger === ledger && t[0] === "armed" && t[1] === pool) return e.txHash;
+      if (e.ledger === ledger && t[0] === "armed" && t[1] === pool) return { tx: e.txHash, at: Date.parse(e.ledgerClosedAt) || undefined };
     }
   } catch {
     // older RPCs, or the ledger left the RPC's window: fall back to a placeholder
   }
-  return undefined;
+  return {};
 }
 
 async function main() {
@@ -143,7 +145,10 @@ async function main() {
       // A crash or a timeout after the arm was sent: did it land?
       const a = await bg.armOf(P);
       if (a && bytesToHex(a.hash) === S.armPending.commitment) {
-        S.arm = { tx: (await armTxAt(bg, d.contracts.registry, P, Number(a.at))) ?? "(sent before the restart)", ledger: Number(a.at), until: Number(a.until), fee: "0", pa0: "0", pb0: "0", w0: "0", t: Date.now() };
+        const found = await armTxAt(bg, d.contracts.registry, P, Number(a.at));
+        S.arm = { tx: found.tx ?? "(sent before the restart)", ledger: Number(a.at), until: Number(a.until), fee: "0", pa0: "0", pb0: "0", w0: "0", t: found.at ?? Date.now() };
+        // The arm is still open here, so the pool's state now is the arm's freeze.
+        S.arm.frozen = (await bg.cometFrozen(P, A, Bt)).frozen;
         const [pa0, pb0] = await bg.sacBalances([{ token: A, holder: P }, { token: Bt, holder: P }]);
         Object.assign(S.arm, { pa0: `${pa0}`, pb0: `${pb0}`, w0: `${await bg.xlmBalance(whitehat.publicKey())}` });
         saveState(S);
@@ -161,9 +166,13 @@ async function main() {
     const armed = must(await bg.arm(finder, { pool: P, payee: whitehat.publicKey(), wasm, salt }), "registry.arm");
     S.arm = { tx: armed.hash!, ledger: armed.ledger!, until: Number(armed.until), fee: `${armed.feeCharged ?? 0n}`, pa0: `${pa0}`, pb0: `${pb0}`, w0: `${w0}`, t: tArm };
     saveState(S);
+    S.arm.frozen = (await bg.cometFrozen(P, A, Bt)).frozen;
+    saveState(S);
   } else if (!S.claim) console.log(`   armed before (tx ${S.arm.tx}, until ledger ${S.arm.until}): revealing with the saved salt`);
   const ar = S.arm;
-  const frozenAfterArm = (await bg.cometFrozen(P, A, Bt)).frozen;
+  // Saved right after the arm. A state from before this field: read now only if the claim has not run yet.
+  ar.frozen ??= S.claim ? undefined : (await bg.cometFrozen(P, A, Bt)).frozen;
+  const frozenAfterArm = ar.frozen === true;
   if (!S.claim) {
     const open2 = await bg.armOf(P);
     if (!open2) {
