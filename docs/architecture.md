@@ -32,9 +32,9 @@ Full function signatures, codes and events are in [API.md](API.md).
 |---|---|---|
 | Registry | protocol | Holds the bounty, the terms and the code pins. Takes commitments and arms. Reads the Sandbox's code and settles |
 | Sandbox | protocol | Lets the verifier `prepare` if it has one (Comet's books donations; the vault verifier has none), reads it, lifts any freeze in its frame, runs the exploit, reads it again, and always fails with one code |
-| Guard | pool | Holds the pool's freeze role and splits it between Registry, Sandbox and owner. Records who froze the pool (`frozen_by`): an arm, the owner, or a claim's hold |
+| Guard | pool | Holds the pool's freeze role and splits it between Registry, Sandbox and owner. Records who froze the pool (`frozen_by`): an arm, the owner, a claim's hold, or a grace. Two shapes: a getter that names the holder (`Registry.new_guard`), or an OpenZeppelin `AccessControl` role read with `has_role` (`Registry.new_role_guard`) |
 | Launcher | network | Deploys an exploit sent as Wasm, at an address bound to the Sandbox |
-| Verifier | pool | Says whether the pool is healthy and what a share of it is worth |
+| Verifier | pool | Says whether the pool is healthy and what a share of it is worth, times what is left of its own canary position (a bug that takes the canary is a loss even at an unchanged share price) |
 | KitFactory | network | Deploys a Registry and a Sandbox for a protocol |
 | CometKit (demo) | network | Creates protected Comet pools and unprotected twins, and runs attacks on them for real |
 
@@ -76,25 +76,32 @@ A separate Sandbox contract is needed because a Soroban contract cannot call its
    |                      |                         |                      |
    |                      |  proven: pay payee by loss, return bond, pool held frozen
    |                      |  1003, 1006, 1007, pin change: return bond, pool held frozen
-   |                      |  1002, 1004, 1005: bond to the protocol, a strike, lift the arm's own freeze
+   |                      |  1002, 1004, 1005: bond to the protocol, a strike, the arm's own freeze kept as a
+   |                      |                    grace hold for terms.grace_ledgers (end_grace after it)
 ```
 
 `arm` is refused (`Frozen`, 29) on a pool that is already frozen, by anyone: the team, an earlier claim, or a target
 that reports itself paused. So the only freeze an arm's end ever lifts is the one that arm made. Every other freeze
 is a **hold** (`Owner`, `Proven`, `FoundBroken`, `PinChanged`) that only the owner lifts, with `Guard.release`
-(`cli/bg release`) or a `forward` of a one-call unfreeze list. Sealed claims and the probe still work on a held pool:
+(`cli/bg release`) or a `forward` of a one-call unfreeze list.
+
+**Grace.** When an arm ends slashed (a reveal that proves nothing, or `expire`), its freeze is not lifted at once:
+it becomes a `Grace` hold until `terms.grace_ledgers` have passed (event `grace_held`), because a slashed reveal has
+just made its attack public. The owner can release it at any time; after its last ledger anyone can end it
+(`Registry.end_grace`, `cli/bg end-grace`). No arm starts during a grace. With `grace_ledgers = 0` the arm's freeze is
+lifted at once, as before. Sealed claims and the probe still work on a held pool:
 the Sandbox lifts the freeze inside its frame first. A pool registered again with a new Guard while the old Guard
 holds it is refused until the owner holds it through the new Guard.
 
 **The bond rises.** `arm` takes `arm_bond(pool)` = `terms.bond` x 2^strikes. A slashed or expired arm adds a strike, at
-most 6 (64 times the bond); one strike decays every 720 ledgers after the last; an arm whose bond comes back adds
-none; a new registration starts at the registered bond.
+most 6 (64 times the bond); one strike decays every 720 ledgers after the last (counted from the end of its grace); an
+arm whose bond comes back adds none; a new registration starts at the registered bond.
 
 The commitment is `sha256` over the payee, the pool, the exploit Wasm's hash and a salt. The reveal needs no
 signature, so anyone may submit it and nobody can redirect the money.
 
 If nobody reveals within the window, anyone calls `expire`: the bond goes to the protocol, a strike is added and the
-arm's own freeze is lifted (a hold stays). If the protocol has taken the role back, the bond returns to the finder.
+arm's own freeze becomes a grace hold (lifted at once if `grace_ledgers` is 0; another hold stays). If the protocol has taken the role back, the bond returns to the finder.
 If a pinned code hash changed meanwhile, `expire` returns the bond and leaves the pool held (`PinChanged`).
 
 ## Plain sealed claim
@@ -110,14 +117,15 @@ For a Guard that cannot unfreeze (`bond = 0`).
 `claim_sealed_at` is the same for an exploit that is already deployed, for attacks that need setup.
 
 Anyone can report a pool that is already broken with a do-nothing Wasm: the code is 1003 and the pool freezes under
-a hold. Nothing is paid. An empty pool (no shares) reads healthy, so emptying a pool is not a free 1003.
+a hold. Nothing is paid. The verifier's canary keeps the share supply above zero, so no exploit can hold every share,
+and emptying a pool is not a free 1003.
 
 ## Who is trusted with what
 
 | Party | Trusted for | Not able to |
 |---|---|---|
 | Protocol (owner) | Choosing an honest verifier and terms | Withdraw the bounty without the notice period; change verifier, pool or Guard code without stopping payouts and starting a new notice |
-| Verifier | The measurement. This is the largest risk the protocol takes | Write anything (template rule, not enforced by the Registry) |
+| Verifier | The measurement, including which pools it supports (the vault verifier: only vaults that count exactly their own balance). This is the largest risk the protocol takes | Write anything (template rule, not enforced by the Registry) |
 | Finder | Nothing | Move pool funds, or freeze a healthy pool without paying a bond |
 | Registry | Escrow and settlement. It has no admin and no upgrade function | |
 | Sandbox | Running the exploit where nothing survives | Persist any effect |
@@ -144,6 +152,8 @@ such settings; the test `row06_limit_a_setting_the_verifier_reads_is_not_pinned`
 | Part | Where | What |
 |---|---|---|
 | SDK | `sdk/` | Simulate, pad write bytes, commit, arm, claim, decode outcomes and events, health check |
-| CLI | `cli/` | The same actions from a shell |
-| Site | `site/` | A recorded run, and "Try it live" with throwaway keys made in the browser |
+| CLI | `cli/` | The same actions from a shell, and `watch` (every Registry and Guard event as it lands, optionally POSTed to a webhook) |
+| Monitoring | `docs/monitor/` | An OpenZeppelin Monitor configuration for the same events (not yet run under the OZ Monitor binary) |
+| Conformance | `crates/verifier-conformance` | The checks a new verifier should pass before it is registered |
+| Site | `site/` | A recorded run (and an offline replay of it), and "Try it live" with throwaway keys made in the browser |
 | Deployment | `deploy.sh`, `deployments/testnet.json` | Contract ids, Wasm hashes, terms and spare pool pairs |
