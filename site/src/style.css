@@ -78,6 +78,7 @@ b { font-weight: 600; }
 .pool-thief { margin: 0; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--red); background: var(--red-soft); font-size: 15px; font-weight: 600; scroll-margin: 16px; }
 .pool-thief[data-tone="busy"] { border-color: var(--amber); background: none; color: var(--amber); }
 .pool-thief a { font-weight: 400; white-space: nowrap; }
+.pool-copy { margin: 0; font-size: 14px; color: var(--text); }
 
 .btn { font: 600 16px var(--font-body); border-radius: 10px; padding: 12px 18px; border: 1px solid transparent; cursor: pointer; transition: transform 0.05s, opacity 0.2s, background 0.2s; }
 .btn:active:not(:disabled) { transform: translateY(1px); }
@@ -86,9 +87,11 @@ b { font-weight: 600; }
 .btn-primary { background: var(--glass); color: #061418; }
 .btn-ghost { background: transparent; color: var(--text); border-color: var(--line); }
 .btn[aria-busy="true"] { opacity: 0.7; cursor: progress; }
+.btn-small { font-size: 13px; padding: 3px 10px; border-radius: 8px; }
 
 /* Progress line */
-.progress { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 16px 0 0; font-size: 14px; }
+.progress-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 16px 0 0; }
+.progress { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0; font-size: 14px; }
 .progress li { padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
 .progress li[data-s="active"] { border-color: var(--amber); color: var(--amber); }
 .progress li[data-s="done"] { border-color: var(--ok); color: var(--ok); }
@@ -134,6 +137,9 @@ pre { background: #0a0c0f; border: 1px solid var(--line); border-radius: 10px; p
 .oz, .how, .limits { margin-top: 44px; }
 .oz p { max-width: 860px; }
 .oz-steps { padding-left: 22px; display: grid; gap: 6px; max-width: 860px; }
+.oz-h { font-size: 17px; margin: 18px 0 4px; }
+.oz .muted { margin: 0 0 6px; }
+.adopt { margin-top: 0; }
 .steps { padding-left: 22px; display: grid; gap: 12px; max-width: 860px; }
 .steps i { font-style: normal; color: var(--glass); }
 .limits ul { padding-left: 22px; display: grid; gap: 6px; max-width: 860px; }

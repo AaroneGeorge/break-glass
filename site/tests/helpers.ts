@@ -35,6 +35,9 @@ export async function threeClicks(page: Page, clicks: string[]) {
   // The bond the arm actually took and the claim gave back (the `disarmed` event), not the registered terms.
   await expect(page.locator("#r-paid")).toContainText("The 5 XLM deposit went back to the finder.");
   await expect(page.locator("#r-copy")).toContainText("1,000.00 → 885.44");
+  // On the card itself: what the claim erased, and why that paid.
+  await expect(page.locator("#right-sub")).toContainText("throwaway copy: 1,000 → 885.44 TUSDC, then erased");
+  await expect(page.locator("#right-copy")).toHaveText("The erased copy lost 2.41%, so the finder was paid.");
   await expect(page.locator("#stage-line")).toBeInViewport({ ratio: 1 });
 
   // Click 3: the thief.

@@ -132,6 +132,17 @@ function renderResult(v: ResultView) {
   }
 }
 
+/**
+ * The protected card after a claim: the throwaway copy's fall, which the claim erased, and why the finder was paid.
+ * Without a simulated copy (an older record) the sub-line keeps "was ... · still ..." and only the loss is said.
+ */
+function cardCopy(lossBps: number, before?: number, after?: number) {
+  if (after !== undefined) $("right-sub").textContent = `throwaway copy: ${fmt(before ?? 1000, 0)} → ${fmt(after)} TUSDC, then erased`;
+  const el = $("right-copy");
+  el.hidden = false;
+  el.textContent = `The erased copy lost ${(lossBps / 100).toFixed(2)}%, so the finder was paid.`;
+}
+
 function renderSteal(explorer: string, tx: string | undefined, error: string | undefined) {
   $("steal").hidden = false;
   const p = $("steal-text");
@@ -156,12 +167,14 @@ function showRecorded(r: RecordedRun) {
   $("right-num").textContent = fmt(r.protected.after);
   $("right-sub").textContent = `was ${fmt(r.protected.before)} before the attack · still ${fmt(r.protected.after)}`;
   $("right-note").textContent = `Recorded: ${fmt(xlm(r.claim.paid))} XLM paid to the finder.`;
+  const simAfter = r.simulated?.after ?? (r.code !== "final" ? r.twin.after : undefined);
+  cardCopy(r.claim.lossBps, r.simulated?.before ?? r.twin.before, simAfter);
   setProgress("all");
   $("timer").textContent = r.waits?.freezeToResultMs ? `Recorded: "Freeze and claim" to result in ${(r.waits.freezeToResultMs / 1000).toFixed(1)} s.` : "";
   renderResult({
     title: `Result (recorded run, ${r.date}, ${r.code === "final" ? "final code" : "spike code"})`,
     simBefore: r.simulated?.before,
-    simAfter: r.simulated?.after ?? (r.code !== "final" ? r.twin.after : undefined),
+    simAfter,
     realAfter: r.protected.after,
     lossBps: r.claim.lossBps,
     paidStroops: r.claim.paid,
@@ -191,7 +204,7 @@ async function checkHealth() {
   }
   el.dataset.state = "checking";
   $("health-text").textContent = "Checking Stellar testnet…";
-  $("health-source").textContent = `Contracts deployed ${deployment.date.slice(0, 10)}${deployment.commit ? ` from commit ${deployment.commit.slice(0, 7)}` : ""} · ${deployment.pairs.length} spare pool pairs`;
+  $("health-source").textContent = `Contracts deployed ${deployment.date.slice(0, 10)}${deployment.commit ? ` from commit ${deployment.commit.slice(0, 7)}` : ""} · ${deployment.pairs.length} pool pairs made in advance`;
   try {
     const h = await chain.health();
     el.dataset.state = h.state;
@@ -261,6 +274,7 @@ function setButtons() {
   $<HTMLButtonElement>("btn-steal").disabled = !ready || !live?.claimed || !!live?.stolen;
   $<HTMLButtonElement>("btn-live").disabled = !ready || !!live;
   $<HTMLButtonElement>("btn-own").disabled = !ready || (!!live?.pair.kit && !live.claimed);
+  $<HTMLButtonElement>("btn-replay").disabled = !ready || !!live || !!setupPromise;
 }
 
 function showLivePair(l: Live) {
@@ -280,6 +294,7 @@ function showLivePair(l: Live) {
   $("result").hidden = true;
   $("steal").hidden = true;
   $("right-thief").hidden = true;
+  $("right-copy").hidden = true;
   setProgress("none");
   $("timer").textContent = "";
   $("k-pair").textContent = `no protection ${short(l.pair.twin)} · protected ${short(l.pair.protected)}`;
@@ -545,6 +560,8 @@ async function onFreeze() {
         liveLine(`Not paid: ${explainOutcome(o)}`, "bad");
         return;
       }
+      if (prep.ok) cardCopy(o.lossBps, units(prep.simulatedBefore), units(prep.simulatedAfter));
+      else cardCopy(o.lossBps);
       renderResult({
         title: "Result (live, just now)",
         simBefore: prep.ok ? units(prep.simulatedBefore) : undefined,
@@ -592,6 +609,78 @@ async function onSteal() {
     $("right-num").textContent = fmt(units(s.protA));
     liveLine(`Refused. The protected pool still holds ${fmt(units(s.protA))} TUSDC.`, "good");
     reveal($("right-thief"));
+  });
+}
+
+// ---------- replay ----------
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * "Replay the recorded run": the recorded run's steps animated again in about 15 s, from the bundled record only
+ * (no network call): the attack on the unprotected pool, the freeze, one block, the throwaway copy, the result,
+ * then the thief refused. It ends on the same screen as the page at 0 s.
+ */
+async function onReplay() {
+  await withBusy("btn-replay", async () => {
+    const r = rec;
+    const t0 = performance.now();
+    probe.replay = { phase: "running" };
+    const tick = setInterval(() => ($("timer").textContent = `Replay: ${((performance.now() - t0) / 1000).toFixed(1)} s`), 100);
+    const say = (text: string, tone: "busy" | "good" = "busy") => {
+      const el = $("stage-line");
+      el.textContent = text;
+      el.dataset.tone = tone;
+    };
+    try {
+      const m = $("mode-line");
+      m.dataset.mode = "recorded";
+      m.textContent = `Replaying the recorded run of ${r.date} (no network)`;
+      $("pool-left").dataset.state = "idle";
+      $("left-num").textContent = fmt(r.twin.before);
+      $("left-sub").textContent = "in the pool";
+      $("left-note").replaceChildren();
+      $("pool-right").dataset.state = "idle";
+      $("right-num").textContent = fmt(r.protected.before);
+      $("right-sub").textContent = "in the pool";
+      $("right-note").textContent = "";
+      $("right-copy").hidden = true;
+      $("right-thief").hidden = true;
+      $("result").hidden = true;
+      $("steal").hidden = true;
+      setProgress("none");
+      say("Replay: the thief runs the August attack on the unprotected pool, for real…");
+      await sleep(1500);
+      $("pool-left").dataset.state = "drained";
+      animateNumber($("left-num"), r.twin.before, r.twin.after, 1200);
+      $("left-sub").textContent = `was ${fmt(r.twin.before)} before the attack · thief +${fmt(r.twin.thiefProfit)} TUSDC`;
+      await sleep(2000);
+      setProgress("freeze");
+      say("Replay: the finder posts the deposit and the hash of the attack; the pool freezes at once.");
+      await sleep(1500);
+      $("pool-right").dataset.state = "frozen";
+      $("right-sub").textContent = "frozen: trading stopped, withdrawals still work";
+      setProgress("wait");
+      say("Replay: waiting one block before the attack is revealed…");
+      await sleep(2500);
+      setProgress("copy");
+      say("Replay: the attack is revealed and runs on a throwaway copy of the live pool, which is then erased…");
+      await sleep(2500);
+      setProgress("result");
+      $("right-note").textContent = `Recorded: ${fmt(xlm(r.claim.paid))} XLM paid to the finder.`;
+      cardCopy(r.claim.lossBps, r.simulated?.before ?? r.twin.before, r.simulated?.after ?? (r.code !== "final" ? r.twin.after : undefined));
+      say(`Replay: paid ${fmt(xlm(r.claim.paid))} XLM for a ${(r.claim.lossBps / 100).toFixed(2)}% loss; the pool kept every token and stays frozen.`);
+      await sleep(2000);
+      cardThief("The thief is sending the same attack…", "busy");
+      say("Replay: the thief sends the same attack, signed before the freeze, to the frozen pool…");
+      await sleep(1500);
+      showRecorded(r);
+      say("Replay done: the thief was refused on the frozen pool. This is the recorded run; nothing was sent.", "good");
+      probe.replay = { phase: "done", ms: Math.round(performance.now() - t0) };
+    } finally {
+      clearInterval(tick);
+      if (probe.replay.phase !== "done") showRecorded(rec);
+      else $("timer").textContent = `${$("timer").textContent ? `${$("timer").textContent} ` : ""}Replay took ${(probe.replay.ms / 1000).toFixed(1)} s.`;
+    }
   });
 }
 
@@ -662,7 +751,9 @@ function initRaces() {
     score.className = "race-score";
     // Sealed is a true race (say who won); freeze first is not (the pool is frozen before the thief's run applies).
     score.textContent =
-      set.key === "freeze" ? `the thief's run failed on the frozen pool ${won} of ${all.length}` : `thief won ${all.length - won} of ${all.length}`;
+      set.key === "freeze"
+        ? `the thief's run failed on the frozen pool ${won} of ${all.length}`
+        : `thief drained the pool ${all.length - won} of ${all.length}; finder paid ${won}`;
     head.append(name, " ", score);
     const how = document.createElement("p");
     how.className = "muted";
@@ -704,6 +795,7 @@ setButtons();
 $("btn-attack").addEventListener("click", onAttack);
 $("btn-freeze").addEventListener("click", onFreeze);
 $("btn-steal").addEventListener("click", onSteal);
+$("btn-replay").addEventListener("click", onReplay);
 $("btn-live").addEventListener("click", () => withBusy("btn-live", async () => void (await ensureLive())));
 $("btn-own").addEventListener("click", () =>
   withBusy("btn-own", async () => {
