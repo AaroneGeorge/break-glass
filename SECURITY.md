@@ -13,7 +13,7 @@ Read these first; a report of something listed there is still welcome if you can
   limits (for example: it proves only single-transaction attacks, and exploit capital sent in advance is locked for
   good).
 - [docs/attack-report.md](docs/attack-report.md): our own attack on the contracts, row by row, with the findings we
-  fixed (F1 to F7) and the tests that hold them.
+  fixed (F1 to F13) and the tests that hold them.
 
 ## How to report
 
