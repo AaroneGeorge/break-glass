@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Break Glass: prove the bug, freeze the pool, get paid by the damage</title>
-  <meta name="description" content="Comet's August 2026 bug, replayed on Stellar testnet twice. One pool has no protection and empties. The other freezes first, and pays the finder by the damage. Nobody's funds move." />
+  <meta name="description" content="Comet's August 2026 bug, replayed on Stellar testnet twice. One pool has no protection and empties. The other freezes first, and pays the finder by the damage. The pool's money never moves." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='26' height='26' rx='5' fill='%23e5484d'/%3E%3Cpath d='M9 22 16 9l7 13M12 17h8' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
 </head>
 <body>
@@ -20,7 +20,7 @@
       <span class="hot">Comet, $717,518 (Aug). <em class="yes">Replayed below.</em></span>
       <span>Six Aquarius pools, about $119,600 (Dec). <em class="no">Not shown.</em></span>
     </p>
-    <h1>Prove the bug. Freeze the pool. Get paid by the damage.<br /><span class="muted">Nobody's money moves.</span></h1>
+    <h1>Prove the bug. Freeze the pool. Get paid by the damage.<br /><span class="muted">The pool's money never moves.</span></h1>
     <p class="lede">
       Anyone may press the button, because pressing it costs a <b>5 XLM deposit</b>. If the attack is real, the pool
       freezes, the finder gets the deposit back and a reward sized by the damage the attack would have done. If it
@@ -137,8 +137,8 @@
       <ol class="steps">
         <li><b>The pool hands over one narrow role.</b> A Comet pool has a controller that can only freeze or unfreeze
           it and pass the role on. The team gives that role to a <i>Guard</i> contract, registers the pool with a
-          <i>verifier</i> and locks a bounty in the <i>Registry</i>. The Guard lets the Registry only freeze, and the
-          team keeps every other power.</li>
+          <i>verifier</i> and locks a bounty in the <i>Registry</i>. The Guard lets Break Glass only freeze the pool and lift
+          its own freeze, and the team keeps every other power, including taking the role back.</li>
         <li><b>Arm: deposit and freeze at once.</b> The finder sends a hash of the attack and a 5 XLM bond. The pool
           freezes in that transaction. Nothing about the attack is public yet.</li>
         <li><b>Claim: the attack runs where it cannot stick.</b> One ledger later the finder reveals the attack. The
@@ -156,7 +156,8 @@
           commit 2e9a68f</span>; details below).</li>
         <li><b>Why value per share, not the token count.</b> After this attack the pool's records match its holdings
           again, so a "records equal holdings" check passes on a drained pool. The verifier measures V = (TUSDC^0.2 ×
-          TBLND^0.8) / LP supply, which ordinary trading never lowers.</li>
+          TBLND^0.8) / LP supply, which ordinary trading does not lower (swap fees raise it; the check allows 1 bp of
+          rounding).</li>
         <li><b>Pinned code.</b> The Registry stores the code hash of the pool, the verifier and the Guard. If any of
           them changes, even through Protocol 28's shared code references, claims are refused and the escrow is held
           for its notice period.</li>
@@ -194,10 +195,10 @@
   </main>
 
   <footer class="wrap foot">
-    <p>Second integration: an unmodified DeFindex vault, as a drill. The claim pauses one strategy; users are unaffected.</p>
+    <p>Second integration: an unmodified DeFindex vault, as a drill. The claim pauses one strategy and moves its funds back into the vault as idle; deposits and withdrawals keep working.</p>
     <p>Source: <span id="foot-repo"></span>. We attacked it ourselves: the attack report is in the repository (<code>docs/attack-report.md</code>).</p>
     <p>Prior art: HoneyPause (the same base design), ProofOfHack, Veil, Validus.</p>
-    <p>Run it yourself: <code>./run.sh</code>. Rebuild every contract: <code>./deploy.sh</code>.</p>
+    <p>Run it yourself: <code>./run.sh</code>. Deploy your own copy of the contracts: <code>./deploy.sh</code>.</p>
     <p class="muted" id="foot-ids"></p>
   </footer>
   <script type="module" src="/src/main.ts"></script>
