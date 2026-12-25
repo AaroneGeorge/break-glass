@@ -519,7 +519,17 @@ proptest! {
             world.step(o);
         }
         let s = world.g.stats;
-        std::println!("[sm] steps {} paid {} not-paid {} arms {} withdrawals {} round-trips {}", s[0], s[1], s[2], s[4], s[5], s[6]);
+        std::println!(
+            "[sm] steps {} paid {} not-paid {} arms {} withdrawals {} round-trips {} refused {} holds-kept {}",
+            s[0],
+            s[1],
+            s[2],
+            s[4],
+            s[5],
+            s[6],
+            s[7],
+            s[8]
+        );
     }
 }
 

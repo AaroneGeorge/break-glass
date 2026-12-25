@@ -24,7 +24,7 @@ ROWS = [
     (6, "Verifier swap / pin change", "Pins stored at register; verifier swapped to always-fine or always-broken; pool code change; a swap under an arm; a swap no claim detected"),
     (7, "Notice abuse", "Claims during the notice; early withdraw; withdraw and claim in one ledger; re-register after a payout"),
     (8, "Overflow", "Terms at and past every bound; the largest bounty; payout and loss arithmetic at the edges"),
-    (9, "1-bp griefing / floor", "Scrap losses under the floor; arm spam costs a bond each; the attacker's cost table"),
+    (9, "1-bp griefing / floor", "Scrap losses under the floor; arm spam costs a rising bond and a cooldown; the attacker's cost table"),
     (10, "Auth replay", "Claims need no signature inside the frame; a signature binds its exact arguments"),
     (11, "Write-byte under-count", "Entries a claim writes; an unpadded claim on-chain"),
     (12, "Testnet reset / archival", "Bumps keep everything alive past every TTL; commitments age out; withdraw after a long idle; the live deployment's TTL health"),
@@ -37,7 +37,12 @@ ROWS = [
     (19, "Arm window and bond", "Reveal window edges; late reveal; one arm at a time; cooldown; where the bond goes; arm after a pin change"),
     (20, "Thaw failed / role taken back", "The protocol takes the Guard's role back during an arm; expiry after that; the owner unfreezing under an arm"),
     (21, "Floor lag / in-frame loss (F7)", "Donate + gulp and ratchet under an arm, a donation left for the exploit's own gulp, fees from 244 normal swaps, then the real exploit: paid at the measured bps, frozen, bond back; normal swaps in the frame never paid; the floor still marks a drained pool"),
-    (22, "Second pool shape: OZ Pausable vault", "A share vault on OpenZeppelin Pausable with the Guard as `pauser`: the thief refused with OZ's EnforcedPause (#1000); the owner moving the role with its own `set_pauser` under an arm; a re-pause on a vault the arm already paused; a squatter's Guard; `sync` and the ratchet under an arm; normal use and dust in the frame"),
+    (22, "Second pool shape: OZ FungibleVault", "OpenZeppelin's own FungibleVault with OZ Pausable and the Guard as `pauser`: the thief refused with OZ's EnforcedPause (#1000); the owner moving the role with its own `set_pauser` under an arm; the owner unpausing under an arm, then the claim pauses again; a squatter's Guard; donations before and under an arm; normal use and dust in the frame"),
+    (23, "Lifting someone else's freeze (F8)", "A stranger arms a pool the team froze, or a found-broken pool, on Comet and on the OZ vault, then reveals junk or lets it expire; the owner freezes during an arm; only the owner releases a hold, then arming works again"),
+    (24, "Empty pool after a full exit (F9)", "Every holder leaves a vault that earned yield, then a new deposit: never reads broken; an emptied vault and an emptied Comet pool read healthy"),
+    (25, "Owner freeze before a sealed reveal (F10)", "The owner freezes the pool (Comet) or pauses the vault (OZ) just before a sealed reveal: the claim still proves and pays, and the pool stays frozen"),
+    (26, "Unpaid loss under an arm (F11)", "A proven loss under the floor and fake 1006/1007 codes under an arm keep the freeze and return the bond; a reveal that proves nothing still slashes and lifts only the arm's own freeze"),
+    (27, "Rising arm bond (F12)", "The arm bond doubles after each slashed or expired arm, stops at 64 times, steps back one per 720 ledgers, and a returned bond adds no strike"),
 ]
 TOOL = {3: "unit + testnet", 4: "unit + testnet", 6: "unit + testnet", 11: "unit + testnet", 12: "unit + testnet"}
 
@@ -55,14 +60,27 @@ FINDINGS = [
     ("F6", "Medium", "comet verifier", "Any pool token was accepted. With a 10% fee-on-transfer Wasm token normal swaps were paid (Paid 66 XLM, 132 bps); a token whose admin lies about balance(pool) made a healthy pool read broken (free 1003 freeze).",
      "d9a17be: the verifier constructor refuses non-SAC pool tokens (`NotSac` = 3)", ["row13_verifier_refuses_a_fee_on_transfer_pool_token", "row13_verifier_refuses_a_lying_pool_token"]),
     ("F7", "Critical", "sandbox", "Found by the round-4 code-quality review, not by this suite: proven meant the verifier's `ok` turning false, and `ok` compares with the floor set at deployment. After an arm, anyone donating 3.5% of TBLND and calling the open `gulp` (it works while frozen) lifted the value above the floor by more than the attack takes: the real exploit got NotPaid(1002), the finder's bond went to the protocol and the pool was unfrozen with the exploit public. Fees from normal swaps do the same over time. The suite missed it: its state machine had no swap, donate or gulp step and only safety invariants.",
-     "this round: proven = a fall of more than 1 bp from `v0`, read in the claim's frame (the floor only marks 1003); the verifier's `prepare` books donations before `v0`; state machine gains swap, donate and gulp steps and the liveness invariant `real_exploit_on_a_healthy_pool_is_paid`", ["row21_donate_and_gulp_after_arm_then_a_real_exploit_is_paid_and_frozen", "row21_a_donation_left_unbooked_cannot_be_booked_inside_the_frame", "row21_fees_from_many_normal_swaps_then_a_real_exploit_pays_the_measured_bps", "row21_normal_swaps_inside_the_frame_are_never_paid", "sm_fixed_walk_through_every_branch"]),
+     "385ed05: proven = a fall of more than 1 bp from `v0`, read in the claim's frame (the floor only marks 1003); the verifier's `prepare` books donations before `v0`; state machine gains swap, donate and gulp steps and the liveness invariant `real_exploit_on_a_healthy_pool_is_paid`", ["row21_donate_and_gulp_after_arm_then_a_real_exploit_is_paid_and_frozen", "row21_a_donation_left_unbooked_cannot_be_booked_inside_the_frame", "row21_fees_from_many_normal_swaps_then_a_real_exploit_pays_the_measured_bps", "row21_normal_swaps_inside_the_frame_are_never_paid", "sm_fixed_walk_through_every_branch"]),
+    ("F8", "Critical", "registry, guard", "Found by the round-5 review: anyone with one bond could lift a freeze he did not make. Arm a pool the team froze (or a found-broken pool), reveal junk or let it expire: the slash unfroze the pool. Also an owner freeze made during an arm was lifted by its end.",
+     "f2ff328: the Guard records who froze the pool (`FrozenBy`); `arm` is refused on any frozen pool (`Frozen`, 29); the Registry's `unpause` lifts only an arm's own freeze; every other freeze is a hold only the owner lifts (`Guard.release`); state machine invariant `no_one_lifts_a_freeze_they_did_not_make`", ["row23_team_freeze_is_not_lifted_by_a_strangers_junk_reveal", "row23_found_broken_freeze_is_not_lifted_by_arm_and_expire", "row23_oz_team_pause_is_not_lifted_by_arm_and_expire", "row23_owner_freeze_during_an_arm_survives_the_slash_and_the_expiry", "row23_only_the_owner_releases_a_hold_and_arming_works_again_after", "sm_fixed_walk_through_every_branch"]),
+    ("F9", "High", "vault verifier, comet verifier", "Found by the round-5 review: after every holder left a vault that had earned yield, the ratcheted floor stayed at the old price; a new deposit restarted the price under it, so a do-nothing claim read 1003 and paused a healthy vault for free. An empty pool (supply 0) read broken too.",
+     "f2ff328: the vault verifier's floor is fixed at the empty-vault price (OZ's virtual offset) with no ratchet; supply 0 reads `ok` with value 0 in both verifiers", ["row24_vault_full_exit_after_yield_then_a_new_deposit_never_reads_broken", "row24_emptied_vault_reads_healthy", "row24_emptied_comet_pool_reads_healthy"]),
+    ("F10", "High", "sandbox", "Found by the round-5 review: an owner who freezes the pool just before a sealed reveal turns a real exploit into 1002 (the exploit fails on the frozen pool), and the exploit is public. The protocol could dodge paying.",
+     "f2ff328: every claim lifts the freeze inside its own frame (`Guard.thaw`, a `try_` call for sealed claims); after a proof the pool stays frozen under a hold", ["row25_owner_freeze_just_before_a_sealed_reveal_still_proves_and_pays", "row25_oz_owner_pause_just_before_a_sealed_reveal_still_pays"]),
+    ("F11", "Medium", "registry", "Found by the round-5 review: under an arm, a proven loss under `min_loss_bps` (1007) or a broken reading without a fall (1006) slashed the finder and unfroze the pool after the reveal made the exploit public.",
+     "f2ff328: under an arm 1006 and 1007 return the bond and keep the pool frozen under a hold (`DisarmReason::Unpaid`); 1002 still slashes and lifts the arm's own freeze", ["row26_proven_under_the_floor_under_an_arm_keeps_the_freeze_and_returns_the_bond", "row26_fake_codes_1006_and_1007_under_an_arm_keep_the_freeze", "row26_not_proven_under_an_arm_still_slashes_and_lifts_the_arms_own_freeze"]),
+    ("F12", "Medium", "registry", "Found by the round-5 review: a griefer could keep a pool frozen 13 ledgers in 15 for the same bond each time (5,760 XLM a day at the demo's 5 XLM).",
+     "f2ff328: `arm_bond(pool)` = bond x 2^strikes; a slashed or expired arm adds a strike (at most 6), one decays per 720 ledgers; cost table in `docs/threat-model.md`", ["row27_the_arm_bond_doubles_after_each_slashed_or_expired_arm", "row09_arm_spam_costs_a_rising_bond_and_waits_out_a_cooldown"]),
+    ("F13", "Low", "vault verifier, example vault", "Found by the round-5 review: the vault verifier spoke a custom vault interface (`sync`, a record getter), so it could not read a stock OpenZeppelin vault.",
+     "f2ff328: the verifier calls only OZ `FungibleVault` (`query_asset`, `total_assets`, `total_supply`, `decimals`); the example vault is OZ's own `FungibleVault` with one planted bug", ["vault_verifier_reads_a_stock_oz_fungible_vault", "row22_donations_before_and_under_an_arm_do_not_hide_the_drain"]),
 ]
 EARLIER = [
     ("R2-a", "registry (spike round 2)", "u32 overflow in `notice_ledgers`", "fixed in the spike's round 3; bounds now 2..=535,680", "row08_terms_out_of_range_are_refused"),
     ("R2-b", "registry (spike round 2)", "1-bp griefing: a scrap loss paid and froze the pool", "fixed in round 3; `min_loss_bps` floor >= 10", "row09_floor_refuses_scraps_and_keeps_the_registration"),
 ]
 INVARIANTS = ["never_pays_above_the_bounty", "never_pays_when_not_proven", "pool_is_frozen_after_any_paid_claim", "bond_is_conserved", "escrow_is_conserved",
-              "real_exploit_on_a_healthy_pool_is_paid (liveness: a real exploit on a pool that reads healthy in the claim's frame is paid, and an armed finder is never slashed for it)"]
+              "real_exploit_on_a_healthy_pool_is_paid (liveness: a real exploit on a pool that reads healthy in the claim's frame is paid, frozen or not, and an armed finder is never slashed for it)",
+              "no_one_lifts_a_freeze_they_did_not_make (F8: no step but the owner's lifts a freeze its caller did not make, no arm starts on a frozen pool, and the Guard's record matches the pool)"]
 
 
 def read(p, default=""):
@@ -135,7 +153,11 @@ def main():
     w("F1 to F6 were found by this suite before run 1 (pre-runs on 9d8d51c and the working tree, 25 Dec 2026), reported")
     w("to the contract track with a failing test, fixed, and are now guarded by the tests named. F7 was found by an outside")
     w("review after run 2; its guards were written to fail on the old code first (each `row21_*` paying test and the fixed")
-    w(f"walk fail on de6d3e5, see History). Run {meta.get('run', '?')} confirms each guard passes.")
+    w("walk fail on de6d3e5, see History). F8 to F13 were found by the round-5 review after run 4; rows 23 to 27 were written")
+    w("first and 13 of their 14 tests fail on 418532a (the 14th, `row26_not_proven_under_an_arm_still_slashes_and_lifts_the_arms_own_freeze`,")
+    w("pins the old behaviour that stays), as does `vault_verifier_reads_a_stock_oz_fungible_vault`. Removing the Guard's")
+    w("arm-only check makes the fixed walk fail on `no_one_lifts_a_freeze_they_did_not_make`.")
+    w(f"Run {meta.get('run', '?')} confirms each guard passes.")
     w("")
     w("| Id | Severity | Where | What | Fix | Guarded by | Now |")
     w("|---|---|---|---|---|---|---|")
@@ -208,18 +230,21 @@ def main():
         w("| 14:33-14:51 | f85206b | fresh stack | run 2: the full suite with 16 races | 20/20 rows, 75/75 tests, 5/5 testnet rows. Superseded by run 3: the round-4 code-quality review found F7 (a real exploit read as not proven once value accrued above the deploy-time floor). The new guards were first run against the de6d3e5 contracts: the scorer's two repros (`crates/tests/src/flows.rs` `f7_*`), three of the paying `row21_*` tests and the state machine's fixed walk (liveness invariant) fail there, and pass on the fix. |")
     if meta.get("run") not in ("1", "2", "3", None):
         w("| 16:27 (testnet rows) | 385ed05 | fresh stack | run 3: the full suite with 16 races | 21/21 rows, 80/80 tests, 5/5 testnet rows. Superseded by run 4, which adds row 22 (a share vault on OpenZeppelin `Pausable` as a second pool shape) and its six tests. The product contracts' Wasm is the same as in the deployment of 25 Dec built from 11b17f1. |")
+    if meta.get("run") not in ("1", "2", "3", "4", None):
+        w("| 17:55 (testnet rows) | 3c3778e | fresh stack | run 4: the full suite with 16 races | 22/22 rows, 86/86 tests, 5/5 testnet rows. Superseded by run 5: the round-5 review found F8 to F13 (a stranger could lift another's freeze for one bond, a free 1003 on an emptied vault, an owner freeze before a sealed reveal, an unpaid loss under an arm, cheap repeated arms, a non-OZ vault interface). Rows 23 to 27 fail on 418532a, the last commit before the fix (13 of 14 tests), and pass on the fix. |")
     w("")
     w("## State machine (proptest)")
     w("")
     sm = [l for l in notes if l.startswith("[sm")]
-    smt = "sm_registry_lifecycle_holds_the_six_invariants"
+    smt = "sm_registry_lifecycle_holds_the_seven_invariants"
     w(f"`attack/src/sm.rs`: random sequences of up to 24 operations (commit, sealed claim, copier claim, arm, armed claim, expire,")
-    w(f"request withdraw, withdraw, register again, owner unfreeze, ratchet, a thief's real run, a trader's fee-paying round trip,")
+    w(f"request withdraw, withdraw, register again, owner unfreeze, owner hold, ratchet, a thief's real run, a trader's fee-paying round trip,")
     w(f"a donation, anyone's gulp, ledger advance) over two pools,")
     w(f"{meta.get('sm_cases', '?')} sequences plus one fixed walk through every branch. After every step it checks:")
     w("")
     for i in INVARIANTS:
-        w(f"- `{i}`")
+        name, _, why = i.partition(" (")
+        w(f"- `{name}`" + (f" ({why}" if why else ""))
     w("")
     w(f"Result: random sequences **{results.get(smt, 'not run').upper()}**, fixed walk **{results.get('sm_fixed_walk_through_every_branch', 'not run').upper()}**.")
     tot = {}
@@ -228,7 +253,7 @@ def main():
             for k, v in re.findall(r"([a-z-]+) (\d+)", l):
                 tot[k] = tot.get(k, 0) + int(v)
     if tot:
-        w(f"Across the random sequences: {tot.get('steps', 0)} steps, {tot.get('paid', 0)} paid claims, {tot.get('not-paid', 0)} not-paid claims, {tot.get('arms', 0)} arms, {tot.get('withdrawals', 0)} withdrawals, {tot.get('round-trips', 0)} fee-paying round trips.")
+        w(f"Across the random sequences: {tot.get('steps', 0)} steps, {tot.get('paid', 0)} paid claims, {tot.get('not-paid', 0)} not-paid claims, {tot.get('arms', 0)} arms, {tot.get('withdrawals', 0)} withdrawals, {tot.get('round-trips', 0)} fee-paying round trips, {tot.get('refused', 0)} arms refused on a frozen pool, {tot.get('holds-kept', 0)} holds kept past an arm's end.")
     for l in sm:
         if l.startswith("[sm-fixed]"):
             w(f"Fixed walk: {l[11:]}.")

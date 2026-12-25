@@ -1,7 +1,7 @@
 //! Break Glass attack suite: one or more tests per row of the attack table, against the built Wasm, with auth in
 //! enforcing mode (`bg_testkit`, no `mock_all_auths`).
 //!
-//! Test names start with the row (`row01_` .. `row22_`), the state machine (`sm_`) or the fuzz targets (`fuzz_`),
+//! Test names start with the row (`row01_` .. `row27_`), the state machine (`sm_`) or the fuzz targets (`fuzz_`),
 //! so `attack/run.sh` can print pass/fail per row and write `docs/attack-report.md`.
 //!
 //! - Rows 1 to 13: the attack table of the plan (spoofed verdict, re-entry, budget burn, copiers, squatting,
@@ -11,10 +11,13 @@
 //!   expiry and bond logic, the thaw-failed path.
 //! - Row 21: from the round-4 review (finding F7): the loss is measured in the claim's frame, so fees, donations
 //!   and `gulp` can neither hide a real loss nor make normal use read as one.
-//! - Row 22: the second pool shape, a share vault on OpenZeppelin `Pausable` with the Guard as its `pauser`: the
-//!   thief refused with OZ's `EnforcedPause`, the role moved by the vault's owner, a re-pause on a paused vault,
-//!   a squatter's Guard, `sync` and the ratchet under an arm, normal use in the frame.
-//! - `sm`: a state-machine property test over the Registry lifecycle with six named invariants (five safety, one
+//! - Row 22: the second pool shape, OpenZeppelin's own `FungibleVault` on OZ `Pausable` with the Guard as its
+//!   `pauser`: the thief refused with OZ's `EnforcedPause`, the role moved by the vault's owner, a re-pause after
+//!   the owner unpaused, a squatter's Guard, donations before and under an arm, normal use in the frame.
+//! - Rows 23 to 27: from the round-5 review (findings F8 to F12): nobody lifts a freeze he did not make, an empty
+//!   pool reads healthy, an owner freeze before a sealed reveal cannot dodge paying, an unpaid loss under an arm
+//!   keeps the freeze and returns the bond, and the arm bond rises.
+//! - `sm`: a state-machine property test over the Registry lifecycle with seven named invariants (six safety, one
 //!   liveness).
 //! - `fuzz`: time-boxed random inputs to verdict decoding, payout and claims (`BG_FUZZ_SECS`). The same codec
 //!   properties also run under libFuzzer (`attack/fuzz`, cargo-fuzz, nightly).
