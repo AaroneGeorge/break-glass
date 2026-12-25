@@ -8,7 +8,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { Keypair } from "@stellar/stellar-sdk";
+import { Address, Contract, Keypair, rpc, scValToNative } from "@stellar/stellar-sdk";
 import {
   BreakGlass,
   OUTCOME_TABLE,
@@ -17,7 +17,9 @@ import {
   parseError,
   bytesToHex,
   describeCode,
+  errorText,
   explainOutcome,
+  isContractId,
   hexToBytes,
   parseUnits,
   randomBytes,
@@ -52,6 +54,9 @@ Finder:
                                          protocol and the arm's own freeze lifted (an owner's hold stays), or bond
                                          back to the finder if the role was lost
   report <pool> [--wasm <file>]          report a broken pool (sealed claim with a do-nothing Wasm)
+  end-grace <pool>                       end the grace hold a slashed or expired arm left, once its grace period is
+                                         over (Registry end_grace; open to anyone: without --source it pays from a
+                                         throwaway Friendbot key). Simulated first: nothing is sent if it would fail
 Protocol:
   register --pool C --guard C --verifier C [--token xlm] --bounty 50 [--full-at 1000] [--min-loss 10]
            [--notice 720] [--bond 5] [--window 12] [--doc file] [--doc-url url]
@@ -173,7 +178,9 @@ function key(fallback = "bg-alice"): Keypair {
 async function keyOrThrowaway(bg: BreakGlass, what: string): Promise<Keypair> {
   if (o.source ?? o.as) return key();
   const k = Keypair.random();
-  if (!o.json) console.log(`${what}: no --source given, using a throwaway key ${k.publicKey()} funded by Friendbot`);
+  const note = `${what}: no --source given, using a throwaway key ${k.publicKey()} funded by Friendbot`;
+  if (o.json) console.error(note);
+  else console.log(note);
   await bg.friendbot(k.publicKey(), { tries: 4, firstWaitMs: 2000 });
   return k;
 }
@@ -427,6 +434,29 @@ async function main() {
       check(s.claim!, "report");
       const oc = s.claim!.outcome!;
       return out(`${explainOutcome(oc)}\n  frozen: ${s.claim!.claimed?.frozen}; tx ${tx(bg, s.claim!)}`, { ok: true, outcome: oc, claimed: s.claim!.claimed, tx: s.claim!.hash, commitTx: s.commit.hash });
+    }
+
+    case "end-grace": {
+      // Registry `end_grace(pool) -> bool`, open to anyone: after a slashed or expired arm the arm's freeze is a
+      // grace hold (FrozenBy::Grace) for terms.grace_ledgers; after that anyone may end it. Built raw (no binding yet).
+      const pool = need(arg, "<pool>");
+      if (!isContractId(pool)) fail(`end-grace: ${pool} is not a contract id (C...)`);
+      const bg = clientFor(pool);
+      const op = new Contract(bg.registryId!).call("end_grace", Address.fromString(pool).toScVal());
+      // Simulate first, so no throwaway key is funded for a call the Registry would refuse.
+      const sim = await bg.simulate(bg.viewSource, op);
+      if (rpc.Api.isSimulationError(sim)) {
+        const code = parseError(sim.error)?.code;
+        const missing = /MissingValue|non-?existent (contract )?function/i.test(sim.error) ? `: the Registry ${bg.registryId} has no end_grace (deployed before grace holds)` : "";
+        return fail(`end-grace: ${errorText(sim.error)}${code !== undefined && REGISTRY_ERRORS[code] ? ` ${REGISTRY_ERRORS[code]}` : ""}${missing} (nothing sent)`);
+      }
+      const would = sim.result?.retval ? scValToNative(sim.result.retval) : undefined;
+      if (would === false) return out(`end-grace: nothing to end on ${pool} (no grace hold, or the Guard no longer holds the role); nothing sent`, { ok: true, pool, ended: false, sent: false });
+      const signer = await keyOrThrowaway(bg, "end-grace");
+      const r = check(await bg.send(signer, op), "end-grace");
+      const guard = (await bg.registration(pool))?.guard;
+      const by = guard ? await bg.frozenBy(guard).catch(() => "?") : "?";
+      return out(`end-grace ${pool}: ${r.value === false ? "nothing ended" : "grace hold ended"}; frozen by ${by}; tx ${tx(bg, r)}`, { ok: true, pool, ended: r.value !== false, frozenBy: by, tx: r.hash });
     }
 
     case "register": {

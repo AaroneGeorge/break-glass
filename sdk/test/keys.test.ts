@@ -72,3 +72,13 @@ test("cli: --source env:VAR works without the stellar CLI (it gets past the key 
   const unset = cli(["arm", POOL, "--wasm", "x", "--source", "env:BG_KEYS_TEST_UNSET"]);
   assert.match(unset.stderr, /the variable BG_KEYS_TEST_UNSET is not set/);
 });
+
+test("cli: end-grace checks its argument before any network call", () => {
+  const none = cli(["end-grace"]);
+  assert.equal(none.status, 1);
+  assert.match(none.stderr, /bg: missing <pool>/);
+  const bad = cli(["end-grace", "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"]);
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /end-grace: GA.* is not a contract id \(C\.\.\.\)/);
+  assert.match(cli(["--help"]).stdout, /end-grace <pool> .*grace hold/);
+});
