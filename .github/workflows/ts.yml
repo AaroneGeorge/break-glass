@@ -29,6 +29,8 @@ jobs:
           cache: npm
           cache-dependency-path: sdk/package-lock.json
       - run: npm ci --no-audit --no-fund
+      - name: No high advisories in the shipped dependencies
+        run: npm audit --omit=dev --audit-level=high
       - name: Build SDK, CLI and drivers
         run: npx tsc -p tsconfig.json
       - name: Browser-safe core (DOM lib, no Node types)
@@ -55,6 +57,9 @@ jobs:
             site/package-lock.json
       - name: Install (SDK, then site)
         run: (cd sdk && npm ci --no-audit --no-fund) && (cd site && npm ci --no-audit --no-fund)
+      - name: No high advisories in the site's shipped dependencies
+        working-directory: site
+        run: npm audit --omit=dev --audit-level=high
       - name: Type-check and build
         working-directory: site
         run: npm run build
