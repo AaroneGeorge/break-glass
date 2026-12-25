@@ -1,0 +1,83 @@
+{
+  "clicks": [
+    "attack",
+    "freeze",
+    "steal"
+  ],
+  "phase": "ready",
+  "timings": {
+    "pickMs": 303,
+    "friendbotMs": 4595,
+    "createThiefMs": 4354,
+    "setupMs": 8986,
+    "twinMs": 5819,
+    "armMs": 6248,
+    "ledgerWaitMs": 6223,
+    "claimMs": 3361,
+    "freezeToResultMs": 18454,
+    "stealMs": 2787
+  },
+  "errors": [],
+  "health": {
+    "state": "OK",
+    "minTtlDays": 180
+  },
+  "pair": "pair-18",
+  "pairKind": "spare",
+  "twin": {
+    "hash": "3d58f30014e5aa1f35a1315a681b868acbc897f355835e27d50ccdcffdb82b08",
+    "after": 885.443047
+  },
+  "claim": {
+    "hash": "31367a72baef274cc4f1bbe8297e584b8551ca74c3c4fa5386995e0423521d87",
+    "armHash": "ad8e92a7bb43e6806bc627db55d1626949508ca1229e7ae36f3a6773d2ce2281",
+    "outcome": {
+      "paid": true,
+      "amount": "120500000",
+      "lossBps": 241,
+      "frozen": true,
+      "code": 100241
+    },
+    "event": {
+      "name": "claimed",
+      "contract": "CCHEIKB6OT5AKKQFMJFELCI7WV7JOOII53GA7BSTIH4GFQLPLCQSRETJ",
+      "pool": "CBVGK6J4PSVVEQUJZH6YTTQUKWJNDRX64ZMAL5DCDHSC6BZDRWZUNWE6",
+      "payee": "GC7HNLGWYM5LEAEJQRP4MJIQXICOOUSCFO64MAYIXWC2TVDWVSAYR5KA",
+      "kind": "Armed",
+      "code": 100241,
+      "lossBps": 241,
+      "paid": "120500000",
+      "frozen": true,
+      "info": {
+        "code": 100241,
+        "name": "Proven",
+        "lossBps": 241,
+        "paid": true,
+        "frozen": true,
+        "sealed": "paid by the size of the loss; the pool is frozen and held (Proven) until the owner lifts it",
+        "armed": "paid by the size of the loss; the pool stays frozen and held (Proven) until the owner lifts it; bond back to the finder",
+        "text": "Proven: the attack would have cut the pool's value by 2.41%. The pool was frozen and the reward paid."
+      }
+    },
+    "frozen": true,
+    "protA": 1000,
+    "pad": {
+      "simWriteBytes": 2632,
+      "pad": 4092,
+      "writeBytes": 6724,
+      "resourceFee": "89641"
+    },
+    "bond": {
+      "armed": "50000000",
+      "returned": "50000000",
+      "to": "GC7HNLGWYM5LEAEJQRP4MJIQXICOOUSCFO64MAYIXWC2TVDWVSAYR5KA",
+      "reason": "Proven"
+    }
+  },
+  "steal": {
+    "ok": false,
+    "hash": "d35a580e9ecf989a0302588ed6d003bf3a002364a26fb42e4451c6e4a400e779",
+    "error": "failed on-chain (txFailed: trapped): Error(Contract, #14)",
+    "errorCode": 14
+  }
+}
