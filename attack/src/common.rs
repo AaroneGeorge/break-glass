@@ -101,7 +101,7 @@ pub struct Trader {
     pub who: Address,
 }
 
-fn live_until(w: &W) -> u32 {
+pub fn live_until(w: &W) -> u32 {
     (w.env.ledger().sequence() / 100_000 + 1) * 100_000
 }
 

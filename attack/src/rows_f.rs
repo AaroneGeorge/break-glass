@@ -292,6 +292,35 @@ fn row24_emptied_comet_pool_reads_healthy() {
     assert_eq!(reading(&w, &sp), (true, i128::MAX));
     let live = w.spawn(w.terms(0));
     assert!(lp.join(&w, &live.pool, 1_0000000), "the control: the same join on a live pool");
+    // Comet's two single-sided joins: no LP share is minted on the empty pool (each fails), while the same signed
+    // calls mint shares on a live pool.
+    for pool in [&live.pool, &sp.pool] {
+        let s0 = w.comet(pool).get_total_supply();
+        let amt = 10 * U;
+        let ap = inv(&w.a, "approve", w.v((lp.who.clone(), pool.clone(), amt, live_until(&w))));
+        w.sign(
+            &lp.who,
+            inv(pool, "dep_tokn_amt_in_get_lp_tokns_out", w.v((w.a.clone(), amt, 0i128, lp.who.clone()))).child(ap),
+        );
+        let r1 = w.comet(pool).try_dep_tokn_amt_in_get_lp_tokns_out(&w.a, &amt, &0, &lp.who);
+        let s1 = w.comet(pool).get_total_supply();
+        let out = 1_000i128;
+        let max_in = 10 * U;
+        let ap = inv(&w.a, "approve", w.v((lp.who.clone(), pool.clone(), max_in, live_until(&w))));
+        w.sign(
+            &lp.who,
+            inv(pool, "dep_lp_tokn_amt_out_get_tokn_in", w.v((w.a.clone(), out, max_in, lp.who.clone()))).child(ap),
+        );
+        let r2 = w.comet(pool).try_dep_lp_tokn_amt_out_get_tokn_in(&w.a, &out, &max_in, &lp.who);
+        let s2 = w.comet(pool).get_total_supply();
+        std::println!("[row24] single-sided joins (supply {s0}): token in -> {r1:?} (supply {s1}); LP out -> {r2:?} (supply {s2})");
+        if *pool == live.pool {
+            assert!(s1 > s0 && s2 > s1, "the control: both single-sided joins mint on a live pool");
+        } else {
+            assert_eq!((s1, s2), (0, 0), "an emptied Comet pool minted an LP share");
+            assert_eq!(reading(&w, &sp), (true, i128::MAX));
+        }
+    }
 }
 
 #[test]
