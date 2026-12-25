@@ -325,11 +325,11 @@ Documentation: [architecture](docs/architecture.md), [API](docs/API.md), [integr
 
 ## Attack suite
 
-We attacked the contracts ourselves: 21 rows of attacks, a state machine and fuzzers. The suite **found six real bugs
+We attacked the contracts ourselves: 22 rows of attacks, a state machine and fuzzers. The suite **found six real bugs
 during the build (F1 to F6)**, and an outside code review found a seventh, critical one (F7) that the suite had
-missed. **All seven are fixed** and each has a test that guards it. The last recorded run (run 3, commit `385ed05`,
-25 Dec 2026, report commit `93370ac`) passed all 21 rows, 80 of 80 tests and 5 of 5 testnet rows, and in its 16
-freeze-first trials the thief's pre-signed run failed on the frozen pool every time:
+missed. **All seven are fixed** and each has a test that guards it. The last recorded run (run 4, commit `3c3778e`,
+25 Dec 2026, report commit `8dc9c44`) passed all 22 rows (row 22 is the OZ `Pausable` vault), 86 of 86 tests and 5 of
+5 testnet rows, and in its 16 freeze-first trials the thief's pre-signed run failed on the frozen pool every time:
 [docs/attack-report.md](docs/attack-report.md). It is our own testing, not an audit.
 
 | Bug | In short |
@@ -347,8 +347,8 @@ attack/run.sh              # unit rows, state machine, fuzzers
 attack/run.sh --testnet    # also the testnet rows
 ```
 
-`cargo test --workspace` runs 148 tests (68 contract tests and the suite's 80) after `./scripts/fetch-comet.sh` and
-`stellar contract build`; `cd sdk && npm test` runs the SDK's 37.
+`cargo test --workspace` runs 167 tests (81 contract tests and the suite's 86) after `./scripts/fetch-comet.sh` and
+`stellar contract build`; `cd sdk && npm test` runs the SDK's 38.
 
 ## What is mocked
 

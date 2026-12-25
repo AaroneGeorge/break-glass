@@ -43,7 +43,7 @@ test("recorded run renders at 0 s with all network calls blocked", async ({ page
   await expect(page.locator("#race .race-lede")).toHaveText("HoneyPause-style claims race the thief; Break Glass freezes first.");
   await expect(page.locator('#race .race-row[data-kind="sealed"] .race-score')).toHaveText("thief won 8 of 16");
   await expect(page.locator('#race .race-row[data-kind="freeze"] .race-score')).toHaveText("the thief's run failed on the frozen pool 16 of 16");
-  await expect(page.locator('#race .race-row[data-kind="freeze"]')).toContainText("25 Dec 2026, commit 385ed05");
+  await expect(page.locator('#race .race-row[data-kind="freeze"]')).toContainText("25 Dec 2026, commit 3c3778e");
   await expect(page.locator('#race .race-row[data-kind="sealed"]')).toContainText("18 Dec 2026, spike code");
   await expect(page.locator('#race a[href$="docs/attack-report.md#row-4-freeze-first-against-a-pre-signed-thief"]')).toHaveCount(1);
   await expect(page.locator("#race .race-cell")).toHaveCount(32);
