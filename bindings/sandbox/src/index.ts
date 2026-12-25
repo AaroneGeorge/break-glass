@@ -62,7 +62,9 @@ export interface Client {
   /**
    * Construct and simulate a exploit_address transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Where an inline exploit with this Wasm hash runs during a claim through this Sandbox. Fund it with the
-   * exploit's capital before claiming (the funding itself is never consumed: the frame is rolled back).
+   * exploit's capital before claiming. That capital is locked there for good: no claim spends it (the frame is
+   * rolled back), and nothing can ever move it out, because only this Sandbox may `launch` at the address and it
+   * does so only inside frames that fail. Any later claim with the same Wasm through this Sandbox reuses it.
    */
   exploit_address: ({wasm_hash}: {wasm_hash: Buffer}, options?: MethodOptions) => Promise<AssembledTransaction<string>>
 
@@ -91,7 +93,7 @@ export class Client extends ContractClient {
         "AAAAAAAAAIVGcmVlemUtZmlyc3QgcHJvb2Ygb24gYSBwb29sIGFscmVhZHkgZnJvemVuIGJ5IGBhcm1gOiB0aGF3IChpbiB0aGlzIGZyYW1lIG9ubHkpLCBleHBsb2l0LCBtZWFzdXJlLApyZWZyZWV6ZSwgdGhlbiBmYWlsIHdpdGggdGhlIGNvZGUuAAAAAAAACXJ1bl9hcm1lZAAAAAAAAAQAAAAAAAAABHBvb2wAAAATAAAAAAAAAAh2ZXJpZmllcgAAABMAAAAAAAAABWd1YXJkAAAAAAAAEwAAAAAAAAAEd2FzbQAAAA4AAAABAAAD6QAAAAIAAAAD",
         "AAAAAAAAAFpJbmxpbmUgY2xhaW06IHRoZSBleHBsb2l0IFdhc20gcmlkZXMgaW4gdGhlIHRyYW5zYWN0aW9uIGFuZCBpcyBkZXBsb3llZCBpbnNpZGUgdGhpcyBmcmFtZS4AAAAAAApydW5faW5saW5lAAAAAAADAAAAAAAAAARwb29sAAAAEwAAAAAAAAAIdmVyaWZpZXIAAAATAAAAAAAAAAR3YXNtAAAADgAAAAEAAAPpAAAAAgAAAAM=",
         "AAAAAAAAAAAAAAANX19jb25zdHJ1Y3RvcgAAAAAAAAEAAAAAAAAACGxhdW5jaGVyAAAAEwAAAAA=",
-        "AAAAAAAAAMpXaGVyZSBhbiBpbmxpbmUgZXhwbG9pdCB3aXRoIHRoaXMgV2FzbSBoYXNoIHJ1bnMgZHVyaW5nIGEgY2xhaW0gdGhyb3VnaCB0aGlzIFNhbmRib3guIEZ1bmQgaXQgd2l0aCB0aGUKZXhwbG9pdCdzIGNhcGl0YWwgYmVmb3JlIGNsYWltaW5nICh0aGUgZnVuZGluZyBpdHNlbGYgaXMgbmV2ZXIgY29uc3VtZWQ6IHRoZSBmcmFtZSBpcyByb2xsZWQgYmFjaykuAAAAAAAPZXhwbG9pdF9hZGRyZXNzAAAAAAEAAAAAAAAACXdhc21faGFzaAAAAAAAA+4AAAAgAAAAAQAAABM=" ]),
+        "AAAAAAAAAadXaGVyZSBhbiBpbmxpbmUgZXhwbG9pdCB3aXRoIHRoaXMgV2FzbSBoYXNoIHJ1bnMgZHVyaW5nIGEgY2xhaW0gdGhyb3VnaCB0aGlzIFNhbmRib3guIEZ1bmQgaXQgd2l0aCB0aGUKZXhwbG9pdCdzIGNhcGl0YWwgYmVmb3JlIGNsYWltaW5nLiBUaGF0IGNhcGl0YWwgaXMgbG9ja2VkIHRoZXJlIGZvciBnb29kOiBubyBjbGFpbSBzcGVuZHMgaXQgKHRoZSBmcmFtZSBpcwpyb2xsZWQgYmFjayksIGFuZCBub3RoaW5nIGNhbiBldmVyIG1vdmUgaXQgb3V0LCBiZWNhdXNlIG9ubHkgdGhpcyBTYW5kYm94IG1heSBgbGF1bmNoYCBhdCB0aGUgYWRkcmVzcyBhbmQgaXQKZG9lcyBzbyBvbmx5IGluc2lkZSBmcmFtZXMgdGhhdCBmYWlsLiBBbnkgbGF0ZXIgY2xhaW0gd2l0aCB0aGUgc2FtZSBXYXNtIHRocm91Z2ggdGhpcyBTYW5kYm94IHJldXNlcyBpdC4AAAAAD2V4cGxvaXRfYWRkcmVzcwAAAAABAAAAAAAAAAl3YXNtX2hhc2gAAAAAAAPuAAAAIAAAAAEAAAAT" ]),
       options
     )
   }
