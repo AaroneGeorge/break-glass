@@ -5,12 +5,15 @@
 #                         the unprotected twin is drained; the protected pool is armed, frozen and paid by the size
 #                         of its loss with its balance unchanged; a thief's pre-signed attack is refused with Comet's
 #                         own error; a one-round exploit is paid a different (smaller) amount
-#   ./run.sh --race       also 16 freeze-first trials (the thief's run, signed before the arm, sent with the reveal);
-#                         prints the outcome, never fails on it
+#   ./run.sh --race       also 16 freeze-first trials (the thief's run, signed before the arm, sent with the reveal)
+#                         and 16 baseline trials (the same thief against a plain sealed claim with no arm); prints
+#                         both tallies, never fails on them; writes deployments/evidence/race-<date>.json
 #   ./run.sh --full       also the DeFindex drill (an unmodified DeFindex vault behind our Guard) and the OZ vault
-#   ./run.sh --oz         only the OZ vault, on a fresh stack: a share vault on OpenZeppelin Pausable with our Guard as
+#   ./run.sh --oz         only the OZ vaults, on a fresh stack: a share vault on OpenZeppelin Pausable with our Guard as
 #                         its pauser; its planted bug drains the twin for real; the protected vault is armed (paused at
-#                         once), paid and stays paused; a thief's pre-signed run is refused with OZ's EnforcedPause
+#                         once), paid and stays paused; a thief's pre-signed run is refused with OZ's EnforcedPause.
+#                         Then the same on OZ AccessControl (a has_role Guard), where the bug takes one holder's
+#                         position at an unchanged share price and the claim is paid by the verifier's canary
 #   ./run.sh --prebuilt   no Rust: fetch every Wasm by its hash from testnet (or BG_RELEASE_URL for our own files);
 #                         Comet's Wasm is only ever fetched from testnet, never stored in this repository
 #   ./run.sh --tests      also run the contract tests (cargo test) before the story

@@ -57,15 +57,16 @@ Finder:
                                          armed reveal if the pool is armed with your commitment, else a plain
                                          sealed claim (commit, wait one ledger, claim); --exploit claims by address
   expire <pool>                          after the arm window (the freeze never ends on its own): bond to the
-                                         protocol and the arm's own freeze lifted (an owner's hold stays), or bond
-                                         back to the finder if the role was lost
+                                         protocol; the arm's freeze becomes a grace hold for terms.grace_ledgers
+                                         (lifted at once when the terms have no grace; an owner's hold stays), or
+                                         bond back to the finder if the role was lost
   report <pool> [--wasm <file>]          report a broken pool (sealed claim with a do-nothing Wasm)
   end-grace <pool>                       end the grace hold a slashed or expired arm left, once its grace period is
                                          over (Registry end_grace; open to anyone: without --source it pays from a
                                          throwaway Friendbot key). Simulated first: nothing is sent if it would fail
 Protocol:
   register --pool C --guard C --verifier C [--token xlm] --bounty 50 [--full-at 1000] [--min-loss 10]
-           [--notice 720] [--bond 5] [--window 12] [--doc file] [--doc-url url]
+           [--notice 720] [--bond 5] [--window 12] [--grace 720] [--doc file] [--doc-url url]
   hold <pool>                            freeze through the Guard and hold it: no arm starts, no arm's end lifts it
   release <pool>                         lift any freeze through the Guard (the owner's only way after a payout)
   watch <pool> | --all [--webhook URL] [--from <ledger>] [--interval <s>] [--once] [--json]
@@ -114,6 +115,7 @@ const { values: o, positionals } = parseArgs({
     "full-at": { type: "string" },
     "min-loss": { type: "string" },
     notice: { type: "string" },
+    grace: { type: "string" },
     bond: { type: "string" },
     window: { type: "string" },
     doc: { type: "string" },
@@ -552,6 +554,7 @@ async function main() {
           noticeLedgers: Number(o.notice ?? 720),
           bond: parseUnits(o.bond ?? "0"),
           armWindow: Number(o.window ?? (o.bond && o.bond !== "0" ? 12 : 0)),
+          graceLedgers: Number(o.grace ?? (o.bond && o.bond !== "0" ? 720 : 0)),
           docHash: doc ? sha256(doc) : undefined,
           docUrl: o["doc-url"] ?? "",
         },

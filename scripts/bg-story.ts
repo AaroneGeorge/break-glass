@@ -6,13 +6,18 @@
 //             unchanged, still frozen, bond back; the thief's real run, signed before the freeze, fails with
 //             Comet's own error (#14).
 //   oneround  The one-round attack on a second protected pool pays a different (smaller) amount.
-//   race      (--race) RACES freeze-first races, the thief's run signed before the arm; a table, never a failure.
+//   race      (--race) RACES freeze-first races, the thief's run signed before the arm, then RACES baseline races
+//             (a plain sealed claim, no arm, the same pre-signed thief); tables, never a failure. Writes
+//             deployments/evidence/race-<date>.json.
 //   drill     (--full) The DeFindex drill: an unmodified DeFindex vault behind our Guard, plain sealed claim.
 //   oz        (--full) The OZ vault: a share vault on OpenZeppelin Pausable with our Guard as its pauser; its bug
 //             drains the twin for real, the protected vault is armed, paid and stays paused, the thief gets OZ's
-//             EnforcedPause (#1000). Alone, without the Comet sections: ./run.sh --oz (scripts/bg-oz.ts).
+//             EnforcedPause (#1000). Then the role vault (OZ AccessControl, a has_role Guard): the steal takes a
+//             position at an unchanged share price, and the claim is paid by the verifier's canary. Alone, without
+//             the Comet sections: ./run.sh --oz (scripts/bg-oz.ts).
 //
-// Only deterministic outcomes are asserted. Output: target/runs/run-<stamp>.json and .md, and the step log on stdout.
+// Only deterministic outcomes are asserted. Output: target/runs/run-<stamp>.json and .md, and the step log on stdout;
+// a passing fast run (no --race, no --full) also writes deployments/evidence/story-<date>.json.
 // Usage (run.sh does this): node sdk/dist/scripts/bg-story.js [--race] [--full] [--prebuilt]
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -36,6 +41,7 @@ import {
   keyMode,
   loadDeployment,
   ozPair,
+  ozRolePair,
   ozStory,
   readWasm,
   repoRoot,
@@ -49,17 +55,19 @@ import {
   strategyPaused,
   uploadIfMissing,
   wasmSource,
+  withVictim,
   writeJson,
   XLM,
   type Stack,
 } from "../sdk/src/node/index.js";
-import { sha256 } from "../sdk/src/util.js";
+import { randomBytes, sha256 } from "../sdk/src/util.js";
 
 const args = new Set(process.argv.slice(2));
 const RACE = args.has("--race");
 const FULL = args.has("--full");
 const PREBUILT = args.has("--prebuilt");
 const RACES = Number(process.env.RACES ?? 16);
+const RACE_BOUNTY_XLM = Number(process.env.RACE_BOUNTY_XLM ?? 5);
 const ROOT = repoRoot();
 
 type Check = { section: string; what: string; pass: boolean; detail: string };
@@ -191,12 +199,16 @@ async function main() {
   lap("oneround", to);
 
   // ---------- race ----------
+  // Race pools escrow a smaller bounty (the outcome of a race does not depend on it; the escrow comes back with
+  // withdraw after the notice).
+  const raceTerms = { ...terms, bounty: BigInt(RACE_BOUNTY_XLM) * XLM };
   const race: any[] = [];
+  const baseline: any[] = [];
   if (RACE) {
     console.log(`\n== race: ${RACES} freeze-first trials (the thief's run is signed before the arm and sent with the reveal; reported, never asserted)`);
     const tR = Date.now();
     for (let i = 1; i <= RACES; i++) {
-      const p = await spawnProtected(bg, s, owner, terms, book, `r${i}`);
+      const p = await spawnProtected(bg, s, owner, raceTerms, book, `r${i}`);
       const salt = await fundRunnerSalt(bg, s, owner, book, `r${i}`, "fund the thief's Runner salt");
       const pt = await bg.prepare(thief, runnerOp(s.runner, EXPLOIT, p.pool, salt));
       const a = await bg.arm(finder, { pool: p.pool, payee: whitehat.publicKey(), wasm: EXPLOIT });
@@ -225,6 +237,43 @@ async function main() {
     lap("race", tR);
     const wins = race.filter((r) => r.winner === "finder").length;
     console.log(`   the thief's run failed on the frozen pool ${wins} of ${RACES} times; thief won ${race.filter((r) => r.winner === "THIEF").length} (by design: the arm landed first)`);
+
+    // The baseline: the same pre-signed thief against a plain sealed claim with no arm. The commitment is recorded
+    // a ledger before (only its hash is public); the reveal and the thief's run are sent together, in alternating
+    // order, and the network decides which applies first.
+    console.log(`\n== race baseline: ${RACES} plain sealed claims, no arm (the same pre-signed thief, sent with the reveal; reported, never asserted)`);
+    const tB = Date.now();
+    for (let i = 1; i <= RACES; i++) {
+      const p = await spawnProtected(bg, s, owner, raceTerms, book, `b${i}`);
+      const salt = await fundRunnerSalt(bg, s, owner, book, `b${i}`, "fund the thief's Runner salt");
+      const pt = await bg.prepare(thief, runnerOp(s.runner, EXPLOIT, p.pool, salt));
+      const cs = randomBytes(32);
+      const c = book.add(`b${i}`, "finder", "commit", await bg.commit(finder, p.pool, bg.commitment(whitehat.publicKey(), p.pool, EXPLOIT, cs)));
+      await bg.waitForLedger((c.ledger ?? 0) + 1);
+      const [x0] = await bg.sacBalances([{ token: A, holder: p.pool }]);
+      const pc = await bg.prepare(finder, bg.op(bg.registryClient(), "claim_sealed", { payee: whitehat.publicKey(), pool: p.pool, wasm: EXPLOIT, salt: cs }), { pad: true, decode: (v) => bg.registryClient().spec.funcResToNative("claim_sealed", v) });
+      const claimFirst = i % 2 === 1;
+      const [rc, rt] = claimFirst
+        ? await (async () => {
+            const c = bg.submit(pc);
+            const t = bg.submit(pt);
+            return [await c, await t];
+          })()
+        : await (async () => {
+            const t = bg.submit(pt);
+            const c = bg.submit(pc);
+            return [await c, await t];
+          })();
+      const [x1] = await bg.sacBalances([{ token: A, holder: p.pool }]);
+      const paid = rc.ok && Array.isArray(rc.value) ? rc.value[0] === "Paid" : rc.ok && (rc.value as any)?.tag === "Paid";
+      const outcome = rc.ok ? (Array.isArray(rc.value) ? rc.value.join(" ") : JSON.stringify(rc.value)) : rc.error;
+      const winner = paid && !rt.ok ? "finder" : rt.ok ? "THIEF" : "neither";
+      baseline.push({ trial: i, sentFirst: claimFirst ? "claim" : "thief", claim: { hash: rc.hash, ledger: rc.ledger, ok: rc.ok, outcome }, thief: { hash: rt.hash, ledger: rt.ledger, ok: rt.ok, error: rt.error }, poolUnchanged: x0 === x1, winner });
+      console.log(`   baseline ${String(i).padStart(2)}: sent first ${claimFirst ? "claim" : "thief"}; claim L${rc.ledger} ${outcome}; thief L${rt.ledger} ${rt.ok ? "DRAINED" : rt.error}; pool ${x0 === x1 ? "unchanged" : "CHANGED"} -> ${winner}`);
+    }
+    lap("baseline", tB);
+    const bw = baseline.filter((r) => r.winner === "finder").length;
+    console.log(`   without an arm the finder won ${bw} of ${RACES}; the thief drained the pool ${baseline.filter((r) => r.winner === "THIEF").length} times`);
   }
 
   // ---------- drill ----------
@@ -268,6 +317,11 @@ async function main() {
     const zp = await ozPair(bg, s, kit, owner, ozTerms, { vault: s.hashes.oz_vault, verifier: s.hashes.verifier_vault }, book, "oz");
     oz = { kit: { registry: kit.registry, sandbox: kit.sandbox }, pair: zp, ...(await ozStory(bg, s, kit, zp, { finder, whitehat, thief }, { exploit: wasm.exploit_oz_vault, normal: wasm.exploit_oz_normal }, ozTerms, book, check)) };
     lap("oz", tZ);
+    console.log("\n== role: OZ AccessControl, a has_role Guard holding role pauser; the steal takes a position at an unchanged share price");
+    const tQ = Date.now();
+    const rp = await ozRolePair(bg, s, kit, owner, ozTerms, { roleVault: s.hashes.oz_role_vault, verifier: s.hashes.verifier_vault }, book, "role");
+    oz.role = { pair: rp, ...(await ozStory(bg, s, kit, rp, { finder, whitehat, thief }, { exploit: withVictim(wasm.exploit_oz_steal, rp.verifier), normal: wasm.exploit_oz_normal, twinExploit: withVictim(wasm.exploit_oz_steal, owner.publicKey()) }, ozTerms, book, check, true)) };
+    lap("role", tQ);
   }
 
   // ---------- results ----------
@@ -287,6 +341,7 @@ async function main() {
     oneRound: { pool: q.pool, armTx: armed2.hash, tx: claim2.hash, lossBps: o2.paid ? o2.lossBps : 0, paid: o2.paid ? n(o2.amount) : "0" },
     steal: { tx: steal.hash, error: stealSim.error },
     race,
+    baseline,
     drill,
     oz,
     timings,
@@ -305,6 +360,7 @@ async function main() {
     "|---|---|---|---|",
     ...checks.map((c) => `| ${c.section} | ${c.what} | ${c.pass ? "PASS" : "FAIL"} | ${c.detail.replace(/\|/g, "/")} |`),
     ...(race.length ? ["", "## Freeze-first races", "", "| trial | sent first | claim | thief | pool unchanged | winner |", "|---|---|---|---|---|---|", ...race.map((r) => `| ${r.trial} | ${r.sentFirst} | ${link(r.claim.hash)} L${r.claim.ledger} | ${link(r.thief.hash)} L${r.thief.ledger} ${r.thief.ok ? "drained" : "failed"} | ${r.poolUnchanged} | ${r.winner} |`)] : []),
+    ...(baseline.length ? ["", "## Baseline races: plain sealed claim, no arm", "", "| trial | sent first | claim | thief | pool unchanged | winner |", "|---|---|---|---|---|---|", ...baseline.map((r) => `| ${r.trial} | ${r.sentFirst} | ${link(r.claim.hash)} L${r.claim.ledger} ${r.claim.outcome} | ${link(r.thief.hash)} L${r.thief.ledger} ${r.thief.ok ? "drained" : "failed"} | ${r.poolUnchanged} | ${r.winner} |`)] : []),
     "",
     "## Steps",
     "",
@@ -313,6 +369,42 @@ async function main() {
     ...book.rows.map((r) => `| ${r.step} | ${r.actor} | ${r.what} | ${r.ok ? "ok" : r.error?.replace(/\|/g, "/")} | ${link(r.hash)} | ${(r.ms / 1000).toFixed(1)} |`),
   ].join("\n");
   writeFileSync(join(ROOT, `target/runs/run-${stamp}.md`), md + "\n");
+  // Evidence committed with the repository: the fast run's checks and hashes, and the race tallies of both modes.
+  const day = result.date.slice(0, 10);
+  const txs = book.rows.filter((x) => x.hash).map((x) => ({ step: x.step, actor: x.actor, what: x.what, ok: x.ok, hash: x.hash, ledger: x.ledger, url: bg.explorerTx(x.hash!) }));
+  if (!RACE && !FULL && !failed.length) {
+    const out = join(ROOT, `deployments/evidence/story-${day}.json`);
+    writeJson(out, {
+      about: "./run.sh (the fast Comet story) on Stellar testnet: a fresh stack; the August attack drains the unprotected twin for real; the protected pool is armed (frozen at once), paid by the size of its loss and keeps its balance; the thief's run, signed before the arm, is refused with Comet's #14; a one-round exploit is paid a smaller amount. Every hash links to stellar.expert.",
+      date: result.date,
+      commit: result.commit,
+      mode: result.mode,
+      timings,
+      twin: result.twin,
+      protected: result.protected,
+      claim: result.claim,
+      oneRound: result.oneRound,
+      steal: result.steal,
+      checks,
+      transactions: txs,
+      feesXlm: result.feesXlm,
+    });
+    console.log(`wrote ${out}`);
+  }
+  if (RACE && !failed.length) {
+    const tally = (l: any[]) => ({ trials: l.length, finder: l.filter((r) => r.winner === "finder").length, thief: l.filter((r) => r.winner === "THIEF").length, neither: l.filter((r) => r.winner === "neither").length });
+    const out = join(ROOT, `deployments/evidence/race-${day}.json`);
+    writeJson(out, {
+      about: "The same pre-signed thief (the attack Wasm run for real through the Runner, signed before anything else) sent in the same moment as the finder's reveal, alternating which is sent first. freezeFirst: the finder armed (bond posted, pool frozen) a ledger before the reveal. baseline: a plain sealed claim with no arm (only the commitment hash recorded a ledger before). Each trial is a fresh protected Comet pool.",
+      date: result.date,
+      commit: result.commit,
+      bountyXlm: RACE_BOUNTY_XLM,
+      freezeFirst: { tally: tally(race), trials: race },
+      baseline: { tally: tally(baseline), trials: baseline },
+      timings,
+    });
+    console.log(`wrote ${out}`);
+  }
   console.log(`\n${checks.length - failed.length}/${checks.length} checks passed; target/runs/run-${stamp}.md; ${timings.total} s (${Object.entries(timings).map(([k, v]) => `${k} ${v}`).join(", ")})`);
   if (failed.length) process.exit(1);
 }
