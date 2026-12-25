@@ -21,6 +21,7 @@ mod grace;
 mod hardening;
 mod ozvault;
 mod props;
+mod role;
 mod sandbox;
 mod spoofs;
 mod verifier;

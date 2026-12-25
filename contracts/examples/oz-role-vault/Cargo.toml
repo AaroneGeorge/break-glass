@@ -1,0 +1,18 @@
+[package]
+name = "bg-oz-role-vault"
+description = "EXAMPLE TARGET, never deploy with real money: a share vault on OpenZeppelin FungibleVault, Pausable and AccessControl, pause gated by an OZ role, with one deliberate bug"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+stellar-contract-utils = { workspace = true }
+stellar-access = { workspace = true }
+stellar-macros = { workspace = true }
+stellar-tokens = { workspace = true }

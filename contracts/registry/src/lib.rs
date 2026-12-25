@@ -622,6 +622,40 @@ fn check_terms(env: &Env, t: &Terms) {
     }
 }
 
+/// Deploy a Guard of this Registry. The salt is derived from `owner`, `salt` and the role check, so the two kinds
+/// never collide.
+#[allow(clippy::too_many_arguments)]
+fn deploy_guard(
+    env: &Env,
+    owner: Address,
+    target: Address,
+    freeze: Vec<Call>,
+    unfreeze: Vec<Call>,
+    role: Symbol,
+    salt: BytesN<32>,
+    has_role: bool,
+) -> Address {
+    owner.require_auth();
+    bump_instance(env);
+    let wasm: BytesN<32> = inst(env, Key::GuardWasm);
+    let sb: Address = inst(env, Key::Sandbox);
+    let mut pre = owner.clone().to_xdr(env);
+    pre.append(&Bytes::from(salt));
+    if has_role {
+        pre.push_back(1);
+    }
+    let s = env.crypto().sha256(&pre).to_bytes();
+    let guard = env.deployer().with_current_contract(s).deploy_contract(
+        ContractExecutable::Wasm(wasm),
+        (owner.clone(), target.clone(), env.current_contract_address(), sb, freeze, unfreeze, role, has_role),
+    );
+    let k = Key::Guard(guard.clone());
+    env.storage().persistent().set(&k, &true);
+    keep(env, &k);
+    GuardDeployed { target, guard: guard.clone(), owner }.publish(env);
+    guard
+}
+
 #[contractimpl]
 impl Registry {
     pub fn __constructor(env: Env, protocol: Address, sandbox: Address, guard_wasm: BytesN<32>) {
@@ -648,22 +682,24 @@ impl Registry {
         role: Symbol,
         salt: BytesN<32>,
     ) -> Address {
-        owner.require_auth();
-        bump_instance(&env);
-        let wasm: BytesN<32> = inst(&env, Key::GuardWasm);
-        let sb: Address = inst(&env, Key::Sandbox);
-        let mut pre = owner.clone().to_xdr(&env);
-        pre.append(&Bytes::from(salt));
-        let s = env.crypto().sha256(&pre).to_bytes();
-        let guard = env.deployer().with_current_contract(s).deploy_contract(
-            ContractExecutable::Wasm(wasm),
-            (owner.clone(), target.clone(), env.current_contract_address(), sb, freeze, unfreeze, role),
-        );
-        let k = Key::Guard(guard.clone());
-        env.storage().persistent().set(&k, &true);
-        keep(&env, &k);
-        GuardDeployed { target, guard: guard.clone(), owner }.publish(&env);
-        guard
+        deploy_guard(&env, owner, target, freeze, unfreeze, role, salt, false)
+    }
+
+    /// `new_guard` for a target whose emergency role is an OpenZeppelin `AccessControl` role: the Guard reads it
+    /// with the target's `has_role(account, role) -> Option<u32>` (OZ's exact signature), and is armed while the
+    /// target answers `Some` for the Guard and `None` for this Registry's Sandbox (which holds no role anywhere: a
+    /// query that ignores its account never reads armed). `role` is the role's name, e.g. `pauser`. The protocol's
+    /// admin grants the role to the Guard with OZ's `grant_role`, and can revoke it at any time.
+    pub fn new_role_guard(
+        env: Env,
+        owner: Address,
+        target: Address,
+        freeze: Vec<Call>,
+        unfreeze: Vec<Call>,
+        role: Symbol,
+        salt: BytesN<32>,
+    ) -> Address {
+        deploy_guard(&env, owner, target, freeze, unfreeze, role, salt, true)
     }
 
     /// Register `pool` and escrow `terms.bounty` of `token` (a Stellar Asset Contract) from the protocol.

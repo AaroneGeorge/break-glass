@@ -81,6 +81,9 @@ pub mod oz_stock {
 pub mod oz_strategy {
     soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_oz_strategy_vault.wasm");
 }
+pub mod oz_role {
+    soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_oz_role_vault.wasm");
+}
 pub mod oz_noauth {
     soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_oz_noauth_vault.wasm");
 }
@@ -977,6 +980,54 @@ impl W {
     }
 
     /// The owner's `set_pauser` (OZ `#[only_owner]`).
+    /// A fresh OzRoleVault (OZ AccessControl, pause gated by role `pauser`) on TUSDC, the protocol owner its admin,
+    /// with `VAULT_SEED` deposited by a depositor (returned too). Nobody holds `pauser` yet.
+    pub fn bare_role_vault(&mut self) -> (Address, Address) {
+        self.n += 1;
+        let p = self.env.register(oz_role::WASM, (self.owner.clone(), self.a.clone()));
+        let depositor = Address::generate(&self.env);
+        self.vault_deposit(&p, &depositor, VAULT_SEED);
+        (p, depositor)
+    }
+
+    /// The admin (the owner) grants or revokes OZ role `pauser` on an OzRoleVault.
+    pub fn set_role(&self, pool: &Address, to: &Address, grant: bool) {
+        let role = Symbol::new(&self.env, "pauser");
+        let f = if grant { "grant_role" } else { "revoke_role" };
+        self.sign(&self.owner, inv(pool, f, self.v((to.clone(), role.clone(), self.owner.clone()))));
+        let c = oz_role::Client::new(&self.env, pool);
+        if grant {
+            c.grant_role(to, &role, &self.owner);
+        } else {
+            c.revoke_role(to, &role, &self.owner);
+        }
+    }
+
+    /// The owner deploys a `has_role` Guard (`new_role_guard`, role `pauser`, OZ pause lists) on `pool`.
+    pub fn new_role_guard(&self, pool: &Address, s: &BytesN<32>) -> Address {
+        let (f, u, role) = (self.oz_freeze_calls(), self.oz_unfreeze_calls(), self.oz_role());
+        self.sign(
+            &self.owner,
+            inv(
+                &self.registry,
+                "new_role_guard",
+                self.v((self.owner.clone(), pool.clone(), f.clone(), u.clone(), role.clone(), s.clone())),
+            ),
+        );
+        self.reg().new_role_guard(&self.owner, pool, &f, &u, &role, s)
+    }
+
+    /// A protected OzRoleVault in the main Registry: `has_role` Guard, `grant_role(guard, pauser)`, the vault
+    /// verifier with its canary, `register(t)`.
+    pub fn spawn_role_vault(&mut self, t: Terms) -> Spawned {
+        let (pool, _) = self.bare_role_vault();
+        let v = self.vault_verifier(&pool);
+        let g = self.new_role_guard(&pool, &salt(&self.env, 120u8.wrapping_add(self.n)));
+        self.set_role(&pool, &g, true);
+        self.register_in(&self.registry, &pool, &g, &v, &self.xlm, &t);
+        Spawned { pool, guard: g, verifier: v }
+    }
+
     pub fn set_pauser(&self, pool: &Address, to: &Address) {
         self.sign(&self.owner, inv(pool, "set_pauser", self.v((to.clone(),))));
         self.vault(pool).set_pauser(to);

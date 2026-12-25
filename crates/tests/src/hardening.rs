@@ -22,7 +22,16 @@ fn e4_guard_must_be_ours_target_the_pool_and_hold_the_role() {
     // A Guard-shaped contract the Registry did not deploy.
     let fake_guard = w.env.register(
         GUARD_WASM,
-        (w.owner.clone(), pool.clone(), reg.clone(), w.sandbox.clone(), w.freeze_calls(), w.unfreeze_calls(), w.role()),
+        (
+            w.owner.clone(),
+            pool.clone(),
+            reg.clone(),
+            w.sandbox.clone(),
+            w.freeze_calls(),
+            w.unfreeze_calls(),
+            w.role(),
+            false,
+        ),
     );
     assert_eq!(w.try_register_in(&reg, &pool, &fake_guard, &v, &xlm, &t), 6, "NotGuard");
     // Our Guard, but on another pool.

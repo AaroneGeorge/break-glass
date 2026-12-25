@@ -33,10 +33,15 @@
 //! OZ's own `pause` fails on a paused contract and `unpause` on an unpaused one, so a stock OZ `Pausable` works.
 //! Targets without the getter (Comet) get every list run; their freeze calls must be idempotent.
 //!
-//! **Role check.** `armed()` calls the target's getter `role` with no arguments and is true only if it returns
-//! this Guard's address (for Comet: `get_controller()`). That is the only shape: a getter that names the role
-//! holder. Checks that return `true`/`false` (e.g. `has_role(..)`) were removed, because they are only as honest
-//! as the target's query, and a query that ignores its argument would let a squatter's Guard read as armed.
+//! **Role check.** Two shapes, fixed at deployment:
+//! - a getter that names the role holder (`Registry.new_guard`): `armed()` calls the target's getter `role` with no
+//!   arguments and is true only if it returns this Guard's address (for Comet: `get_controller()`; for
+//!   `contracts/examples/oz-vault`: `pauser()`).
+//! - an OpenZeppelin `AccessControl` role (`Registry.new_role_guard`): `armed()` calls the target's
+//!   `has_role(account, role) -> Option<u32>`, OZ's exact signature, and is true only if it answers `Some` for this
+//!   Guard and `None` for the Sandbox. The Sandbox holds no role on any target, so a query that ignores its
+//!   account (which would let a squatter's Guard read as armed) never reads armed.
+//!
 //! `pauser()` is the Registry only while `armed()` holds.
 #![no_std]
 use bg_iface::{Call, FrozenBy, MAX_ARGS, MAX_CALLS};
@@ -76,6 +81,8 @@ enum Key {
     Reports,
     /// The last ledger of the current (or last) grace hold.
     GraceUntil,
+    /// The role is an OZ `AccessControl` role, read with `has_role(account, role)`.
+    HasRole,
 }
 
 /// The owner used its role through the Guard (for example to unfreeze, or to take the role back).
@@ -173,9 +180,24 @@ fn unfreeze(env: &Env) {
 fn armed(env: &Env) -> bool {
     let role: Symbol = get(env, Key::Role);
     let target: Address = get(env, Key::Target);
+    if env.storage().instance().get(&Key::HasRole).unwrap_or(false) {
+        let sandbox: Address = get(env, Key::Sandbox);
+        return holds(env, &target, &env.current_contract_address(), &role) == Some(true)
+            && holds(env, &target, &sandbox, &role) == Some(false);
+    }
     match env.try_invoke_contract::<Val, soroban_sdk::Error>(&target, &role, Vec::new(env)) {
         Ok(Ok(v)) => Address::try_from_val(env, &v).map(|a| a == env.current_contract_address()).unwrap_or(false),
         _ => false,
+    }
+}
+
+/// OZ `AccessControl`'s `has_role(account, role) -> Option<u32>` on the target: `Some(true)` for `Some(_)`,
+/// `Some(false)` for `None`, `None` if the call fails or answers anything else.
+fn holds(env: &Env, target: &Address, account: &Address, role: &Symbol) -> Option<bool> {
+    let args = soroban_sdk::vec![env, account.to_val(), role.to_val()];
+    match env.try_invoke_contract::<Option<u32>, soroban_sdk::Error>(target, &Symbol::new(env, "has_role"), args) {
+        Ok(Ok(r)) => Some(r.is_some()),
+        _ => None,
     }
 }
 
@@ -200,6 +222,7 @@ impl Guard {
         freeze: Vec<Call>,
         unfreeze: Vec<Call>,
         role: Symbol,
+        has_role: bool,
     ) {
         if freeze.is_empty() {
             panic_with_error!(&env, GuardError::EmptyFreeze);
@@ -217,6 +240,7 @@ impl Guard {
         s.set(&Key::Role, &role);
         s.set(&Key::FrozenBy, &FrozenBy::Nobody);
         s.set(&Key::Reports, &reports);
+        s.set(&Key::HasRole, &has_role);
         bump(&env);
     }
 
@@ -401,8 +425,14 @@ impl Guard {
         get(&env, Key::Target)
     }
 
+    /// The role getter (`new_guard`) or the OZ `AccessControl` role name (`new_role_guard`, see `has_role_check`).
     pub fn role(env: Env) -> Symbol {
         get(&env, Key::Role)
+    }
+
+    /// True for a Guard made by `new_role_guard`: `armed()` asks the target's `has_role(this, role)`.
+    pub fn has_role_check(env: Env) -> bool {
+        env.storage().instance().get(&Key::HasRole).unwrap_or(false)
     }
 
     pub fn freeze_calls(env: Env) -> Vec<Call> {
