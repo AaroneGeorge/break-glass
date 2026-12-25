@@ -232,7 +232,13 @@ async function main() {
       // expiry. `status` says how far it got; `claim` finds the file by the arm's commitment either way.
       const base = { pool, payee, finder: finder.publicKey(), wasm: w.path, wasmSha256: bytesToHex(sha256(w.bytes)), salt: bytesToHex(salt), commitment, registry: bg.registryId, createdAt: new Date().toISOString() };
       writeClaimFile(file, { ...base, status: "sending" });
-      const r = await guarded(() => bg.arm(finder, { pool, payee, wasm: w.bytes, salt }, { allowPinChange: o["allow-pin-change"] }));
+      const r = await guarded(() =>
+        bg.arm(finder, { pool, payee, wasm: w.bytes, salt }, { allowPinChange: o["allow-pin-change"] }).catch((e) => {
+          if (e instanceof PinCheckError) writeClaimFile(file, { ...base, status: "not sent", error: e.message });
+          else writeClaimFile(file, { ...base, status: "unconfirmed", error: String(e?.message ?? e), note: `the arm may still have landed: check cli/bg status ${pool}; this file keeps the salt` });
+          throw e;
+        }),
+      );
       if (!r.ok) writeClaimFile(file, { ...base, status: "unconfirmed", error: r.error, armTx: r.hash, note: `the arm may still have landed: check cli/bg status ${pool}; this file keeps the salt` });
       check(r, "arm");
       if (bytesToHex(r.commitment) !== commitment) fail(`arm: the SDK committed ${bytesToHex(r.commitment)}, expected ${commitment}`);
