@@ -31,23 +31,41 @@ export type CodeInfo = {
   paid: boolean;
   /** A sealed (unarmed) claim with this code freezes the pool. */
   frozen: boolean;
-  /** What happens to an armed claim's freeze and bond (registry `settle` and `disarm`). */
+  /** What a sealed (unarmed) claim with this code does: payout, freeze, notice (registry `settle`, `claim`). */
+  sealed: string;
+  /** What happens to an armed claim's freeze and bond (registry `settle`, `claim_armed` and `disarm`). */
   armed: string;
   /** One plain-language sentence for people who do not read code. */
   text: string;
 };
 
 /**
- * An armed claim that proved nothing (registry `disarm`, Slashed): the bond goes to the protocol, a strike doubles the
- * next arm's bond, and the Guard lifts the freeze only if it is still the arm's own (`FrozenBy::Arm`).
+ * An armed claim that proved nothing (registry `disarm`, Slashed; an unrevealed arm's `expire` ends the same way):
+ * the bond goes to the protocol and a strike doubles the next arm's bond. The pool does not reopen at once: the
+ * arm's own freeze (`FrozenBy::Arm`) becomes a grace hold (`FrozenBy::Grace`) for the registration's
+ * `grace_ledgers` (720 by default, about an hour), which the owner can release at any time and anyone can end after
+ * it (`end_grace`, `cli/bg end-grace`). With no grace period the arm's freeze is lifted at once. A freeze someone
+ * else made (an owner's hold, an earlier lock) is never lifted.
  */
-export const SLASHED = "unfrozen if the arm froze it (never an owner's hold), bond to the protocol, the next arm costs double";
+export const SLASHED =
+  "bond to the protocol and a strike (the next arm costs double); the arm's freeze becomes a grace hold (about an hour by default) that the owner can release at any time and anyone can end after it (end_grace); a freeze someone else made stays";
+
+/** A proven loss at or above the floor: paid by the loss (bg_iface::payout), the pool frozen and held (Proven). */
+const PAID_SEALED = "paid by the size of the loss; the pool is frozen and held (Proven) until the owner lifts it";
+const PAID_ARMED = "paid by the size of the loss; the pool stays frozen and held (Proven) until the owner lifts it; bond back to the finder";
+
+/** A sealed claim that proved nothing: the Registry pays nothing and freezes nothing. */
+const SEALED_NOTHING = "nothing paid, nothing frozen (a freeze someone else made stays)";
+
+/** An armed claim whose loss is public but unpaid (registry `settle`, DisarmReason::Unpaid, lock Proven). */
+const UNPAID_HELD = "bond back to the finder (Unpaid); the pool stays frozen under a hold (Proven) that only the owner lifts, because the attack is public now";
 
 const TABLE: Record<number, Omit<CodeInfo, "code">> = {
   [CODE.NOT_PROVEN]: {
     name: "NotProven",
     paid: false,
     frozen: false,
+    sealed: SEALED_NOTHING,
     armed: SLASHED,
     text: "Not proven: the value of one pool share did not fall (more than 0.01%) while the attack ran.",
   },
@@ -55,13 +73,15 @@ const TABLE: Record<number, Omit<CodeInfo, "code">> = {
     name: "FoundBroken",
     paid: false,
     frozen: true,
-    armed: "stays frozen, bond back to the finder",
+    sealed: "nothing paid; the pool is frozen and held (FoundBroken) until the owner lifts it",
+    armed: "bond back to the finder (FoundBroken); the pool stays frozen and held (FoundBroken) until the owner lifts it",
     text: "The pool was already broken before the attack ran, so it was frozen and nothing was paid.",
   },
   [CODE.VERIFIER_FAILED]: {
     name: "VerifierFailed",
     paid: false,
     frozen: false,
+    sealed: SEALED_NOTHING,
     armed: SLASHED,
     text: "The pool's health check failed to run, so nothing could be proven.",
   },
@@ -69,6 +89,7 @@ const TABLE: Record<number, Omit<CodeInfo, "code">> = {
     name: "DeployFailed",
     paid: false,
     frozen: false,
+    sealed: SEALED_NOTHING,
     armed: SLASHED,
     text: "The attack code could not be uploaded or started.",
   },
@@ -76,31 +97,32 @@ const TABLE: Record<number, Omit<CodeInfo, "code">> = {
     name: "ProvenNoLoss",
     paid: false,
     frozen: false,
-    // registry `settle`: under an arm, 1006 -> DisarmReason::Unpaid (bond back, lock Proven)
-    armed: "stays frozen (a hold only the owner lifts), bond back to the finder",
+    sealed: "nothing paid, nothing frozen",
+    armed: UNPAID_HELD,
     text: "The health check flagged the pool, but its value did not fall, so there is no loss to pay for.",
   },
   [CODE.UNDER_FLOOR]: {
     name: "UnderFloor",
     paid: false,
     frozen: false,
-    // registry `settle`: under an arm, a loss under the floor -> DisarmReason::Unpaid (the exploit is public now)
-    armed: "stays frozen (a hold only the owner lifts), bond back to the finder",
-    text: "The attack worked but did less damage than the smallest loss the reward covers. Nothing was used up.",
+    sealed: "nothing paid, nothing frozen",
+    armed: UNPAID_HELD,
+    text: "The attack worked but did less damage than the smallest loss the reward covers, so nothing was paid.",
   },
   [CODE.UNFREEZE_FAILED]: {
     name: "UnfreezeFailed",
     paid: false,
     frozen: false,
-    // registry `settle`: THAW_FAILED -> DisarmReason::RoleLost (bond back, no unpause call)
-    armed: "bond back to the finder (RoleLost); the Registry lifts no freeze, the freeze is the protocol's (it holds its role again)",
+    sealed: "does not happen: only an armed claim thaws the pool",
+    armed: "bond back to the finder (RoleLost); the Registry lifts no freeze: the freeze is the owner's (it took its emergency role back)",
     text: "The protocol took its emergency role back during the freeze, so the attack could not be tried. The finder's bond is returned.",
   },
   [CODE.PIN_CHANGED]: {
     name: "PinChanged",
     paid: false,
     frozen: false,
-    armed: "stays frozen, bond back to the finder",
+    sealed: "nothing paid, nothing frozen; the change is recorded and the escrow can be withdrawn only after a full notice",
+    armed: "bond back to the finder (PinChanged); the change is recorded and the pool stays frozen under a hold (PinChanged) that only the owner lifts",
     text: "The pool, its health check or its guard changed code since the reward was posted, so nothing was paid.",
   },
 };
@@ -115,7 +137,8 @@ export function describeCode(code: number): CodeInfo {
       lossBps: loss,
       paid: true,
       frozen: true,
-      armed: "stays frozen, bond back to the finder",
+      sealed: PAID_SEALED,
+      armed: PAID_ARMED,
       text: `Proven: the attack would have cut the pool's value by ${fmtBps(loss)}. The pool was frozen and the reward paid.`,
     };
   const row = TABLE[code];
@@ -125,6 +148,7 @@ export function describeCode(code: number): CodeInfo {
     name: "Unknown",
     paid: false,
     frozen: false,
+    sealed: SEALED_NOTHING,
     armed: SLASHED,
     text: `Unknown result (code ${code}): treated as not proven.`,
   };
@@ -136,17 +160,18 @@ export function fmtBps(bps: number): string {
 }
 
 /** The plain-language outcome table, one row per code (proven shown once, as a range). For the site and docs. */
-export const OUTCOME_TABLE: { code: string; name: string; paid: string; frozen: string; armed: string; text: string }[] = [
+export const OUTCOME_TABLE: { code: string; name: string; paid: string; frozen: string; sealed: string; armed: string; text: string }[] = [
   {
     code: "100001..=110000",
     name: "Proven",
     paid: "yes",
     frozen: "yes",
-    armed: "stays frozen, bond back to the finder",
+    sealed: PAID_SEALED,
+    armed: PAID_ARMED,
     text: "Proven: the attack would have cut the pool's value by the loss shown. The pool is frozen and the reward is paid by the size of the loss.",
   },
-  ...Object.entries(TABLE).map(([c, r]) => ({ code: c, name: r.name, paid: "no", frozen: r.frozen ? "yes" : "no", armed: r.armed, text: r.text })),
-  { code: "other", name: "Unknown", paid: "no", frozen: "no", armed: SLASHED, text: "Any other result counts as not proven." },
+  ...Object.entries(TABLE).map(([c, r]) => ({ code: c, name: r.name, paid: "no", frozen: r.frozen ? "yes" : "no", sealed: r.sealed, armed: r.armed, text: r.text })),
+  { code: "other", name: "Unknown", paid: "no", frozen: "no", sealed: SEALED_NOTHING, armed: SLASHED, text: "Any other result counts as not proven." },
 ];
 
 /** Payout for a proven loss: `bounty * min(loss, full_at_bps) / full_at_bps` (bg_iface::payout). */

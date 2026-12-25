@@ -21,9 +21,9 @@ test("describeCode follows the API table: paid and frozen flags", () => {
   assert.deepEqual([row(CODE.NOT_PROVEN).paid, row(CODE.NOT_PROVEN).frozen], [false, false]);
   assert.deepEqual([row(CODE.ALREADY_BROKEN).paid, row(CODE.ALREADY_BROKEN).frozen], [false, true]);
   for (const c of [1004, 1005, 1006, 1007, 1008, 1009]) assert.deepEqual([row(c).paid, row(c).frozen], [false, false], `code ${c}`);
-  assert.match(row(CODE.ALREADY_BROKEN).armed, /stays frozen, bond back/);
-  assert.match(row(CODE.PIN_CHANGED).armed, /stays frozen, bond back/);
-  assert.match(row(CODE.NOT_PROVEN).armed, /unfrozen if the arm froze it .*bond to the protocol/);
+  assert.match(row(CODE.ALREADY_BROKEN).armed, /bond back to the finder .*stays frozen/);
+  assert.match(row(CODE.PIN_CHANGED).armed, /bond back to the finder .*stays frozen/);
+  assert.match(row(CODE.NOT_PROVEN).armed, /bond to the protocol .*grace hold/);
   for (const c of [0, 1, 1001, 1010, 99_999, 110_001]) assert.equal(row(c).name, "Unknown");
 });
 
@@ -44,6 +44,42 @@ test("the armed column follows the Registry: who gets the bond, and whether the 
     const c = r.code === "other" ? 1010 : r.code.includes("..") ? 100_241 : Number(r.code);
     assert.equal(r.armed, describeCode(c).armed, r.name);
   }
+});
+
+test("sealed and armed settle as the Registry does (settle, claim_armed, disarm, grace)", () => {
+  const d = (c: number) => describeCode(c);
+  // Paid: by the loss, frozen and held (Proven); armed: bond back.
+  assert.match(d(100_241).sealed, /paid by the size of the loss; the pool is frozen and held \(Proven\)/);
+  assert.match(d(100_241).armed, /held \(Proven\).*bond back to the finder/);
+  // 1002, 1004, 1005 (and unknown codes): sealed does nothing; armed is slashed and the freeze becomes a grace hold.
+  for (const c of [CODE.NOT_PROVEN, CODE.VERIFIER_FAILED, CODE.DEPLOY_FAILED, 1010]) {
+    assert.match(d(c).sealed, /^nothing paid, nothing frozen \(a freeze someone else made stays\)$/, `code ${c}`);
+    assert.match(d(c).armed, /bond to the protocol and a strike \(the next arm costs double\)/, `code ${c}`);
+    assert.match(d(c).armed, /grace hold .*owner can release .*anyone can end .*end_grace/, `code ${c}`);
+  }
+  // 1003: frozen and held (FoundBroken) either way, nothing paid.
+  assert.match(d(CODE.ALREADY_BROKEN).sealed, /nothing paid; the pool is frozen and held \(FoundBroken\)/);
+  assert.match(d(CODE.ALREADY_BROKEN).armed, /bond back to the finder \(FoundBroken\).*held \(FoundBroken\)/);
+  // 1006 and 1007: sealed pays nothing and freezes nothing; armed returns the bond (Unpaid) and holds (Proven).
+  for (const c of [CODE.PROVEN_NO_LOSS, CODE.UNDER_FLOOR]) {
+    assert.equal(d(c).sealed, "nothing paid, nothing frozen", `code ${c}`);
+    assert.match(d(c).armed, /bond back to the finder \(Unpaid\); the pool stays frozen under a hold \(Proven\)/, `code ${c}`);
+    assert.doesNotMatch(d(c).text, /Nothing was used up/i, `code ${c}`);
+  }
+  // 1008: armed only; bond back (RoleLost), the freeze is the owner's.
+  assert.match(d(CODE.UNFREEZE_FAILED).sealed, /only an armed claim/);
+  assert.match(d(CODE.UNFREEZE_FAILED).armed, /bond back to the finder \(RoleLost\).*the freeze is the owner's/);
+  // 1009: sealed records the change and the escrow waits a full notice; armed returns the bond and holds.
+  assert.match(d(CODE.PIN_CHANGED).sealed, /nothing paid, nothing frozen; the change is recorded .*full notice/);
+  assert.match(d(CODE.PIN_CHANGED).armed, /bond back to the finder \(PinChanged\).*stays frozen under a hold \(PinChanged\)/);
+  // Only 1003 and Paid freeze on a sealed claim; the `frozen` flag is the sealed case.
+  for (const r of OUTCOME_TABLE) assert.equal(r.frozen === "yes", r.name === "Proven" || r.name === "FoundBroken", r.name);
+  for (const r of OUTCOME_TABLE) {
+    const c = r.code === "other" ? 1010 : r.code.includes("..") ? 100_241 : Number(r.code);
+    assert.equal(r.sealed, d(c).sealed, r.name);
+  }
+  // The site's Paid sentence is unchanged.
+  assert.equal(explainOutcome(decodeOutcome(["Paid", 120_500_000n, 241, true])), "Paid 12.05 XLM for a 2.41% loss; the pool is frozen.");
 });
 
 test("the plain-language table has a row per code and avoids jargon", () => {

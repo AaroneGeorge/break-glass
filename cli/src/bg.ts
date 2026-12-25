@@ -62,7 +62,7 @@ Operations:
   keepalive [--restore] [--ttl <ledgers>]
                                          extend every entry of the deployment (default: the network maximum);
                                          permissionless: without --source it pays from a throwaway Friendbot key
-  outcomes                               the plain-language outcome table
+  outcomes                               the plain-language outcome table: what a sealed and an armed claim do
 
 Options: --source <identity | env:VAR> (default bg-alice; register, hold, release: bg-owner; keepalive and
   fund-exploit: a throwaway Friendbot key), --as <identity> (same as --source), --deployment <file>, --rpc <url>, --json,
@@ -200,7 +200,8 @@ async function main() {
   if (o.help || !cmd) return console.log(HELP);
   switch (cmd) {
     case "outcomes":
-      return out(OUTCOME_TABLE.map((r) => `${r.code.padEnd(16)} ${r.name.padEnd(15)} paid ${r.paid.padEnd(3)} frozen ${r.frozen.padEnd(3)}  ${r.text}`).join("\n"), OUTCOME_TABLE);
+      // Sealed and armed claims settle differently (registry `settle`, `claim_armed`, `disarm`): one line each.
+      return out(OUTCOME_TABLE.map((r) => `${r.code.padEnd(16)} ${r.name.padEnd(15)} ${r.text}\n  sealed: ${r.sealed}\n  armed:  ${r.armed}`).join("\n"), OUTCOME_TABLE);
 
     case "health": {
       const bg = client();
@@ -268,7 +269,7 @@ async function main() {
         [
           `pool ${pool} (${kind === "vault" ? "OZ vault" : kind}; registry ${bg.registryId})`,
           `  ${reg.paid ? "PAID" : "open"}; escrow ${units(reg.escrow)} of bounty ${units(reg.terms.bounty)}; full at ${reg.terms.full_at_bps} bps, floor ${reg.terms.min_loss_bps} bps; bond ${units(reg.terms.bond)}${bondNow !== undefined && bondNow !== reg.terms.bond ? ` (the next arm costs ${units(bondNow)}: ${reg.strikes} strikes)` : ""}, window ${reg.terms.arm_window}`,
-          `  pins ${pins ? "intact" : "CHANGED (claims pay nothing)"}; ${state}${by && by !== "Nobody" ? ` (held by ${by}${by === "Arm" ? "" : ": no arm starts, only the owner lifts it"})` : ""}; ${book ? `TUSDC ${units(bals[0])} (total_assets ${units(book.totalAssets)}, ${units(book.totalSupply)} shares)` : `TUSDC ${units(bals[0])}, TBLND ${units(bals[1])}`}`,
+          `  pins ${pins ? "intact" : "CHANGED (claims pay nothing)"}; ${state}${by && by !== "Nobody" ? ` (held by ${by}${by === "Arm" ? "" : by === "Grace" ? ": a grace hold after a slashed or expired arm; the owner can release it, anyone can end it after the grace period (cli/bg end-grace)" : ": no arm starts, only the owner lifts it"})` : ""}; ${book ? `TUSDC ${units(bals[0])} (total_assets ${units(book.totalAssets)}, ${units(book.totalSupply)} shares)` : `TUSDC ${units(bals[0])}, TBLND ${units(bals[1])}`}`,
           `  ${arm ? `ARMED by ${arm.finder} at ${arm.at}, until ${arm.until} (now ${latest})` : "not armed"}`,
           `  guard ${reg.guard}, verifier ${reg.verifier}`,
         ].join("\n"),
@@ -381,7 +382,7 @@ async function main() {
       check(r!, "claim");
       const oc = r!.outcome!;
       return out(
-        `${explainOutcome(oc)}\n  ${r!.claimed ? `claimed event: kind ${r!.claimed.kind}, code ${r!.claimed.code} (${describeCode(r!.claimed.code).name}), paid ${units(r!.claimed.paid)}, frozen ${r!.claimed.frozen}` : "no claimed event"}${r!.disarmed ? `\n  disarmed: ${r!.disarmed.reason}, bond ${units(r!.disarmed.bond)} to ${r!.disarmed.bondTo}` : ""}\n  tx ${tx(bg, r!)}${r!.pad ? `\n  write bytes: simulated ${r!.pad.simWriteBytes} + pad ${r!.pad.pad}` : ""}`,
+        `${explainOutcome(oc)}\n  ${r!.claimed ? `claimed event: kind ${r!.claimed.kind}, code ${r!.claimed.code} (${describeCode(r!.claimed.code).name}), paid ${units(r!.claimed.paid)}, frozen ${r!.claimed.frozen}` : "no claimed event"}${r!.disarmed ? `\n  disarmed: ${r!.disarmed.reason}, bond ${units(r!.disarmed.bond)} to ${r!.disarmed.bondTo}${r!.disarmed.reason === "Slashed" && !r!.disarmed.unfrozen ? `; the pool stays frozen: a grace hold if the freeze was the arm's (the owner can release it; anyone can end it after the grace period: cli/bg end-grace ${pool})` : ""}` : ""}\n  tx ${tx(bg, r!)}${r!.pad ? `\n  write bytes: simulated ${r!.pad.simWriteBytes} + pad ${r!.pad.pad}` : ""}`,
         { ok: true, outcome: oc, claimed: r!.claimed, disarmed: r!.disarmed, tx: r!.hash, commitTx, pad: r!.pad, feeCharged: r!.feeCharged },
       );
     }
@@ -392,7 +393,8 @@ async function main() {
       check(r, "expire");
       const dz = r.disarmed;
       const where = dz?.reason === "Expired" ? "to the protocol" : `back to the finder (${dz?.reason ?? "?"})`;
-      const freeze = dz?.unfrozen ? "the arm's freeze lifted" : "the pool stays frozen (a hold, or the owner's role)";
+      const by = dz?.unfrozen ? undefined : await bg.frozenBy((await bg.registration(arg!))?.guard ?? "").catch(() => undefined);
+      const freeze = dz?.unfrozen ? "the arm's freeze lifted" : by === "Grace" ? `the arm's freeze is a grace hold now (the owner can release it; anyone can end it after the grace period: cli/bg end-grace ${arg})` : "the pool stays frozen (a hold, or the owner's role)";
       return out(`expired: bond ${units(r.value as bigint)} ${where}; ${freeze}; tx ${tx(bg, r)}`, { ok: true, bond: units(r.value as bigint), disarmed: dz, tx: r.hash });
     }
 
