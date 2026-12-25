@@ -9,5 +9,7 @@ node_modules/
 *.key
 *.secret
 identity/
+# cli/bg claim files (salts of open arms)
+.bg/
 # Comet (AGPL-3.0) is fetched and built at build time; never commit its source or Wasm
 comet*.wasm
