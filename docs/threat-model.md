@@ -51,7 +51,10 @@ exploit a ledger later; the thaw happens only inside the rolled-back frame.
 3. **Registry to verifier.** The protocol chooses the verifier; the Registry pins its code hash at `register`, so
    a swap (also through a Protocol 28 executable reference) is detected and pays nothing (row 6). The verifier's
    correctness is the protocol's choice and the largest residual risk: findings F2 and F6 were in the template
-   verifier, not the Registry. The template's rules and conformance test are in `docs/verifier-template.md`.
+   verifier, not the Registry. The Sandbox measures the loss from `v0`, the verifier's reading taken in the claim's
+   own frame just before the exploit (after the verifier's optional `prepare`), so value that accrued since
+   deployment cannot hide a loss (finding F7, critical, fixed; row 21). The template's rules and conformance test
+   are in `docs/verifier-template.md`.
 4. **Guard to target.** The Guard holds a role the target grants. The Registry asks the target's own getter who
    holds the role; a forged getter fools only a kit that registered it (row 17), and boolean getters never count
    as armed. If the protocol takes the role back, claims stop paying and the finder's bond comes back (row 20).
@@ -83,9 +86,12 @@ exploit a ledger later; the thaw happens only inside the rolled-back frame.
 | Calling the Sandbox directly, or from another kit | a direct call changes nothing; a Guard answers only its own kit's Sandbox | 16 |
 | Free found-broken freezes | 1003 only when the pool really reads broken before the exploit runs | 18 |
 | Slashing honest finders | the bond comes back when the role was taken or the pins changed | 20 |
+| Hiding a real loss under an arm: donations booked with `gulp`, a `ratchet`, or fees from normal use lift the value above the deploy-time floor, so the reveal reads not proven and the finder is slashed (F7) | proven = a fall of more than 1 bp from `v0`, read in the claim's own frame; the floor marks only 1003; the verifier's `prepare` books an unbooked donation before `v0` | 21 |
 
-Properties over whole lifecycles (the state machine in `attack/src/sm.rs`): never pays above the bounty; never
-pays when not proven; the pool is frozen after any paid claim; the bond is conserved; the escrow is conserved.
+Properties over whole lifecycles (the state machine in `attack/src/sm.rs`, with swap, donate and gulp steps): never
+pays above the bounty; never pays when not proven; the pool is frozen after any paid claim; the bond is conserved;
+the escrow is conserved; and (liveness, added with F7) a real exploit on a pool that reads healthy in the claim's
+frame is paid, and an armed finder is never slashed for it.
 
 ## Griefing: what a false freeze costs
 
@@ -128,9 +134,10 @@ These are design limits, not bugs. A protocol should read them before it relies 
    thief who strikes before any finder arms the pool takes the funds, and Break Glass pays nothing (row 4 shows
    the race without freeze first: a thief who lands first wins). It cannot recover stolen funds.
 2. **It pays only for what the verifier measures.** A loss the verifier does not see is not paid (a missed bug),
-   and a verifier bug can pay for normal use (F2, F6 in the template, both fixed). Losses to other protocols,
-   oracle manipulation that hurts someone else, governance capture, stolen keys, front-end attacks and anything
-   off-chain are outside it.
+   and a verifier bug can pay for normal use (F2, F6 in the template, both fixed). Measuring against the wrong
+   reference can also miss a real loss (F7, in the Sandbox: fixed by measuring from the claim's own `v0`). Losses
+   to other protocols, oracle manipulation that hurts someone else, governance capture, stolen keys, front-end
+   attacks and anything off-chain are outside it.
 3. **It proves only what fits in one transaction.** The exploit, the measurement and the settlement share one
    transaction's budget (400M instructions on testnet per `stellar network settings`, 25 Dec 2026; a proven Comet claim costs about 50M). Exploits that
    need several transactions, several ledgers, time to pass, or another party's later action cannot be proven.

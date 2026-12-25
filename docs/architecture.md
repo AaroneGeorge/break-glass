@@ -31,7 +31,7 @@ Full function signatures, codes and events are in [API.md](API.md).
 | Contract | One per | What it does |
 |---|---|---|
 | Registry | protocol | Holds the bounty, the terms and the code pins. Takes commitments and arms. Reads the Sandbox's code and settles |
-| Sandbox | protocol | Reads the verifier, runs the exploit, reads the verifier again, and always fails with one code |
+| Sandbox | protocol | Lets the verifier `prepare`, reads it, runs the exploit, reads it again, and always fails with one code |
 | Guard | pool | Holds the pool's freeze role and splits it between Registry, Sandbox and owner |
 | Launcher | network | Deploys an exploit sent as Wasm, at an address bound to the Sandbox |
 | Verifier | pool | Says whether the pool is healthy and what a share of it is worth |
@@ -50,7 +50,7 @@ It calls everything it does not control (exploit, verifier, Launcher) with `try_
 | Code | Meaning |
 |---|---|
 | 100001 to 110000 | Proven. The loss is the code minus 100000, in basis points |
-| 1002 | Not proven |
+| 1002 | Not proven: the value did not fall more than 1 bp below the reading taken just before the exploit |
 | 1003 | The pool was already broken |
 | 1004, 1005, 1006, 1008 | Verifier failed, exploit could not be deployed, broken but no loss, freeze could not be lifted |
 

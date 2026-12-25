@@ -8,10 +8,29 @@ and change `value_of` for your pool.
 
 ```rust
 fn reading(env: Env, pool: Address) -> Reading   // Reading { ok: bool, value: i128 }
+fn prepare(env: Env, pool: Address)              // optional: book what anyone could book (Comet: `gulp`)
 ```
 
-`ok = false` means "broken". `value` is the quantity whose fall is the loss: the Sandbox measures
-`(before - after) / before` in basis points.
+`value` is the quantity whose fall is the loss. Inside the claim's frame the Sandbox calls `prepare(pool)` (a `try_`
+call, so a verifier without it still works), reads `v0`, runs the exploit and reads `v1`. The loss is
+`(v0 - v1) / v0` in basis points, and the claim is **proven** when it is more than 1 bp (`TOLERANCE_BPS`). The
+reference is `v0`, the reading taken just before the exploit, not a value stored at deployment. Otherwise the claim
+gets 1002, "not proven: the value did not fall more than 1 bp below the pre-exploit reading".
+
+`ok = false` means "broken". The Sandbox uses it for two things only: `ok == false` at `v0` is "already broken"
+(1003, the pool stays frozen), and after the exploit it tells 1006 (reads broken, but the value did not fall) from
+1002. `ok` never decides whether a claim pays.
+
+Until finding F7 (25 Dec 2026) the Sandbox paid only when `ok` turned false, and `ok` compares with the floor set at
+deployment. Value that had accrued since (swap fees, or a donation booked with Comet's open `gulp`, which works
+while the pool is frozen) then hid a real loss: an armed finder got 1002, lost the bond and the pool was unfrozen
+with the exploit public. See `docs/attack-report.md` (F7, row 21) and `docs/API.md` (the code table).
+
+`prepare` exists for value that a reading does not count yet but the exploit could book inside the frame. On Comet a
+donation without `gulp` counts for nothing (rule 2); an exploit that calls `gulp` itself would book it inside the
+frame and lift `v1`, hiding part of its own loss. The template's `prepare` books every token the pool holds above
+its record with `gulp` before `v0`. It must be open to anyone and do only what anyone could already do outside a
+claim, so it adds no power to change a reading that did not exist before.
 
 ## Rules
 
@@ -22,8 +41,9 @@ fn reading(env: Env, pool: Address) -> Reading   // Reading { ok: bool, value: i
    (`token.balance(pool)`) and the pool's own record. Holdings alone can be lifted by a donation; records alone are
    what a bug corrupts.
 3. **Floor and ratchet.** `ok` is `value >= floor`, less a small rounding tolerance (1 bp in the template). The
-   floor starts at the value at deployment and only rises. An open `ratchet` is safe only if normal use (swaps,
-   joins, exits, donations) never lowers the value; rule 2 is what makes that true for Comet.
+   floor starts at the value at deployment and only rises. It marks "already broken" (1003) and nothing else: a
+   loss is measured from `v0`, so value above the floor cannot hide one. An open `ratchet` is safe only if normal
+   use (swaps, joins, exits, donations) never lowers the value; rule 2 is what makes that true for Comet.
 4. **Trusted token code only.** Every pool token must be a Stellar Asset Contract; the template refuses anything
    else at construction (`NotSac`, 3). A Wasm token can lie in `balance` or take a fee on transfer, which makes
    normal use read as a loss (paid) or a healthy pool read broken (a free freeze). A protocol whose pool holds Wasm
@@ -35,7 +55,8 @@ fn reading(env: Env, pool: Address) -> Reading   // Reading { ok: bool, value: i
    larger balance right by a multiple of `sum w` before multiplying and takes the shift back out of the root
    exactly. Below that bound the reading is exact; above it each large balance keeps at least 47 top bits, and the reading
    only ever rounds down (by under 1e-9 for the pools tested; by up to about 0.15% for an absurdly lopsided one).
-6. **Read-only, no outside settings.** `reading` writes nothing and reads only the pool, its tokens and the
+6. **Read-only, no outside settings.** `reading` writes nothing (`prepare` may write, but only what anyone could
+   write outside a claim, and only inside the frame that is rolled back) and reads only the pool, its tokens and the
    verifier's own fixed configuration, so the Registry's code pin covers its whole behaviour. No admin, no
    upgrade, no oracle.
 
@@ -53,5 +74,8 @@ fn reading(env: Env, pool: Address) -> Reading   // Reading { ok: bool, value: i
 | 6 | Refuses a pool token that is not a Stellar Asset Contract (`attack/` rows 13 cover fee-on-transfer and lying tokens) |
 
 The template passes all six. `test-fixtures/verifier-weak-records` (records equal holdings) fails check 5.
-The property test `ratchet_never_turns_normal_use_into_found_broken` mixes swaps, joins, exits, donations and
+Row 21 of the attack suite (`attack/src/rows_d.rs`) checks the in-frame measurement on the template: a real
+exploit after donations booked with `gulp`, after a `ratchet` and after fees from 244 normal swaps is still paid at
+its measured loss, and normal swaps inside the frame read 1002. A verifier for another pool should pass the same
+cases. The property test `ratchet_never_turns_normal_use_into_found_broken` mixes swaps, joins, exits, donations and
 ratchets on a protected pool and checks that the reading stays `ok` throughout.
