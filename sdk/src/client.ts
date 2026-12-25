@@ -64,7 +64,7 @@ export type BreakGlassOptions = {
   inclusionFee?: string;
   /** Poll interval for getTransaction, ms (default 500). */
   pollMs?: number;
-  /** Transaction timeout, seconds (default 120). */
+  /** Transaction timeout, seconds (default 60). */
   timeoutSec?: number;
 };
 
