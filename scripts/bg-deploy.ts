@@ -5,9 +5,11 @@
 //   spares    PAIRS spare pairs for the site (protected + twin, two funded Runner salts each), sent in parallel
 //             from CHANNELS throwaway channel accounts with bg-owner's auth entries signed for them
 //   drill     the DeFindex vault behind our Guard, on a second kit (skipped with a message if DeFindex is gone)
+//   oz        OZ_PAIRS OzVault pairs (a share vault on OpenZeppelin Pausable with our Guard as its pauser, and an
+//             unprotected twin) on a kit of their own, with registered bounties; the first is the one the README cites
 //   ttl       every instance, code and data entry above extended to the network's maximum TTL (about 180 days)
 // Cost: every fee charged, the escrow, deposits and TTL rent are summed into `cost`.
-// Usage: node sdk/dist/scripts/bg-deploy.js [--pairs 30] [--channels 4] [--prebuilt] [--no-drill]
+// Usage: node sdk/dist/scripts/bg-deploy.js [--pairs 30] [--channels 4] [--oz-pairs 3] [--prebuilt] [--no-drill] [--no-oz]
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -20,6 +22,8 @@ import {
   DEMO_TERMS,
   DEMO_WASM,
   DRILL_WASM,
+  OZ,
+  OZ_WASM,
   POOL_A,
   POOL_B,
   PRODUCT_WASM,
@@ -34,9 +38,11 @@ import {
   gitCommit,
 
   loadDeployment,
+  ozPair,
   readWasm,
   repoRoot,
   setupDrill,
+  setupOzKit,
   sha256Hex,
   sparePair,
   topUp,
@@ -52,11 +58,14 @@ const { values: o } = parseArgs({
     channels: { type: "string", default: process.env.CHANNELS ?? "4" },
     prebuilt: { type: "boolean", default: false },
     "no-drill": { type: "boolean", default: false },
+    "oz-pairs": { type: "string", default: process.env.OZ_PAIRS ?? "3" },
+    "no-oz": { type: "boolean", default: false },
     out: { type: "string" },
   },
 });
 const PAIRS = Number(o.pairs);
 const CHANNELS = Math.max(1, Math.min(Number(o.channels), PAIRS || 1));
+const OZ_PAIRS = o["no-oz"] ? 0 : Number(o["oz-pairs"]);
 const ROOT = repoRoot();
 const OUT = o.out ?? deploymentPath(ROOT);
 
@@ -65,19 +74,19 @@ async function main() {
   const bg = new BreakGlass({ rpcUrl: process.env.RPC_URL });
   const book = new Book();
   const startLedger = await bg.latestLedger();
-  console.log(`deploy to ${bg.rpcUrl} at ledger ${startLedger}: ${PAIRS} spare pairs over ${CHANNELS} channels`);
+  console.log(`deploy to ${bg.rpcUrl} at ledger ${startLedger}: ${PAIRS} spare pairs over ${CHANNELS} channels, ${OZ_PAIRS} OZ vault pairs`);
 
   // ---------- keys and XLM ----------
   const owner = await ensureFunded(bg, "bg-owner");
   const finder = await ensureFunded(bg, "bg-whitehat");
   bg.viewSource = owner.publicKey();
-  const need = BigInt(DEMO_TERMS.bountyXlm) * BigInt(PAIRS + 1) + 600n;
+  const need = BigInt(DEMO_TERMS.bountyXlm) * BigInt(PAIRS + 1) + BigInt(OZ.bountyXlm * OZ_PAIRS) + 600n;
   await topUp(bg, owner, need, (s) => console.log(`   ${s}`));
   const xlm0 = await bg.xlmBalance(owner.publicKey());
   const finder0 = await bg.xlmBalance(finder.publicKey());
 
   // ---------- Wasm ----------
-  const names = [...PRODUCT_WASM, ...DEMO_WASM, ...(o["no-drill"] ? [] : DRILL_WASM), COMET];
+  const names = [...PRODUCT_WASM, ...DEMO_WASM, ...(o["no-drill"] ? [] : DRILL_WASM), ...(OZ_PAIRS ? OZ_WASM : []), COMET];
   let src = wasmSource(ROOT, "build");
   if (o.prebuilt) {
     const prev = loadDeployment(OUT);
@@ -147,6 +156,22 @@ async function main() {
     }
   }
 
+  // ---------- OZ vault pairs ----------
+  let oz: Deployment["oz"];
+  let ozSecs = 0;
+  if (OZ_PAIRS > 0) {
+    console.log(`\n== ${OZ_PAIRS} OZ vault pairs (OpenZeppelin Pausable, our Guard as pauser) on a kit of their own`);
+    const tO = Date.now();
+    const kit = await setupOzKit(bg, s, owner, { exploit: wasm.exploit_oz_vault, normal: wasm.exploit_oz_normal }, book);
+    const ozTerms = { ...terms, bounty: BigInt(OZ.bountyXlm) * XLM };
+    const ozPairs: DeployedPair[] = [];
+    for (let i = 1; i <= OZ_PAIRS; i++) {
+      ozPairs.push(await ozPair(bg, s, kit, owner, ozTerms, { vault: s.hashes.oz_vault, verifier: s.hashes.verifier_vault }, book, `oz-${i}`));
+    }
+    oz = { registry: kit.registry, sandbox: kit.sandbox, kitTxs: kit.txs, exploitAddress: kit.exploitAddress, exploitSha256: s.hashes.exploit_oz_vault, seedTusdc: OZ.seedTusdc, capitalTusdc: OZ.capitalTusdc, bountyXlm: OZ.bountyXlm, pairs: ozPairs };
+    ozSecs = (Date.now() - tO) / 1000;
+  }
+
   // ---------- the file (before the TTL step, so a failure there still leaves a usable file) ----------
   const H = s.hashes;
   const instances: Deployment["instances"] = {
@@ -171,6 +196,18 @@ async function main() {
       "defindex.vault": { id: defindex.vault, wasm: H.defindex_vault ?? "" },
     });
   }
+  if (oz) {
+    instances["oz.registry"] = { id: oz.registry, wasm: H.registry };
+    instances["oz.sandbox"] = { id: oz.sandbox, wasm: H.sandbox };
+    for (const p of oz.pairs) {
+      Object.assign(instances, {
+        [`${p.id}.vault`]: { id: p.protected, wasm: H.oz_vault },
+        [`${p.id}.guard`]: { id: p.guard, wasm: H.guard },
+        [`${p.id}.verifier`]: { id: p.verifier, wasm: H.verifier_vault },
+        [`${p.id}.twin`]: { id: p.twin, wasm: H.oz_vault },
+      });
+    }
+  }
   const d: Deployment = {
     network: "testnet",
     date: new Date(t0).toISOString(),
@@ -193,9 +230,14 @@ async function main() {
     explorer: TESTNET.explorer,
     commit: gitCommit(ROOT),
     instances,
-    kits: { comet: { protocol: owner.publicKey(), registry: s.registry, sandbox: s.sandbox }, ...(defindex ? { defindex: { protocol: owner.publicKey(), registry: defindex.registry, sandbox: defindex.sandbox } } : {}) },
+    kits: {
+      comet: { protocol: owner.publicKey(), registry: s.registry, sandbox: s.sandbox },
+      ...(defindex ? { defindex: { protocol: owner.publicKey(), registry: defindex.registry, sandbox: defindex.sandbox } } : {}),
+      ...(oz ? { oz: { protocol: owner.publicKey(), registry: oz.registry, sandbox: oz.sandbox } } : {}),
+    },
     canonical,
     defindex,
+    oz,
   };
   writeJson(OUT, d);
   console.log(`\nwrote ${OUT} (${d.pairs.length} spare pairs)`);
@@ -203,7 +245,7 @@ async function main() {
   // ---------- TTL ----------
   console.log("\n== TTL: extend every entry to the network maximum");
   const tT = Date.now();
-  const keys = await deploymentKeys(bg, d, wasm.exploit_comet, (x) => console.log(x));
+  const keys = await deploymentKeys(bg, d, wasm.exploit_comet, (x) => console.log(x), wasm.exploit_oz_vault);
   const ext = await bg.extendTtl(owner, keys, undefined, 60, (n, r) => {
     book.add("ttl", "owner", `extend ${n}/${keys.length} entries`, r);
   });
@@ -216,7 +258,7 @@ async function main() {
   const finder1 = await bg.xlmBalance(finder.publicKey());
   const fees = book.fees();
   const ttlFees = book.fees((r) => r.step === "ttl");
-  const escrow = BigInt(DEMO_TERMS.bountyXlm) * XLM * BigInt(d.pairs.length + 1) + (defindex ? BigInt(defindex.bountyXlm) * XLM : 0n);
+  const escrow = BigInt(DEMO_TERMS.bountyXlm) * XLM * BigInt(d.pairs.length + 1) + (defindex ? BigInt(defindex.bountyXlm) * XLM : 0n) + (oz ? BigInt(oz.bountyXlm * oz.pairs.length) * XLM : 0n);
   d.cost = {
     totalXlm: units(xlm0 - xlm1 + (finder0 - finder1)),
     feesXlm: units(fees),
@@ -224,7 +266,7 @@ async function main() {
     escrowXlm: units(escrow),
     defindexDepositsXlm: defindex ? String(defindex.depositXlm + 10) : "0",
     transactions: book.rows.filter((r) => r.hash).length,
-    seconds: { stack: Math.round(stackSecs), pairs: Math.round(pairSecs), ttl: Math.round(ttlSecs), total: Math.round((Date.now() - t0) / 1000) },
+    seconds: { stack: Math.round(stackSecs), pairs: Math.round(pairSecs), oz: Math.round(ozSecs), ttl: Math.round(ttlSecs), total: Math.round((Date.now() - t0) / 1000) },
     note: "XLM is testnet XLM. totalXlm is the drop in bg-owner's and bg-whitehat's balances: fees (including TTL rent) plus escrow and DeFindex deposits, which stay recoverable. TUSDC and TBLND are minted by their issuer and cost nothing.",
   };
   writeJson(OUT, d);

@@ -8,6 +8,9 @@
 //   oneround  The one-round attack on a second protected pool pays a different (smaller) amount.
 //   race      (--race) RACES freeze-first races, the thief's run signed before the arm; a table, never a failure.
 //   drill     (--full) The DeFindex drill: an unmodified DeFindex vault behind our Guard, plain sealed claim.
+//   oz        (--full) The OZ vault: a share vault on OpenZeppelin Pausable with our Guard as its pauser; its bug
+//             drains the twin for real, the protected vault is armed, paid and stays paused, the thief gets OZ's
+//             EnforcedPause (#1000). Alone, without the Comet sections: ./run.sh --oz (scripts/bg-oz.ts).
 //
 // Only deterministic outcomes are asserted. Output: target/runs/run-<stamp>.json and .md, and the step log on stdout.
 // Usage (run.sh does this): node sdk/dist/scripts/bg-story.js [--race] [--full] [--prebuilt]
@@ -21,6 +24,8 @@ import {
   COMET,
   DEMO_WASM,
   DRILL_WASM,
+  OZ,
+  OZ_WASM,
   PRODUCT_WASM,
   defindexAlive,
   demoTerms,
@@ -30,10 +35,13 @@ import {
   gitCommit,
   keyMode,
   loadDeployment,
+  ozPair,
+  ozStory,
   readWasm,
   repoRoot,
   runnerOp,
   setupDrill,
+  setupOzKit,
   sha256Hex,
   sparePair,
   spawnProtected,
@@ -78,7 +86,7 @@ async function main() {
 
   // ---------- Wasm ----------
   const tw = Date.now();
-  const names = [...PRODUCT_WASM, ...DEMO_WASM, ...(FULL ? DRILL_WASM : []), COMET];
+  const names = [...PRODUCT_WASM, ...DEMO_WASM, ...(FULL ? [...DRILL_WASM, ...OZ_WASM] : []), COMET];
   let src = wasmSource(ROOT, "build");
   if (PREBUILT) {
     const d = loadDeployment();
@@ -250,6 +258,18 @@ async function main() {
     lap("drill", tD);
   }
 
+  // ---------- oz ----------
+  let oz: any;
+  if (FULL) {
+    console.log("\n== oz: a share vault on OpenZeppelin Pausable, our Guard as its pauser (the vault has a planted bug)");
+    const tZ = Date.now();
+    const kit = await setupOzKit(bg, s, owner, { exploit: wasm.exploit_oz_vault, normal: wasm.exploit_oz_normal }, book);
+    const ozTerms = { ...terms, bounty: BigInt(OZ.bountyXlm) * XLM };
+    const zp = await ozPair(bg, s, kit, owner, ozTerms, { vault: s.hashes.oz_vault, verifier: s.hashes.verifier_vault }, book, "oz");
+    oz = { kit: { registry: kit.registry, sandbox: kit.sandbox }, pair: zp, ...(await ozStory(bg, s, kit, zp, { finder, whitehat, thief }, { exploit: wasm.exploit_oz_vault, normal: wasm.exploit_oz_normal }, ozTerms, book, check)) };
+    lap("oz", tZ);
+  }
+
   // ---------- results ----------
   timings.total = Math.round((Date.now() - t0) / 100) / 10;
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
@@ -268,6 +288,7 @@ async function main() {
     steal: { tx: steal.hash, error: stealSim.error },
     race,
     drill,
+    oz,
     timings,
     checks,
     rows: book.rows,

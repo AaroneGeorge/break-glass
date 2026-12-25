@@ -7,7 +7,10 @@
 #                         own error; a one-round exploit is paid a different (smaller) amount
 #   ./run.sh --race       also 16 freeze-first trials (the thief's run, signed before the arm, sent with the reveal);
 #                         prints the outcome, never fails on it
-#   ./run.sh --full       also the DeFindex drill (an unmodified DeFindex vault behind our Guard)
+#   ./run.sh --full       also the DeFindex drill (an unmodified DeFindex vault behind our Guard) and the OZ vault
+#   ./run.sh --oz         only the OZ vault, on a fresh stack: a share vault on OpenZeppelin Pausable with our Guard as
+#                         its pauser; its planted bug drains the twin for real; the protected vault is armed (paused at
+#                         once), paid and stays paused; a thief's pre-signed run is refused with OZ's EnforcedPause
 #   ./run.sh --prebuilt   no Rust: fetch every Wasm by its hash from testnet (or BG_RELEASE_URL for our own files);
 #                         Comet's Wasm is only ever fetched from testnet, never stored in this repository
 #   ./run.sh --tests      also run the contract tests (cargo test) before the story
@@ -20,12 +23,13 @@ cd "$(dirname "$0")"
 # rustup installs into ~/.cargo/bin, which non-login shells often leave off PATH
 [ -d "$HOME/.cargo/bin" ] && case ":$PATH:" in *":$HOME/.cargo/bin:"*) ;; *) PATH="$HOME/.cargo/bin:$PATH" ;; esac
 T0=$(date +%s)
-PREBUILT=0 TESTS=0 STORY=()
+PREBUILT=0 TESTS=0 OZ=0 STORY=()
 for a in "$@"; do
   case "$a" in
     --prebuilt) PREBUILT=1; STORY+=(--prebuilt) ;;
     --tests) TESTS=1 ;;
     --race|--full) STORY+=("$a") ;;
+    --oz) OZ=1 ;;
     -h|--help) sed -n '2,/^[^#]/p' "$0" | sed -n 's/^# \{0,1\}//p'; exit 0 ;;
     *) echo "run.sh: unknown option $a (see ./run.sh --help)" >&2; exit 2 ;;
   esac
@@ -72,10 +76,15 @@ step "SDK: install, build, unit tests"
   node --test --test-reporter=dot "dist/sdk/test/*.test.js" )
 
 # ---------- the story ----------
-step "story on testnet"
 set +e
-# ${X[@]+"${X[@]}"}: an empty array under set -u is an error on bash 3.2 (macOS)
-node sdk/dist/scripts/bg-story.js ${STORY[@]+"${STORY[@]}"}
+if [ "$OZ" = 1 ]; then
+  step "OZ vault story on testnet"
+  node sdk/dist/scripts/bg-oz.js $([ "$PREBUILT" = 1 ] && echo --prebuilt)
+else
+  step "story on testnet"
+  # ${X[@]+"${X[@]}"}: an empty array under set -u is an error on bash 3.2 (macOS)
+  node sdk/dist/scripts/bg-story.js ${STORY[@]+"${STORY[@]}"}
+fi
 rc=$?
 set -e
 case $rc in
