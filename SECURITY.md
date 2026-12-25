@@ -10,10 +10,13 @@ half-way is exactly what we want reported.
 Read these first; a report of something listed there is still welcome if you can go further than we did.
 
 - [docs/threat-model.md](docs/threat-model.md): what Break Glass trusts, what it defends against, and its design
-  limits (for example: it proves only single-transaction attacks, and exploit capital sent in advance is locked for
-  good).
+  limits (for example: it proves only single-transaction attacks, exploit capital sent in advance is locked for
+  good, a verifier pays only for what it measures (the value per share and its own canary position), the vault
+  verifier supports only vaults that count exactly their own balance, and the grace makes an unwatched pool cheaper
+  to keep frozen).
 - [docs/attack-report.md](docs/attack-report.md): our own attack on the contracts, row by row, with the findings we
-  fixed (F1 to F16) and the tests that hold them.
+  fixed (F1 to F16) and the tests that hold them. The last run is run 6 on commit `abbf2c6` (31 of 31 rows, 118
+  of 118 tests, 5 of 5 testnet rows).
 
 ## How to report
 
