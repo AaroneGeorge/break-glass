@@ -33,8 +33,12 @@ triage ([how they fit](docs/incidents.md#next-to-stellars-2026-security-work)).
 
 A protocol locks a reward and lets a small contract freeze its pool. Someone who can break the pool freezes it first,
 by putting down a deposit, then hands over the attack. The attack runs against the live pool in a sandbox that always
-undoes everything, and the pool is measured before and after. If value was lost, the finder is paid and the pool stays
-frozen. The proof and the payment happen in one transaction.
+undoes everything, and the pool is measured just before and just after the attack, inside that same run. If the value
+of one pool share fell by more than 1 basis point from that first reading, and by at least the pool's minimum loss
+(0.1% in the demo), the finder is paid and the pool stays frozen. Otherwise nothing is paid, and a finder who froze
+the pool with an attack that proves nothing loses the deposit (it comes back if the pool was already broken or the
+team changed the pool's code or took the freeze role back; [code table](docs/API.md#the-code-table-sandbox-codes-and-registry-codes)).
+The proof and the payment happen in one transaction.
 
 The payout is sized by the loss the submitted exploit causes in that erased run, up to the bounty:
 `bounty × min(loss, full_at_bps) / full_at_bps`, so the full bounty at `full_at_bps` (a 10% loss in the demo). It is
@@ -57,38 +61,46 @@ The pool code is Comet's own, built at the commit that was exploited. The pools,
 
 ## Proof on testnet
 
-Deployment of 25 December 2026, from commit `89ac8c1` (ids in [deployments/testnet.json](deployments/testnet.json)),
-and one live run of the web page on it ([site/smoke-runs/live-2026-12-25T14-31-36-198Z.json](site/smoke-runs/live-2026-12-25T14-31-36-198Z.json)).
+Deployment of 25 December 2026, from commit `11b17f1` (ids in [deployments/testnet.json](deployments/testnet.json)),
+and one live run of the web page on it ([site/smoke-runs/live-2026-12-25T16-41-05-931Z.json](site/smoke-runs/live-2026-12-25T16-41-05-931Z.json)).
+In that run "Freeze and claim" took 13.8 s to the result.
 
 | Step of the live run | On testnet |
 |---|---|
-| The attack run for real on the unprotected pool `CDVGZ645...`: 1,000 -> 885.44 | [tx 8e931d61...](https://stellar.expert/explorer/testnet/tx/8e931d612d99ede310d8fba464756a79930b0209bf519c58a3f75712ff9248fb) |
-| The claim on the protected pool `CBSKWHKB...`: paid 12.05 XLM, 241 basis points, frozen | [tx 2484ac13...](https://stellar.expert/explorer/testnet/tx/2484ac13c317e0c41b4cea8830a7a2ca644b56fcb352966401668dc565c0a65d) |
-| A thief sends the same attack, prepared before the freeze and sent after the claim: fails with Comet's own `Error(Contract, #14)` (`./run.sh` signs the thief's run before the arm) | [tx a9f9e6c0...](https://stellar.expert/explorer/testnet/tx/a9f9e6c097b29c59cb738107aee6c451e69671071d178e42693cfc9c71492ef0) |
+| The attack run for real on the unprotected pool `CDEHTXUK...`: 1,000 -> 885.44 | [tx 2da4d5b4...](https://stellar.expert/explorer/testnet/tx/2da4d5b4709383a14efc8ee0ff02e919c8bb452877af5ded3cfa95aca2d58732) |
+| The claim on the protected pool `CBUQYSSQ...`: paid 12.05 XLM, 241 basis points, frozen | [tx 5da39e47...](https://stellar.expert/explorer/testnet/tx/5da39e47874e2c02fcd5abc8d49bd573a719795b342870746227973366c0c223) |
+| A thief sends the same attack, prepared before the freeze and sent after the claim: fails with Comet's own `Error(Contract, #14)` (`./run.sh` signs the thief's run before the arm) | [tx dfcf4a6e...](https://stellar.expert/explorer/testnet/tx/dfcf4a6e833a8f23ab1ef1bfff3a00f0fc537687a7766b90f19cc9135fde5b80) |
 
 | Pool or contract | Id |
 |---|---|
-| Unprotected pool of that run | [CDVGZ645TC3OADSQTZAUYZTAKYJGC2OFZMJD7BZQ27BM5WLC7U7DTNXF](https://stellar.expert/explorer/testnet/contract/CDVGZ645TC3OADSQTZAUYZTAKYJGC2OFZMJD7BZQ27BM5WLC7U7DTNXF) |
-| Protected pool of that run | [CBSKWHKBIEB2GO6MBQLLYXIVQEGGG33FKX4E47DUWV7YWSIF7UGEJNSD](https://stellar.expert/explorer/testnet/contract/CBSKWHKBIEB2GO6MBQLLYXIVQEGGG33FKX4E47DUWV7YWSIF7UGEJNSD) |
-| Registry | [CCV5RXGN2LXCWOSLJ3HUUYA6PYRZD4LVM3WABL5NTQHKTUMYIGTCSGL2](https://stellar.expert/explorer/testnet/contract/CCV5RXGN2LXCWOSLJ3HUUYA6PYRZD4LVM3WABL5NTQHKTUMYIGTCSGL2) |
-| Sandbox | [CCXFMBGWG42VM6LDVPUSGP27B244UFZSLYKFAITMQ6DJ3X2UGSUIA66S](https://stellar.expert/explorer/testnet/contract/CCXFMBGWG42VM6LDVPUSGP27B244UFZSLYKFAITMQ6DJ3X2UGSUIA66S) |
-| Launcher | [CCPWKRL5B2266YUB5ETPHVIJ76RETZZJDBCFBXNAUXKA2YGSVEY32FQW](https://stellar.expert/explorer/testnet/contract/CCPWKRL5B2266YUB5ETPHVIJ76RETZZJDBCFBXNAUXKA2YGSVEY32FQW) |
-| KitFactory | [CBMQZ3EWHZKGQIZM5RLNR7GMC3EPYWGTTUZS6T5BBCY2EMOVEJNKXSPS](https://stellar.expert/explorer/testnet/contract/CBMQZ3EWHZKGQIZM5RLNR7GMC3EPYWGTTUZS6T5BBCY2EMOVEJNKXSPS) |
-| CometKit (makes the demo pools) | [CBO7YO5F4WSUCHDP3CBK5O7MCGZ62MLEG5LYEM7NLB7BAIVKLUWLAIUY](https://stellar.expert/explorer/testnet/contract/CBO7YO5F4WSUCHDP3CBK5O7MCGZ62MLEG5LYEM7NLB7BAIVKLUWLAIUY) |
+| Unprotected pool of that run | [CDEHTXUKWKP2D2NHURPTYZXEDL7DLLFVKY4OGK2K2OIBX4ZZEHDOBNDU](https://stellar.expert/explorer/testnet/contract/CDEHTXUKWKP2D2NHURPTYZXEDL7DLLFVKY4OGK2K2OIBX4ZZEHDOBNDU) |
+| Protected pool of that run | [CBUQYSSQKO73XPKBZYLXEVYSCDOVOWQM2YLAFJRFBL4DXWWEVWCSQ37S](https://stellar.expert/explorer/testnet/contract/CBUQYSSQKO73XPKBZYLXEVYSCDOVOWQM2YLAFJRFBL4DXWWEVWCSQ37S) |
+| Registry | [CDBWCUDNSTCXJ7QQ3WQSD6ZBQJK4ZVJE32NQ5KYDMS4D7H6O7ISSC3UZ](https://stellar.expert/explorer/testnet/contract/CDBWCUDNSTCXJ7QQ3WQSD6ZBQJK4ZVJE32NQ5KYDMS4D7H6O7ISSC3UZ) |
+| Sandbox | [CAC46VOHG4OMH3QSNDA25X5U2FZU4DDDG4E2K4OS7QZP442YJDEDUQOH](https://stellar.expert/explorer/testnet/contract/CAC46VOHG4OMH3QSNDA25X5U2FZU4DDDG4E2K4OS7QZP442YJDEDUQOH) |
+| Launcher | [CBA2XGKWKYPPM22G7UNVLGM55EW7RSNL6QX3M7SRRZXQPYLOXCDIAZ5D](https://stellar.expert/explorer/testnet/contract/CBA2XGKWKYPPM22G7UNVLGM55EW7RSNL6QX3M7SRRZXQPYLOXCDIAZ5D) |
+| KitFactory | [CCK62WQQL4FSKAXRKSL5TJUL46UVRA7LBDM2ANTT7WNW4D3WQLZ4UI32](https://stellar.expert/explorer/testnet/contract/CCK62WQQL4FSKAXRKSL5TJUL46UVRA7LBDM2ANTT7WNW4D3WQLZ4UI32) |
+| CometKit (makes the demo pools) | [CAPEXWF4UC54EAQJGSNRXVYEZXNCRIKTR7PXPH5F6NGIH5JTFIPDYYTY](https://stellar.expert/explorer/testnet/contract/CAPEXWF4UC54EAQJGSNRXVYEZXNCRIKTR7PXPH5F6NGIH5JTFIPDYYTY) |
 
 Deploy transactions:
-[Launcher](https://stellar.expert/explorer/testnet/tx/605f7e9d02935856e79422c08c4c685f364e2ce39773c8af11efdfc3ccf44858),
-[KitFactory](https://stellar.expert/explorer/testnet/tx/f4bd7a9bfd7b81500a709170c21d56427fc8f12b7f0106b73571068a3dff6fe3),
-[Registry and Sandbox kit](https://stellar.expert/explorer/testnet/tx/8e7e1a3fe4da4b96c23e4c31a4eaf139cdfaa3e01664bb7da27de46d4f1b43c2),
-[CometKit](https://stellar.expert/explorer/testnet/tx/3060d34c5498f7d8f472311891277d4b8a71343466dbe8779ec8f5eee200b744),
-[Runner](https://stellar.expert/explorer/testnet/tx/29d40e8aabcb6fe2c6a468a02a2877e40a1a9b86fff95f4ffbfe52edb37a18b0).
-The deployment has 30 spare pairs for site visitors, every entry extended to the maximum TTL (live until
-ledger 9547418, about 180 days), and cost 1805.67 testnet XLM
-(125.67 in fees, of which 102.63 TTL rent; 1570 in escrow; and 110 in DeFindex deposits).
+[Launcher](https://stellar.expert/explorer/testnet/tx/7acc26b90b4a1f9f1ba3a46b3ea309fc5040f3cd08e381c30f42d6db66b328df),
+[KitFactory](https://stellar.expert/explorer/testnet/tx/bb1ddf1db38118cfb6264a9478aa78b238af338550cbc555bde79c09410d3ff8),
+[Registry and Sandbox kit](https://stellar.expert/explorer/testnet/tx/d53bd90d6d5bba0f9e528f7552cca65c2b0c80f3d1fb1864a8392ce49de0d207),
+[CometKit](https://stellar.expert/explorer/testnet/tx/77c790dfead5b76f40f8e81831d2866d465d8a11834724c5db22f05d9c36b59a),
+[Runner](https://stellar.expert/explorer/testnet/tx/b277804b4e87dbd4581c08d1230610a5c6721e3552d00a4eab531afa0074b25d).
+The deployment lists 30 spare pairs for site visitors, every entry extended to the maximum TTL (live until
+ledger 9548558, about 180 days), and cost 1815.06 testnet XLM over 124 transactions
+(135.06 in fees, of which 108.52 TTL rent; 1570 in escrow; and 110 in DeFindex deposits). Two pairs are used:
+pair-30 by a rehearsal of the canonical run, and pair-27 by the live run above. The site and `cli/bg list --pairs`
+check each pair on-chain (registered, not paid, not armed, twin not attacked) and skip used ones.
 
-Two "Make my own pair" runs on the same deployment are in [site/smoke-runs/](site/smoke-runs/)
-(`own-2026-12-25T14-32-35-816Z.json` and `own-fallback-2026-12-25T14-33-31-481Z.json`); the older files there are from
-earlier deployments. The arm transaction is not recorded in these files.
+The DeFindex drill from `./run.sh --full` on commit `540fc01` (same Wasm as this deployment) paid 0.95 XLM for a
+4.77% loss and paused the vault's strategy through its own EmergencyManager role
+([claim tx 3efa19bd...](https://stellar.expert/explorer/testnet/tx/3efa19bd4bdc1d26a3bcc4d53c626918dfd79b5b00e006d53938f5e598845b01);
+evidence in [deployments/evidence/defindex-2026-12-25.json](deployments/evidence/defindex-2026-12-25.json)).
+
+One "Make my own pair" run on the same deployment is in [site/smoke-runs/](site/smoke-runs/)
+(`own-2026-12-25T16-42-05-997Z.json`: the visitor's keys made a pair in 15.3 s for 0.48 XLM in fees); the older files
+there are from earlier deployments. The arm transaction is not recorded in these files.
 
 ### Canonical run
 
@@ -190,10 +202,13 @@ Installed by npm: `@stellar/stellar-sdk` 17.4.0.
 | `./run.sh` | Build, deploy a fresh stack, play the story, assert the 18 checks below |
 | `./run.sh --prebuilt` | **No Rust and no Stellar CLI needed, only Node and npm (and curl).** Fetches every Wasm from testnet by its recorded hash |
 | `./run.sh --race` | Also 16 freeze-first trials: the thief's run, signed before the arm, is sent together with the reveal. Prints the outcome; never fails on it |
-| `./run.sh --full` | Also the DeFindex drill |
+| `./run.sh --full` | Also the DeFindex drill (23 checks in all) |
 | `./run.sh --tests` | Also the contract tests (`cargo test`) first |
 
-**Time:** `run.sh` takes about two minutes with a warm cache or `--prebuilt` (119 s and 117 s measured on 25 Dec 2026; 144 s for `--prebuilt` from a clean clone) and about four minutes when it compiles everything (228 s). A first run also compiles Comet and our contracts, so allow a few minutes
+**Time:** `run.sh` takes about two minutes with a warm cache or `--prebuilt`: on 25 Dec 2026, on commit `540fc01`
+with a warm cache, 122 s, of which the story took 110.5 s and "freeze and claim" to result 15.3 s; `--full` took
+196 s. Earlier the same day `--prebuilt` from a clean clone took 144 s, and a run that compiles everything about
+four minutes (228 s). A first run also compiles Comet and our contracts, so allow a few minutes
 more. `--race` takes longer. Friendbot limits requests; if you see HTTP 429, wait a few minutes and run again.
 
 Each run writes `target/runs/run-<time>.json` and `.md` with every transaction, fee and explorer link. Keys are
@@ -281,11 +296,12 @@ Documentation: [architecture](docs/architecture.md), [API](docs/API.md), [integr
 
 ## Attack suite
 
-We attacked the contracts ourselves: 20 rows of attacks, a state machine and fuzzers. The suite **found six real bugs
-during the build (F1 to F6); all are fixed** and each has a test that guards it. The last recorded run (run 2, commit
-`f85206b`, 25 Dec 2026) passed all 20 rows, 75 of 75 tests and 5 of 5 testnet rows:
-[docs/attack-report.md](docs/attack-report.md). It is our own testing,
-not an audit.
+We attacked the contracts ourselves: 21 rows of attacks, a state machine and fuzzers. The suite **found six real bugs
+during the build (F1 to F6)**, and an outside code review found a seventh, critical one (F7) that the suite had
+missed. **All seven are fixed** and each has a test that guards it. The last recorded run (run 3, commit `385ed05`,
+25 Dec 2026, report commit `93370ac`) passed all 21 rows, 80 of 80 tests and 5 of 5 testnet rows, and in its 16
+freeze-first trials the thief's pre-signed run failed on the frozen pool every time:
+[docs/attack-report.md](docs/attack-report.md). It is our own testing, not an audit.
 
 | Bug | In short |
 |---|---|
@@ -295,13 +311,15 @@ not an audit.
 | F4 | A code change nobody had noticed did not delay withdrawal |
 | F5 | A claim could report "frozen" when the owner had unfrozen |
 | F6 | The verifier accepted any token, so fees or lies could read as a loss |
+| F7 | Critical: a loss was judged against the floor set at deployment, so value added since (a donation and `gulp`, or swap fees) made a real exploit under an arm read "not proven" (1002), slashed the finder and unfroze the pool. Now the loss is measured from the reading taken in the claim's own run, just before the exploit, after the verifier's `prepare` books any donation (row 21) |
 
 ```sh
 attack/run.sh              # unit rows, state machine, fuzzers
 attack/run.sh --testnet    # also the testnet rows
 ```
 
-`cargo test` runs the contract tests after `./scripts/fetch-comet.sh` and `stellar contract build`.
+`cargo test --workspace` runs 148 tests (68 contract tests and the suite's 80) after `./scripts/fetch-comet.sh` and
+`stellar contract build`; `cd sdk && npm test` runs the SDK's 37.
 
 ## What is mocked
 

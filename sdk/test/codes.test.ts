@@ -56,7 +56,8 @@ test("payoutFor: bounty x min(loss, full_at) / full_at", () => {
   assert.equal(payoutFor(50n * XLM, 241, 1000), 120_500_000n); // 12.05 XLM, the demo
   assert.equal(payoutFor(50n * XLM, 121, 1000), 60_500_000n); // 6.05 XLM, the one-round attack
   assert.equal(payoutFor(50n * XLM, 5000, 1000), 50n * XLM); // capped at the bounty
-  assert.equal(payoutFor(20n * XLM, 909, 10_000), 18_180_000n); // DeFindex drill
+  assert.equal(payoutFor(20n * XLM, 909, 10_000), 18_180_000n); // the DeFindex drill before the F7 fix (9.09%)
+  assert.equal(payoutFor(20n * XLM, 477, 10_000), 9_540_000n); // the DeFindex drill on 540fc01: 0.954 XLM
 });
 
 test("decodeOutcome reads every native form", () => {
