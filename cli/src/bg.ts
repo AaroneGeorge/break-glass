@@ -43,7 +43,8 @@ Finder:
   arm <pool> --wasm <file> [--payee G...]
                                          freeze first: bond + freeze now; writes a claim file with the salt.
                                          Refused (Frozen) if the pool is frozen already; the bond doubles after
-                                         each slashed or expired arm (status shows the bond now)
+                                         each slashed or expired arm (status shows the bond now). Probes first and
+                                         refuses an exploit whose reveal would be slashed (--no-probe to skip)
   claim <pool> --wasm <file> [--claim-file f | --salt hex] [--payee G...] [--sealed] [--exploit C...]
                                          armed reveal if the pool is armed with your commitment, else a plain
                                          sealed claim (commit, wait one ledger, claim); --exploit claims by address
@@ -101,6 +102,7 @@ const { values: o, positionals } = parseArgs({
     doc: { type: "string" },
     "doc-url": { type: "string" },
     "allow-pin-change": { type: "boolean", default: false },
+    "no-probe": { type: "boolean", default: false },
     "expiring-below": { type: "string" },
     restore: { type: "boolean", default: false },
     ttl: { type: "string" },
@@ -316,6 +318,14 @@ async function main() {
       const w = wasmArg();
       const payee = o.payee ?? finder.publicKey();
       const salt = o.salt ? hexToBytes(o.salt) : randomBytes(32);
+      // A reveal that proves nothing (1002, 1004, 1005, ...) loses the bond, and the Wasm is public by then. The
+      // probe runs the same measurement for free, so arm only an exploit it shows would pay or return the bond.
+      if (!o["no-probe"]) {
+        const p = await bg.probe(pool, w.bytes);
+        const bondBack = [1003, 1006, 1007, 1009].includes(p.outcome.code);
+        if (!p.outcome.paid && !bondBack)
+          fail(`arm: the probe says a reveal would not pay on ${pool} (${p.outcome.code}: ${explainOutcome(p.outcome)}), and under an arm that loses the bond. Check the exploit and its capital (cli/bg probe, cli/bg fund-exploit), or pass --no-probe to arm anyway.`);
+      }
       const commitment = bytesToHex(bg.commitment(payee, pool, w.bytes, salt));
       const file = join(CLAIMS(), `${pool.slice(0, 8)}-${commitment.slice(0, 8)}.json`);
       // The claim file (with the salt) is written BEFORE the arm is sent. A crash or an RPC timeout after the
