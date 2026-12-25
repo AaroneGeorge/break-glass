@@ -19,7 +19,7 @@
 //!
 //! **Rising bond** (F12). The bond an arm costs is `terms.bond * 2^strikes`: each slashed or expired arm on the
 //! pool adds a strike (at most `MAX_STRIKES`), and one strike decays every `STRIKE_DECAY_LEDGERS` after the last
-//! one's grace hold ended.
+//! one's grace hold's last ledger (even if the owner released it earlier).
 //! An arm that ends with the bond returned adds none. `arm_bond(pool)` is the price of the next arm.
 //!
 //! **Settlement.** The Sandbox always fails with one u32 code; `bg_iface::decode_loss` is the only parser.
@@ -70,7 +70,8 @@ pub const MAX_ARM_WINDOW: u32 = 17_280;
 pub const ARM_COOLDOWN: u32 = 2;
 /// Most strikes a pool's arm bond counts: the bond is at most `2^MAX_STRIKES` (64) times `terms.bond`.
 pub const MAX_STRIKES: u32 = 6;
-/// One strike decays this many ledgers after the last slashed or expired arm's grace hold ended (about one hour).
+/// One strike decays this many ledgers after the last slashed or expired arm's grace hold's last ledger (about one
+/// hour).
 pub const STRIKE_DECAY_LEDGERS: u32 = 720;
 /// Longest grace hold a registration may choose (about one day).
 pub const MAX_GRACE_LEDGERS: u32 = 17_280;
@@ -184,9 +185,11 @@ pub enum DisarmReason {
     FoundBroken,
     /// A pinned code hash changed under the arm: bond back to the finder, pool stays frozen.
     PinChanged,
-    /// Revealed, proven nothing: bond to the protocol, the arm's own freeze lifted, a strike added.
+    /// Revealed, proven nothing: bond to the protocol, a strike added, the arm's own freeze kept as a grace hold
+    /// for `terms.grace_ledgers` (lifted at once if 0).
     Slashed,
-    /// Not revealed within the window: bond to the protocol, the arm's own freeze lifted, a strike added.
+    /// Not revealed within the window: bond to the protocol, a strike added, the arm's own freeze kept as a grace
+    /// hold for `terms.grace_ledgers` (lifted at once if 0).
     Expired,
     /// The Guard lost the pool's role while armed (the thaw failed, or it is no longer armed at expiry): the
     /// protocol took its role back, so the bond goes back to the finder. The freeze is the owner's now.
@@ -919,8 +922,8 @@ impl Registry {
     }
 
     /// Reveal an armed claim. Anyone may submit it; the bounty goes to the committed `payee`, the bond back to the
-    /// finder. A reveal that proves nothing (1002, 1004, 1005) slashes the bond and lifts the arm's own freeze (never
-    /// a hold the owner made meanwhile). These return the bond and keep the pool frozen under a hold (freezing again
+    /// finder. A reveal that proves nothing (1002, 1004, 1005) slashes the bond and keeps the arm's own freeze as a
+    /// grace hold for `terms.grace_ledgers`, lifted at once if 0 (never a hold the owner made meanwhile). These return the bond and keep the pool frozen under a hold (freezing again
     /// if the owner lifted it): "already broken" (1003), a pin change (1009), and a loss proven but not paid (1007,
     /// 1006). A thaw that failed (1008, the protocol took the Guard's role back) returns the bond as `RoleLost` and
     /// leaves the freeze to the protocol, which holds the role again. The published `frozen` is the result of that
@@ -955,7 +958,8 @@ impl Registry {
     }
 
     /// No reveal in time: anyone may end the arm after its window. The bond goes to the protocol, a strike is
-    /// added and the arm's own freeze is lifted (`Expired`; a hold the owner made meanwhile stays). If the Guard no
+    /// added and the arm's own freeze is kept as a grace hold for `terms.grace_ledgers`, lifted at once if 0
+    /// (`Expired`; a hold the owner made meanwhile stays). If the Guard no
     /// longer holds the pool's role (the protocol took it back during the arm), the bond goes back to the finder
     /// instead and the freeze is the protocol's (`RoleLost`). If a pinned code hash changed, the bond goes back and
     /// the pool stays frozen under a hold (`PinChanged`), as on a reveal. Returns the bond.

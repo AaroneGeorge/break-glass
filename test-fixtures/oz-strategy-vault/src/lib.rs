@@ -2,8 +2,11 @@
 //! `total_assets` is the idle balance plus what the owner moved to a strategy (`deploy_capital`). Redemptions pay
 //! at that NAV out of the idle balance. Nothing here is a bug.
 //!
-//! The vault verifier (`bg-verifier-vault`) counts `min(balance, total_assets)`, so on this vault a normal
-//! redemption lowered the value it reads and was paid as a loss. The verifier now supports only vaults whose
+//! `earn` is open to anyone (a keeper call): inside a claim's frame it moves idle balance to the strategy while
+//! `total_assets` stays the same.
+//!
+//! The vault verifier (`bg-verifier-vault`) counted `min(balance, total_assets)`, so on this vault a normal
+//! redemption lowered the value it reads and was paid as a loss, and so did an `earn` inside a claim's frame. The verifier now supports only vaults whose
 //! `total_assets` is backed by idle balance: it refuses this one at construction, and reads it broken (pays
 //! nothing) if it starts deploying capital after registration.
 //!
@@ -76,6 +79,14 @@ impl StrategyVault {
     /// in `total_assets`.
     #[only_owner]
     pub fn deploy_capital(e: &Env, amount: i128) {
+        let owner = ownable::get_owner(e).unwrap();
+        token::TokenClient::new(e, &Vault::query_asset(e)).transfer(&e.current_contract_address(), &owner, &amount);
+        e.storage().instance().set(&Key::Deployed, &(deployed(e) + amount));
+    }
+
+    /// Anyone (a keeper call, as yield vaults have): move `amount` of the idle balance to the strategy, as
+    /// `deploy_capital` does. Normal use: `total_assets` does not change.
+    pub fn earn(e: &Env, amount: i128) {
         let owner = ownable::get_owner(e).unwrap();
         token::TokenClient::new(e, &Vault::query_asset(e)).transfer(&e.current_contract_address(), &owner, &amount);
         e.storage().instance().set(&Key::Deployed, &(deployed(e) + amount));

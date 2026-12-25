@@ -10,7 +10,7 @@
 //!   verifier now also watches a canary position it holds itself: taking it is a loss.
 use bg_iface::code;
 use bg_testkit::*;
-use soroban_sdk::{testutils::Address as _, Address, Bytes, Env};
+use soroban_sdk::{testutils::Address as _, Address, Bytes, Env, IntoVal};
 use std::{panic, println};
 
 fn probe(w: &W, sp: &Spawned, wasm: &[u8]) -> u32 {
@@ -65,6 +65,26 @@ fn strategy_vault_redemption_after_registration_is_not_paid() {
     println!("[canary] armed claim: {out:?}");
     assert_eq!(out, Outcome::NotPaid(code::ALREADY_BROKEN), "outside the verifier's model: read broken, nothing paid");
     assert_eq!(w.bal(&w.xlm, &w.finder), f0, "and the finder is not slashed for it");
+}
+
+#[test]
+fn strategy_vault_moving_capital_inside_the_claims_frame_is_not_paid() {
+    // Idle at registration and at v0; the exploit is one ordinary keeper call (`earn`) that moves half the idle
+    // balance to the strategy inside the frame. total_assets does not change: nothing is lost, nothing is paid.
+    let mut w = W::new();
+    let sp = w.spawn_vault_of(oz_strategy::WASM, w.terms(BOND));
+    let earn = w.call_exploit(&sp.pool, "earn", soroban_sdk::vec![&w.env, (VAULT_SEED / 2).into_val(&w.env)], 0);
+    let p = err(sandbox::Client::new(&w.env, &w.sandbox).try_run(&sp.pool, &sp.verifier, &sp.guard, &earn));
+    println!("[canary] probe of an open earn() inside the frame on an idle strategy vault: {p}");
+    assert!(p < code::LOSS_BASE, "moving capital is not a loss (was {p})");
+    let (payee, s) = (w.whitehat.clone(), salt(&w.env, 12));
+    let h = w.reg().commitment_at(&payee, &sp.pool, &earn, &s);
+    w.commit(&payee, &sp.pool, &h);
+    w.advance(1);
+    w.unsigned();
+    let out = w.reg().claim_sealed_at(&payee, &sp.pool, &earn, &s);
+    println!("[canary] sealed claim by address: {out:?}");
+    assert!(matches!(out, Outcome::NotPaid(_)), "nothing paid: {out:?}");
 }
 
 // ------------------------------------------------------------------------------------- authorization bugs

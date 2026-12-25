@@ -10,10 +10,12 @@
 //!   not supported: redeeming at their NAV out of the idle balance lowers the idle balance per share, which this
 //!   verifier would read as a loss. The constructor refuses such a vault (`NotIdle`, 5), and a vault that starts
 //!   counting assets it does not hold after registration reads broken (`ok` false: a claim is 1003, nothing paid).
+//!   Whenever it counts more than it holds the value follows `total_assets`, not the balance, so a vault that moves
+//!   capital out inside a claim's frame (an open `earn`) reads no fall either (1006, nothing paid).
 //! - **Value per share, not records.** The share price is priced the way OZ's vault prices it:
 //!   `(held + 1) * 1e9 * 10^o / (total_supply + 10^o)`, with `o` the vault's decimals offset (OZ's virtual assets
-//!   and shares) and `held = min(asset.balance(vault), total_assets())`. A check that "the record equals the
-//!   balance" passes on a drained vault.
+//!   and shares) and `held = total_assets()`, which on a supported vault is `min(asset.balance(vault),
+//!   total_assets())`. A check that "the record equals the balance" passes on a drained vault.
 //! - **A canary position.** A bug that takes one holder's position at the fair price (a `withdraw` that never asks
 //!   for the operator's authorization) leaves the share price where it was. So this contract holds vault shares
 //!   itself, deposited for its address before it is deployed, and fixed at construction (`R`, refused if zero:
@@ -99,7 +101,12 @@ fn value_of(env: &Env) -> (i128, bool) {
     let supply = v.total_supply().max(0);
     let total = v.total_assets();
     let balance = token::TokenClient::new(env, &asset).balance(&pool);
-    let held = balance.min(total).max(0);
+    // `held` is `total_assets`. On a supported vault that is at most the balance, so it equals the smaller of the
+    // two (a donation above the vault's own count is not counted). When the vault counts more than it holds it is
+    // outside this verifier's model: the reading is not `ok`, and the value follows `total_assets`, so capital
+    // moved out of the vault inside a claim's frame (an open `earn`, an auto-invest on deposit) never reads as a
+    // fall. Counting the balance there paid an ordinary capital move as a loss.
+    let held = total.max(0);
     let canary = v.balance(&env.current_contract_address()).clamp(0, r);
     let i = |x: i128| I256::from_i128(env, x);
     // Both steps fit in I256: the price is below 2^(127 + 30 + 34) before it is capped at i128::MAX, and the capped

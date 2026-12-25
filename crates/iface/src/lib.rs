@@ -226,9 +226,10 @@ pub trait SandboxIface {
 }
 
 /// Who holds a pool's freeze, as its Guard records it. Only an arm (the Registry's `pause`) sets `Arm`, and the
-/// Registry may lift only that one (`unpause`, when the arm ends without a proven loss). Every other freeze is a
-/// hold: only the owner lifts it (`Guard.release`, or a `forward` of the call of a one-call unfreeze list), and
-/// `arm` is refused while any freeze is recorded.
+/// Registry may lift only that one (`unpause`, when the arm ends slashed with no grace) or keep it as `Grace` (when
+/// it ends slashed with `terms.grace_ledgers > 0`), which anyone may end after its last ledger (`end_grace`). Every
+/// other freeze is a hold: only the owner lifts it (`Guard.release`, which also lifts `Grace`, or a `forward` of
+/// the call of a one-call unfreeze list), and `arm` is refused while any freeze is recorded.
 #[contracttype]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum FrozenBy {
