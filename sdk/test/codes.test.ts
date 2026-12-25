@@ -132,6 +132,16 @@ test("CometVerifier error names match the generated bindings", () => {
   assert.deepEqual(COMET_VERIFIER_ERRORS, Object.fromEntries(Object.entries(CometVerifierError).map(([k, v]: [string, any]) => [Number(k), v.message])));
 });
 
+test("VaultVerifier error names match contracts/verifiers/vault-assets-per-share", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { repoRoot } = await import("../src/node/index.js");
+  const { VAULT_VERIFIER_ERRORS } = await import("../src/index.js");
+  const src = readFileSync(join(repoRoot(), "contracts/verifiers/vault-assets-per-share/src/lib.rs"), "utf8");
+  const body = /pub enum VaultVerifierError \{([\s\S]*?)\n\}/.exec(src)![1];
+  assert.deepEqual(VAULT_VERIFIER_ERRORS, Object.fromEntries([...body.matchAll(/^\s*(\w+) = (\d+),/gm)].map((m) => [Number(m[2]), m[1]])));
+});
+
 test("OZ vault errors match contracts/examples/oz-vault and OpenZeppelin's EnforcedPause is 1000", async () => {
   const { readFileSync } = await import("node:fs");
   const { join } = await import("node:path");

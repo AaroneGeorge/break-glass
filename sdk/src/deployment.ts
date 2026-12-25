@@ -62,7 +62,7 @@ export type Deployment = {
   /** sha256 of every Wasm the deployment uses, by short name (registry, cometkit, comet_ef4cbfad, ...). */
   wasmSha256: Record<string, string>;
   /** Terms of the Comet pairs, in display units. */
-  terms: { bountyXlm: number; bondXlm: number; fullAtBps: number; minLossBps: number; armWindow: number; noticeLedgers: number; weightA: number; docSha256?: string; docUrl?: string };
+  terms: { bountyXlm: number; bondXlm: number; fullAtBps: number; minLossBps: number; armWindow: number; noticeLedgers: number; graceLedgers?: number; weightA: number; docSha256?: string; docUrl?: string };
   /** Attack capital per run and each pool's starting balances, in display units. */
   capital: { perRunTusdc: number; poolTusdc: number; poolTblnd: number };
   /** Spare pairs for the site's visitors. */
@@ -87,8 +87,11 @@ export type Deployment = {
    * The OZ vault pairs: an OzVault (contracts/examples/oz-vault, on OpenZeppelin Pausable, the Guard as its pauser)
    * and an unprotected twin, on a kit of their own (protocol = the deployer). `pairs[0]` is the one the README and
    * run.sh --oz cite; the rest are spares. `exploitAddress` is where bg_exploit_oz_vault runs in a claim on this kit.
+   * `rolePairs`: OzRoleVault pairs (contracts/examples/oz-role-vault, OZ AccessControl) on the same kit, each with a
+   * `has_role` Guard (new_role_guard) granted OZ role `pauser`; their verifier's canary is what bg_exploit_oz_steal
+   * takes.
    */
-  oz?: { registry: string; sandbox: string; kitTxs?: Record<string, string>; exploitAddress: string; exploitSha256: string; seedTusdc: number; capitalTusdc: number; bountyXlm: number; pairs: DeployedPair[] };
+  oz?: { registry: string; sandbox: string; kitTxs?: Record<string, string>; exploitAddress: string; exploitSha256: string; seedTusdc: number; capitalTusdc: number; canaryTusdc?: number; bountyXlm: number; pairs: DeployedPair[]; rolePairs?: DeployedPair[] };
   /** TTL extension done at deploy time. */
   ttl?: { extendedTo: number; liveUntilLedger: number; entries: number; at: string };
   /** What the deploy cost, in XLM. */

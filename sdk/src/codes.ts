@@ -255,11 +255,23 @@ export const REGISTRY_ERRORS: Record<number, string> = {
   27: "ChangeNoticeNotOver",
   28: "BadDocUrl",
   29: "Frozen",
+  30: "BadGrace",
+  31: "NotInGrace",
+  32: "GraceNotOver",
 };
 
 export const COMETKIT_ERRORS: Record<number, string> = { 1: "NotAnAttack", 2: "NoRunsLeft", 3: "BadSpec" };
-/** CometVerifier (value per share) errors. NotSac: a pool token is not a Stellar Asset Contract (registration refuses it). */
-export const COMET_VERIFIER_ERRORS: Record<number, string> = { 1: "BadWeights", 2: "WrongPool", 3: "NotSac" };
+/**
+ * CometVerifier (value per share) errors. NotSac: a pool token is not a Stellar Asset Contract (registration refuses
+ * it). NoCanary: the verifier's address held no LP shares when it was constructed (CometKit places them).
+ */
+export const COMET_VERIFIER_ERRORS: Record<number, string> = { 1: "BadWeights", 2: "WrongPool", 3: "NotSac", 4: "NoCanary" };
+/**
+ * VaultVerifier (assets per share, contracts/verifiers/vault-assets-per-share) constructor errors. NotIdle: the vault
+ * counts assets it does not hold (it deploys capital), which this verifier does not support. NoCanary: the verifier's
+ * address held no vault shares when it was constructed.
+ */
+export const VAULT_VERIFIER_ERRORS: Record<number, string> = { 2: "WrongPool", 3: "NotSac", 4: "BadOffset", 5: "NotIdle", 6: "NoCanary" };
 export const GUARD_ERRORS: Record<number, string> = { 1: "EmptyFreeze", 2: "TooManyCalls", 3: "TooManyArgs", 4: "NoUnfreeze", 5: "Frozen", 6: "BadHold" };
 /** Comet (ef4cbfad) refuses swaps on a frozen pool with this contract error. */
 export const COMET_FROZEN_ERROR = 14;

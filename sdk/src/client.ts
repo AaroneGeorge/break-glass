@@ -603,13 +603,23 @@ export class BreakGlass {
 
   // ---------- protocol side ----------
 
-  /** Deploy a Guard on `target` through the Registry (Comet: freeze set_freeze_status(true), role get_controller). */
-  newGuard(owner: Keypair, a: { target: string; freeze: { func: string; args: xdr.ScVal[] }[]; unfreeze: { func: string; args: xdr.ScVal[] }[]; role: string; salt?: Uint8Array }) {
+  /**
+   * Deploy a Guard on `target` through the Registry. `role` is a no-argument getter that names the role holder
+   * (Comet: `get_controller`; the OZ example vault: `pauser`), or with `hasRole: true` an OpenZeppelin
+   * AccessControl role name (`Registry.new_role_guard`: the Guard asks the target's `has_role(guard, role)`).
+   */
+  newGuard(owner: Keypair, a: { target: string; freeze: { func: string; args: xdr.ScVal[] }[]; unfreeze: { func: string; args: xdr.ScVal[] }[]; role: string; hasRole?: boolean; salt?: Uint8Array }) {
     // Guard call args are Vec<Val>; encode them by hand so any ScVal (including the `__self` symbol) passes through.
     const callVec = (l: typeof a.freeze) =>
       xdr.ScVal.scvVec(l.map((c) => xdr.ScVal.scvMap([new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("args"), val: xdr.ScVal.scvVec(c.args) }), new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("func"), val: xdr.ScVal.scvSymbol(c.func) })])));
-    const op = new Contract(this.reg()).call("new_guard", scAddress(owner.publicKey()), scAddress(a.target), callVec(a.freeze), callVec(a.unfreeze), xdr.ScVal.scvSymbol(a.role), xdr.ScVal.scvBytes(asXdrBytes(a.salt ?? randomBytes(32))));
+    const fn = a.hasRole ? "new_role_guard" : "new_guard";
+    const op = new Contract(this.reg()).call(fn, scAddress(owner.publicKey()), scAddress(a.target), callVec(a.freeze), callVec(a.unfreeze), xdr.ScVal.scvSymbol(a.role), xdr.ScVal.scvBytes(asXdrBytes(a.salt ?? randomBytes(32))));
     return this.send<string>(owner, op);
+  }
+
+  /** Anyone: lift the grace hold a slashed or expired arm left on `pool`, once its last ledger has passed. */
+  endGrace(signer: Keypair, pool: string) {
+    return this.invoke<boolean>(signer, this.registryClient(), "end_grace", { pool });
   }
 
   /** Register a pool: escrow `terms.bounty` of `token` and pin the code hashes. Signed by the protocol. */
@@ -645,11 +655,18 @@ export class BreakGlass {
 
   /**
    * Who holds a pool's freeze, by its Guard's record: "Nobody", "Arm" (an open arm; only that arm's end lifts it),
-   * or a hold only the owner lifts: "Owner", "FoundBroken", "Proven", "PinChanged".
+   * "Grace" (a slashed or expired arm's freeze, kept for terms.grace_ledgers; the owner may release it at any time
+   * and anyone may end it after `graceUntil`), or a hold only the owner lifts: "Owner", "FoundBroken", "Proven",
+   * "PinChanged".
    */
   async frozenBy(guard: string): Promise<string> {
     const v = await this.view(this.guardClient(guard), "frozen_by");
     return Array.isArray(v) ? String(v[0]) : typeof v === "object" && v && "tag" in v ? String((v as any).tag) : String(v);
+  }
+
+  /** The last ledger of a grace hold (`Guard.grace_until`); 0 when the Guard holds none. */
+  async graceUntil(guard: string): Promise<number> {
+    return Number(await this.view(this.guardClient(guard), "grace_until"));
   }
 
   /** Owner only: freeze the pool and hold it (`Guard.hold`); an open arm's end will not lift it. */
@@ -872,6 +889,8 @@ export type TermsInput = {
   noticeLedgers: number;
   bond: bigint;
   armWindow: number;
+  /** Ledgers the pool stays frozen after a slashed or expired arm (0..=17,280; default 0: lifted at once). */
+  graceLedgers?: number;
   docHash?: Uint8Array;
   docUrl?: string;
 };
@@ -885,6 +904,7 @@ export function termsArg(t: TermsInput) {
     notice_ledgers: t.noticeLedgers,
     bond: t.bond,
     arm_window: t.armWindow,
+    grace_ledgers: t.graceLedgers ?? 0,
     doc_hash: t.docHash ?? new Uint8Array(32),
     doc_url: t.docUrl ?? "",
   };

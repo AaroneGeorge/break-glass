@@ -94,6 +94,7 @@ export type RegistryEvent =
   | { name: "disarmed"; contract: string; pool: string; reason: DisarmReason; bondTo: string; bond: bigint; unfrozen: boolean }
   | { name: "registered"; contract: string; pool: string; guard: string; verifier: string; token: string; terms: any; pins: any }
   | { name: "guard_deployed"; contract: string; target: string; guard: string; owner: string }
+  | { name: "grace_held"; contract: string; pool: string; until: number }
   | { name: "pins_changed"; contract: string; pool: string; atLedger: number }
   | { name: "withdraw_requested"; contract: string; pool: string; atLedger: number }
   | { name: "withdrawn"; contract: string; pool: string; amount: bigint };
@@ -116,6 +117,8 @@ export function parseRegistryEvent(e: DecodedEvent, registry?: string): Registry
       return { name: "registered", contract: c, pool: e.topics[0], guard: d.guard, verifier: d.verifier, token: d.token, terms: d.terms, pins: d.pins };
     case "guard_deployed":
       return { name: "guard_deployed", contract: c, target: e.topics[0], guard: d.guard, owner: d.owner };
+    case "grace_held":
+      return { name: "grace_held", contract: c, pool: e.topics[0], until: Number(d.until ?? d) };
     case "pins_changed":
       return { name: "pins_changed", contract: c, pool: e.topics[0], atLedger: Number(d.at_ledger) };
     case "withdraw_requested":

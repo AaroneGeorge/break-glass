@@ -44,7 +44,7 @@ export const GuardError = {
    */
   5: {message:"Frozen"},
   /**
-   * `lock` with `Nobody` or `Arm`.
+   * `lock` with `Nobody`, `Arm` or `Grace`.
    */
   6: {message:"BadHold"}
 }
@@ -66,7 +66,7 @@ export interface Call {
  * hold: only the owner lifts it (`Guard.release`, or a `forward` of the call of a one-call unfreeze list), and
  * `arm` is refused while any freeze is recorded.
  */
-export type FrozenBy = {tag: "Nobody", values: void} | {tag: "Arm", values: void} | {tag: "Owner", values: void} | {tag: "FoundBroken", values: void} | {tag: "Proven", values: void} | {tag: "PinChanged", values: void};
+export type FrozenBy = {tag: "Nobody", values: void} | {tag: "Arm", values: void} | {tag: "Owner", values: void} | {tag: "FoundBroken", values: void} | {tag: "Proven", values: void} | {tag: "PinChanged", values: void} | {tag: "Grace", values: void};
 
 export interface Client {
   /**
@@ -85,6 +85,7 @@ export interface Client {
 
   /**
    * Construct and simulate a role transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * The role getter (`new_guard`) or the OZ `AccessControl` role name (`new_role_guard`, see `has_role_check`).
    */
   role: (options?: MethodOptions) => Promise<AssembledTransaction<string>>
 
@@ -99,6 +100,14 @@ export interface Client {
    * True while the target's role getter names this Guard.
    */
   armed: (options?: MethodOptions) => Promise<AssembledTransaction<boolean>>
+
+  /**
+   * Construct and simulate a grace transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Registry only, when an arm ends with its bond slashed: keep the freeze if it is still the arm's own, as a
+   * grace hold until ledger `until` (`Grace`). If the owner took the role back during the arm, the freeze is
+   * the owner's now (`Owner`). Anything else is left as it is. True if the grace hold was set.
+   */
+  grace: ({until}: {until: u32}, options?: MethodOptions) => Promise<AssembledTransaction<boolean>>
 
   /**
    * Construct and simulate a owner transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
@@ -133,7 +142,7 @@ export interface Client {
 
   /**
    * Construct and simulate a release transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Owner only: lift any freeze (a hold, a lock or an open arm's) and record `Nobody`.
+   * Owner only: lift any freeze (a hold, a lock, a grace hold or an open arm's) and record `Nobody`.
    */
   release: (options?: MethodOptions) => Promise<AssembledTransaction<null>>
 
@@ -168,10 +177,23 @@ export interface Client {
   unfrozen: (options?: MethodOptions) => Promise<AssembledTransaction<boolean>>
 
   /**
+   * Construct and simulate a end_grace transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Registry only (its `end_grace`, open to anyone): lift a grace hold once its last ledger has passed. If the
+   * owner took the role back meanwhile, the freeze is the owner's now and nothing runs. True if it lifted it.
+   */
+  end_grace: (options?: MethodOptions) => Promise<AssembledTransaction<boolean>>
+
+  /**
    * Construct and simulate a frozen_by transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Who holds the freeze, by this Guard's record.
    */
   frozen_by: (options?: MethodOptions) => Promise<AssembledTransaction<FrozenBy>>
+
+  /**
+   * Construct and simulate a grace_until transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * The last ledger of the current (or last) grace hold; 0 if there never was one.
+   */
+  grace_until: (options?: MethodOptions) => Promise<AssembledTransaction<u32>>
 
   /**
    * Construct and simulate a can_unfreeze transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
@@ -190,6 +212,12 @@ export interface Client {
   reports_pause: (options?: MethodOptions) => Promise<AssembledTransaction<boolean>>
 
   /**
+   * Construct and simulate a has_role_check transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * True for a Guard made by `new_role_guard`: `armed()` asks the target's `has_role(this, role)`.
+   */
+  has_role_check: (options?: MethodOptions) => Promise<AssembledTransaction<boolean>>
+
+  /**
    * Construct and simulate a unfreeze_calls transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    */
   unfreeze_calls: (options?: MethodOptions) => Promise<AssembledTransaction<Array<Call>>>
@@ -198,7 +226,7 @@ export interface Client {
 export class Client extends ContractClient {
   static async deploy<T = Client>(
         /** Constructor/Initialization Args for the contract's `__constructor` method */
-        {owner, target, registry, sandbox, freeze, unfreeze, role}: {owner: string, target: string, registry: string, sandbox: string, freeze: Array<Call>, unfreeze: Array<Call>, role: string},
+        {owner, target, registry, sandbox, freeze, unfreeze, role, has_role}: {owner: string, target: string, registry: string, sandbox: string, freeze: Array<Call>, unfreeze: Array<Call>, role: string, has_role: boolean},
     /** Options for initializing a Client as well as for calling a method, with extras specific to deploying. */
     options: MethodOptions &
       Omit<ContractClientOptions, "contractId"> & {
@@ -210,37 +238,41 @@ export class Client extends ContractClient {
         format?: "hex" | "base64";
       }
   ): Promise<AssembledTransaction<T>> {
-    return ContractClient.deploy({owner, target, registry, sandbox, freeze, unfreeze, role}, options)
+    return ContractClient.deploy({owner, target, registry, sandbox, freeze, unfreeze, role, has_role}, options)
   }
   constructor(public readonly options: ContractClientOptions) {
     super(
       new ContractSpec([ "AAAABQAAAF5UaGUgb3duZXIgdXNlZCBpdHMgcm9sZSB0aHJvdWdoIHRoZSBHdWFyZCAoZm9yIGV4YW1wbGUgdG8gdW5mcmVlemUsIG9yIHRvIHRha2UgdGhlIHJvbGUgYmFjaykuAAAAAAAAAAAACUZvcndhcmRlZAAAAAAAAAEAAAAJZm9yd2FyZGVkAAAAAAAAAgAAAAAAAAAGdGFyZ2V0AAAAAAATAAAAAQAAAAAAAAAEZnVuYwAAABEAAAAAAAAAAg==",
-        "AAAABAAAAAAAAAAAAAAACkd1YXJkRXJyb3IAAAAAAAYAAAAAAAAAC0VtcHR5RnJlZXplAAAAAAEAAAAAAAAADFRvb01hbnlDYWxscwAAAAIAAAAAAAAAC1Rvb01hbnlBcmdzAAAAAAMAAAAAAAAACk5vVW5mcmVlemUAAAAAAAQAAAA9YHBhdXNlYCAoYW4gYXJtKSBvbiBhIHBvb2wgdGhhdCBpcyBhbHJlYWR5IGZyb3plbiwgYnkgYW55b25lLgAAAAAAAAZGcm96ZW4AAAAAAAUAAAAeYGxvY2tgIHdpdGggYE5vYm9keWAgb3IgYEFybWAuAAAAAAAHQmFkSG9sZAAAAAAG",
+        "AAAABAAAAAAAAAAAAAAACkd1YXJkRXJyb3IAAAAAAAYAAAAAAAAAC0VtcHR5RnJlZXplAAAAAAEAAAAAAAAADFRvb01hbnlDYWxscwAAAAIAAAAAAAAAC1Rvb01hbnlBcmdzAAAAAAMAAAAAAAAACk5vVW5mcmVlemUAAAAAAAQAAAA9YHBhdXNlYCAoYW4gYXJtKSBvbiBhIHBvb2wgdGhhdCBpcyBhbHJlYWR5IGZyb3plbiwgYnkgYW55b25lLgAAAAAAAAZGcm96ZW4AAAAAAAUAAAAnYGxvY2tgIHdpdGggYE5vYm9keWAsIGBBcm1gIG9yIGBHcmFjZWAuAAAAAAdCYWRIb2xkAAAAAAY=",
         "AAAABQAAACtUaGUgcmVjb3JkIG9mIHdobyBob2xkcyB0aGUgZnJlZXplIGNoYW5nZWQuAAAAAAAAAAAKRnJlZXplSGVsZAAAAAAAAQAAAAtmcmVlemVfaGVsZAAAAAACAAAAAAAAAAZ0YXJnZXQAAAAAABMAAAABAAAAAAAAAAJieQAAAAAH0AAAAAhGcm96ZW5CeQAAAAAAAAAC",
         "AAAAAAAAAHZPd25lciBvbmx5OiBmcmVlemUgdGhlIHBvb2wgYW5kIGhvbGQgaXQgKGBPd25lcmApLiBBbiBvcGVuIGFybSdzIGZyZWV6ZSBiZWNvbWVzIHRoZSBvd25lcidzOiBpdHMgZW5kIHdpbGwgbm90CmxpZnQgaXQuAAAAAAAEaG9sZAAAAAAAAAAA",
         "AAAAAAAAAJxSZWdpc3RyeSBvbmx5OiBmcmVlemUgKHVubGVzcyB0aGUgdGFyZ2V0IHJlcG9ydHMgaXQgaXMgcGF1c2VkIGFscmVhZHkpIGFuZCByZWNvcmQgYSBob2xkIHRoYXQgb25seSB0aGUKb3duZXIgbGlmdHM6IGBGb3VuZEJyb2tlbmAsIGBQcm92ZW5gIG9yIGBQaW5DaGFuZ2VkYC4AAAAEbG9jawAAAAEAAAAAAAAAA3doeQAAAAfQAAAACEZyb3plbkJ5AAAAAA==",
-        "AAAAAAAAAAAAAAAEcm9sZQAAAAAAAAABAAAAEQ==",
+        "AAAAAAAAAGtUaGUgcm9sZSBnZXR0ZXIgKGBuZXdfZ3VhcmRgKSBvciB0aGUgT1ogYEFjY2Vzc0NvbnRyb2xgIHJvbGUgbmFtZSAoYG5ld19yb2xlX2d1YXJkYCwgc2VlIGBoYXNfcm9sZV9jaGVja2ApLgAAAAAEcm9sZQAAAAAAAAABAAAAEQ==",
         "AAAAAAAAAGxTYW5kYm94IG9ubHk6IGxpZnQgdGhlIGZyZWV6ZSBmb3IgdGhlIFNhbmRib3gncyBmcmFtZS4gVGhlIFNhbmRib3ggbmV2ZXIgcmV0dXJucyBPaywgc28gdGhpcyBuZXZlciBwZXJzaXN0cy4AAAAEdGhhdwAAAAAAAAAA",
         "AAAAAAAAADVUcnVlIHdoaWxlIHRoZSB0YXJnZXQncyByb2xlIGdldHRlciBuYW1lcyB0aGlzIEd1YXJkLgAAAAAAAAVhcm1lZAAAAAAAAAAAAAABAAAAAQ==",
+        "AAAAAAAAAS1SZWdpc3RyeSBvbmx5LCB3aGVuIGFuIGFybSBlbmRzIHdpdGggaXRzIGJvbmQgc2xhc2hlZDoga2VlcCB0aGUgZnJlZXplIGlmIGl0IGlzIHN0aWxsIHRoZSBhcm0ncyBvd24sIGFzIGEKZ3JhY2UgaG9sZCB1bnRpbCBsZWRnZXIgYHVudGlsYCAoYEdyYWNlYCkuIElmIHRoZSBvd25lciB0b29rIHRoZSByb2xlIGJhY2sgZHVyaW5nIHRoZSBhcm0sIHRoZSBmcmVlemUgaXMKdGhlIG93bmVyJ3Mgbm93IChgT3duZXJgKS4gQW55dGhpbmcgZWxzZSBpcyBsZWZ0IGFzIGl0IGlzLiBUcnVlIGlmIHRoZSBncmFjZSBob2xkIHdhcyBzZXQuAAAAAAAABWdyYWNlAAAAAAAAAQAAAAAAAAAFdW50aWwAAAAAAAAEAAAAAQAAAAE=",
         "AAAAAAAAAAAAAAAFb3duZXIAAAAAAAAAAAAAAQAAABM=",
         "AAAAAAAAAMRSZWdpc3RyeSBvbmx5LCBmb3IgYW4gYXJtOiBmcmVlemUgYW4gb3BlbiBwb29sIGFuZCByZWNvcmQgYEFybWAuIFJlZnVzZWQgKGBGcm96ZW5gKSBpZiBhbnkgZnJlZXplIGlzCnJlY29yZGVkIG9yIHRoZSB0YXJnZXQgcmVwb3J0cyBpdHNlbGYgcGF1c2VkOiBhbiBhcm0gbmV2ZXIgdGFrZXMgb3ZlciBhIGZyZWV6ZSBpdCBkaWQgbm90IG1ha2UuAAAABXBhdXNlAAAAAAAAAAAAAAA=",
         "AAAAAAAAAAAAAAAGcGF1c2VyAAAAAAAAAAAAAQAAA+gAAAAT",
         "AAAAAAAAAAAAAAAGdGFyZ2V0AAAAAAAAAAAAAQAAABM=",
         "AAAAAAAAAaVPd25lciBvbmx5OiBhbnkgY2FsbCB0aGUgcm9sZSBhbGxvd3MsIGZvciBleGFtcGxlIGBzZXRfY29udHJvbGxlcihvd25lcilgIHRvIHRha2UgdGhlIHJvbGUgYmFjayAodGhlbgpgYXJtZWQoKWAgaXMgZmFsc2UgYW5kIGNsYWltcyBzdG9wKS4gQSBjYWxsIGVxdWFsIHRvIG9uZSBpbiB0aGUgZnJlZXplIGxpc3QgcmVjb3JkcyBhbiBvd25lciBob2xkLCBhcyBgaG9sZGAKZG9lcy4gQSBjYWxsIGVxdWFsIHRvIGEgb25lLWNhbGwgdW5mcmVlemUgbGlzdCBsaWZ0cyB0aGUgcmVjb3JkLCBhcyBgcmVsZWFzZWAgZG9lczsgd2l0aCBhIGxvbmdlciB1bmZyZWV6ZQpsaXN0IG9uZSBjYWxsIG1heSBsZWF2ZSB0aGUgcmVzdCBob2xkaW5nIHRoZSBmcmVlemUsIHNvIHRoZSByZWNvcmQgc3RheXMgdW50aWwgYHJlbGVhc2VgIHJ1bnMgdGhlbSBhbGwuAAAAAAAAB2ZvcndhcmQAAAAAAgAAAAAAAAAEZnVuYwAAABEAAAAAAAAABGFyZ3MAAAPqAAAAAAAAAAEAAAAA",
-        "AAAAAAAAAFJPd25lciBvbmx5OiBsaWZ0IGFueSBmcmVlemUgKGEgaG9sZCwgYSBsb2NrIG9yIGFuIG9wZW4gYXJtJ3MpIGFuZCByZWNvcmQgYE5vYm9keWAuAAAAAAAHcmVsZWFzZQAAAAAAAAAAAA==",
+        "AAAAAAAAAGBPd25lciBvbmx5OiBsaWZ0IGFueSBmcmVlemUgKGEgaG9sZCwgYSBsb2NrLCBhIGdyYWNlIGhvbGQgb3IgYW4gb3BlbiBhcm0ncykgYW5kIHJlY29yZCBgTm9ib2R5YC4AAAAHcmVsZWFzZQAAAAAAAAAAAA==",
         "AAAAAAAAAAAAAAAHc2FuZGJveAAAAAAAAAAAAQAAABM=",
         "AAAAAAAAAT5SZWdpc3RyeSBvbmx5LCB3aGVuIGFuIGFybSBlbmRzIHdpdGhvdXQgYSBwcm92ZW4gbG9zczogbGlmdCB0aGUgZnJlZXplIG9ubHkgaWYgaXQgaXMgc3RpbGwgdGhlIGFybSdzIG93bgooYEFybWApLiBBbnl0aGluZyBlbHNlICh0aGUgb3duZXIncyBob2xkLCBhIGxvY2ssIG5vdGhpbmcpIGlzIGxlZnQgYXMgaXQgaXMuIElmIHRoZSBvd25lciB0b29rIHRoZSByb2xlIGJhY2sKZHVyaW5nIHRoZSBhcm0sIHRoZSBmcmVlemUgaXMgdGhlIG93bmVyJ3Mgbm93IChgT3duZXJgKSBhbmQgbm90aGluZyBydW5zLiBUcnVlIGlmIHRoZSBmcmVlemUgd2FzIGxpZnRlZC4AAAAAAAd1bnBhdXNlAAAAAAAAAAABAAAAAQ==",
         "AAAAAAAAADNTYW5kYm94IG9ubHk6IGZyZWV6ZSBhZ2FpbiBhdCB0aGUgZW5kIG9mIGl0cyBmcmFtZS4AAAAACHJlZnJlZXplAAAAAAAAAAA=",
         "AAAAAAAAAAAAAAAIcmVnaXN0cnkAAAAAAAAAAQAAABM=",
         "AAAAAAAAAEFObyBmcmVlemUgcmVjb3JkZWQsIGFuZCB0aGUgdGFyZ2V0IGRvZXMgbm90IHJlcG9ydCBpdHNlbGYgcGF1c2VkLgAAAAAAAAh1bmZyb3plbgAAAAAAAAABAAAAAQ==",
+        "AAAAAAAAANRSZWdpc3RyeSBvbmx5IChpdHMgYGVuZF9ncmFjZWAsIG9wZW4gdG8gYW55b25lKTogbGlmdCBhIGdyYWNlIGhvbGQgb25jZSBpdHMgbGFzdCBsZWRnZXIgaGFzIHBhc3NlZC4gSWYgdGhlCm93bmVyIHRvb2sgdGhlIHJvbGUgYmFjayBtZWFud2hpbGUsIHRoZSBmcmVlemUgaXMgdGhlIG93bmVyJ3Mgbm93IGFuZCBub3RoaW5nIHJ1bnMuIFRydWUgaWYgaXQgbGlmdGVkIGl0LgAAAAllbmRfZ3JhY2UAAAAAAAAAAAAAAQAAAAE=",
         "AAAAAAAAAC1XaG8gaG9sZHMgdGhlIGZyZWV6ZSwgYnkgdGhpcyBHdWFyZCdzIHJlY29yZC4AAAAAAAAJZnJvemVuX2J5AAAAAAAAAAAAAAEAAAfQAAAACEZyb3plbkJ5",
+        "AAAAAAAAAE5UaGUgbGFzdCBsZWRnZXIgb2YgdGhlIGN1cnJlbnQgKG9yIGxhc3QpIGdyYWNlIGhvbGQ7IDAgaWYgdGhlcmUgbmV2ZXIgd2FzIG9uZS4AAAAAAAtncmFjZV91bnRpbAAAAAAAAAAAAQAAAAQ=",
         "AAAAAAAAAAAAAAAMY2FuX3VuZnJlZXplAAAAAAAAAAEAAAAB",
         "AAAAAAAAAAAAAAAMZnJlZXplX2NhbGxzAAAAAAAAAAEAAAPqAAAH0AAAAARDYWxs",
-        "AAAAAAAAAAAAAAANX19jb25zdHJ1Y3RvcgAAAAAAAAcAAAAAAAAABW93bmVyAAAAAAAAEwAAAAAAAAAGdGFyZ2V0AAAAAAATAAAAAAAAAAhyZWdpc3RyeQAAABMAAAAAAAAAB3NhbmRib3gAAAAAEwAAAAAAAAAGZnJlZXplAAAAAAPqAAAH0AAAAARDYWxsAAAAAAAAAAh1bmZyZWV6ZQAAA+oAAAfQAAAABENhbGwAAAAAAAAABHJvbGUAAAARAAAAAA==",
+        "AAAAAAAAAAAAAAANX19jb25zdHJ1Y3RvcgAAAAAAAAgAAAAAAAAABW93bmVyAAAAAAAAEwAAAAAAAAAGdGFyZ2V0AAAAAAATAAAAAAAAAAhyZWdpc3RyeQAAABMAAAAAAAAAB3NhbmRib3gAAAAAEwAAAAAAAAAGZnJlZXplAAAAAAPqAAAH0AAAAARDYWxsAAAAAAAAAAh1bmZyZWV6ZQAAA+oAAAfQAAAABENhbGwAAAAAAAAABHJvbGUAAAARAAAAAAAAAAhoYXNfcm9sZQAAAAEAAAAA",
         "AAAAAAAAAF9UcnVlIGlmIHRoZSB0YXJnZXQgYW5zd2VyZWQgYHBhdXNlZCgpYCBhdCBkZXBsb3ltZW50ICh0aGUgR3VhcmQgdGhlbiBhc2tzIGl0IGJlZm9yZSBlYWNoIGxpc3QpLgAAAAANcmVwb3J0c19wYXVzZQAAAAAAAAAAAAABAAAAAQ==",
+        "AAAAAAAAAF5UcnVlIGZvciBhIEd1YXJkIG1hZGUgYnkgYG5ld19yb2xlX2d1YXJkYDogYGFybWVkKClgIGFza3MgdGhlIHRhcmdldCdzIGBoYXNfcm9sZSh0aGlzLCByb2xlKWAuAAAAAAAOaGFzX3JvbGVfY2hlY2sAAAAAAAAAAAABAAAAAQ==",
         "AAAAAAAAAAAAAAAOdW5mcmVlemVfY2FsbHMAAAAAAAAAAAABAAAD6gAAB9AAAAAEQ2FsbA==",
         "AAAAAQAAAMBPbmUgY2FsbCBhIEd1YXJkIG1ha2VzIG9uIGl0cyB0YXJnZXQuIEFuIGFyZ3VtZW50IGVxdWFsIHRvIHRoZSBzeW1ib2wgYF9fc2VsZmAgaXMgcmVwbGFjZWQgYnkgdGhlIEd1YXJkJ3Mgb3duCmFkZHJlc3MgYXQgY2FsbCB0aW1lIChmb3IgaW50ZXJmYWNlcyBzdWNoIGFzIERlRmluZGV4IGByZXNjdWUoc3RyYXRlZ3ksIGNhbGxlcilgKS4AAAAAAAAABENhbGwAAAACAAAAAAAAAARhcmdzAAAD6gAAAAAAAAAAAAAABGZ1bmMAAAAR",
-        "AAAAAgAAAXZXaG8gaG9sZHMgYSBwb29sJ3MgZnJlZXplLCBhcyBpdHMgR3VhcmQgcmVjb3JkcyBpdC4gT25seSBhbiBhcm0gKHRoZSBSZWdpc3RyeSdzIGBwYXVzZWApIHNldHMgYEFybWAsIGFuZCB0aGUKUmVnaXN0cnkgbWF5IGxpZnQgb25seSB0aGF0IG9uZSAoYHVucGF1c2VgLCB3aGVuIHRoZSBhcm0gZW5kcyB3aXRob3V0IGEgcHJvdmVuIGxvc3MpLiBFdmVyeSBvdGhlciBmcmVlemUgaXMgYQpob2xkOiBvbmx5IHRoZSBvd25lciBsaWZ0cyBpdCAoYEd1YXJkLnJlbGVhc2VgLCBvciBhIGBmb3J3YXJkYCBvZiB0aGUgY2FsbCBvZiBhIG9uZS1jYWxsIHVuZnJlZXplIGxpc3QpLCBhbmQKYGFybWAgaXMgcmVmdXNlZCB3aGlsZSBhbnkgZnJlZXplIGlzIHJlY29yZGVkLgAAAAAAAAAAAAhGcm96ZW5CeQAAAAYAAAAAAAAAOk5vIGZyZWV6ZSB0aHJvdWdoIHRoaXMgR3VhcmQgKG9yIHRoZSBsYXN0IG9uZSB3YXMgbGlmdGVkKS4AAAAAAAZOb2JvZHkAAAAAAAAAAAAbQW4gb3BlbiBhcm0gZnJvemUgdGhlIHBvb2wuAAAAAANBcm0AAAAAAAAAAGtUaGUgb3duZXIgZnJvemUgaXQgKGBob2xkYCwgb3IgYGZvcndhcmRgIG9mIGEgY2FsbCBpbiB0aGUgZnJlZXplIGxpc3QpLCBvciB0b29rIHRoZSByb2xlIGJhY2sgdW5kZXIgYW4gYXJtLgAAAAAFT3duZXIAAAAAAAAAAAAAJUEgZm91bmQtYnJva2VuIGNsYWltIGZyb3plIGl0ICgxMDAzKS4AAAAAAAALRm91bmRCcm9rZW4AAAAAAAAAAFtBIHByb3ZlbiBsb3NzIGZyb3plIGl0OiBhIHBhaWQgY2xhaW0sIG9yIHVuZGVyIGFuIGFybSBhIGxvc3MgdGhhdCBkaWQgbm90IHBheSAoMTAwNiwgMTAwNykuAAAAAAZQcm92ZW4AAAAAAAAAAAAoQSBwaW5uZWQgY29kZSBoYXNoIGNoYW5nZWQgdW5kZXIgYW4gYXJtLgAAAApQaW5DaGFuZ2VkAAA=" ]),
+        "AAAAAgAAAXZXaG8gaG9sZHMgYSBwb29sJ3MgZnJlZXplLCBhcyBpdHMgR3VhcmQgcmVjb3JkcyBpdC4gT25seSBhbiBhcm0gKHRoZSBSZWdpc3RyeSdzIGBwYXVzZWApIHNldHMgYEFybWAsIGFuZCB0aGUKUmVnaXN0cnkgbWF5IGxpZnQgb25seSB0aGF0IG9uZSAoYHVucGF1c2VgLCB3aGVuIHRoZSBhcm0gZW5kcyB3aXRob3V0IGEgcHJvdmVuIGxvc3MpLiBFdmVyeSBvdGhlciBmcmVlemUgaXMgYQpob2xkOiBvbmx5IHRoZSBvd25lciBsaWZ0cyBpdCAoYEd1YXJkLnJlbGVhc2VgLCBvciBhIGBmb3J3YXJkYCBvZiB0aGUgY2FsbCBvZiBhIG9uZS1jYWxsIHVuZnJlZXplIGxpc3QpLCBhbmQKYGFybWAgaXMgcmVmdXNlZCB3aGlsZSBhbnkgZnJlZXplIGlzIHJlY29yZGVkLgAAAAAAAAAAAAhGcm96ZW5CeQAAAAcAAAAAAAAAOk5vIGZyZWV6ZSB0aHJvdWdoIHRoaXMgR3VhcmQgKG9yIHRoZSBsYXN0IG9uZSB3YXMgbGlmdGVkKS4AAAAAAAZOb2JvZHkAAAAAAAAAAAAbQW4gb3BlbiBhcm0gZnJvemUgdGhlIHBvb2wuAAAAAANBcm0AAAAAAAAAAGtUaGUgb3duZXIgZnJvemUgaXQgKGBob2xkYCwgb3IgYGZvcndhcmRgIG9mIGEgY2FsbCBpbiB0aGUgZnJlZXplIGxpc3QpLCBvciB0b29rIHRoZSByb2xlIGJhY2sgdW5kZXIgYW4gYXJtLgAAAAAFT3duZXIAAAAAAAAAAAAAJUEgZm91bmQtYnJva2VuIGNsYWltIGZyb3plIGl0ICgxMDAzKS4AAAAAAAALRm91bmRCcm9rZW4AAAAAAAAAAFtBIHByb3ZlbiBsb3NzIGZyb3plIGl0OiBhIHBhaWQgY2xhaW0sIG9yIHVuZGVyIGFuIGFybSBhIGxvc3MgdGhhdCBkaWQgbm90IHBheSAoMTAwNiwgMTAwNykuAAAAAAZQcm92ZW4AAAAAAAAAAAAoQSBwaW5uZWQgY29kZSBoYXNoIGNoYW5nZWQgdW5kZXIgYW4gYXJtLgAAAApQaW5DaGFuZ2VkAAAAAAAAAAAApUFuIGFybSBlbmRlZCB3aXRoIGl0cyBib25kIHNsYXNoZWQgYW5kIHRoZSBhcm0ncyBmcmVlemUgYmVjYW1lIGEgZ3JhY2UgaG9sZDogdGhlIG93bmVyIGxpZnRzIGl0IGF0IGFueSB0aW1lLAphbnlvbmUgYWZ0ZXIgYGdyYWNlX3VudGlsYCAodGhlIFJlZ2lzdHJ5J3MgYGVuZF9ncmFjZWApLgAAAAAAAAVHcmFjZQAAAA==" ]),
       options
     )
   }
@@ -250,6 +282,7 @@ export class Client extends ContractClient {
         role: this.txFromJSON<string>,
         thaw: this.txFromJSON<null>,
         armed: this.txFromJSON<boolean>,
+        grace: this.txFromJSON<boolean>,
         owner: this.txFromJSON<string>,
         pause: this.txFromJSON<null>,
         pauser: this.txFromJSON<Option<string>>,
@@ -261,10 +294,13 @@ export class Client extends ContractClient {
         refreeze: this.txFromJSON<null>,
         registry: this.txFromJSON<string>,
         unfrozen: this.txFromJSON<boolean>,
+        end_grace: this.txFromJSON<boolean>,
         frozen_by: this.txFromJSON<FrozenBy>,
+        grace_until: this.txFromJSON<u32>,
         can_unfreeze: this.txFromJSON<boolean>,
         freeze_calls: this.txFromJSON<Array<Call>>,
         reports_pause: this.txFromJSON<boolean>,
+        has_role_check: this.txFromJSON<boolean>,
         unfreeze_calls: this.txFromJSON<Array<Call>>
   }
 }

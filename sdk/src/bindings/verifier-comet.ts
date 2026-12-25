@@ -39,7 +39,11 @@ export const CometVerifierError = {
   /**
    * A pool token is not a Stellar Asset Contract.
    */
-  3: {message:"NotSac"}
+  3: {message:"NotSac"},
+  /**
+   * No canary: this contract's address holds no LP shares of the pool.
+   */
+  4: {message:"NoCanary"}
 }
 
 
@@ -66,6 +70,12 @@ export interface Client {
   floor: (options?: MethodOptions) => Promise<AssembledTransaction<i128>>
 
   /**
+   * Construct and simulate a canary transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * `R`: the canary, the LP shares this contract held at construction. Its shares now are `pool.balance(this)`.
+   */
+  canary: (options?: MethodOptions) => Promise<AssembledTransaction<i128>>
+
+  /**
    * Construct and simulate a tokens transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    */
   tokens: (options?: MethodOptions) => Promise<AssembledTransaction<Array<string>>>
@@ -81,17 +91,15 @@ export interface Client {
 
   /**
    * Construct and simulate a ratchet transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Raise the floor to the current value. Open to anyone: V never falls in normal use. A pool with no LP share
-   * keeps its floor.
+   * Raise the floor to the current value. Open to anyone: the value never falls in normal use.
    */
   ratchet: (options?: MethodOptions) => Promise<AssembledTransaction<i128>>
 
   /**
    * Construct and simulate a reading transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * `value` V and `ok` (V at least the floor less 1 bp). A pool with no LP share reads `ok` with value
-   * `i128::MAX`: nobody holds a share, so nobody can lose, and Comet cannot be joined again (its joins divide by
-   * the supply), so the reading never comes back down. An exit of the last share inside a claim's frame is then a
-   * rise, never a loss, and an emptied pool is not broken (finding F9: it used to read broken, a free freeze).
+   * `value` (V times the canary's share of `R`) and `ok` (value at least the floor less 1 bp). Every other LP
+   * may exit: the canary keeps a share in the pool, so the value per share stays defined and an emptied pool is
+   * not broken (finding F9).
    */
   reading: ({pool}: {pool: string}, options?: MethodOptions) => Promise<AssembledTransaction<Reading>>
 
@@ -120,13 +128,14 @@ export class Client extends ContractClient {
   }
   constructor(public readonly options: ContractClientOptions) {
     super(
-      new ContractSpec([ "AAAABAAAAAAAAAAAAAAAEkNvbWV0VmVyaWZpZXJFcnJvcgAAAAAAAwAAAAAAAAAKQmFkV2VpZ2h0cwAAAAAAAQAAAAAAAAAJV3JvbmdQb29sAAAAAAAAAgAAAC1BIHBvb2wgdG9rZW4gaXMgbm90IGEgU3RlbGxhciBBc3NldCBDb250cmFjdC4AAAAAAAAGTm90U2FjAAAAAAAD",
+      new ContractSpec([ "AAAABAAAAAAAAAAAAAAAEkNvbWV0VmVyaWZpZXJFcnJvcgAAAAAABAAAAAAAAAAKQmFkV2VpZ2h0cwAAAAAAAQAAAAAAAAAJV3JvbmdQb29sAAAAAAAAAgAAAC1BIHBvb2wgdG9rZW4gaXMgbm90IGEgU3RlbGxhciBBc3NldCBDb250cmFjdC4AAAAAAAAGTm90U2FjAAAAAAADAAAAQk5vIGNhbmFyeTogdGhpcyBjb250cmFjdCdzIGFkZHJlc3MgaG9sZHMgbm8gTFAgc2hhcmVzIG9mIHRoZSBwb29sLgAAAAAACE5vQ2FuYXJ5AAAABA==",
         "AAAAAAAAAAAAAAAEcG9vbAAAAAAAAAABAAAAEw==",
         "AAAAAAAAAAAAAAAFZmxvb3IAAAAAAAAAAAAAAQAAAAs=",
+        "AAAAAAAAAGtgUmA6IHRoZSBjYW5hcnksIHRoZSBMUCBzaGFyZXMgdGhpcyBjb250cmFjdCBoZWxkIGF0IGNvbnN0cnVjdGlvbi4gSXRzIHNoYXJlcyBub3cgYXJlIGBwb29sLmJhbGFuY2UodGhpcylgLgAAAAAGY2FuYXJ5AAAAAAAAAAAAAQAAAAs=",
         "AAAAAAAAAAAAAAAGdG9rZW5zAAAAAAAAAAAAAQAAA+oAAAAT",
         "AAAAAAAAAY9Cb29rIGV2ZXJ5IHRva2VuIHRoZSBwb29sIGhvbGRzIGFib3ZlIGl0cyBvd24gcmVjb3JkIHdpdGggQ29tZXQncyBvcGVuIGBndWxwYCAob25seSB0aG9zZSwgc28gYSBoZWFsdGh5CnBvb2wgd2l0aCBub3RoaW5nIGRvbmF0ZWQgc2VlcyBubyB3cml0ZSkuIE9wZW4gdG8gYW55b25lLCBsaWtlIGBndWxwYCBpdHNlbGYuIFRoZSBTYW5kYm94IGNhbGxzIGl0IGluc2lkZQppdHMgZnJhbWUganVzdCBiZWZvcmUgdGhlIGZpcnN0IHJlYWRpbmcsIHNvIGEgZG9uYXRpb24gY291bnRzIGluIGB2MGAgYW5kIGFuIGV4cGxvaXQgY2Fubm90IGJvb2sgaXQgbGF0ZXIgdG8KY292ZXIgYSBsb3NzLiBCb29raW5nIG9ubHkgcmFpc2VzIFY6IHJlY29yZHMgcmlzZSB0byB3aGF0IHRoZSBwb29sIHJlYWxseSBob2xkcy4AAAAAB3ByZXBhcmUAAAAAAQAAAAAAAAAEcG9vbAAAABMAAAAA",
-        "AAAAAAAAAHtSYWlzZSB0aGUgZmxvb3IgdG8gdGhlIGN1cnJlbnQgdmFsdWUuIE9wZW4gdG8gYW55b25lOiBWIG5ldmVyIGZhbGxzIGluIG5vcm1hbCB1c2UuIEEgcG9vbCB3aXRoIG5vIExQIHNoYXJlCmtlZXBzIGl0cyBmbG9vci4AAAAAB3JhdGNoZXQAAAAAAAAAAAEAAAAL",
-        "AAAAAAAAAahgdmFsdWVgIFYgYW5kIGBva2AgKFYgYXQgbGVhc3QgdGhlIGZsb29yIGxlc3MgMSBicCkuIEEgcG9vbCB3aXRoIG5vIExQIHNoYXJlIHJlYWRzIGBva2Agd2l0aCB2YWx1ZQpgaTEyODo6TUFYYDogbm9ib2R5IGhvbGRzIGEgc2hhcmUsIHNvIG5vYm9keSBjYW4gbG9zZSwgYW5kIENvbWV0IGNhbm5vdCBiZSBqb2luZWQgYWdhaW4gKGl0cyBqb2lucyBkaXZpZGUgYnkKdGhlIHN1cHBseSksIHNvIHRoZSByZWFkaW5nIG5ldmVyIGNvbWVzIGJhY2sgZG93bi4gQW4gZXhpdCBvZiB0aGUgbGFzdCBzaGFyZSBpbnNpZGUgYSBjbGFpbSdzIGZyYW1lIGlzIHRoZW4gYQpyaXNlLCBuZXZlciBhIGxvc3MsIGFuZCBhbiBlbXB0aWVkIHBvb2wgaXMgbm90IGJyb2tlbiAoZmluZGluZyBGOTogaXQgdXNlZCB0byByZWFkIGJyb2tlbiwgYSBmcmVlIGZyZWV6ZSkuAAAAB3JlYWRpbmcAAAAAAQAAAAAAAAAEcG9vbAAAABMAAAABAAAH0AAAAAdSZWFkaW5nAA==",
+        "AAAAAAAAAFpSYWlzZSB0aGUgZmxvb3IgdG8gdGhlIGN1cnJlbnQgdmFsdWUuIE9wZW4gdG8gYW55b25lOiB0aGUgdmFsdWUgbmV2ZXIgZmFsbHMgaW4gbm9ybWFsIHVzZS4AAAAAAAdyYXRjaGV0AAAAAAAAAAABAAAACw==",
+        "AAAAAAAAAO5gdmFsdWVgIChWIHRpbWVzIHRoZSBjYW5hcnkncyBzaGFyZSBvZiBgUmApIGFuZCBgb2tgICh2YWx1ZSBhdCBsZWFzdCB0aGUgZmxvb3IgbGVzcyAxIGJwKS4gRXZlcnkgb3RoZXIgTFAKbWF5IGV4aXQ6IHRoZSBjYW5hcnkga2VlcHMgYSBzaGFyZSBpbiB0aGUgcG9vbCwgc28gdGhlIHZhbHVlIHBlciBzaGFyZSBzdGF5cyBkZWZpbmVkIGFuZCBhbiBlbXB0aWVkIHBvb2wgaXMKbm90IGJyb2tlbiAoZmluZGluZyBGOSkuAAAAAAAHcmVhZGluZwAAAAABAAAAAAAAAARwb29sAAAAEwAAAAEAAAfQAAAAB1JlYWRpbmcA",
         "AAAAAAAAAAAAAAAHd2VpZ2h0cwAAAAAAAAAAAQAAA+oAAAAE",
         "AAAAAAAAAAAAAAANX19jb25zdHJ1Y3RvcgAAAAAAAAMAAAAAAAAABHBvb2wAAAATAAAAAAAAAAZ0b2tlbnMAAAAAA+oAAAATAAAAAAAAAAd3ZWlnaHRzAAAAA+oAAAAEAAAAAA==",
         "AAAAAQAAAatXaGF0IGEgdmVyaWZpZXIgcmV0dXJuczogaXMgdGhlIHByb3RvY29sJ3MgaW52YXJpYW50IGludGFjdCwgYW5kIHRoZSB2YWx1ZSBpdCBwcm90ZWN0cyAoZm9yIGEgcG9vbDogdmFsdWUgcGVyCkxQIHNoYXJlKS4gVGhlIFNhbmRib3ggY29tcGFyZXMgYHZhbHVlYCBiZWZvcmUgYW5kIGFmdGVyIHRoZSBleHBsb2l0LCBpbiBvbmUgZnJhbWU6IGEgZmFsbCBvZiBtb3JlIHRoYW4KYGNvZGU6OlRPTEVSQU5DRV9CUFNgIGlzIGEgcHJvdmVuIGxvc3MsIHdoYXRldmVyIGBva2Agc2F5cyBhZnRlcndhcmRzLiBTbyBgdmFsdWVgIG11c3QgYmUgYSBxdWFudGl0eSBub3JtYWwgdXNlCm5ldmVyIGxvd2VycyAocGVyIHNoYXJlLCBub3QgYSByYXcgYmFsYW5jZSk7IGBvayA9PSBmYWxzZWAgYmVmb3JlIHRoZSBleHBsb2l0IG1lYW5zICJhbHJlYWR5IGJyb2tlbiIuAAAAAAAAAAAHUmVhZGluZwAAAAACAAAAAAAAAAJvawAAAAAAAQAAAAAAAAAFdmFsdWUAAAAAAAAL" ]),
@@ -136,6 +145,7 @@ export class Client extends ContractClient {
   public readonly fromJSON = {
     pool: this.txFromJSON<string>,
         floor: this.txFromJSON<i128>,
+        canary: this.txFromJSON<i128>,
         tokens: this.txFromJSON<Array<string>>,
         prepare: this.txFromJSON<null>,
         ratchet: this.txFromJSON<i128>,

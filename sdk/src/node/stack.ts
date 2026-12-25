@@ -12,7 +12,7 @@ export const POOL_B = 100_000n * U; // TBLND per pool
 export const CAPITAL = 2_000n * U; // attack capital per run (stands in for the attacker's flash loan)
 
 /** The demo terms (docs/bounty-terms.md is the document; its sha256 is pinned as doc_hash). */
-export const DEMO_TERMS = { bountyXlm: 50, bondXlm: 5, fullAtBps: 1_000, minLossBps: 10, armWindow: 12, noticeLedgers: 720, weightA: 0.2 };
+export const DEMO_TERMS = { bountyXlm: 50, bondXlm: 5, fullAtBps: 1_000, minLossBps: 10, armWindow: 12, noticeLedgers: 720, graceLedgers: 720, weightA: 0.2 };
 
 export function demoTerms(docHash?: Uint8Array, docUrl = "docs/bounty-terms.md"): TermsInput {
   return {
@@ -22,6 +22,7 @@ export function demoTerms(docHash?: Uint8Array, docUrl = "docs/bounty-terms.md")
     minLossBps: DEMO_TERMS.minLossBps,
     noticeLedgers: DEMO_TERMS.noticeLedgers,
     armWindow: DEMO_TERMS.armWindow,
+    graceLedgers: DEMO_TERMS.graceLedgers,
     docHash,
     docUrl,
   };
@@ -248,8 +249,9 @@ export async function deploymentKeys(bg: BreakGlass, d: Deployment, exploit: Uin
     const x = d.oz;
     add(balanceKey(d.contracts.tusdc, x.exploitAddress));
     let j = 0;
-    for (const p of x.pairs) {
-      if (ozExploit) {
+    const role = new Set((x.rolePairs ?? []).map((p) => p.id));
+    for (const p of [...x.pairs, ...(x.rolePairs ?? [])]) {
+      if (ozExploit && !role.has(p.id)) {
         for (const k of await footprintKeys(bg, d.viewSource, new Contract(x.sandbox).call("run_inline", scAddress(p.protected), scAddress(p.verifier), scAddress(p.guard), xdr.ScVal.scvBytes(ozExploit as any)))) add(k);
         for (const k of await footprintKeys(bg, d.viewSource, runnerOp(d.contracts.runner, ozExploit, p.twin, p.twinSalt))) add(k);
       }
