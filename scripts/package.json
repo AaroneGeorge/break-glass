@@ -1,0 +1,7 @@
+{
+  "name": "break-glass-scripts",
+  "private": true,
+  "license": "MIT",
+  "description": "Marks scripts/bg-*.ts as ES modules when sdk/tsconfig.json (NodeNext) compiles them. No dependencies: the compiled drivers run from sdk/dist and use sdk/node_modules.",
+  "type": "module"
+}
