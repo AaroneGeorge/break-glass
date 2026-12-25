@@ -1,0 +1,3 @@
+# scripts/bg-canonical.ts: the state of a run in progress (resumable) and the record of a failed run
+.canonical-state.json
+canonical.failed.json
