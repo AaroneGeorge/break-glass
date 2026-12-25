@@ -8,8 +8,9 @@ import "@fontsource/jetbrains-mono/400.css";
 import "@fontsource/jetbrains-mono/700.css";
 import "./style.css";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
-import { Chain, OUTCOME_TABLE, explainOutcome, toJson, units, type Pair, type PairState, type StealPrep } from "./chain";
+import { Chain, OUTCOME_TABLE, explainOutcome, toJson, units, type OwnPair, type Pair, type PairState, type StealPrep } from "./chain";
 import { DEFAULT_RPC, loadDeployment } from "./config";
+import { RACES } from "./races";
 import { recordedRun, type RecordedRun } from "./recorded";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -197,7 +198,10 @@ async function checkHealth() {
 }
 
 // ---------- live ----------
-type Live = { finder: Keypair; thief: Keypair; pair: Pair; state: PairState; wasm: Uint8Array; prep?: StealPrep; prepPromise?: Promise<StealPrep>; twinDone?: boolean; claimed?: boolean; armed?: boolean; stolen?: boolean };
+type Live = { finder: Keypair; thief: Keypair; pair: Pair; state: PairState; wasm: Uint8Array; own?: OwnPair; prep?: StealPrep; prepPromise?: Promise<StealPrep>; twinDone?: boolean; claimed?: boolean; armed?: boolean; stolen?: boolean };
+/** XLM a pasted key needs: the thief's account and the bond, plus (for an own pair) the protocol key's 100 XLM. */
+const NEED_SPARE_XLM = 80;
+const NEED_OWN_XLM = 200;
 let live: Live | undefined;
 let setupPromise: Promise<Live | undefined> | undefined;
 const usedPairs = new Set<string>();
@@ -220,12 +224,15 @@ function setButtons() {
   $<HTMLButtonElement>("btn-freeze").disabled = !ready || !!live?.claimed;
   $<HTMLButtonElement>("btn-steal").disabled = !ready || !live?.claimed || !!live?.stolen;
   $<HTMLButtonElement>("btn-live").disabled = !ready || !!live;
+  $<HTMLButtonElement>("btn-own").disabled = !ready || (!!live?.pair.kit && !live.claimed);
 }
 
 function showLivePair(l: Live) {
   const m = $("mode-line");
   m.dataset.mode = "live";
-  m.textContent = `Live on testnet, now · pool pair ${l.pair.id}`;
+  m.textContent = l.own
+    ? `Live on testnet, now · your own pair, made from your keys in ${(l.own.ms / 1000).toFixed(1)} s`
+    : `Live on testnet, now · pool pair ${l.pair.id}`;
   $("pool-left").dataset.state = "idle";
   $("left-num").textContent = fmt(units(l.state.twinA));
   $("left-sub").textContent = "in the pool";
@@ -239,15 +246,47 @@ function showLivePair(l: Live) {
   setProgress("none");
   $("timer").textContent = "";
   $("k-pair").textContent = `no protection ${short(l.pair.twin)} · protected ${short(l.pair.protected)}`;
+  $("who-deployed").textContent = l.pair.kit
+    ? "deployed just now by your own throwaway keys on testnet, with test tokens your protocol key issued"
+    : "deployed by us on testnet with our test tokens";
+  $("kv-protocol").hidden = !l.pair.kit;
+  if (l.pair.kit) $("k-protocol").textContent = `${l.pair.kit.protocol} (issues this pair's TUSDC and TBLND, owns its kit, posted the 50 XLM reward)`;
 }
 
+/** Make a fresh pair from the visitor's own keys (no spare pair left, or "Make my own pair"). */
+async function makeOwn(finder: Keypair, wasm: Uint8Array, thief?: Keypair): Promise<OwnPair> {
+  const c = chain!;
+  const t0 = performance.now();
+  liveLine("Making your own pair of pools from your keys (15 to 30 s)…", "busy");
+  const own = await c.makeOwnPair(finder, wasm, {
+    extra: thief ? [{ destination: thief.publicKey(), xlm: pastedSecret ? "40" : "100" }] : [],
+    onStep: (s) => liveLine(s, "busy"),
+  });
+  probe.own = {
+    ms: own.ms,
+    rounds: own.rounds,
+    feeXlm: xlm(own.feeStroops),
+    escrowXlm: xlm(own.escrowStroops),
+    sentXlm: own.sentXlm,
+    steps: own.steps,
+    kit: own.pair.kit,
+    pair: { protected: own.pair.protected, twin: own.pair.twin, guard: own.pair.guard, verifier: own.pair.verifier },
+  };
+  probe.timings.ownPairMs = Math.round(performance.now() - t0);
+  return own;
+}
+
+/** `?pairs=none` behaves as if every spare pair were used, to show (and test) the own-pair fallback. */
+const noSpares = new URLSearchParams(location.search).get("pairs") === "none";
+
 async function pickFreshPair(): Promise<{ pair: Pair; state: PairState } | undefined> {
+  if (noSpares) return undefined;
   return chain!.pickPair(usedPairs, (p, ok) => {
     if (!ok) usedPairs.add(p.id);
   });
 }
 
-function ensureLive(): Promise<Live | undefined> {
+function ensureLive(o: { own?: boolean } = {}): Promise<Live | undefined> {
   if (live) return Promise.resolve(live);
   if (setupPromise) return setupPromise;
   if (!deployment || !chain) {
@@ -272,7 +311,8 @@ function ensureLive(): Promise<Live | undefined> {
         $("k-finder").textContent = finder.publicKey();
         liveLine("Checking your key's balance…", "busy");
         const bal = await c.xlmBalance(finder.publicKey());
-        if (bal < 80n * 10_000_000n) throw new Error(`Your key holds ${fmt(Number(bal) / 1e7)} XLM on testnet; it needs at least 80.`);
+        if (bal < BigInt(NEED_SPARE_XLM) * 10_000_000n) throw new Error(`Your key holds ${fmt(Number(bal) / 1e7)} XLM on testnet; it needs at least ${NEED_SPARE_XLM}.`);
+        probe.pastedBalance = Number(bal) / 1e7;
       } else {
         finder = Keypair.random();
         $("k-finder").textContent = finder.publicKey();
@@ -286,26 +326,32 @@ function ensureLive(): Promise<Live | undefined> {
       }
       const thief = Keypair.random();
       $("k-thief").textContent = thief.publicKey();
-      liveLine("Making the thief's account…", "busy");
-      const ca = await c.createAccount(finder, thief.publicKey(), pastedSecret ? "40" : "100");
-      probe.timings.createThiefMs = Math.round(ca.ms);
-      if (!ca.ok) throw new Error(`could not create the thief's account: ${ca.error}`);
       liveLine("Picking a fresh pair of pools…", "busy");
-      const picked = await pairP;
-      if (!picked) {
-        liveLine("No spare pool pair is left right now. The recorded run above shows the result; ./run.sh in the repository runs it yourself.", "bad");
-        probe.phase = "no-pairs";
-        return undefined;
-      }
-      usedPairs.add(picked.pair.id);
+      const picked = o.own ? undefined : await pairP;
       const wasm = await wasmP;
-      live = { finder, thief, pair: picked.pair, state: picked.state, wasm };
+      if (picked) {
+        usedPairs.add(picked.pair.id);
+        liveLine("Making the thief's account…", "busy");
+        const ca = await c.createAccount(finder, thief.publicKey(), pastedSecret ? "40" : "100");
+        probe.timings.createThiefMs = Math.round(ca.ms);
+        if (!ca.ok) throw new Error(`could not create the thief's account: ${ca.error}`);
+        live = { finder, thief, pair: picked.pair, state: picked.state, wasm };
+      } else {
+        // No fresh spare pair (or the visitor asked): the visitor's own keys make one. The thief's account is
+        // created in the same transaction as the protocol key.
+        if (pastedSecret && (probe.pastedBalance ?? 0) < NEED_OWN_XLM)
+          throw new Error(`no spare pair is free, and making your own needs at least ${NEED_OWN_XLM} XLM on your key (it holds ${fmt(probe.pastedBalance ?? 0)}).`);
+        if (!o.own) liveLine("Every spare pair is in use. Making your own pair from your keys instead (15 to 30 s)…", "busy");
+        const own = await makeOwn(finder, wasm, thief);
+        live = { finder, thief, pair: own.pair, state: own.state, wasm, own };
+      }
       probe.timings.setupMs = Math.round(performance.now() - t0);
-      probe.pair = picked.pair.id;
+      probe.pair = live.pair.id;
+      probe.pairKind = live.own ? "own" : "spare";
       probe.phase = "ready";
       showLivePair(live);
       prepareStealSoon(live);
-      liveLine(`Ready in ${(probe.timings.setupMs / 1000).toFixed(1)} s. Both pools hold ${fmt(units(picked.state.twinA))} TUSDC.`, "good");
+      liveLine(`Ready in ${(probe.timings.setupMs / 1000).toFixed(1)} s. Both pools hold ${fmt(units(live.state.twinA))} TUSDC${live.own ? " (your own test TUSDC)" : ""}.`, "good");
       return live;
     } catch (e: any) {
       const msg = String(e?.message ?? e);
@@ -340,16 +386,28 @@ async function switchPair(reason: string): Promise<boolean> {
   if (!live) return false;
   usedPairs.add(live.pair.id);
   const picked = await pickFreshPair();
-  if (!picked) {
-    liveLine("No spare pool pair is left right now. The recorded run above shows the result.", "bad");
-    return false;
-  }
+  if (!picked) return switchToOwn(`${reason} Every spare pair is in use, so your keys make their own.`);
   usedPairs.add(picked.pair.id);
-  live = { ...live, pair: picked.pair, state: picked.state, prep: undefined, prepPromise: undefined, twinDone: false, claimed: false, armed: false, stolen: false };
+  live = { ...live, pair: picked.pair, state: picked.state, own: undefined, prep: undefined, prepPromise: undefined, twinDone: false, claimed: false, armed: false, stolen: false };
   probe.pair = picked.pair.id;
+  probe.pairKind = "spare";
   showLivePair(live);
   prepareStealSoon(live);
   liveLine(`${reason} Switched to a fresh pair of pools.`, "busy");
+  return true;
+}
+
+/** Replace the current pair with one made from the visitor's own keys (keeps the finder and the thief). */
+async function switchToOwn(reason = ""): Promise<boolean> {
+  if (!live) return false;
+  if (reason) liveLine(reason, "busy");
+  const own = await makeOwn(live.finder, live.wasm);
+  live = { ...live, pair: own.pair, state: own.state, own, prep: undefined, prepPromise: undefined, twinDone: false, claimed: false, armed: false, stolen: false };
+  probe.pair = own.pair.id;
+  probe.pairKind = "own";
+  showLivePair(live);
+  prepareStealSoon(live);
+  liveLine(`Your own pair is ready (${(own.ms / 1000).toFixed(1)} s). Both pools hold ${fmt(units(own.state.twinA))} of your test TUSDC.`, "good");
   return true;
 }
 
@@ -437,7 +495,7 @@ async function onFreeze() {
       $("timer").textContent = `"Freeze and claim" to result: ${(total / 1000).toFixed(1)} s (budget ${WAIT_BUDGET_MS / 1000} s). Freeze ${(arm.ms / 1000).toFixed(1)} s · one block ${(probe.timings.ledgerWaitMs / 1000).toFixed(1)} s · claim ${(claim.ms / 1000).toFixed(1)} s.`;
       const o = claim.outcome;
       const s = await c.readPair(l.pair);
-      const frozen = (await c.isFrozen(l.pair.protected)).frozen;
+      const frozen = (await c.isFrozen(l.pair)).frozen;
       l.claimed = true;
       probe.claim = { hash: claim.hash, outcome: o, event: claim.claimed, frozen, protA: units(s.protA), pad: claim.pad };
       $("right-num").textContent = fmt(units(s.protA));
@@ -543,8 +601,57 @@ function initOutcomeTable() {
   }
 }
 
+/** "Why freeze first": the recorded races, one square per race, linked to the claim transaction where recorded. */
+function initRaces() {
+  const box = $("race-rows");
+  for (const set of RACES) {
+    const all = set.runs.flatMap((r) => r.races);
+    const won = all.filter((r) => r.winner === "finder").length;
+    const row = document.createElement("div");
+    row.className = "race-row";
+    row.dataset.kind = set.key;
+    const head = document.createElement("div");
+    head.className = "race-head";
+    const name = document.createElement("b");
+    name.textContent = set.title;
+    const score = document.createElement("span");
+    score.className = "race-score";
+    score.textContent = `finder won ${won} of ${all.length}`;
+    head.append(name, " ", score);
+    const how = document.createElement("p");
+    how.className = "muted";
+    how.textContent = `${set.how}. ${set.when}.`;
+    row.append(head, how);
+    for (const run of set.runs) {
+      const strip = document.createElement("div");
+      strip.className = "race-strip";
+      const lab = document.createElement("span");
+      lab.className = "race-run";
+      lab.textContent = run.label;
+      strip.append(lab);
+      run.races.forEach((r, i) => {
+        const label = `race ${i + 1}: ${r.winner === "finder" ? "finder won" : "thief won"}${r.first ? `, ${r.first === "claim" ? "claim" : "thief"} sent first` : ""}`;
+        const cell = r.claim ? link(`${EXPLORER}/tx/${r.claim}`, "") : document.createElement("span");
+        cell.className = "race-cell";
+        cell.dataset.w = r.winner;
+        cell.title = label;
+        cell.setAttribute("aria-label", label);
+        cell.textContent = r.winner === "finder" ? "F" : "T";
+        strip.append(cell);
+      });
+      row.append(strip);
+    }
+    const note = document.createElement("p");
+    note.className = "race-note";
+    note.append(`${set.note} Source: `, link(`${REPO_URL}/blob/main/${set.doc}#${set.anchor}`, set.source), ".");
+    row.append(note);
+    box.append(row);
+  }
+}
+
 showRecorded(rec);
 initOutcomeTable();
+initRaces();
 initSettings();
 initFooter();
 setButtons();
@@ -552,4 +659,10 @@ $("btn-attack").addEventListener("click", onAttack);
 $("btn-freeze").addEventListener("click", onFreeze);
 $("btn-steal").addEventListener("click", onSteal);
 $("btn-live").addEventListener("click", () => withBusy("btn-live", async () => void (await ensureLive())));
+$("btn-own").addEventListener("click", () =>
+  withBusy("btn-own", async () => {
+    if (!live) await ensureLive({ own: true });
+    else await switchToOwn();
+  }),
+);
 void checkHealth();

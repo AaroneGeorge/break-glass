@@ -9,3 +9,36 @@ export function watchPage(page: Page) {
   page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
   return problems;
 }
+
+/**
+ * The three clicks of the live path on whatever pair the page is using: the attack on the unprotected pool,
+ * "Freeze and claim", the thief. Returns the page's probe (measured waits, hashes) after the last click.
+ */
+export async function threeClicks(page: Page, clicks: string[]) {
+  const { expect } = await import("@playwright/test");
+  // Click 1: the August attack on the unprotected pool (the page makes and funds keys first if needed).
+  await page.locator("#btn-attack").click();
+  clicks.push("attack");
+  await expect(page.locator("#mode-line")).toContainText("Live on testnet", { timeout: 120_000 });
+  await expect(page.locator("#left-note a")).toHaveText("The attack, for real", { timeout: 90_000 });
+  await expect(page.locator("#pool-left")).toHaveAttribute("data-state", "drained");
+  await expect(page.locator("#left-num")).toHaveText("885.44", { timeout: 5_000 });
+
+  // Click 2: freeze and claim.
+  await page.locator("#btn-freeze").click();
+  clicks.push("freeze");
+  await expect(page.locator("#result-title")).toHaveText("Result (live, just now)", { timeout: 60_000 });
+  await expect(page.locator("#pool-right")).toHaveAttribute("data-state", "frozen");
+  await expect(page.locator("#right-num")).toHaveText("1,000.00");
+  await expect(page.locator("#r-paid")).toContainText("12.05 of 50 XLM");
+  await expect(page.locator("#r-copy")).toContainText("1,000.00 → 885.44");
+
+  // Click 3: the thief.
+  await page.locator("#btn-steal").click();
+  clicks.push("steal");
+  await expect(page.locator("#steal")).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator("#steal-text")).toContainText("Error(Contract, #14)");
+  await expect(page.locator("#steal-text a")).toHaveText("Failed transaction");
+
+  return page.evaluate(() => JSON.parse(JSON.stringify((window as any).__bg, (_k, v) => (typeof v === "bigint" ? v.toString() : v))));
+}

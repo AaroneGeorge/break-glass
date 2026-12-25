@@ -39,8 +39,8 @@
         <p class="mode" id="mode-line"></p>
       </div>
       <p class="labels" id="ours-label">
-        Both pools run <b>Comet's real code, the exploited version</b> (commit <code>ef4cbfad</code>), deployed by us on
-        testnet with our test tokens. The attack is <b>ours, written to break it on purpose</b>. Testnet XLM has no
+        Both pools run <b>Comet's real code, the exploited version</b> (commit <code>ef4cbfad</code>), <span id="who-deployed">deployed by us on
+        testnet with our test tokens</span>. The attack is <b>ours, written to break it on purpose</b>. Testnet XLM has no
         value. Nobody at Comet, Blend or DeFindex has seen this.
       </p>
 
@@ -96,17 +96,27 @@
     <section class="live" aria-labelledby="live-title">
       <div class="live-head">
         <h2 id="live-title">Try it live</h2>
-        <button class="btn btn-primary" id="btn-live">Try it live on testnet</button>
+        <div class="live-buttons">
+          <button class="btn btn-primary" id="btn-live">Try it live on testnet</button>
+          <button class="btn btn-ghost" id="btn-own">Make my own pair</button>
+        </div>
       </div>
       <p class="muted">
         The page makes two throwaway testnet keys in your browser, "finder" and "thief", and funds them from
         Friendbot. They never leave this tab. Then it picks a fresh pair of pools made in advance. Three clicks: the
         attack on the left, "Freeze and claim" on the right, then the thief.
       </p>
+      <p class="muted">
+        Each visit uses up one pair made in advance. When none is left, or when you press "Make my own pair", your
+        keys make a fresh pair themselves in 15 to 30 seconds: a third throwaway key plays the protocol. It issues its
+        own test TUSDC and TBLND, gets its own Break Glass kit from the shared factory (the same contract code), makes
+        both pools with Comet's real code, and puts up the 50 XLM reward. All of it is paid from your Friendbot XLM.
+      </p>
       <div class="live-status" id="live-status" hidden>
         <div class="kv"><span>Finder</span><code id="k-finder">-</code></div>
         <div class="kv"><span>Thief</span><code id="k-thief">-</code></div>
         <div class="kv"><span>Pools</span><code id="k-pair">-</code></div>
+        <div class="kv" id="kv-protocol" hidden><span>Protocol</span><code id="k-protocol">-</code></div>
         <p class="status-line" id="live-line"></p>
       </div>
       <details class="settings">
@@ -140,7 +150,8 @@
           1,000 bps" pays 24.1% of 50 XLM: 12.05 XLM. The bond goes back to the finder, and the pool stays frozen for
           the team.</li>
         <li><b>A thief who copies the attack hits a frozen pool.</b> Comet itself refuses the swap with its own error
-          #14, "frozen: only withdrawals". In 16 measured races on testnet the thief lost 16 (spike run, 20 Dec 2026).</li>
+          #14, "frozen: only withdrawals". In 16 measured races on testnet the thief lost 16 (attack run 1, 25 Dec
+          2026, commit 2e9a68f; the races are below).</li>
         <li><b>Why value per share, not the token count.</b> After this attack the pool's records match its holdings
           again, so a "records equal holdings" check passes on a drained pool. The verifier measures V = (TUSDC^0.2 ×
           TBLND^0.8) / LP supply, which ordinary trading never lowers.</li>
@@ -148,6 +159,16 @@
           them changes, even through Protocol 28's shared code references, claims are refused and the escrow is held
           for its notice period.</li>
       </ol>
+
+      <div class="race" id="race" aria-labelledby="race-title">
+        <h3 id="race-title">Why freeze first: the races</h3>
+        <p class="race-lede">HoneyPause-style claims race the thief; Break Glass freezes first.</p>
+        <p class="muted">
+          In each race the thief copied the attack and sent it, for real, in the same ledger as the finder's claim.
+          Recorded on testnet; nothing races live on this page (<code>./run.sh --race</code> runs it yourself).
+        </p>
+        <div class="race-rows" id="race-rows"></div>
+      </div>
     </section>
 
     <details class="outcomes">

@@ -20,9 +20,11 @@ Node 22.18 or newer. `../sdk` and `../bindings` are compiled from source by Vite
 ```
 npx playwright test tests/offline.spec.ts   # recorded page with every external request blocked (about 1 s)
 npx playwright test tests/live.spec.ts      # the live path on public testnet: 3 clicks, freeze-and-claim ≤ 30 s
+npx playwright test tests/own.spec.ts       # "Make my own pair", and the fallback when no spare pair is fresh
 ```
 
-Each live run uses up one spare pool pair. Both tests build first and run against `vite preview`, so
+Each `live.spec.ts` run uses up one spare pool pair; `own.spec.ts` uses none (it makes its own pairs, see
+`E1-O2-RESULT.md`). Both tests build first and run against `vite preview`, so
 they run under the same Content-Security-Policy as production (`public/_headers`). A CSP violation or page error
 fails the test. Live results are saved to `smoke-runs/`. E0 (history, spike contracts) is in `E0-RESULT.md` and
 `e0/`.
@@ -31,8 +33,8 @@ fails the test. Live results are saved to `smoke-runs/`. E0 (history, spike cont
 
 - `src/chain.ts`: a thin adapter over the browser-safe SDK (`../sdk`, imported as `@break-glass/sdk`). The SDK
   does the retrying RPC, simulation, write-byte pad, arm, claim, event and outcome decoding, and the health check.
-  The adapter adds two things: picking an untouched spare pair, and the thief's attempt, prepared before the
-  freeze and sent after it.
+  The adapter adds three things: picking an untouched spare pair, making a fresh pair from the visitor's own
+  throwaway keys (`makeOwnPair`), and the thief's attempt, prepared before the freeze and sent after it.
 - `src/config.ts`: bundles `../deployments/testnet.json` (written by `deploy.sh`) at build time. Without that file
   the page shows only the recorded run.
 - `src/recorded.ts`: bundles `../deployments/canonical.json` (the final code's canonical run) if it exists and
@@ -44,7 +46,11 @@ fails the test. Live results are saved to `smoke-runs/`. E0 (history, spike cont
   - `stealSalt`, a second funded salt for the thief's attempt on the frozen pool.
 
   The page picks a pair at random and checks on-chain that it is untouched. If someone else takes the pair at the
-  same moment (`#21 Armed` and the like), it moves to the next pair.
+  same moment (`#21 Armed` and the like), it moves to the next pair. When none is fresh, or the visitor presses
+  "Make my own pair", the visitor's keys make one through the deployed KitFactory and CometKit (`E1-O2-RESULT.md`).
+  `?pairs=none` behaves as if every spare pair were used.
+- `src/races.ts`: the recorded same-ledger races for the "Why freeze first" panel, copied from
+  `docs/spike/RESULTS.md` (E5) and `docs/attack-report.md` (row 4).
 
 ## Hosting (Cloudflare Pages)
 

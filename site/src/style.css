@@ -110,6 +110,7 @@ pre { background: #0a0c0f; border: 1px solid var(--line); border-radius: 10px; p
 .live { margin-top: 26px; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 24px 26px; }
 .live-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
 .live-head h2 { margin: 0; }
+[hidden] { display: none !important; }
 .live-status { margin-top: 14px; display: grid; gap: 6px; font-size: 14px; }
 .kv { display: grid; grid-template-columns: 70px 1fr; gap: 10px; }
 .kv span { color: var(--muted); }
@@ -134,3 +135,24 @@ pre { background: #0a0c0f; border: 1px solid var(--line); border-radius: 10px; p
 .outcomes table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 10px; }
 .outcomes th, .outcomes td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .outcomes th { color: var(--muted); font-weight: 600; }
+
+/* live: two buttons */
+.live-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* "Why freeze first": the recorded races */
+.race { margin-top: 28px; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.race h3 { margin: 0 0 6px; }
+.race-lede { font-family: var(--font-heading); font-weight: 600; font-size: 1.1rem; margin: 0 0 6px; }
+.race-row { margin-top: 18px; }
+.race-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.race-score { font-family: var(--font-mono); font-size: 0.9rem; }
+.race-row[data-kind="sealed"] .race-score { color: var(--red); }
+.race-row[data-kind="freeze"] .race-score { color: var(--ok); }
+.race-row .muted { margin: 4px 0 8px; }
+.race-strip { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin: 4px 0; }
+.race-run { min-width: 170px; font-size: 0.85rem; color: var(--muted); }
+.race-cell { display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center; border-radius: 5px; font: 700 0.75rem var(--font-mono); text-decoration: none; }
+.race-cell[data-w="finder"] { background: rgba(61, 214, 140, 0.16); color: var(--ok); border: 1px solid rgba(61, 214, 140, 0.5); }
+.race-cell[data-w="thief"] { background: var(--red-soft); color: var(--red); border: 1px solid rgba(229, 72, 77, 0.55); }
+.race-note { font-size: 0.9rem; margin: 6px 0 0; }
+@media (max-width: 640px) { .race-run { min-width: 100%; } }
