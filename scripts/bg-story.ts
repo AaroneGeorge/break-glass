@@ -22,7 +22,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Address, Contract, nativeToScVal, xdr } from "@stellar/stellar-sdk";
-import { BreakGlass, COMET_FROZEN_ERROR, FriendbotBusyError, explainOutcome, parseError, payoutFor, units, type ClaimResult } from "../sdk/src/index.js";
+import { BreakGlass, COMET_FROZEN_ERROR, FriendbotBusyError, decodeOutcome, explainOutcome, parseError, payoutFor, units, type ClaimResult } from "../sdk/src/index.js";
 import {
   Book,
   CAPITAL,
@@ -265,8 +265,10 @@ async function main() {
             return [await c, await t];
           })();
       const [x1] = await bg.sacBalances([{ token: A, holder: p.pool }]);
-      const paid = rc.ok && Array.isArray(rc.value) ? rc.value[0] === "Paid" : rc.ok && (rc.value as any)?.tag === "Paid";
-      const outcome = rc.ok ? (Array.isArray(rc.value) ? rc.value.join(" ") : JSON.stringify(rc.value)) : rc.error;
+      // claim_sealed returns the Outcome enum (Paid carries bigints): decode it rather than print it raw.
+      const oc = rc.ok ? decodeOutcome(rc.value) : undefined;
+      const paid = oc?.paid === true;
+      const outcome = oc ? `${explainOutcome(oc)} (code ${oc.code})` : rc.error;
       const winner = paid && !rt.ok ? "finder" : rt.ok ? "THIEF" : "neither";
       baseline.push({ trial: i, sentFirst: claimFirst ? "claim" : "thief", claim: { hash: rc.hash, ledger: rc.ledger, ok: rc.ok, outcome }, thief: { hash: rt.hash, ledger: rt.ledger, ok: rt.ok, error: rt.error }, poolUnchanged: x0 === x1, winner });
       console.log(`   baseline ${String(i).padStart(2)}: sent first ${claimFirst ? "claim" : "thief"}; claim L${rc.ledger} ${outcome}; thief L${rt.ledger} ${rt.ok ? "DRAINED" : rt.error}; pool ${x0 === x1 ? "unchanged" : "CHANGED"} -> ${winner}`);
