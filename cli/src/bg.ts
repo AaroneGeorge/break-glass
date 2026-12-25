@@ -3,7 +3,7 @@
 // Keys are stellar CLI identities (`--as bg-alice`); they are read with `stellar keys secret` and never printed.
 // Contract ids come from deployments/testnet.json (`--deployment` to use another file). `--json` prints one JSON
 // document per command instead of text.
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { Keypair } from "@stellar/stellar-sdk";
@@ -225,12 +225,19 @@ async function main() {
       const w = wasmArg();
       const payee = o.payee ?? finder.publicKey();
       const salt = o.salt ? hexToBytes(o.salt) : randomBytes(32);
+      const commitment = bytesToHex(bg.commitment(payee, pool, w.bytes, salt));
+      const file = join(CLAIMS(), `${pool.slice(0, 8)}-${commitment.slice(0, 8)}.json`);
+      // The claim file (with the salt) is written BEFORE the arm is sent. A crash or an RPC timeout after the
+      // submission would otherwise leave an armed, frozen pool and no salt to reveal with: the bond is lost at
+      // expiry. `status` says how far it got; `claim` finds the file by the arm's commitment either way.
+      const base = { pool, payee, finder: finder.publicKey(), wasm: w.path, wasmSha256: bytesToHex(sha256(w.bytes)), salt: bytesToHex(salt), commitment, registry: bg.registryId, createdAt: new Date().toISOString() };
+      writeClaimFile(file, { ...base, status: "sending" });
       const r = await guarded(() => bg.arm(finder, { pool, payee, wasm: w.bytes, salt }, { allowPinChange: o["allow-pin-change"] }));
+      if (!r.ok) writeClaimFile(file, { ...base, status: "unconfirmed", error: r.error, armTx: r.hash, note: `the arm may still have landed: check cli/bg status ${pool}; this file keeps the salt` });
       check(r, "arm");
-      const file = join(CLAIMS(), `${pool.slice(0, 8)}-${bytesToHex(r.commitment).slice(0, 8)}.json`);
-      mkdirSync(CLAIMS(), { recursive: true });
-      const claim = { pool, payee, finder: finder.publicKey(), wasm: w.path, wasmSha256: bytesToHex(sha256(w.bytes)), salt: bytesToHex(salt), commitment: bytesToHex(r.commitment), armTx: r.hash, armedAt: r.ledger, until: r.until, registry: bg.registryId };
-      writeFileSync(file, toJson(claim, 2) + "\n");
+      if (bytesToHex(r.commitment) !== commitment) fail(`arm: the SDK committed ${bytesToHex(r.commitment)}, expected ${commitment}`);
+      const claim = { ...base, status: "armed", armTx: r.hash, armedAt: r.ledger, until: r.until };
+      writeClaimFile(file, claim);
       return out(`armed ${pool} until ledger ${r.until}: frozen now, bond posted\n  tx ${tx(bg, r)}\n  claim file ${file} (keep it: the reveal needs the salt)\n  reveal: cli/bg claim ${pool} --claim-file ${file}`, { ok: true, ...claim, claimFile: file });
     }
 
@@ -238,7 +245,8 @@ async function main() {
       const bg = client();
       const pool = need(arg, "<pool>");
       const submitter = key();
-      const cf = o["claim-file"] ?? latestClaimFile(pool);
+      const openArm = o["claim-file"] ? undefined : await bg.armOf(pool);
+      const cf = o["claim-file"] ?? claimFileFor(pool, openArm ? bytesToHex(openArm.hash) : undefined);
       const saved = cf ? JSON.parse(readFileSync(cf, "utf8")) : undefined;
       const payee = o.payee ?? saved?.payee ?? submitter.publicKey();
       const allow = { allowPinChange: o["allow-pin-change"] };
@@ -342,10 +350,32 @@ async function guarded<T>(f: () => Promise<T>): Promise<T> {
   }
 }
 
-function latestClaimFile(pool: string): string | undefined {
+/** Write a claim file whole or not at all (a temporary file, then a rename), so a crash never leaves half a salt. */
+function writeClaimFile(file: string, claim: object) {
+  mkdirSync(CLAIMS(), { recursive: true });
+  const tmp = `${file}.tmp`;
+  writeFileSync(tmp, toJson(claim, 2) + "\n");
+  renameSync(tmp, file);
+}
+
+/** The pool's claim file whose commitment is the open arm's (if any), else the newest one. */
+function claimFileFor(pool: string, armHash?: string): string | undefined {
   if (!existsSync(CLAIMS())) return undefined;
-  const f = readdirSync(CLAIMS()).filter((x) => x.startsWith(pool.slice(0, 8)) && x.endsWith(".json")).sort();
-  return f.length ? join(CLAIMS(), f.at(-1)!) : undefined;
+  const files = readdirSync(CLAIMS())
+    .filter((x) => x.startsWith(pool.slice(0, 8)) && x.endsWith(".json"))
+    .map((x) => join(CLAIMS(), x))
+    .sort((a, b) => statSync(a).mtimeMs - statSync(b).mtimeMs);
+  if (armHash) {
+    const hit = files.find((f) => {
+      try {
+        return JSON.parse(readFileSync(f, "utf8")).commitment === armHash;
+      } catch {
+        return false;
+      }
+    });
+    if (hit) return hit;
+  }
+  return files.at(-1);
 }
 
 main().catch((e) => fail(String(e?.message ?? e)));
