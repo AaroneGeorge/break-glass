@@ -38,7 +38,7 @@ fi
   if [ ! -d node_modules ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then npm ci --no-audit --no-fund --silent; fi
   npx tsc -p tsconfig.json )
 set +e
-node sdk/dist/scripts/bg-deploy.js --pairs "${PAIRS:-30}" --channels "${CHANNELS:-4}" "${ARGS[@]}"
+node sdk/dist/scripts/bg-deploy.js --pairs "${PAIRS:-30}" --channels "${CHANNELS:-4}" ${ARGS[@]+"${ARGS[@]}"} # empty-safe under set -u on bash 3.2 (macOS)
 rc=$?
 set -e
 [ $rc = 3 ] && die "Friendbot is rate-limiting (HTTP 429); wait a few minutes and run again"

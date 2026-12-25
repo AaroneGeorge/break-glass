@@ -73,7 +73,8 @@ step "SDK: install, build, unit tests"
 # ---------- the story ----------
 step "story on testnet"
 set +e
-node sdk/dist/scripts/bg-story.js "${STORY[@]}"
+# ${X[@]+"${X[@]}"}: an empty array under set -u is an error on bash 3.2 (macOS)
+node sdk/dist/scripts/bg-story.js ${STORY[@]+"${STORY[@]}"}
 rc=$?
 set -e
 case $rc in

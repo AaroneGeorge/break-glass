@@ -14,7 +14,9 @@ RUST=1.77.2
 SRC=.cache/comet-ef4cbfad
 OUT=target/comet/comet_ef4cbfad.wasm
 EXPECT=d851d8f9
-if [ -s "$OUT" ] && [ "${FORCE:-0}" != 1 ]; then echo "comet: cached $OUT ($(sha256sum "$OUT" | cut -c1-16)...)"; exit 0; fi
+# sha256sum (GNU coreutils) or shasum (macOS); both print "<hash>  <file>"
+sha256() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi; }
+if [ -s "$OUT" ] && [ "${FORCE:-0}" != 1 ]; then echo "comet: cached $OUT ($(sha256 "$OUT" | cut -c1-16)...)"; exit 0; fi
 if [ ! -d "$SRC/.git" ]; then
   mkdir -p .cache
   git clone -q https://github.com/CometDEX/comet-contracts-v1 "$SRC"
@@ -26,5 +28,5 @@ rustup target list --toolchain "$RUST" --installed | grep -q wasm32-unknown-unkn
 ( cd "$SRC" && cargo "+$RUST" build --locked --release --target wasm32-unknown-unknown -p contracts -q )
 mkdir -p "$(dirname "$OUT")"
 stellar contract optimize --wasm "$SRC/target/wasm32-unknown-unknown/release/contracts.wasm" --wasm-out "$OUT" >/dev/null 2>&1
-echo "comet: built $OUT from $COMMIT with rustc $RUST: $(wc -c <"$OUT") B, sha256 $(sha256sum "$OUT" | cut -d' ' -f1)"
-case "$(sha256sum "$OUT" | cut -d' ' -f1)" in "$EXPECT"*) ;; *) echo "comet: WARNING: hash differs from the recorded build ($EXPECT...)" >&2 ;; esac
+echo "comet: built $OUT from $COMMIT with rustc $RUST: $(wc -c <"$OUT") B, sha256 $(sha256 "$OUT" | cut -d' ' -f1)"
+case "$(sha256 "$OUT" | cut -d' ' -f1)" in "$EXPECT"*) ;; *) echo "comet: WARNING: hash differs from the recorded build ($EXPECT...)" >&2 ;; esac
