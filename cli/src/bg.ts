@@ -1,13 +1,19 @@
-// bg: the Break Glass command line, on the SDK. Testnet only. Run it as cli/bg <command> (it builds the SDK first).
+#!/usr/bin/env node
+// bg: the Break Glass command line, on the SDK. Testnet only. Run it as cli/bg <command> in the repo (it builds the
+// SDK first), or as `bg` / `npx bg` from the SDK package (its `bin`).
 //
 // Keys: `--source <name>` (a stellar CLI identity, read with `stellar keys secret`) or `--source env:VAR` (a secret
 // key in that environment variable); `--as` is the same as `--source <name>`. Secrets are never printed. keepalive,
 // fund-exploit and end-grace need no key of yours: without one they use a fresh throwaway key funded by Friendbot,
 // and say so. Every other signing command needs your key and stops without the stellar CLI or `--source env:VAR`.
-// Contract ids come from deployments/testnet.json (`--deployment` to use another file). `--json` prints one JSON
-// document per command instead of text.
+// Contract ids come from deployments/testnet.json in the repo, else the copy bundled in the package when it was
+// packed (`--deployment <file | https URL>` to use another). Demo Wasm by name comes from target/ in the repo, else
+// it is fetched from testnet by the sha256 the deployment file records and cached (target/prebuilt in the repo,
+// ~/.cache/break-glass outside it). `--json` prints one JSON document per command instead of text.
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { homedir } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { Address, Contract, Keypair, rpc, scValToNative } from "@stellar/stellar-sdk";
 import {
@@ -36,11 +42,11 @@ import {
   type Deployment,
   type TxResult,
 } from "../../sdk/src/index.js";
-import { deploymentKeys, deploymentPath, hasTool, identity, loadDeployment, repoRoot, wasmSource } from "../../sdk/src/node/index.js";
+import { deploymentKeys, deploymentPath, fetchPrebuilt, hasTool, identity, loadDeployment, repoRoot, sha256Hex, wasmSource } from "../../sdk/src/node/index.js";
 
 const HELP = `bg: Break Glass on Stellar testnet
 
-Usage: cli/bg <command> [options]
+Usage: bg <command> [options]       (in the repo: cli/bg <command>)
 
 Finder:
   list [--pairs]                         registered pools of every kit (or the spare pairs, Comet and OZ vault) and their state
@@ -86,7 +92,9 @@ Options: --source <identity | env:VAR> (default bg-alice; register, hold, releas
   fund-exploit: a throwaway Friendbot key), --as <identity> (same as --source), --deployment <file>, --rpc <url>, --json,
   --registry <C...> (default: the kit the pool belongs to in the deployment, e.g. the OZ vault kit for an oz pair)
 Wasm: a path, or a demo name (exploit_comet, exploit_comet_one_round, exploit_harmless, exploit_oz_vault,
-  exploit_oz_normal) from target/.
+  exploit_oz_normal) from target/, else fetched from testnet by the sha256 the deployment file records (cached).
+Deployment: deployments/testnet.json in the repo, else the copy bundled in the package; --deployment takes a file
+  or an https URL.
 Pools: a Comet pool, or an OZ vault (contracts/examples/oz-vault, OpenZeppelin FungibleVault and Pausable with the Guard as pauser)
   from deployments/testnet.json oz.pairs; each kind has its own kit, found from the pool id.`;
 
@@ -135,6 +143,12 @@ const { values: o, positionals } = parseArgs({
 });
 
 const ROOT = repoRoot();
+/** In the repo (cli/bg), or installed from the package (repoRoot falls back to the working directory). */
+const IN_REPO = existsSync(join(ROOT, "Cargo.toml")) && existsSync(join(ROOT, "contracts"));
+/** Where fetched Wasm (and a deployment fetched by URL) is kept: the repo itself, else a cache directory. */
+const CACHE = IN_REPO ? ROOT : join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "break-glass");
+/** The deployment file `npm pack` bundled into the package (dist/deployments/testnet.json; this file is dist/cli/src/bg.js). */
+const BUNDLED = join(dirname(fileURLToPath(import.meta.url)), "../../deployments/testnet.json");
 const [cmd, arg] = positionals;
 const out = (human: string, data: unknown) => console.log(o.json ? toJson(data, 2) : human);
 const fail = (msg: string, code = 1): never => {
@@ -145,8 +159,23 @@ const fail = (msg: string, code = 1): never => {
 
 let D: Deployment | undefined;
 function dep(): Deployment {
-  if (!D) D = loadDeployment(o.deployment ? resolve(o.deployment) : deploymentPath(ROOT));
+  if (!D) D = loadDeployment(o.deployment ? resolve(o.deployment) : existsSync(deploymentPath(ROOT)) || !existsSync(BUNDLED) ? deploymentPath(ROOT) : BUNDLED);
   return D;
+}
+/** `--deployment https://...`: fetch the file once, keep it in the cache, and read it from there. */
+async function fetchDeployment(url: string) {
+  const r = await fetch(url).catch((e) => fail(`--deployment ${url}: ${e?.message ?? e}`));
+  if (!r.ok) fail(`--deployment ${url}: HTTP ${r.status}`);
+  const text = await r.text();
+  try {
+    JSON.parse(text);
+  } catch {
+    fail(`--deployment ${url}: not a JSON file`);
+  }
+  const file = join(CACHE, ".bg/deployments", `${sha256Hex(new TextEncoder().encode(url)).slice(0, 16)}.json`);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, text);
+  o.deployment = file;
 }
 function client(registry?: string): BreakGlass {
   const d = dep();
@@ -205,13 +234,30 @@ async function keyOrThrowaway(bg: BreakGlass, what: string): Promise<Keypair> {
 }
 const need = (v: string | undefined, what: string) => v ?? fail(`missing ${what}`);
 
-/** A Wasm path, or a demo name resolved from the build (or prebuilt) output. */
-function wasmArg(v = o.wasm): { bytes: Uint8Array; path: string } {
+/**
+ * A Wasm path, or a demo name (exploit_comet, ...) resolved from the build or prebuilt output. A demo name with no
+ * local file is fetched from testnet by the sha256 the deployment file records for it, checked, and cached
+ * (fetchPrebuilt: target/prebuilt in the repo, ~/.cache/break-glass/target/prebuilt outside it), so probe, arm,
+ * claim, fund-exploit and keepalive work on a machine with only Node.
+ */
+async function wasmArg(bg: BreakGlass, v = o.wasm): Promise<{ bytes: Uint8Array; path: string }> {
   const name = need(v, "--wasm <file>");
-  const candidates = [name, ...["build", "prebuilt"].map((m) => join(wasmSource(ROOT, m as any).dir, `bg_${name.replace(/^bg_|\.wasm$/g, "")}.wasm`))];
-  const p = candidates.find((c) => existsSync(c));
-  if (!p) return fail(`no Wasm at ${name} (build with \`stellar contract build\`, or give a path)`);
-  return { bytes: new Uint8Array(readFileSync(p)), path: resolve(p) };
+  const short = name.replace(/^bg_|\.wasm$/g, "");
+  const demo = !/[\\/]/.test(name);
+  const dirs = [...new Set([ROOT, CACHE])].flatMap((r) => ["build", "prebuilt"].map((m) => wasmSource(r, m as any).dir));
+  const candidates = [name, ...(demo ? dirs.map((d) => join(d, `bg_${short}.wasm`)) : [])];
+  const recorded = demo ? dep().wasmSha256?.[short] : undefined;
+  const local = candidates.find((c) => existsSync(c) && statSync(c).isFile());
+  if (local) {
+    const bytes = new Uint8Array(readFileSync(local));
+    if (recorded && sha256Hex(bytes) !== recorded)
+      console.error(`bg: note: ${local} is not the deployment's ${short} (sha256 ${sha256Hex(bytes).slice(0, 12)}..., recorded ${recorded.slice(0, 12)}...): its in-claim address is not the one the deployment funded`);
+    return { bytes, path: resolve(local) };
+  }
+  if (!recorded) return fail(`no Wasm at ${name} (build with \`stellar contract build\`, or give a path${demo ? `; the deployment records no Wasm called ${short}` : ""})`);
+  const src = await fetchPrebuilt(bg, { [short]: recorded }, CACHE, (m) => console.error(`bg: ${m} from testnet by the deployment's sha256`)).catch((e) => fail(`no Wasm at ${name} here, and fetching it from testnet failed: ${e?.message ?? e}`));
+  const p = join(src.dir, `bg_${short}.wasm`);
+  return { bytes: new Uint8Array(readFileSync(p)), path: p };
 }
 const token = (bg: BreakGlass, v = o.token ?? "tusdc") => {
   const c = dep().contracts as Record<string, string>;
@@ -230,6 +276,7 @@ const CLAIMS = () => join(process.cwd(), ".bg/claims");
 
 async function main() {
   if (o.help || !cmd) return console.log(HELP);
+  if (o.deployment && /^https?:\/\//.test(o.deployment)) await fetchDeployment(o.deployment);
   switch (cmd) {
     case "outcomes":
       // Sealed and armed claims settle differently (registry `settle`, `claim_armed`, `disarm`): one line each.
@@ -314,7 +361,7 @@ async function main() {
     case "probe": {
       const pool = need(arg, "<pool>");
       const bg = clientFor(pool);
-      const w = wasmArg();
+      const w = await wasmArg(bg);
       const p = await bg.probe(pool, w.bytes);
       const cap = await bg.balance(token(bg), p.exploitAddress).catch(() => 0n);
       return out(
@@ -325,7 +372,7 @@ async function main() {
 
     case "fund-exploit": {
       const bg = clientFor(o.pool);
-      const w = wasmArg();
+      const w = await wasmArg(bg);
       const amount = parseUnits(o.amount ?? "2000");
       const tok = token(bg);
       const at = await bg.exploitAddress(w.bytes);
@@ -350,7 +397,7 @@ async function main() {
       const pool = need(arg, "<pool>");
       const bg = clientFor(pool);
       const finder = key();
-      const w = wasmArg();
+      const w = await wasmArg(bg);
       const payee = o.payee ?? finder.publicKey();
       const salt = o.salt ? hexToBytes(o.salt) : randomBytes(32);
       // A reveal that proves nothing (1002, 1004, 1005, ...) loses the bond, and the Wasm is public by then. The
@@ -400,7 +447,7 @@ async function main() {
         commitTx = s.commit.hash;
         r = s.claim;
       } else {
-        const w = wasmArg(o.wasm ?? saved?.wasm);
+        const w = await wasmArg(bg, o.wasm ?? saved?.wasm);
         const salt = o.salt ? hexToBytes(o.salt) : saved?.salt ? hexToBytes(saved.salt) : undefined;
         const arm = await bg.armOf(pool);
         const armedHere = !!arm && !!salt && bytesToHex(arm.hash) === bytesToHex(bg.commitment(payee, pool, w.bytes, salt));
@@ -449,7 +496,7 @@ async function main() {
       const pool = need(arg, "<pool>");
       const bg = clientFor(pool);
       const reporter = key();
-      const w = wasmArg(o.wasm ?? "exploit_harmless");
+      const w = await wasmArg(bg, o.wasm ?? "exploit_harmless");
       const s = await bg.report(reporter, pool, w.bytes, o.payee);
       check(s.commit, "commit");
       check(s.claim!, "report");
@@ -569,8 +616,8 @@ async function main() {
       const bg = client();
       const d = dep();
       const signer = await keyOrThrowaway(bg, "keepalive");
-      const exploit = wasmArg("exploit_comet").bytes;
-      const keys = await deploymentKeys(bg, d, exploit, (s) => !o.json && console.log(s), d.oz ? wasmArg("exploit_oz_vault").bytes : undefined);
+      const exploit = (await wasmArg(bg, "exploit_comet")).bytes;
+      const keys = await deploymentKeys(bg, d, exploit, (s) => !o.json && console.log(s), d.oz ? (await wasmArg(bg, "exploit_oz_vault")).bytes : undefined);
       let restored: TxResult | undefined;
       if (o.restore) {
         const h = await bg.health(d);
