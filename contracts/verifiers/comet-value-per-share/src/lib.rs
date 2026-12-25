@@ -176,14 +176,16 @@ impl CometValuePerShare {
         env.storage().instance().extend_ttl(120_960, 518_400);
     }
 
-    /// `value` V and `ok` (V at least the floor less 1 bp). A pool with no LP share reads `ok` with value 0: nothing
-    /// to lose (a loss from 0 is never proven), and not broken (finding F9: it used to read broken, a free freeze).
+    /// `value` V and `ok` (V at least the floor less 1 bp). A pool with no LP share reads `ok` with value
+    /// `i128::MAX`: nobody holds a share, so nobody can lose, and Comet cannot be joined again (its joins divide by
+    /// the supply), so the reading never comes back down. An exit of the last share inside a claim's frame is then a
+    /// rise, never a loss, and an emptied pool is not broken (finding F9: it used to read broken, a free freeze).
     pub fn reading(env: Env, pool: Address) -> Reading {
         let mine: Address = env.storage().instance().get(&Key::Pool).unwrap();
         if pool != mine {
             panic_with_error!(&env, CometVerifierError::WrongPool);
         }
-        let Some(value) = value_of(&env) else { return Reading { ok: true, value: 0 } };
+        let Some(value) = value_of(&env) else { return Reading { ok: true, value: i128::MAX } };
         let floor: i128 = env.storage().instance().get(&Key::Floor).unwrap();
         let ok = value.saturating_mul(10_000) >= floor.saturating_mul(10_000 - TOL_BPS);
         Reading { ok, value }

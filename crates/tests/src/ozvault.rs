@@ -125,6 +125,8 @@ enum Op {
     WithdrawAll(u8),
     Donate(i128),
     RedeemHalf(u8),
+    /// Redeem every share the user holds; user 3 is the seed depositor, so the supply can reach zero (and restart).
+    RedeemAll(u8),
 }
 
 fn op() -> impl Strategy<Value = Op> {
@@ -134,23 +136,35 @@ fn op() -> impl Strategy<Value = Op> {
         (0u8..3).prop_map(Op::WithdrawAll),
         (1i128..500 * U).prop_map(Op::Donate),
         (0u8..3).prop_map(Op::RedeemHalf),
+        (0u8..4).prop_map(Op::RedeemAll),
     ]
 }
 
 proptest! {
     #![proptest_config(ProptestConfig { cases: 24, ..ProptestConfig::default() })]
-    /// Deposits, partial and full withdrawals and redemptions by three users, and donations, in any order:
-    /// the reading never fails, never reads broken, and the value never falls (so no normal use is ever paid).
+    /// Deposits, partial and full withdrawals and redemptions by three users and the seed depositor (so the supply
+    /// can reach zero and start again), and donations, in any order: the reading never fails, never reads broken,
+    /// and the value never falls (so no normal use is ever paid, also the last exit).
     #[test]
     fn oz_vault_normal_use_never_lowers_assets_per_share(ops in prop::collection::vec(op(), 1..16)) {
         let mut w = W::new();
-        let sp = w.spawn_vault(w.terms(0));
-        let users: std::vec::Vec<Address> = (0..3).map(|_| Address::generate(&w.env)).collect();
+        let (sp, seed) = w.spawn_vault_with(w.terms(0));
+        let mut users: std::vec::Vec<Address> = (0..3).map(|_| Address::generate(&w.env)).collect();
+        users.push(seed);
         let vv = vault_verifier::Client::new(&w.env, &sp.verifier);
         let mut peak = w.vault_value(&sp);
         for o in &ops {
             match o {
-                Op::Deposit(u, a) => { w.vault_deposit(&sp.pool, &users[*u as usize], *a); }
+                Op::Deposit(u, a) => {
+                    // OZ refuses a deposit that would mint no share (411 VaultZeroShares, e.g. into an emptied vault
+                    // that kept donations): a refusal, not a change.
+                    let who = &users[*u as usize];
+                    w.mint(&w.a, who, *a);
+                    w.sign(who, inv(&sp.pool, "deposit", w.v((*a, who.clone(), who.clone(), who.clone())))
+                        .child(w.transfer_inv(&w.a, who, &sp.pool, *a)));
+                    let d = w.vault(&sp.pool).try_deposit(a, who, who, who);
+                    prop_assert!(matches!(d, Ok(Ok(_))) || format!("{d:?}").contains("#411"), "{o:?}: {d:?}");
+                }
                 Op::WithdrawPart(u, p) => {
                     let m = w.vault(&sp.pool).max_withdraw(&users[*u as usize]) * *p as i128 / 100;
                     if m > 0 { prop_assert!(w.try_vault_withdraw(&sp.pool, &users[*u as usize], m).is_ok()); }
@@ -160,9 +174,10 @@ proptest! {
                     if m > 0 { prop_assert!(w.try_vault_withdraw(&sp.pool, &users[*u as usize], m).is_ok()); }
                 }
                 Op::Donate(a) => w.donate(&w.a, &sp.pool, *a),
-                Op::RedeemHalf(u) => {
+                Op::RedeemHalf(u) | Op::RedeemAll(u) => {
                     let who = &users[*u as usize];
-                    let sh = w.vault(&sp.pool).max_redeem(who) / 2;
+                    let max = w.vault(&sp.pool).max_redeem(who);
+                    let sh = if matches!(o, Op::RedeemAll(_)) { max } else { max / 2 };
                     if sh > 0 {
                         w.sign(who, inv(&sp.pool, "redeem", w.v((sh, who.clone(), who.clone(), who.clone()))));
                         prop_assert!(w.vault(&sp.pool).try_redeem(&sh, who, who, who).is_ok());
@@ -340,7 +355,8 @@ fn vault_verifier_reading_is_total_at_extreme_balances() {
     let p = w.env.register(oz_vault::WASM, (owner.clone(), w.a.clone(), owner.clone()));
     let v = w.vault_verifier(&p);
     let vv = vault_verifier::Client::new(&w.env, &v);
-    assert_eq!(vv.reading(&p).value, 0, "an empty vault reads 0 (nothing to lose)");
+    let r0 = vv.reading(&p);
+    assert!(r0.ok && r0.value == 1_000_000_000, "an empty vault reads OZ's price for its next share: {r0:?}");
     let tiny = Address::generate(&w.env);
     w.vault_deposit(&p, &tiny, 1);
     // i128::MAX - 1 donated over a supply of one share: the reading saturates, it does not fail.
@@ -349,6 +365,13 @@ fn vault_verifier_reading_is_total_at_extreme_balances() {
     println!("[conformance] vault at i128::MAX assets over 1 share: {r:?}");
     assert!(matches!(r, Ok(Ok(ref x)) if x.value == i128::MAX && x.ok));
     assert_eq!(vv.floor(), 1_000_000_000, "the floor is fixed");
+    // The same at zero supply: a huge donation into an empty vault saturates too.
+    let q = w.env.register(oz_vault::WASM, (owner.clone(), w.a.clone(), owner.clone()));
+    let qv = vault_verifier::Client::new(&w.env, &w.vault_verifier(&q));
+    w.donate(&w.a, &q, i128::MAX - 1);
+    let r = qv.try_reading(&q);
+    println!("[conformance] empty vault holding i128::MAX - 1 assets: {r:?}");
+    assert!(matches!(r, Ok(Ok(ref x)) if x.value == i128::MAX && x.ok));
 }
 
 // ------------------------------------------------------------------------------------------- OZ's own vault

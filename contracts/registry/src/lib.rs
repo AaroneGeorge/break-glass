@@ -106,7 +106,8 @@ pub enum RegistryError {
     PinChanged = 26,
     ChangeNoticeNotOver = 27,
     BadDocUrl = 28,
-    /// `arm` on a pool that is already frozen (by the owner, a found-broken claim, a proven loss, anyone).
+    /// `arm` on a pool that is already frozen (by the owner, a found-broken claim, a proven loss, anyone); or
+    /// `register` with a new Guard on a pool its last registration's Guard still holds (hold through the new one).
     Frozen = 29,
 }
 
@@ -197,6 +198,9 @@ enum Key {
     PoolAt(u32),
     Commit(Address, BytesN<32>),
     Arm(Address),
+    /// The Guard of a pool's last registration, kept by `withdraw`: a new Guard records no freeze, so `register`
+    /// asks the old one whether the pool is still held.
+    LastGuard(Address),
 }
 
 #[contractevent]
@@ -660,6 +664,17 @@ impl Registry {
         if terms.bond > 0 && !g.can_unfreeze() {
             panic_with_error!(&env, RegistryError::ArmingDisabled);
         }
+        // A pool held under its last registration's Guard (a payout, found broken, the owner) stays held under a
+        // new one: a new Guard records `Nobody`, and a target like Comet has no getter for its freeze, so an arm
+        // could otherwise lift that freeze. The owner holds through the new Guard first (or releases the old).
+        if let Some(old) = env.storage().persistent().get::<_, Address>(&Key::LastGuard(pool.clone())) {
+            if old != guard
+                && GuardClient::new(&env, &old).frozen_by() != FrozenBy::Nobody
+                && g.frozen_by() == FrozenBy::Nobody
+            {
+                panic_with_error!(&env, RegistryError::Frozen);
+            }
+        }
         let pins =
             Pins { verifier: wasm_hash(&env, &verifier), pool: wasm_hash(&env, &pool), guard: wasm_hash(&env, &guard) };
         token::TokenClient::new(&env, &token).transfer(&owner, env.current_contract_address(), &terms.bounty);
@@ -735,6 +750,9 @@ impl Registry {
         }
         pay(&env, &reg.token, &reg.owner, reg.escrow);
         env.storage().persistent().remove(&Key::Reg(pool.clone()));
+        let last = Key::LastGuard(pool.clone());
+        env.storage().persistent().set(&last, &reg.guard);
+        keep(&env, &last);
         Withdrawn { pool, amount: reg.escrow }.publish(&env);
         reg.escrow
     }

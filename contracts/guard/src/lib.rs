@@ -20,9 +20,11 @@
 //!
 //! The Registry's `unpause` lifts only `Arm`: it is the only freeze a third party can ever cause to be lifted (by
 //! an arm that ends without a proven loss), and it is always one that third party's own arm made. Every other
-//! freeze is a hold that only the owner lifts, with `release` or a `forward` of a call in the unfreeze list. A
-//! freeze the owner makes around the Guard (after taking the role back) is not recorded; on a target with an OZ
-//! style `paused()` getter the Guard still sees it, on Comet the owner must `hold` after handing the role back.
+//! freeze is a hold that only the owner lifts, with `release` or a `forward` of the call of a one-call unfreeze
+//! list. A freeze the owner makes around the Guard (after taking the role back) is not recorded; on a target with
+//! an OZ style `paused()` getter the Guard still sees it, on Comet the owner must `hold` after handing the role
+//! back. A pool registered again with a new Guard while its old Guard still records a hold is refused (`Frozen`)
+//! until the owner holds through the new one.
 //!
 //! **Targets that report their pause.** If the target answered `paused()` with a bool when the Guard was deployed
 //! (OpenZeppelin `Pausable`), the Guard asks it before each list and runs a list only when it changes something:
@@ -286,8 +288,9 @@ impl Guard {
     }
 
     /// Owner only: any call the role allows, for example `set_controller(owner)` to take the role back (then
-    /// `armed()` is false and claims stop). A call equal to one in the freeze list records an owner hold, one in
-    /// the unfreeze list lifts the record, as `hold` and `release` do.
+    /// `armed()` is false and claims stop). A call equal to one in the freeze list records an owner hold, as `hold`
+    /// does. A call equal to a one-call unfreeze list lifts the record, as `release` does; with a longer unfreeze
+    /// list one call may leave the rest holding the freeze, so the record stays until `release` runs them all.
     pub fn forward(env: Env, func: Symbol, args: Vec<Val>) -> Val {
         get::<Address>(&env, Key::Owner).require_auth();
         bump(&env);
@@ -296,8 +299,11 @@ impl Guard {
         let c = Call { func: func.clone(), args };
         if get::<Vec<Call>>(&env, Key::Freeze).contains(&c) {
             set_frozen_by(&env, FrozenBy::Owner);
-        } else if get::<Vec<Call>>(&env, Key::Unfreeze).contains(&c) {
-            set_frozen_by(&env, FrozenBy::Nobody);
+        } else {
+            let un: Vec<Call> = get(&env, Key::Unfreeze);
+            if un.len() == 1 && un.contains(&c) {
+                set_frozen_by(&env, FrozenBy::Nobody);
+            }
         }
         Forwarded { target, func }.publish(&env);
         r

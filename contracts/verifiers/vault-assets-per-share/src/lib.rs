@@ -19,8 +19,9 @@
 //!   reads under it, also after every holder left and a new deposit started the supply again (with a ratchet the
 //!   floor stayed at the old, higher price: a do-nothing claim read 1003 and paused the vault, for free, again and
 //!   again). The floor only marks "already broken" (1003); a loss is measured from `v0`.
-//! - **Empty vault.** No share: `ok` with value 0. There is nothing anyone owns, so nothing to lose (a loss from 0 is
-//!   never proven, and taking unowned dust is not paid).
+//! - **Empty vault.** No share: OZ's own price for the next share, `(held + 1) * 1e9`, which is `ok`. Never value 0:
+//!   then an exploit holding every share that redeemed them all (nobody else loses anything) read as a 100% loss
+//!   and took the whole bounty. OZ rounds every redemption down, so even the last exit never lowers the price.
 //! - **Trusted token code only.** The vault's asset must be a Stellar Asset Contract (`NotSac`, 3). A SAC issuer
 //!   with clawback can still move balances: that stays a trust assumption.
 //! - **Total and bounded.** `reading` never fails for its vault at any balance up to `i128::MAX` (the product is
@@ -67,23 +68,22 @@ enum Key {
 #[contract]
 pub struct VaultAssetsPerShare;
 
-/// Assets per share at the vault's virtual offset, scaled so an empty vault's share is `SCALE`; `None` when no
-/// share exists.
-fn value_of(env: &Env) -> Option<i128> {
+/// Assets per share at the vault's virtual offset, scaled so an empty vault's share is `SCALE`. OZ's own price,
+/// also at zero supply: `(held + 1) * SCALE`, at least `SCALE`. An exit, even the last one, never lowers it (OZ
+/// rounds every redemption down), and a deposit into an empty vault starts at the same price, so neither a full
+/// exit inside a claim's frame nor a supply restart reads as a loss or as broken.
+fn value_of(env: &Env) -> i128 {
     let s = env.storage().instance();
     let pool: Address = s.get(&Key::Pool).unwrap();
     let asset: Address = s.get(&Key::Asset).unwrap();
     let virt: i128 = s.get(&Key::Virtual).unwrap();
     let v = VaultClient::new(env, &pool);
-    let supply = v.total_supply();
-    if supply <= 0 {
-        return None;
-    }
+    let supply = v.total_supply().max(0);
     let held = token::TokenClient::new(env, &asset).balance(&pool).min(v.total_assets()).max(0);
     let i = |x: i128| I256::from_i128(env, x);
     let num = i(held).add(&i(1)).mul(&i(SCALE)).mul(&i(virt));
     let den = i(supply).add(&i(virt));
-    Some(num.div(&den).to_i128().unwrap_or(i128::MAX))
+    num.div(&den).to_i128().unwrap_or(i128::MAX)
 }
 
 fn check_pool(env: &Env, pool: &Address) {
@@ -115,13 +115,11 @@ impl VaultAssetsPerShare {
     }
 
     /// `value` (assets per share, an empty vault's share = `SCALE`) and `ok` (value at least `SCALE` less 1 bp). A
-    /// vault with no share reads `ok` with value 0.
+    /// vault with no share reads `ok` at OZ's price for its next share, `(held + 1) * SCALE`.
     pub fn reading(env: Env, pool: Address) -> Reading {
         check_pool(&env, &pool);
-        match value_of(&env) {
-            None => Reading { ok: true, value: 0 },
-            Some(value) => Reading { ok: value.saturating_mul(10_000) >= SCALE * (10_000 - TOL_BPS), value },
-        }
+        let value = value_of(&env);
+        Reading { ok: value.saturating_mul(10_000) >= SCALE * (10_000 - TOL_BPS), value }
     }
 
     /// The floor `ok` compares with: always `SCALE`, the price of a share of an empty vault.

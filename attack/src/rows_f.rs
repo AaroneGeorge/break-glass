@@ -15,7 +15,7 @@
 use crate::common::*;
 use bg_iface::code;
 use bg_testkit::*;
-use soroban_sdk::{testutils::Address as _, vec, Address, BytesN, IntoVal};
+use soroban_sdk::{testutils::Address as _, token, vec, Address, BytesN, IntoVal};
 
 /// The team freezes its own pool through the Guard (Comet: `set_freeze_status(true)`, the Guard's freeze list).
 fn team_freeze(w: &W, g: &Address) {
@@ -178,6 +178,56 @@ fn row23_only_the_owner_releases_a_hold_and_arming_works_again_after() {
     let _ = s;
 }
 
+#[test]
+fn row23_a_pool_held_under_its_old_guard_stays_held_under_a_new_one() {
+    // The round-3 review of F8: a payout's hold is recorded in the old Guard. The owner withdraws, moves Comet's
+    // controller to a new Guard and registers again. A new Guard records `Nobody` and Comet has no getter for its
+    // freeze, so before the fix a stranger could arm, reveal junk and have the slash lift the payout's freeze.
+    let mut w = W::new();
+    let sp = w.spawn(w.terms(BOND));
+    w.fund_inline(EXPLOIT_COMET);
+    assert!(matches!(w.sealed(&w.whitehat.clone(), &sp.pool, EXPLOIT_COMET, 1), Outcome::Paid(..)));
+    assert_eq!(w.frozen_by(&sp.guard), FrozenBy::Proven);
+    w.withdraw(&sp.pool);
+    let owner = w.owner.clone();
+    let g2 = w.new_guard_in(&w.registry.clone(), &owner, &sp.pool, true, &salt(&w.env, 77));
+    w.forward(&sp.guard, "set_controller", vec![&w.env, g2.clone().into_val(&w.env)]);
+    let t = w.terms(BOND);
+    let (reg, xlm) = (w.registry.clone(), w.xlm.clone());
+    let refused = w.try_register_in(&reg, &sp.pool, &g2, &sp.verifier, &xlm, &t);
+    std::println!("[row23] re-register a pool held under its old Guard with a new Guard: {refused}");
+    assert_eq!(refused, 29, "Frozen: hold it through the new Guard first");
+    w.hold(&g2);
+    w.register_in(&reg, &sp.pool, &g2, &sp.verifier, &xlm, &t);
+    assert_eq!(stranger_arms(&w, &sp.pool, 78), Err(29), "the hold carried over: no stranger can arm");
+    assert!(w.frozen(&sp.pool));
+}
+
+#[test]
+fn row23_forwarding_one_call_of_a_longer_unfreeze_list_keeps_the_hold() {
+    // The round-3 review of F8: with an unfreeze list of several calls, one forwarded call may leave the others
+    // still holding the freeze. Only a one-call list is cleared by a forward; otherwise the owner's hold stays until
+    // `release` runs the whole list, so no arm can start (and later lift what the owner kept).
+    let mut w = W::new();
+    let pool = w.twin();
+    let owner = w.owner.clone();
+    let mut un = w.unfreeze_calls();
+    un.push_back(un.get(0).unwrap());
+    let g = w.new_guard_with(&w.registry.clone(), &owner, &pool, &w.freeze_calls(), &un, &w.role(), &salt(&w.env, 79));
+    w.set_controller(&pool, &owner, &g);
+    w.hold(&g);
+    owner_unfreeze(&w, &g);
+    std::println!("[row23] forward of one call of a two-call unfreeze list: record {:?}", w.frozen_by(&g));
+    assert_eq!(w.frozen_by(&g), FrozenBy::Owner, "one call of a longer unfreeze list does not clear the hold");
+    w.release(&g);
+    assert_eq!(w.frozen_by(&g), FrozenBy::Nobody);
+    // A one-call list is cleared by its forward, as before.
+    let sp = w.spawn(w.terms(0));
+    w.hold(&sp.guard);
+    owner_unfreeze(&w, &sp.guard);
+    assert_eq!(w.frozen_by(&sp.guard), FrozenBy::Nobody);
+}
+
 // ------------------------------------------------------------------------------------------------ row 24 (F9)
 
 #[test]
@@ -213,7 +263,7 @@ fn row24_emptied_vault_reads_healthy() {
     let r = vault_verifier::Client::new(&w.env, &sp.verifier).reading(&sp.pool);
     let out = w.sealed(&w.whitehat.clone(), &sp.pool, HARMLESS, 16);
     std::println!("[row24] emptied vault: reading {r:?}; do-nothing claim {out:?}");
-    assert!(r.ok && r.value == 0, "an empty vault has nothing to lose and is not broken");
+    assert!(r.ok && r.value >= 1_000_000_000, "an empty vault is not broken, and reads OZ's price for its next share");
     assert_eq!(out, Outcome::NotPaid(code::NOT_PROVEN));
     assert!(!w.vault_paused(&sp.pool));
 }
@@ -232,7 +282,56 @@ fn row24_emptied_comet_pool_reads_healthy() {
     let (ok, value) = reading(&w, &sp);
     let out = w.sealed(&w.whitehat.clone(), &sp.pool, HARMLESS, 17);
     std::println!("[row24] emptied Comet pool: reading ok={ok} value={value}; do-nothing claim {out:?}");
-    assert!(ok && value == 0);
+    assert!(ok && value == i128::MAX);
+    assert_eq!(out, Outcome::NotPaid(code::NOT_PROVEN));
+    assert!(!w.frozen(&sp.pool));
+    // Comet cannot be joined again (the same fully signed join works on a live pool: the state machine's round
+    // trips), so the reading never comes back down from i128::MAX.
+    let lp = Trader::new(&w);
+    assert!(!lp.join(&w, &sp.pool, 1_0000000), "an emptied Comet pool took a join");
+    assert_eq!(reading(&w, &sp), (true, i128::MAX));
+    let live = w.spawn(w.terms(0));
+    assert!(lp.join(&w, &live.pool, 1_0000000), "the control: the same join on a live pool");
+}
+
+#[test]
+fn row24_an_exploit_holding_every_vault_share_redeems_them_and_is_not_paid() {
+    // The round-3 review of the F9 fix: a vault with no share read value 0, so an exploit that held every share
+    // of an otherwise empty vault and redeemed them all (normal use: nobody else loses anything) read as a 100%
+    // loss and took the whole bounty. OZ's own price at zero supply, `(held + 1) * SCALE`, never falls on an exit.
+    let mut w = W::new();
+    let t = w.terms(0);
+    let (sp, depositor) = vault_with_depositor(&mut w, t);
+    let max = w.vault(&sp.pool).max_withdraw(&depositor);
+    w.try_vault_withdraw(&sp.pool, &depositor, max).expect("a full exit");
+    let alice = Address::generate(&w.env);
+    let shares = w.vault_deposit(&sp.pool, &alice, 500 * U);
+    let me = soroban_sdk::Symbol::new(&w.env, "__self").into_val(&w.env);
+    let ex = caller(&w, &sp.pool, "redeem", vec![&w.env, shares.into_val(&w.env), me, me, me]);
+    w.sign(&alice, inv(&sp.pool, "transfer", w.v((alice.clone(), ex.clone(), shares))));
+    token::TokenClient::new(&w.env, &sp.pool).transfer(&alice, &ex, &shares);
+    assert_eq!(w.vault(&sp.pool).total_supply(), shares, "the exploit holds every share");
+    let out = sealed_at(&w, &w.whitehat.clone(), &sp.pool, &ex, 18);
+    std::println!("[row24] an exploit holding every vault share redeems them all: {out:?}");
+    assert_eq!(out, Outcome::NotPaid(code::NOT_PROVEN));
+    assert!(!w.vault_paused(&sp.pool));
+}
+
+#[test]
+fn row24_an_exploit_holding_every_comet_lp_share_exits_and_is_not_paid() {
+    // The same on Comet: an exploit that holds every LP share and exits them all harms nobody.
+    let mut w = W::new();
+    let sp = w.spawn(w.terms(0));
+    let shares = lp_balance(&w, &sp.pool, &w.owner);
+    let e = w.env.clone();
+    let me = soroban_sdk::Symbol::new(&e, "__self").into_val(&e);
+    let min = vec![&e, 0i128, 0i128];
+    let ex = caller(&w, &sp.pool, "exit_pool", vec![&e, shares.into_val(&e), min.into_val(&e), me]);
+    w.sign(&w.owner, inv(&sp.pool, "transfer", w.v((w.owner.clone(), ex.clone(), shares))));
+    token::TokenClient::new(&e, &sp.pool).transfer(&w.owner, &ex, &shares);
+    assert_eq!(w.comet(&sp.pool).get_total_supply(), shares, "the exploit holds every LP share");
+    let out = sealed_at(&w, &w.whitehat.clone(), &sp.pool, &ex, 19);
+    std::println!("[row24] an exploit holding every Comet LP share exits them all: {out:?}");
     assert_eq!(out, Outcome::NotPaid(code::NOT_PROVEN));
     assert!(!w.frozen(&sp.pool));
 }
@@ -330,8 +429,10 @@ fn row27_the_arm_bond_doubles_after_each_slashed_or_expired_arm() {
     let mut w = W::new();
     let sp = w.spawn(w.terms(BOND));
     let mut paid = std::vec::Vec::new();
-    for i in 0..4u8 {
-        let bond = BOND << i;
+    // Eight arms in a row: 1, 2, 4, ..., 64 bonds, then the cap (`MAX_STRIKES` = 6) holds it at 64.
+    for i in 0..8u8 {
+        let bond = BOND << i.min(6);
+        assert_eq!(w.bond_of(&sp.pool), bond, "the arm_bond view says what the arm will take");
         let r0 = w.bal(&w.xlm, &w.registry);
         let r = arm_paying(&w, &w.thief.clone(), &sp.pool, &BytesN::from_array(&w.env, &[40 + i; 32]), bond);
         paid.push((bond, r.map(|_| w.bal(&w.xlm, &w.registry) - r0)));
@@ -342,8 +443,10 @@ fn row27_the_arm_bond_doubles_after_each_slashed_or_expired_arm() {
         w.expire(&sp.pool);
         w.advance(2);
     }
-    std::println!("[row27] bonds asked and taken for four griefing arms in a row: {paid:?}");
+    std::println!("[row27] bonds asked and taken for eight griefing arms in a row: {paid:?}");
+    assert_eq!(paid.len(), 8);
     for (bond, got) in &paid {
-        assert_eq!(*got, Ok(*bond), "an arm right after a slashed or expired one costs double");
+        assert_eq!(*got, Ok(*bond), "an arm right after a slashed or expired one costs double, up to 64 bonds");
     }
+    assert_eq!(w.bond_of(&sp.pool), BOND << 6, "capped at 64 bonds");
 }
