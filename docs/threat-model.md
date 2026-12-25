@@ -18,9 +18,10 @@ exploit a ledger later; the thaw happens only inside the rolled-back frame.
 | Asset | Owner | What must hold |
 |---|---|---|
 | The escrowed bounty | the protocol, until a payout | Paid only for a proven loss, at most once per registration, at most the bounty, by the published formula; otherwise it stays until a withdraw after the full notice (rows 1, 7, 8; state machine) |
-| The finder's bond | the finder | Back to the finder on a proven claim, on found-broken, on a pin change and when the protocol takes the Guard's role away; to the protocol only when the finder fails to prove or never reveals (rows 19, 20) |
+| The finder's bond | the finder | Back to the finder on a proven claim (paid, or under the floor: 1006, 1007), on found-broken, on a pin change and when the protocol takes the Guard's role away; to the protocol only when the finder fails to prove or never reveals (rows 19, 20, 26) |
 | The protected pool's funds | the pool's users | A claim never moves them: the exploit runs only in the erased frame (rows 2, 3, 4) |
-| The pool's liveness | the pool's users | It is frozen only by a payout, a found-broken report or an arm (which costs a bond; the freeze lasts until the reveal or an `expire` call), never by a scrap loss (rows 9, 18, 19) |
+| The pool's liveness | the pool's users | It is frozen only by a payout, a found-broken report, the owner, or an arm (which costs a bond that doubles after each slashed or expired arm; the freeze lasts until the reveal or an `expire` call), never by a sealed scrap loss (rows 9, 18, 19, 27) |
+| Who holds a freeze | whoever made it | An arm starts only on an open pool and its end lifts only its own freeze; every other freeze (the owner's, found-broken, a proven loss, a pin change) is a hold only the owner lifts (row 23, invariant 7) |
 | The terms and pins | the protocol and the finders | The code a claim runs against (pool, verifier, Guard) is the code that was registered; a change pays nothing and starts a full notice before the escrow can leave (row 6) |
 | The commitment | the finder | Binds payee, pool, exploit and salt; nobody can redirect, replay or delete it (rows 4, 14) |
 
@@ -28,7 +29,7 @@ exploit a ledger later; the thaw happens only inside the rolled-back frame.
 
 | Actor | Can | Wants |
 |---|---|---|
-| Protocol team (owner) | register, withdraw after the notice, unfreeze through the Guard, take the role back, upgrade its own code | protection; might also want to avoid paying |
+| Protocol team (owner) | register, withdraw after the notice, hold or release a freeze through the Guard, take the role back, upgrade its own code | protection; might also want to avoid paying |
 | Finder | commit, arm (with a bond), reveal | the bounty |
 | Copier / front-runner | see every transaction a finder sends, send his own first | the finder's bounty |
 | Thief | run the exploit for real | the pool's funds |
@@ -57,10 +58,12 @@ exploit a ledger later; the thaw happens only inside the rolled-back frame.
    are in `docs/verifier-template.md`.
 4. **Guard to target.** The Guard holds a role the target grants. The Registry asks the target's own getter who
    holds the role; a forged getter fools only a kit that registered it (row 17), and boolean getters never count
-   as armed. If the protocol takes the role back, claims stop paying and the finder's bond comes back (row 20). The
-   freeze calls must succeed in the state they meet: the Registry pauses again after a proven armed claim, so a
-   target whose pause fails when already paused (OpenZeppelin's `pausable::pause` called directly) reports a paused
-   pool as not frozen. The OZ vault's `pause` is a no-op when paused (row 22, `docs/integration-guide.md`).
+   as armed. If the protocol takes the role back, claims stop paying and the finder's bond comes back (row 20). On a
+   target that reports `paused()` (OpenZeppelin `Pausable`), the Guard asks it before each list and runs a list only
+   when it changes something, because OZ's own `pause` fails on a paused contract and `unpause` on an open one; so
+   a stock OZ `Pausable` works as it is (row 22). The Guard also records who holds the freeze (finding F8): an arm
+   is refused unless the pool is open, the Registry's `unpause` lifts only an arm's own freeze, and every other
+   freeze is a hold only the owner lifts (row 23).
 5. **Tokens.** The bounty token must be a Stellar Asset Contract (`NotSac`); the template verifier also refuses
    non-SAC pool tokens (row 13). SAC issuer powers remain (below).
 6. **Client to network.** Simulation under-counts the bytes a rolled-back frame writes; the SDK pads them (row
@@ -90,29 +93,47 @@ exploit a ledger later; the thaw happens only inside the rolled-back frame.
 | Free found-broken freezes | 1003 only when the pool really reads broken before the exploit runs | 18 |
 | Slashing honest finders | the bond comes back when the role was taken or the pins changed | 20 |
 | Hiding a real loss under an arm: donations booked with `gulp`, a `ratchet`, or fees from normal use lift the value above the deploy-time floor, so the reveal reads not proven and the finder is slashed (F7) | proven = a fall of more than 1 bp from `v0`, read in the claim's own frame; the floor marks only 1003; the verifier's `prepare` books an unbooked donation before `v0` | 21 |
+| Lifting someone else's freeze for one bond: a stranger arms a pool the team froze (or a found-broken pool) and reveals junk or lets it expire; the slash used to unfreeze it (F8) | `arm` refused on a frozen pool (`Frozen`, 29); the Guard records who froze the pool and the Registry's `unpause` lifts only an arm's own freeze; an owner's freeze during an arm survives its end | 23 |
+| A free pause of a healthy vault or pool: every holder leaves, a new deposit restarts the share price under a ratcheted floor, and a do-nothing claim reads 1003 (F9) | the vault verifier's floor is fixed at the empty-vault price (OZ's virtual offset); no share reads `ok`; the Comet verifier reads a pool with no LP share as `ok` | 24 |
+| Dodging payment: the owner freezes just before a sealed reveal, so the real exploit reads 1002 and is public (F10) | every claim lifts the freeze inside its own frame (the Sandbox's `thaw`), so it still proves and pays; the pool stays frozen after | 25 |
+| A proven loss under the floor under an arm lifts the freeze after the exploit is public (F11) | under an arm, 1006 and 1007 keep the pool frozen under a hold and return the bond (`Unpaid`) | 26 |
+| Cheap repeated freezes (F12) | the arm bond doubles after each slashed or expired arm, up to 64 times, one step back per 720 ledgers | 27, 9 |
 
 Properties over whole lifecycles (the state machine in `attack/src/sm.rs`, with swap, donate and gulp steps): never
 pays above the bounty; never pays when not proven; the pool is frozen after any paid claim; the bond is conserved;
-the escrow is conserved; and (liveness, added with F7) a real exploit on a pool that reads healthy in the claim's
-frame is paid, and an armed finder is never slashed for it.
+the escrow is conserved; (liveness, added with F7) a real exploit on a pool that reads healthy in the claim's
+frame is paid, frozen or not, and an armed finder is never slashed for it; and (added with F8) no step but the
+owner's lifts a freeze its caller did not make, no arm starts on a frozen pool, and the Guard's record always
+matches the pool.
 
 ## Griefing: what a false freeze costs
 
-Anyone who posts the bond B can freeze a registered pool. The freeze lasts until the reveal, or until someone calls
-`expire`; it never ends on its own. The team can lift it through its Guard at any time
-(`forward("set_freeze_status", [false])` on Comet).
+Anyone who posts the arm bond can freeze a registered pool that is not frozen already. The freeze lasts until the
+reveal, or until someone calls `expire`; it never ends on its own. The team can lift it through its Guard at any
+time (`cli/bg release <pool>`, or `forward("set_freeze_status", [false])` on Comet). An arm cannot start on a pool
+the team (or a claim) froze, and its end never lifts such a freeze (row 23).
+
+**The bond rises** (finding F12). The next arm costs `arm_bond(pool)` = B x 2^strikes, where B is the registered
+bond: each slashed or expired arm adds a strike, at most 6 (64 B), and one strike decays every 720 ledgers (about an
+hour) after the last. An arm that ends with the bond returned (a proof, found broken, a pin change, the role taken
+back, a loss under the floor) adds none, and a new registration starts at B.
 
 The numbers below use `arm_window` = 12 ledgers and B = 5 XLM from
 [deployments/testnet.json](../deployments/testnet.json), the cooldown of 2 ledgers fixed in the Registry, and 5-second
 ledgers (testnet's average over 100 ledgers on 25 December 2026). `expire` is accepted from the 13th ledger after the
-arm, and the next arm 2 ledgers after that. So with someone calling `expire` at once, one bond buys 13 ledgers (about
-65 s) of freeze in every 15, and keeping it up takes 48 bonds an hour, 1,152 a day.
+arm, and the next arm 2 ledgers after that. So with someone calling `expire` at once, one arm buys 13 ledgers (about
+65 s) of freeze in every 15, and keeping it up takes 48 arms an hour, 1,152 a day. Before F12 each cost B; now they
+cost B, 2B, 4B, 8B, 16B, 32B, then 64B each.
 
-| What the team does | Pool frozen | Griefer's bonds, 1 hour | 1 day | B = 5 XLM (hour / day) | B = 500 XLM (hour / day) |
-|---|---|---|---|---|---|
-| Nothing, and nobody calls `expire` | all the time | 1 | 1 | 5 / 5 XLM | 500 / 500 XLM |
-| `expire` is called as soon as the window ends; the griefer arms again after the cooldown | 13 ledgers of 15 | 48 | 1,152 | 240 / 5,760 XLM | 24,000 / 576,000 XLM |
-| The same, and the team lifts each freeze through its Guard k ledgers after the arm (k at most 13) | k ledgers of 15 | 48 | 1,152 | 240 / 5,760 XLM | 24,000 / 576,000 XLM |
+| What the griefer does | Pool frozen | Bonds in 1 hour | 1 day | B = 5 XLM (hour / day) | B = 500 XLM (hour / day) | Before F12, B = 5 XLM (hour / day) |
+|---|---|---|---|---|---|---|
+| Arms once and nobody calls `expire` | all the time | 1 B | 1 B | 5 / 5 XLM | 500 / 500 XLM | 5 / 5 XLM |
+| Arms again after every `expire` (the team lifts nothing) | 13 ledgers of 15 | 2,751 B | 73,407 B | 13,755 / 367,035 XLM | 1,375,500 / 36,703,500 XLM | 240 / 5,760 XLM |
+| Arms only at the base bond, waiting for the strike to decay | 13 ledgers of 735 (1.8%) | 1 B | about 24 B | 5 / 118 XLM | 500 / 11,755 XLM | (not a strategy then) |
+
+The first row needs a team that never calls `expire` (anyone can, for a fee) and never lifts the freeze through its
+Guard. Lifting the freeze during an arm costs the griefer nothing more, but it ends the downtime: while an arm is
+open nobody else can arm the pool, and its end does not freeze it again.
 
 Network fees come on top and are small: one `arm` was charged 0.016 XLM on 25 December
 ([tx dc6cb594...](https://stellar.expert/explorer/testnet/tx/dc6cb5944628e92014d643dac84c64e5831f32c4c7d7e2495fb3a74357cfb854)).
@@ -124,10 +145,27 @@ even with the freeze lifted, nobody else can arm or make a sealed claim on that 
 - Watch the `armed` event and call `expire` when the window ends (`cli/bg expire <pool>`). We have not built a watcher
   that does this.
 - Set B at set-up (it is fixed at `register`) to at least what the pool loses in the time your team takes to notice and
-  lift a freeze, and at least a 48th of what an hour of stopped trading costs you. On a pool with real volume that is far
-  above the demo's 5 XLM. An honest finder gets B back on a proven claim.
+  lift a freeze. An honest finder gets the bond back on a proven claim.
 - Keep `arm_window` short: with a window of W ledgers each cycle is W + 3 ledgers, so a longer window gives a griefer
   more frozen time per bond. It still has to leave the finder room to send the reveal.
+
+## What a finder must still trust (finding F10)
+
+- **The protocol can stop paying by taking its role back** (`set_controller`, `set_pauser`). Under an arm the reveal
+  then reads 1008 and the bond comes back (`RoleLost`), and `expire` returns it too; a finder who sees the role gone
+  (`cli/bg status`, the probe) can let the arm expire without revealing, so the exploit stays private. A sealed
+  claim has no such window: the Wasm is public in the claim transaction whatever it returns. Prefer freeze first,
+  and probe right before revealing.
+- **A freeze the protocol makes after taking the role back** is outside the Guard: no claim can lift it, and a sealed
+  claim on such a pool reads 1002 (the probe shows it). On an OZ-style target the Guard sees it (`paused()`) and
+  `arm` is refused. While the Guard holds the role, a freeze (`hold`, `forward`) no longer blocks a claim: every
+  claim lifts it inside its frame (row 25).
+- **The verifier, the pool code and the Guard** are the protocol's; the pins make a change pay nothing and return the
+  bond, and the notice period keeps the escrow in place meanwhile.
+- **Under an arm, 1002 is the finder's**: a reveal that proves nothing is slashed and the arm's own freeze lifted, as
+  before. The arm made that freeze, so lifting it frees nothing the finder did not lock; returning the bond would make
+  arm spam free. A sealed claim under the floor (1007) still freezes nothing (row 9): the floor is the protocol's own
+  line for scraps, and nothing was locked.
 
 ## Limits: what Break Glass can never pay or stop
 
@@ -164,7 +202,7 @@ These are design limits, not bugs. A protocol should read them before it relies 
 5. **It pays at most the escrow,** scaled by the loss up to `full_at_bps`, and nothing under the floor.
 6. **A freeze stops only what the target's freeze stops.** On Comet a freeze blocks swaps and joins; LPs can
    still exit. A protocol whose role cannot halt the bug path is not protected by the freeze.
-7. **The protocol stays in control of its own code.** It can unfreeze, take the Guard's role back, change code or
+7. **The protocol stays in control of its own code.** It can unfreeze (it alone lifts a hold), take the Guard's role back, change code or
    leave after the notice. Finders are protected by the notice period and the pins (a change pays nothing but the
    bond comes back), not by any power over the protocol. A protocol that leaves ends its bounty.
 8. **Token issuers keep their powers.** A SAC issuer with clawback can take the escrow back (the next claim then

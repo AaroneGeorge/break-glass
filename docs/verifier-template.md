@@ -44,6 +44,12 @@ claim, so it adds no power to change a reading that did not exist before.
    floor starts at the value at deployment and only rises. It marks "already broken" (1003) and nothing else: a
    loss is measured from `v0`, so value above the floor cannot hide one. An open `ratchet` is safe only if normal
    use (swaps, joins, exits, donations) never lowers the value; rule 2 is what makes that true for Comet.
+   **Mind the empty pool** (finding F9): when every holder leaves, the supply is 0 and a value per share has no
+   meaning. Read that as `ok` with value 0 (nothing to lose; a loss from 0 is never proven). If the pool can be
+   joined again from zero supply, the value restarts at its starting price, so a floor that a ratchet lifted above it
+   reads a healthy pool as broken (a free freeze, again and again). Either fix the floor at a price normal use can
+   never go under (the vault verifier: the empty-vault price), or do not ratchet. Comet cannot be joined at zero
+   supply, so the template keeps its ratchet.
 4. **Trusted token code only.** Every pool token must be a Stellar Asset Contract; the template refuses anything
    else at construction (`NotSac`, 3). A Wasm token can lie in `balance` or take a fee on transfer, which makes
    normal use read as a loss (paid) or a healthy pool read broken (a free freeze). A protocol whose pool holds Wasm
@@ -75,14 +81,18 @@ claim, so it adds no power to change a reading that did not exist before.
 
 The template passes all six. `test-fixtures/verifier-weak-records` (records equal holdings) fails check 5.
 
-**A second verifier from the template:** `contracts/verifiers/vault-assets-per-share`, for a share vault that keeps
-its own record of what it owes (`contracts/examples/oz-vault`, on OpenZeppelin `Pausable`). `value` is assets per
-share, `held * 1e9 / supply` with `held = min(asset.balance(vault), total_assets())`; `prepare` calls the vault's open
-`sync`; the asset must be a SAC. It passes the same checks in `crates/tests/src/ozvault.rs`
-(`vault_verifier_conforms`, `vault_verifier_reading_is_total_at_extreme_balances`, and the property
-`oz_vault_normal_use_never_lowers_assets_per_share` over deposits, withdrawals, donations, `sync` and ratchets), and
-attack row 22 replays row 21 on it (a donation booked with `sync` under an arm, a ratchet, and a donation left for the
-exploit's own `sync`).
+**A second verifier from the template:** `contracts/verifiers/vault-assets-per-share`, for any OpenZeppelin
+`FungibleVault` (the ERC-4626 vault of `stellar-tokens`). It calls only OZ's interface (`query_asset`,
+`total_assets`, `total_supply`, `decimals`), so it reads OZ's own example vault unmodified
+(`test-fixtures/oz-stock-vault`) as well as `contracts/examples/oz-vault`. `value` is OZ's own virtual-offset price,
+`(held + 1) * 1e9 * 10^o / (supply + 10^o)` with `held = min(asset.balance(vault), total_assets())` and `o` the
+vault's decimals offset. Its floor is fixed at 1e9, the price of a share of an empty vault, which OZ's roundings never
+go under in normal use (rule 3). No `prepare` is needed: OZ's `total_assets` is the vault's balance, so a donation
+counts at once and is already in `v0`. The asset must be a SAC. It passes the same checks in
+`crates/tests/src/ozvault.rs` (`vault_verifier_conforms`, `vault_verifier_reading_is_total_at_extreme_balances`,
+`vault_verifier_reads_a_stock_oz_fungible_vault`, and the property `oz_vault_normal_use_never_lowers_assets_per_share`
+over deposits, withdrawals, redemptions and donations), attack row 22 replays row 21 on it (donations before and
+under an arm), and row 24 checks the empty-vault and supply-restart cases.
 Row 21 of the attack suite (`attack/src/rows_d.rs`) checks the in-frame measurement on the template: a real
 exploit after donations booked with `gulp`, after a `ratchet` and after fees from 244 normal swaps is still paid at
 its measured loss, and normal swaps inside the frame read 1002. A verifier for another pool should pass the same
