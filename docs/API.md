@@ -1,4 +1,4 @@
-# Break Glass contract API (frozen 2026-12-25; amended the same day: `RoleLost`, commitments never deleted by others, verifier records cap and SAC-only tokens, `bump` records pin changes; amended 2026-12-25 evening: the loss is measured in the claim's frame, verifier `prepare`; amended 2026-12-26: the Guard records who holds a freeze and an arm lifts only its own (`Frozen`, holds), every claim thaws in its frame, `Unpaid`, a rising arm bond, the vault verifier on OpenZeppelin `FungibleVault`)
+# Break Glass contract API (frozen 2026-12-25; amended the same day: `RoleLost`, commitments never deleted by others, verifier records cap and SAC-only tokens, `bump` records pin changes; amended 2026-12-25 evening: the loss is measured in the claim's frame, verifier `prepare`; amended 2026-12-26: the Guard records who holds a freeze and an arm lifts only its own (`Frozen`, holds), every claim thaws in its frame, `Unpaid`, a rising arm bond, the vault verifier on OpenZeppelin `FungibleVault`; amended 2026-12-26 night: the grace hold (`grace_ledgers`, `FrozenBy::Grace`, `end_grace`, errors 30 to 32, event `grace_held`), the `has_role` Guard (`new_role_guard`), the verifiers' canary (`NoCanary`) and the vault verifier's `NotIdle`)
 
 This is the interface of the contracts in `contracts/`. The SDK (`sdk/`), CLI (`cli/`), site and attack suite are
 written against it. Generated TypeScript bindings for every contract are in `bindings/` (see the end of this page).
@@ -39,6 +39,8 @@ struct Terms {
     bond: i128,            // bond to arm (freeze first); 0 disables arming; 0..=MAX_BOUNTY
     arm_window: u32,       // ledgers a reveal is accepted after arm; 1..=17_280 when bond > 0. The freeze lasts
                            // until the reveal or an `expire` call after the window: it never ends on its own
+    grace_ledgers: u32,    // after a slashed reveal or an expiry the arm's freeze is kept this long as a grace hold
+                           // (FrozenBy::Grace); 0..=17_280 (MAX_GRACE_LEDGERS); 0 lifts it at once
     doc_hash: BytesN<32>,  // sha256 of the bounty terms document
     doc_url: String,       // where it is published; at most 256 bytes
 }
@@ -127,8 +129,9 @@ An arm may only ever undo a freeze it created. The Guard records who froze the p
 | `Arm` | the Registry's `arm` (`Guard.pause`), only on an open pool | the end of that arm without a proven loss (`Guard.unpause`: Slashed, Expired), or the owner |
 | `Owner` | the owner's `Guard.hold`, or a `forward` of a call in the freeze list; an `Arm` whose Guard lost the role | the owner only |
 | `FoundBroken`, `Proven`, `PinChanged` | the Registry (`Guard.lock`) after 1003, a proven loss (paid, or `Unpaid` under an arm), a pin change under an arm | the owner only |
+| `Grace` | the Registry (`Guard.grace(until)`) when an arm ends slashed (a reveal that proves nothing, or `expire`) and `terms.grace_ledgers > 0`: the arm's own freeze is kept until ledger `until` | the owner at any time (`release`), or anyone after `until` (`Registry.end_grace`); a sealed claim during it may still prove a loss, which locks the pool (`Proven`) |
 
-`arm` is refused with `Frozen` (29) unless the record is `Nobody` and the target does not report itself paused
+`arm` is refused with `Frozen` (29) unless the record is `Nobody` (so also during a grace hold) and the target does not report itself paused
 (`paused() == true` on an OZ-style target). So no third party can lift a freeze it did not make: a stranger's arm
 on a frozen pool is refused, and the end of an arm lifts nothing but that arm's own freeze. A freeze the owner makes
 around the Guard (after taking the role back) is not recorded; on a target with a `paused()` getter the Guard still
@@ -141,7 +144,8 @@ Guard while that one still has the role: a new Guard starts at `Nobody`.
 ### The arm bond rises (finding F12)
 
 `arm_bond(pool)` = `terms.bond * 2^strikes`. A slashed or expired arm adds a strike (at most `MAX_STRIKES` = 6, a
-bond of 64 x); one strike decays every `STRIKE_DECAY_LEDGERS` (720, about an hour) after the last; an arm that
+bond of 64 x); one strike decays every `STRIKE_DECAY_LEDGERS` (720, about an hour) after the last (after its grace
+hold's last ledger, when there is one); an arm that
 ends with the bond returned adds none; a new registration starts at 0. The finder signs the transfer of exactly
 `arm_bond(pool)` (simulation records it). `ArmState.bond` is what was taken. Costs: `docs/threat-model.md`.
 
@@ -154,7 +158,8 @@ It reads `sandbox.launcher()` and stores it.
 
 | Function | Auth | Returns | What it does |
 |---|---|---|---|
-| `new_guard(owner, target, freeze: Vec<Call>, unfreeze: Vec<Call>, role: Symbol, salt: BytesN<32>)` | `owner` | Guard address | Deploys a Guard on `target` with this Registry as pauser and this kit's Sandbox as thawer. Deploy salt = sha256(owner XDR ‖ salt). Event `guard_deployed`. |
+| `new_guard(owner, target, freeze: Vec<Call>, unfreeze: Vec<Call>, role: Symbol, salt: BytesN<32>)` | `owner` | Guard address | Deploys a Guard on `target` with this Registry as pauser and this kit's Sandbox as thawer. `role` names the target's no-argument getter of the role holder (`pauser`, `get_controller`). Deploy salt = sha256(owner XDR ‖ salt). Event `guard_deployed`. |
+| `new_role_guard(owner, target, freeze, unfreeze, role: Symbol, salt)` | `owner` | Guard address | The same for a target on OpenZeppelin `AccessControl`: `role` is the OZ role name, and the Guard reads it with OZ's own `has_role(account, role) -> Option<u32>`: armed when `has_role(guard, role)` is `Some` and `has_role(sandbox, role)` is `None` (a `has_role` that ignores its account never reads armed). The admin grants the role with OZ's `grant_role(guard, role, admin)`. Deploy salt = sha256(owner XDR ‖ salt ‖ 0x01), so it never collides with `new_guard`'s. Event `guard_deployed`. |
 | `register(pool, guard, verifier, token, terms: Terms)` | the protocol (the Guard's owner) | - | Checks the terms, that `token` is a Stellar Asset Contract, that `guard` is one of this Registry's Guards (and runs the Guard Wasm), that it targets `pool`, that its owner is this kit's protocol, that it holds the role now (`pauser() == registry`), and if `bond > 0` that it can unfreeze. Refuses a new Guard with `Frozen` (29) while the Guard of the pool's last registration still records a hold (hold through the new Guard first). Pins the Wasm hashes of verifier, pool and Guard. Moves `terms.bounty` of `token` from the protocol into escrow. Event `registered`. |
 | `request_withdraw(pool)` | owner | first ledger `withdraw` may run | Starts the notice period. Claims keep paying. Event `withdraw_requested`. |
 | `withdraw(pool)` | owner | amount returned | Returns the escrow and deletes the registration (it remembers the Guard, for the check in `register`). Refused while armed (21); without a paid claim only after the notice (10, 11); after a pin change only a full notice after the ledger the change was recorded (27), even after a payout; a change no claim or `bump` has recorded yet also refuses with 27 (call `bump` to record it). Event `withdrawn`. |
@@ -167,8 +172,9 @@ It reads `sandbox.launcher()` and stores it.
 | `claim_sealed(payee, pool, wasm: Bytes, salt: BytesN<32>)` | none | `Outcome` | Inline sealed claim on an unarmed pool. Needs a commitment `commitment(payee, pool, wasm, salt)` at least one ledger old (12, 13, 14). Runs `Sandbox.run_inline(pool, verifier, guard, wasm)`, which lifts the freeze in its frame if the pool is frozen. Pays `payee`; a proven loss or 1003 leaves a hold. |
 | `claim_sealed_at(payee, pool, exploit: Address, salt: BytesN<32>)` | none | `Outcome` | Sealed claim with an already-deployed exploit (for attacks that need setup state). Commitment `commitment_at(payee, pool, exploit, salt)`. Runs `Sandbox.run(pool, verifier, guard, exploit)`. |
 | `arm(finder, pool, hash: BytesN<32>)` | `finder` | last ledger of the window | Freeze first. Needs `bond > 0` (20), no open arm (21), the cooldown passed (23), pins intact (26), and an open pool (29 `Frozen`: refused if any freeze is recorded or the target reports itself paused). Moves `arm_bond(pool)` from `finder`, freezes the pool through the Guard (a plain call: if the freeze fails, the whole arm fails) and records `Arm`. `hash` is the **inline** commitment. Event `armed`. |
-| `claim_armed(payee, pool, wasm, salt)` | none | `Outcome` | Reveal. `commitment(payee, pool, wasm, salt)` must equal the arm's hash (12); at least one ledger after the arm (13) and within the window (24). Runs `Sandbox.run_armed`. Proven: paid, bond back to the finder, the pool is locked (`Proven`, frozen again in case the owner lifted it). 1003, 1006, 1007 or a pin change: bond back, locked (`FoundBroken`, `Proven`, `PinChanged`). 1008 (the protocol took the Guard's role back, so the thaw failed): bond back (`RoleLost`), the freeze is the protocol's. Anything else (1002, 1004, 1005): slashed (bond to the protocol, a strike, the arm's own freeze lifted). Events `claimed`, `disarmed`. |
-| `expire(pool)` | none | the bond | After the window (25 before): bond to the protocol and a strike, the arm's own freeze lifted (an owner's hold stays), reason `Expired`. If the Guard no longer holds the role, the bond goes back to the finder instead (`RoleLost`); if a pinned hash changed, the bond goes back and the pool is locked (`PinChanged`). Event `disarmed`. |
+| `claim_armed(payee, pool, wasm, salt)` | none | `Outcome` | Reveal. `commitment(payee, pool, wasm, salt)` must equal the arm's hash (12); at least one ledger after the arm (13) and within the window (24). Runs `Sandbox.run_armed`. Proven: paid, bond back to the finder, the pool is locked (`Proven`, frozen again in case the owner lifted it). 1003, 1006, 1007 or a pin change: bond back, locked (`FoundBroken`, `Proven`, `PinChanged`). 1008 (the protocol took the Guard's role back, so the thaw failed): bond back (`RoleLost`), the freeze is the protocol's. Anything else (1002, 1004, 1005): slashed (bond to the protocol, a strike; the arm's own freeze becomes a grace hold for `terms.grace_ledgers`, or is lifted at once when that is 0). Events `claimed`, `disarmed` (and `grace_held`). |
+| `expire(pool)` | none | the bond | After the window (25 before): bond to the protocol and a strike, the arm's own freeze kept as a grace hold for `terms.grace_ledgers` (lifted at once when that is 0; an owner's hold stays), reason `Expired`, event `grace_held` when held. If the Guard no longer holds the role, the bond goes back to the finder instead (`RoleLost`); if a pinned hash changed, the bond goes back and the pool is locked (`PinChanged`). Event `disarmed`. |
+| `end_grace(pool)` | none | `bool` (true if the Guard lifted the freeze) | Lifts the grace hold a slashed or expired arm left, once its last ledger has passed: `NotInGrace` (31) if the Guard records no grace hold, `GraceNotOver` (32) on or before `Guard.grace_until()`. If the owner took the role back meanwhile, nothing runs and the freeze is the owner's. The owner may lift a grace hold earlier with `Guard.release`. |
 | `bump(pool)` | none | - | Keep-alive: extends this Registry, the registration and every contract a claim on `pool` runs. If a pinned hash changed and nothing recorded it yet, records it instead (event `pins_changed`), which starts the withdraw notice. |
 
 Every claim settles in the same transaction: payout, freeze and events. One payout per registration
@@ -234,10 +240,11 @@ enum DisarmReason { Proven, FoundBroken, PinChanged, Slashed, Expired, RoleLost,
 | 12 | NoCommitment | 26 | PinChanged |
 | 13 | CommitTooYoung | 27 | ChangeNoticeNotOver |
 | 14 | CommitTooOld | 28 | BadDocUrl |
-| | | 29 | Frozen (`arm` on a pool frozen by anyone) |
+| 30 | BadGrace (`grace_ledgers` above 17,280) | 29 | Frozen (`arm` on a pool frozen by anyone) |
+| 31 | NotInGrace (`end_grace` with no grace hold) | 32 | GraceNotOver (`end_grace` too early) |
 
 Constants: `MIN_NOTICE_LEDGERS` 2, `MAX_NOTICE_LEDGERS` 535,680, `MIN_BOUNTY` 10,000,000, `MIN_LOSS_FLOOR_BPS` 10,
-`MAX_COMMIT_AGE` 17,280, `MAX_ARM_WINDOW` 17,280, `ARM_COOLDOWN` 2, `MAX_STRIKES` 6, `STRIKE_DECAY_LEDGERS` 720,
+`MAX_COMMIT_AGE` 17,280, `MAX_ARM_WINDOW` 17,280, `MAX_GRACE_LEDGERS` 17,280, `ARM_COOLDOWN` 2, `MAX_STRIKES` 6, `STRIKE_DECAY_LEDGERS` 720,
 `MAX_DOC_URL` 256, `MAX_PAGE` 50.
 
 ### Registry events
@@ -252,6 +259,7 @@ field name.
 | `armed` | pool, finder | hash, until, bond |
 | `claimed` | pool, payee | kind: ClaimKind, code: u32, loss_bps: u32, paid: i128, frozen: bool |
 | `disarmed` | pool | reason: DisarmReason, bond_to, bond, unfrozen: bool (true only if this arm's own freeze was lifted) |
+| `grace_held` | pool | until: u32 (the grace hold's last ledger; `end_grace` is accepted after it) |
 | `pins_changed` | pool | at_ledger |
 | `withdraw_requested` | pool | at_ledger |
 | `withdrawn` | pool | amount |
@@ -275,8 +283,8 @@ Open to anyone, which is safe because the frame always fails (see the contract d
 
 ## Guard
 
-`__constructor(owner, target, registry, sandbox, freeze: Vec<Call>, unfreeze: Vec<Call>, role: Symbol)`, deployed
-only by `Registry.new_guard`. Lists: freeze non-empty, at most 4 calls each (`MAX_CALLS`), at most 4 arguments per
+`__constructor(owner, target, registry, sandbox, freeze: Vec<Call>, unfreeze: Vec<Call>, role: Symbol, has_role: bool)`,
+deployed only by `Registry.new_guard` (`has_role` false) and `Registry.new_role_guard` (true). Lists: freeze non-empty, at most 4 calls each (`MAX_CALLS`), at most 4 arguments per
 call (`MAX_ARGS`).
 
 | Function | Auth | What it does |
@@ -284,15 +292,19 @@ call (`MAX_ARGS`).
 | `pause()` | the Registry | for an arm: refused (5 `Frozen`) unless `unfrozen()`; runs the freeze list and records `Arm` |
 | `unpause() -> bool` | the Registry | lifts the freeze only if the record is `Arm` (runs the unfreeze list, records `Nobody`, returns true); if the Guard lost the role, records `Owner`; anything else: nothing, false |
 | `lock(why: FrozenBy)` | the Registry | freezes (unless the target reports it is paused) and records `FoundBroken`, `Proven` or `PinChanged` (6 `BadHold` otherwise) |
+| `grace(until: u32) -> bool` | the Registry | when an arm ends slashed: if the record is `Arm`, keeps the freeze and records `Grace` until ledger `until` (true); if the Guard lost the role, records `Owner`; anything else: nothing |
+| `end_grace() -> bool` | the Registry (its `end_grace`, open to anyone, checks the ledger) | lifts a `Grace` freeze (runs the unfreeze list, records `Nobody`, true); if the Guard lost the role, records `Owner` |
 | `thaw()` | the Sandbox | runs the unfreeze list (only ever inside the Sandbox's failing frame); the record is unchanged |
 | `refreeze()` | the Sandbox | runs the freeze list |
 | `hold()` | the owner | freezes and records `Owner`: no arm starts, no arm's end lifts it |
 | `release()` | the owner | lifts any freeze and records `Nobody` |
 | `forward(func: Symbol, args: Vec<Val>) -> Val` | the owner | any call on the target with the role; a call equal to one in the freeze list records `Owner`; one equal to a one-call unfreeze list records `Nobody` (with a longer list one call may leave the rest frozen, so the record stays until `release`); event `forwarded` (topic target, data func) |
-| `frozen_by() -> FrozenBy` | - | `Nobody`, `Arm`, `Owner`, `FoundBroken`, `Proven`, `PinChanged` |
+| `frozen_by() -> FrozenBy` | - | `Nobody`, `Arm`, `Owner`, `FoundBroken`, `Proven`, `PinChanged`, `Grace` |
+| `grace_until() -> u32` | - | the last ledger of the current (or last) grace hold; 0 if there never was one |
 | `unfrozen() -> bool` | - | the record is `Nobody` and the target does not report `paused() == true` |
 | `reports_pause() -> bool` | - | the target answered `paused()` with a bool at deployment: then each list runs only when it changes something, so OZ's own `pause`/`unpause` (which fail on the state they ask for) work as they are |
-| `armed() -> bool` | - | `target.<role>()` with no arguments returns this Guard's address. The only role-check shape. |
+| `armed() -> bool` | - | getter shape (`new_guard`): `target.<role>()` with no arguments returns this Guard's address. `has_role` shape (`new_role_guard`): `target.has_role(guard, role)` is `Some` and `target.has_role(sandbox, role)` is `None` |
+| `has_role_check() -> bool` | - | true for a Guard made by `new_role_guard` |
 | `pauser() -> Option<Address>` | - | the Registry while `armed()` |
 | `can_unfreeze() -> bool` | - | unfreeze list non-empty |
 | `owner()`, `registry()`, `sandbox()`, `target()`, `role()`, `freeze_calls()`, `unfreeze_calls()` | - | configuration |
@@ -303,7 +315,8 @@ Errors (`GuardError`): 1 EmptyFreeze, 2 TooManyCalls, 3 TooManyArgs, 4 NoUnfreez
 For a Comet pool: freeze `[set_freeze_status(true)]`, unfreeze `[set_freeze_status(false)]`, role `get_controller`.
 The protocol gives the Guard Comet's controller role with Comet's own `set_controller(guard)`; it takes it back with
 `forward("set_controller", [owner])`. For an OZ vault: freeze `[pause(__self)]`, unfreeze `[unpause(__self)]`, role
-`pauser`.
+`pauser`. For an OZ `AccessControl` vault (`contracts/examples/oz-role-vault`): the same lists, `new_role_guard` with
+role `pauser`, and the admin's `grant_role(guard, pauser, admin)`; it takes the role back with `revoke_role`.
 
 ## Launcher
 
@@ -366,41 +379,51 @@ Comet's record) so a donation without `gulp` counts for nothing; `ok` = value �
 Sandbox only for "already broken" (1003). `prepare(pool)` (open to anyone, like `gulp`) books every token the pool
 holds above its record with Comet's `gulp`; the Sandbox calls it inside the claim's frame just before the first
 reading. `ratchet() -> i128` (open to anyone) raises the floor to the current value (nothing in the product needs it); `floor()`,
-`pool()`, `tokens()`, `weights()`. Errors: 1 BadWeights, 2 WrongPool, 3 NotSac (every pool token must be a
-Stellar Asset Contract; a pool of Wasm tokens needs its own verifier). A pool with no LP share (every LP exited)
-reads `ok` with value `i128::MAX`: nobody can lose, Comet cannot be joined again, and an exit of the last share
-inside a claim's frame is a rise, not a loss (F9; a value of 0 there paid an exploit that held every share and
-exited). Rules a verifier must follow, and the conformance
+`pool()`, `tokens()`, `weights()`, `canary()`. Errors: 1 BadWeights, 2 WrongPool, 3 NotSac (every pool token must
+be a Stellar Asset Contract; a pool of Wasm tokens needs its own verifier), 4 NoCanary. **Canary** (F15): the
+verifier's own address holds LP shares, placed before it is deployed (CometKit sends 1/1000 of the kit's LP shares
+to the precomputed address) and fixed at construction as `R` (refused if zero, `NoCanary`); the reading is the value
+per share times `min(canary_now, R) / R`, so a bug that takes the canary's LP shares is a loss even at an unchanged
+price. The canary also keeps the LP supply above zero (a pool with no LP share at all reads value 0, never `ok`). Rules a verifier must follow, and the conformance
 test, in `docs/verifier-template.md` and `crates/tests/src/verifier.rs`.
 
 ## Vault assets-per-share verifier (any OpenZeppelin `FungibleVault`)
 
 `__constructor(pool)`. It calls only OpenZeppelin's `FungibleVault` interface (`stellar-tokens`, the ERC-4626
 vault): `query_asset()` (must be a Stellar Asset Contract, 3 `NotSac`), `decimals()` (the offset is read once as
-`decimals() - asset.decimals()`, at most 10, 4 `BadOffset`), and in `reading`: `total_supply()`, `total_assets()`
-and the asset's `balance(vault)`. It works on OZ's own example vault unmodified (`test-fixtures/oz-stock-vault`,
+`decimals() - asset.decimals()`, at most 10, 4 `BadOffset`), `total_assets()` and the asset's `balance(vault)` (the
+vault must hold what it counts, 5 `NotIdle`), its own share `balance` (the canary, 6 `NoCanary` if zero), and in
+`reading`: `total_supply()`, `total_assets()`, the asset's `balance(vault)` and the canary's `balance`. **Which
+vaults:** only those whose `total_assets` is backed by their own balance of the asset (`total_assets <=
+asset.balance(vault)`); a vault that deploys capital elsewhere is refused, and one that starts doing so after
+registration reads `ok = false` (a claim gets 1003 and pays nothing). It works on OZ's own example vault unmodified (`test-fixtures/oz-stock-vault`,
 test `vault_verifier_reads_a_stock_oz_fungible_vault`).
 
-- `value` = `(held + 1) * 1e9 * 10^o / (total_supply + 10^o)`, OZ's own virtual-offset price, with
-  `held = min(asset.balance(vault), total_assets())`.
+- `value` = `(held + 1) * 1e9 * 10^o / (total_supply + 10^o) * min(canary_now, R) / R`: OZ's own virtual-offset
+  price, with `held = min(asset.balance(vault), total_assets())`, times the canary's share left (`R` = the shares
+  the verifier held at construction; shares sent to it later count for nothing). Taking the canary is a loss at an
+  unchanged price (F15); deposit the canary for the verifier's precomputed address before deploying it (the SDK's
+  `ozPair` does).
 - `ok` = value at least `1e9` less 1 bp: a fixed floor, the price of a share of an empty vault. OZ's roundings
   never lower the price in normal use, so a healthy vault never reads under it, also after every holder left and a
   new deposit started the supply again (F9: with a ratchet the floor stayed above the restarted price and a
   do-nothing claim read 1003 and paused the vault for free). No `ratchet`, no `prepare`.
-- No share at all: OZ's price for the next share, `(held + 1) * 1e9`, `ok`. The last exit never lowers the price,
-  so an exploit holding every share that redeems them all reads 1002 (a value of 0 at zero supply paid it the whole
-  bounty, row 24).
+- No empty vault: the canary keeps the supply above zero, so an exploit can never hold every share; one that redeems
+  all its own shares leaves the price where it was and reads 1002 (row 24).
 - Donations: OZ's `total_assets` is the vault's balance, so a donation counts at once. It is in `v0`, read in the
   claim's own frame, and only raises the value: it can neither hide a loss nor read as one. There is no booking call
   (Comet's `gulp`) for an exploit to make inside the frame.
-- Views: `floor()` (always 1e9), `pool()`, `asset()`, `virtual_shares()`. Errors: 2 WrongPool, 3 NotSac, 4 BadOffset.
+- Views: `floor()` (always 1e9), `pool()`, `asset()`, `virtual_shares()`, `canary()` (`R`). Errors: 2 WrongPool,
+  3 NotSac, 4 BadOffset, 5 NotIdle, 6 NoCanary.
 
 ### What a protocol on OZ `FungibleVault` adds for Break Glass
 
 Everything else is OpenZeppelin's (`contracts/examples/oz-vault` is the worked example):
 
 1. A getter `pauser() -> Address` with no arguments: the one address allowed to pause. The Guard reads it as its
-   role (`role = pauser`).
+   role (`role = pauser`). Or, on OZ `AccessControl`, nothing new: `#[only_role(caller, "pauser")]` on `pause` and
+   `unpause`, a Guard from `new_role_guard`, and the admin's `grant_role(guard, "pauser", admin)`
+   (`contracts/examples/oz-role-vault`; then items 2 and 3 are OZ's own).
 2. `pause(caller)` and `unpause(caller)` (OZ `Pausable`) that require `caller == pauser()` and `caller`'s auth. The
    Guard calls them with itself as `caller` (`__self`). OZ's stock `pausable::pause`/`unpause` are fine: the Guard
    asks `paused()` first.

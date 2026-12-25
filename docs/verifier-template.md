@@ -46,9 +46,10 @@ claim, so it adds no power to change a reading that did not exist before.
    use (swaps, joins, exits, donations) never lowers the value; rule 2 is what makes that true for Comet.
    **Mind the empty pool** (finding F9): when every holder leaves, the supply is 0 and a value per share has no
    meaning. Never read it as value 0: an exploit that holds every share and exits them all (nobody else loses
-   anything) then reads as a 100% loss and takes the whole bounty (row 24). Read it as `ok` with a value no exit
-   lowers: the price of the next share where the pool can be joined again (the vault verifier: OZ's own
-   `(held + 1) * 1e9`), or `i128::MAX` where it cannot (Comet: its joins divide by the supply). If the pool can be
+   anything) then reads as a 100% loss and takes the whole bounty (row 24). The shipped verifiers avoid the case:
+   their canary (rule 7) keeps the supply above zero, so no exploit can hold every share, and one that exits all of
+   its own leaves the price where it was. A verifier without a canary must read zero supply as `ok` with a value no
+   exit lowers (the price of the next share, or `i128::MAX` where the pool cannot be joined again). If the pool can be
    joined again from zero supply, the value restarts at its starting price, so a floor that a ratchet lifted above
    it reads a healthy pool as broken (a free freeze, again and again). Either fix the floor at a price normal use
    can never go under (the vault verifier: the empty-vault price), or do not ratchet. Comet cannot be joined at
@@ -68,34 +69,63 @@ claim, so it adds no power to change a reading that did not exist before.
    write outside a claim, and only inside the frame that is rolled back) and reads only the pool, its tokens and the
    verifier's own fixed configuration, so the Registry's code pin covers its whole behaviour. No admin, no
    upgrade, no oracle.
+7. **Hold a canary** (finding F15, 26 Dec 2026). A value per share does not move when a bug takes one holder's
+   position at the fair price (an authorization bug: a `withdraw` that never asks for the operator's
+   authorization). So the verifier holds a position in the pool itself, placed at its address before it is
+   deployed (it has no code that could receive it later), fixed at construction as `R` (refused if zero:
+   `NoCanary`), and reads `value = per_share * min(canary_now, R) / R`: the larger of the per-share drop and the
+   canary's drop. The verifier has no function that moves its position and never authorizes anything, so normal
+   use never moves it; extra units sent to it count no more than `R`. The canary also keeps the supply above zero.
+   A finder with an authorization bug aims the exploit at the canary. Only the canary is watched: the theft of
+   another holder's position is not paid (`docs/threat-model.md`, Limits). The template places its canary through
+   CometKit (1/1000 of the kit's LP shares); the SDK places the vault verifier's (`sdk/src/node/oz.ts`,
+   `vaultVerifier`: deposit for the precomputed address, then deploy at it).
+8. **Say which pools you support, and fail closed outside them** (finding F14). The vault verifier counts the
+   vault's idle balance, so it supports only vaults whose `total_assets` is that balance. On a vault that deploys
+   capital, a holder's ordinary redemption at the vault's NAV lowers the idle balance per share and read as a loss
+   (paid 12.57% in the round-6 repro). It now refuses such a vault at construction (`NotIdle`) and reads one that
+   starts deploying later as broken (`ok` false: 1003, nothing paid, no finder slashed). A protocol with a strategy
+   vault needs a verifier that reads its strategy's assets.
 
 ## Conformance test
 
-`crates/tests/src/verifier.rs` runs six checks against a verifier on a fresh pool:
+The check is a library, `crates/verifier-conformance` (`bg-verifier-conformance`): implement its `Subject` trait for
+your pool (the env, the pool, the verifier, a list of normal-use steps, and the real attack), call
+`check(&mut subject, &Options::default())`, and assert `report.all()`. It runs six checks:
 
 | # | Check |
 |---|---|
-| 1 | Reads `ok` with a positive value on a fresh pool |
-| 2 | Total: swaps both ways, a join and an exit never make it fail or read broken; and (`verifier_reading_is_total_at_extreme_balances`, on a records-only pool) it reads at balances up to `i128::MAX`, within 1e-9 of a reference for the 15 pools tested (a pool that lopsided, e.g. `i128::MAX` of one token against 1 unit of the heavy one, reads up to about 0.15% low, never high) |
-| 3 | Bounded: one reading costs under 5M instructions |
-| 4 | Read-only: a reading writes no ledger entry |
-| 5 | Catches the canonical attack: after the attack runs for real, it reads broken and its value has fallen |
-| 6 | Refuses a pool token that is not a Stellar Asset Contract (`attack/` rows 13 cover fee-on-transfer and lying tokens) |
+| 1 | fresh: reads `ok` with a positive value on a fresh pool |
+| 2 | total: every normal-use step runs and never makes the reading fail or read broken |
+| 3 | monotone: normal use never lowers `value` by more than 1 bp below the highest earlier reading |
+| 4 | bounded: one reading costs at most `Options::max_instructions` (default 10M instructions, 2.5% of a transaction's 400M; the Comet template with its canary reads in about 5.05M, the vault verifier in about 2.8M) |
+| 5 | read-only: a reading writes no ledger entry |
+| 6 | catches: after the subject's attack runs for real, the reading is broken and its value has fallen |
 
-The template passes all six. `test-fixtures/verifier-weak-records` (records equal holdings) fails check 5.
+Both shipped verifiers run it in `crates/tests`: the template on a Comet pool with swaps both ways, a join and an
+exit (`crates/tests/src/verifier.rs`), and the vault verifier on the OZ example vault with deposits, withdrawals,
+redemptions and a donation, attacked by the planted bug and, on `test-fixtures/oz-noauth-vault`, by the theft of
+its canary (`crates/tests/src/ozvault.rs`). `test-fixtures/verifier-weak-records` (records equal holdings) fails
+checks 3 and 6. Separately, `verifier_reading_is_total_at_extreme_balances` (on a records-only pool) reads at
+balances up to `i128::MAX`, within 1e-9 of a reference for the 15 pools tested (a pool that lopsided, e.g.
+`i128::MAX` of one token against 1 unit of the heavy one, reads up to about 0.15% low, never high), and the
+template refuses a pool token that is not a Stellar Asset Contract (`attack/` row 13 covers fee-on-transfer and
+lying tokens).
 
-**A second verifier from the template:** `contracts/verifiers/vault-assets-per-share`, for any OpenZeppelin
-`FungibleVault` (the ERC-4626 vault of `stellar-tokens`). It calls only OZ's interface (`query_asset`,
-`total_assets`, `total_supply`, `decimals`), so it reads OZ's own example vault unmodified
-(`test-fixtures/oz-stock-vault`) as well as `contracts/examples/oz-vault`. `value` is OZ's own virtual-offset price,
+**A second verifier from the template:** `contracts/verifiers/vault-assets-per-share`, for an OpenZeppelin
+`FungibleVault` (the ERC-4626 vault of `stellar-tokens`) whose `total_assets` is its idle balance (rule 8). It calls
+only OZ's interface (`query_asset`, `total_assets`, `total_supply`, `decimals`, `balance`), so it reads OZ's own
+example vault unmodified (`test-fixtures/oz-stock-vault`) as well as `contracts/examples/oz-vault` and
+`contracts/examples/oz-role-vault`. `value` is OZ's own virtual-offset price,
 `(held + 1) * 1e9 * 10^o / (supply + 10^o)` with `held = min(asset.balance(vault), total_assets())` and `o` the
-vault's decimals offset. Its floor is fixed at 1e9, the price of a share of an empty vault, which OZ's roundings never
+vault's decimals offset, times `min(canary_now, R) / R` for its canary (rule 7). It makes four calls per reading. Its floor is fixed at 1e9, the price of a share of an empty vault, which OZ's roundings never
 go under in normal use (rule 3). No `prepare` is needed: OZ's `total_assets` is the vault's balance, so a donation
 counts at once and is already in `v0`. The asset must be a SAC. It passes the same checks in
 `crates/tests/src/ozvault.rs` (`vault_verifier_conforms`, `vault_verifier_reading_is_total_at_extreme_balances`,
 `vault_verifier_reads_a_stock_oz_fungible_vault`, and the property `oz_vault_normal_use_never_lowers_assets_per_share`
 over deposits, withdrawals, redemptions and donations), attack row 22 replays row 21 on it (donations before and
-under an arm), and row 24 checks the empty-vault and supply-restart cases.
+under an arm), row 24 checks the empty-vault and supply-restart cases, row 28 a vault that deploys capital, and row
+29 the canary (`crates/tests/src/canary.rs` has the round-6 regression tests).
 Row 21 of the attack suite (`attack/src/rows_d.rs`) checks the in-frame measurement on the template: a real
 exploit after donations booked with `gulp`, after a `ratchet` and after fees from 244 normal swaps is still paid at
 its measured loss, and normal swaps inside the frame read 1002. A verifier for another pool should pass the same
