@@ -1,15 +1,15 @@
-//! The second pool shape: `contracts/examples/oz-vault`, a share vault on OpenZeppelin Stellar Contracts' `Pausable`
-//! and `Ownable`, with a narrow `pauser` role held by the Guard (freeze `[pause(__self)]`, unfreeze
-//! `[unpause(__self)]`, role getter `pauser`). Its planted bug (`withdraw` burns `min(needed, held)` shares) lets
-//! `bg-exploit-oz-vault` take the whole vault for a 1 TUSDC deposit.
+//! The second pool shape: `contracts/examples/oz-vault`, a vault on OpenZeppelin Stellar Contracts' `FungibleVault`
+//! (ERC-4626), `Pausable` and `Ownable`, with a narrow `pauser` role held by the Guard (freeze `[pause(__self)]`,
+//! unfreeze `[unpause(__self)]`, role getter `pauser`). Its planted bug (`withdraw` burns `min(needed, held)` shares)
+//! lets `bg-exploit-oz-vault` take the whole vault for a 1 TUSDC deposit.
 //!
 //! - claims: sealed and armed claims are paid and frozen; the thief's real run is refused with OZ's
 //!   `EnforcedPause` (#1000); the unprotected twin is drained for real.
-//! - normal use: deposits, withdrawals and `sync` inside a claim's frame read 1002 and pay nothing.
-//! - donations: a donation booked with `sync` under an arm, a ratchet, and a donation left for the exploit's own
-//!   `sync` do not block a real claim.
+//! - normal use: deposits, withdrawals and redemptions inside a claim's frame read 1002 and pay nothing; in any
+//!   order, with donations, they never lower the value or read broken (fixed floor, F9).
+//! - donations: a donation before or under an arm does not block a real claim.
 //! - role: only the pauser pauses; only the owner moves the role; the Guard reads armed only while it holds it.
-//! - conformance: the verifier template's checks for `bg-verifier-vault`.
+//! - conformance: the verifier template's checks for `bg-verifier-vault`, also on OZ's own unmodified example vault.
 use bg_iface::{code, loss_bps};
 use bg_testkit::*;
 use proptest::prelude::*;
@@ -24,6 +24,7 @@ fn probe(w: &W, sp: &Spawned, wasm: &[u8]) -> u32 {
     err(sandbox::Client::new(&w.env, &w.sandbox).try_run_inline(
         &sp.pool,
         &sp.verifier,
+        &sp.guard,
         &soroban_sdk::Bytes::from_slice(&w.env, wasm),
     ))
 }
@@ -123,8 +124,7 @@ enum Op {
     WithdrawPart(u8, u8),
     WithdrawAll(u8),
     Donate(i128),
-    Sync,
-    Ratchet,
+    RedeemHalf(u8),
 }
 
 fn op() -> impl Strategy<Value = Op> {
@@ -133,14 +133,13 @@ fn op() -> impl Strategy<Value = Op> {
         (0u8..3, 1u8..100).prop_map(|(u, p)| Op::WithdrawPart(u, p)),
         (0u8..3).prop_map(Op::WithdrawAll),
         (1i128..500 * U).prop_map(Op::Donate),
-        Just(Op::Sync),
-        Just(Op::Ratchet),
+        (0u8..3).prop_map(Op::RedeemHalf),
     ]
 }
 
 proptest! {
     #![proptest_config(ProptestConfig { cases: 24, ..ProptestConfig::default() })]
-    /// Deposits, partial and full withdrawals by three users, donations, `sync` and the open ratchet, in any order:
+    /// Deposits, partial and full withdrawals and redemptions by three users, and donations, in any order:
     /// the reading never fails, never reads broken, and the value never falls (so no normal use is ever paid).
     #[test]
     fn oz_vault_normal_use_never_lowers_assets_per_share(ops in prop::collection::vec(op(), 1..16)) {
@@ -161,8 +160,14 @@ proptest! {
                     if m > 0 { prop_assert!(w.try_vault_withdraw(&sp.pool, &users[*u as usize], m).is_ok()); }
                 }
                 Op::Donate(a) => w.donate(&w.a, &sp.pool, *a),
-                Op::Sync => { w.unsigned(); w.vault(&sp.pool).sync(); }
-                Op::Ratchet => { w.unsigned(); vv.ratchet(); }
+                Op::RedeemHalf(u) => {
+                    let who = &users[*u as usize];
+                    let sh = w.vault(&sp.pool).max_redeem(who) / 2;
+                    if sh > 0 {
+                        w.sign(who, inv(&sp.pool, "redeem", w.v((sh, who.clone(), who.clone(), who.clone()))));
+                        prop_assert!(w.vault(&sp.pool).try_redeem(&sh, who, who, who).is_ok());
+                    }
+                }
             }
             let r = vv.try_reading(&sp.pool);
             prop_assert!(matches!(r, Ok(Ok(ref x)) if x.ok), "{o:?}: {r:?}");
@@ -176,41 +181,23 @@ proptest! {
 // ------------------------------------------------------------------------------------------- donations
 
 #[test]
-fn oz_vault_sync_of_a_donation_under_an_arm_does_not_block_the_claim() {
+fn oz_vault_a_donation_under_an_arm_does_not_block_the_claim() {
+    // OZ's `total_assets` is the vault's balance: a donation counts at once, here 20% while paused. It is in v0, the
+    // claim's own first reading, so the drain still reads 100%.
     let mut w = W::new();
     let sp = w.spawn_vault(w.terms(BOND));
     w.fund_inline_with(EXPLOIT_OZ, VAULT_EXPLOIT_CAPITAL);
-    vault_verifier::Client::new(&w.env, &sp.verifier).ratchet();
     let f0 = w.bal(&w.xlm, &w.finder);
     let s = w.armed(&sp.pool, EXPLOIT_OZ, 11);
     w.advance(1);
-    // Anyone, while paused: 20% donated and booked with the open sync (allowed while paused).
+    let v = w.vault_value(&sp);
     w.donate(&w.a, &sp.pool, VAULT_SEED / 5);
-    w.unsigned();
-    assert_eq!(w.vault(&sp.pool).sync(), VAULT_SEED / 5);
-    let lift = loss_bps(w.vault_value(&sp), vault_verifier::Client::new(&w.env, &sp.verifier).floor());
+    assert!(w.vault_value(&sp) > v, "a donation counts at once");
     let out = w.claim_armed(&sp.pool, EXPLOIT_OZ, &s);
-    println!("[oz] ratchet, 20% donated + sync under an arm (value {lift} bps over the floor): {out:?}");
+    println!("[oz] 20% donated under an arm: {out:?}");
     assert_eq!(out, Outcome::Paid(payout_full(&w), code::MAX_BPS, true));
     assert_eq!(w.bal(&w.xlm, &w.finder), f0);
-}
-
-#[test]
-fn oz_vault_a_donation_left_unsynced_cannot_be_booked_inside_the_frame() {
-    // Without `prepare`, an exploit ending in `sync` would book this donation after the drain and read a smaller
-    // loss. With it, the donation is in v0 and the drain still takes 100%.
-    let mut w = W::new();
-    let sp = w.spawn_vault(w.terms(BOND));
-    w.fund_inline_with(EXPLOIT_OZ_SYNC, VAULT_EXPLOIT_CAPITAL);
-    let s = w.armed(&sp.pool, EXPLOIT_OZ_SYNC, 12);
-    w.advance(1);
-    let v = w.vault_value(&sp);
-    w.donate(&w.a, &sp.pool, VAULT_SEED / 2);
-    assert_eq!(w.vault_value(&sp), v, "an unsynced donation counts for nothing outside a claim");
-    let out = w.claim_armed(&sp.pool, EXPLOIT_OZ_SYNC, &s);
-    println!("[oz] 50% donated without sync under an arm; the drain ending in sync: {out:?}");
-    assert_eq!(out, Outcome::Paid(payout_full(&w), code::MAX_BPS, true));
-    assert_eq!(w.bal(&w.a, &sp.pool), VAULT_SEED + VAULT_SEED / 2, "rolled back, donation still there");
+    assert_eq!(w.bal(&w.a, &sp.pool), VAULT_SEED + VAULT_SEED / 5, "rolled back, donation still there");
 }
 
 #[test]
@@ -244,15 +231,16 @@ fn oz_vault_only_the_pauser_pauses_and_only_the_owner_moves_the_role() {
     w.sign(&pauser, inv(&pool, "pause", w.v((pauser.clone(),))));
     w.vault(&pool).pause(&pauser);
     assert!(w.vault_paused(&pool));
-    // A second pause is a no-op (OZ's own pause would fail with EnforcedPause; the Registry pauses again after a
-    // proven armed claim and must see it succeed). Deposits still get OZ's EnforcedPause.
+    // A second pause is OZ's EnforcedPause (stock OZ `pause`; the Guard asks `paused()` first, so it never sends
+    // one). Deposits get OZ's EnforcedPause too.
     w.sign(&pauser, inv(&pool, "pause", w.v((pauser.clone(),))));
-    w.vault(&pool).pause(&pauser);
+    assert_eq!(err(w.vault(&pool).try_pause(&pauser)), OZ_ENFORCED_PAUSE);
     assert!(w.vault_paused(&pool));
     let alice = Address::generate(&w.env);
     w.mint(&w.a, &alice, U);
-    w.sign(&alice, inv(&pool, "deposit", w.v((alice.clone(), U))).child(w.transfer_inv(&w.a, &alice, &pool, U)));
-    assert_eq!(err(w.vault(&pool).try_deposit(&alice, &U)), OZ_ENFORCED_PAUSE);
+    let d = w.v((U, alice.clone(), alice.clone(), alice.clone()));
+    w.sign(&alice, inv(&pool, "deposit", d).child(w.transfer_inv(&w.a, &alice, &pool, U)));
+    assert_eq!(err(w.vault(&pool).try_deposit(&U, &alice, &alice, &alice)), OZ_ENFORCED_PAUSE);
 }
 
 #[test]
@@ -295,8 +283,11 @@ impl WasmAssetVault {
     pub fn __constructor(env: Env, asset: Address) {
         env.storage().instance().set(&0u32, &asset);
     }
-    pub fn asset(env: Env) -> Address {
+    pub fn query_asset(env: Env) -> Address {
         env.storage().instance().get(&0u32).unwrap()
+    }
+    pub fn decimals(_env: Env) -> u32 {
+        7
     }
     pub fn total_assets(_env: Env) -> i128 {
         1
@@ -352,13 +343,63 @@ fn vault_verifier_reading_is_total_at_extreme_balances() {
     assert_eq!(vv.reading(&p).value, 0, "an empty vault reads 0 (nothing to lose)");
     let tiny = Address::generate(&w.env);
     w.vault_deposit(&p, &tiny, 1);
-    // i128::MAX - 1 donated and synced over a supply of one share: the reading saturates, it does not fail.
+    // i128::MAX - 1 donated over a supply of one share: the reading saturates, it does not fail.
     w.donate(&w.a, &p, i128::MAX - 1);
-    w.unsigned();
-    w.vault(&p).sync();
     let r = vv.try_reading(&p);
     println!("[conformance] vault at i128::MAX assets over 1 share: {r:?}");
     assert!(matches!(r, Ok(Ok(ref x)) if x.value == i128::MAX && x.ok));
-    w.unsigned();
-    assert_eq!(vv.ratchet(), i128::MAX);
+    assert_eq!(vv.floor(), 1_000_000_000, "the floor is fixed");
+}
+
+// ------------------------------------------------------------------------------------------- OZ's own vault
+
+/// `who` deposits `amt` of TUSDC into an OZ FungibleVault with OZ's own signature, `deposit(assets, receiver, from,
+/// operator)`, as its own operator.
+fn oz_deposit(w: &W, pool: &Address, who: &Address, amt: i128) -> i128 {
+    w.mint(&w.a, who, amt);
+    w.sign(
+        who,
+        inv(pool, "deposit", w.v((amt, who.clone(), who.clone(), who.clone())))
+            .child(w.transfer_inv(&w.a, who, pool, amt)),
+    );
+    oz_stock::Client::new(&w.env, pool).deposit(&amt, who, who, who)
+}
+
+#[test]
+fn vault_verifier_reads_a_stock_oz_fungible_vault() {
+    // OpenZeppelin's own FungibleVault example, unmodified (test-fixtures/oz-stock-vault): `query_asset`, and
+    // `total_assets` = the vault's balance. The verifier must read it, and normal use and donations never lower it.
+    let w = W::new();
+    let e = &w.env;
+    let p = e.register(
+        oz_stock::WASM,
+        (
+            soroban_sdk::String::from_str(e, "Vault TUSDC"),
+            soroban_sdk::String::from_str(e, "vTUSDC"),
+            w.a.clone(),
+            0u32,
+        ),
+    );
+    let alice = Address::generate(e);
+    oz_deposit(&w, &p, &alice, 1_000 * U);
+    let made =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| e.register(vault_verifier::WASM, (p.clone(),))));
+    println!("[oz] vault verifier on OZ's own FungibleVault: constructed = {}", made.is_ok());
+    let v = made.expect("the vault verifier cannot be constructed on OZ's own FungibleVault");
+    let vv = vault_verifier::Client::new(e, &v);
+    let r0 = vv.reading(&p);
+    assert!(r0.ok && r0.value == 1_000_000_000, "{r0:?}");
+    // A donation counts at once (total_assets is the balance) and only lifts the value.
+    w.donate(&w.a, &p, 100 * U);
+    let r1 = vv.reading(&p);
+    assert!(r1.ok && r1.value > r0.value, "{r1:?}");
+    // Normal use: another deposit, and a withdrawal with OZ's signature; the value never falls.
+    let bob = Address::generate(e);
+    oz_deposit(&w, &p, &bob, 333 * U);
+    let c = oz_stock::Client::new(e, &p);
+    let m = c.max_withdraw(&bob);
+    w.sign(&bob, inv(&p, "withdraw", w.v((m, bob.clone(), bob.clone(), bob.clone()))));
+    c.withdraw(&m, &bob, &bob, &bob);
+    let r2 = vv.reading(&p);
+    assert!(r2.ok && loss_bps(r1.value, r2.value) == 0, "{r1:?} -> {r2:?}");
 }

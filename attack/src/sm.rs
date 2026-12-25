@@ -1,8 +1,8 @@
 //! State-machine property test over the Registry lifecycle.
 //!
 //! proptest draws a sequence of operations (commit, sealed claim, copier claim, arm, armed claim, expire, request
-//! withdraw, withdraw, register again, owner unfreeze, ratchet, a thief running the attack for real, a trader's
-//! normal round trip that pays fees, a donation, anyone's `gulp`, ledger advance) over two pools of one kit: one
+//! withdraw, withdraw, register again, owner unfreeze, owner hold, ratchet, a thief running the attack for real, a
+//! trader's normal round trip that pays fees, a donation, anyone's `gulp`, ledger advance) over two pools of one kit: one
 //! without a bond (sealed claims only) and one with a bond (freeze first). Every call goes to the built Wasm in
 //! enforcing auth mode; refusals are part of the run. After every step these invariants are checked:
 //!
@@ -17,9 +17,14 @@
 //!    by a payout, and it leaves by `withdraw` only after a payout or a full notice, never while armed.
 //! 6. `real_exploit_on_a_healthy_pool_is_paid` (liveness, finding F7): a settled claim with a real exploit Wasm,
 //!    on a pool that reads healthy where the claim reads it (a do-nothing probe of the Sandbox does not answer
-//!    1003), with the exploit's capital in place, and for a sealed claim on a pool that is not frozen, is paid,
-//!    and under an arm the bond goes back to the finder: never slashed. Fees, donations, `gulp` and `ratchet` in
+//!    1003), with the exploit's capital in place, is paid, frozen or not (the Sandbox thaws in its frame, F10), and
+//!    under an arm the bond goes back to the finder: never slashed. Fees, donations, `gulp` and `ratchet` in
 //!    between must not change that. On de6d3e5 (loss judged against the deploy-time floor) the fixed walk fails it.
+//! 7. `no_one_lifts_a_freeze_they_did_not_make` (finding F8): a step that is not the owner's lifts no freeze, except
+//!    an arm's own freeze when that arm ends in that step; an arm never starts on a frozen pool; and the Guard's
+//!    record of who holds the freeze always matches the pool (frozen exactly when a holder is recorded). With the
+//!    Guard's arm-only check removed (what 418532a did: any slashed or expired arm unfroze), the fixed walk fails it:
+//!    "Expire { pool: 1 } lifted a freeze held by Owner".
 //!
 //! "Healthy" in 2 and 6 is the Sandbox's own first reading (after `prepare`), taken with a rolled-back probe.
 //!
@@ -69,6 +74,10 @@ enum Op {
     Unfreeze {
         pool: u8,
     },
+    /// The owner freezes and holds the pool through its Guard (`Guard.hold`).
+    Hold {
+        pool: u8,
+    },
     Ratchet {
         pool: u8,
     },
@@ -107,6 +116,7 @@ fn op() -> impl Strategy<Value = Op> {
         1 => p.clone().prop_map(|pool| Op::Withdraw { pool }),
         1 => p.clone().prop_map(|pool| Op::Register { pool }),
         1 => p.clone().prop_map(|pool| Op::Unfreeze { pool }),
+        1 => p.clone().prop_map(|pool| Op::Hold { pool }),
         1 => p.clone().prop_map(|pool| Op::Ratchet { pool }),
         1 => p.clone().prop_map(|pool| Op::Thief { pool }),
         2 => (p.clone(), 1u8..=100).prop_map(|(pool, pct)| Op::Swap { pool, pct }),
@@ -130,8 +140,9 @@ struct Ghost {
     arms: [Option<(Address, u8, BytesN<32>)>; 2],
     n: u8,
     total_xlm: i128,
-    /// Counters for the report: [steps, paid, not paid, refused, armed, withdrawn, round trips].
-    stats: [u32; 7],
+    /// Counters for the report: [steps, paid, not paid, refused, armed, withdrawn, round trips, arms refused on a
+    /// frozen pool, holds that outlived an arm's end].
+    stats: [u32; 9],
 }
 
 struct World {
@@ -173,7 +184,7 @@ impl World {
             pools: [p0, p1],
             terms: [t0, t1],
             trader,
-            g: Ghost { paid_in_epoch: [0; 2], commits: V::new(), arms: [None, None], n: 0, total_xlm, stats: [0; 7] },
+            g: Ghost { paid_in_epoch: [0; 2], commits: V::new(), arms: [None, None], n: 0, total_xlm, stats: [0; 9] },
         }
     }
 
@@ -189,11 +200,11 @@ impl World {
     fn healthy(&self, p: usize) -> bool {
         let sb = sandbox::Client::new(&self.w.env, &self.w.sandbox);
         let sp = &self.pools[p];
-        err(sb.try_run_inline(&sp.pool, &sp.verifier, &Bytes::from_slice(&self.w.env, HARMLESS))) != 1003
+        err(sb.try_run_inline(&sp.pool, &sp.verifier, &sp.guard, &Bytes::from_slice(&self.w.env, HARMLESS))) != 1003
     }
 
     /// Invariant 6's preconditions other than the Wasm: healthy where the claim reads it, the exploit's capital
-    /// covers the attack (it needs about the pool's A reserve), and a sealed claim meets a pool that is not frozen.
+    /// covers the attack (it needs about the pool's A reserve), and a sealed claim's Guard can thaw (it holds the role).
     fn pre(&self, p: usize, ex: u8, payee: &Address, armed: bool) -> Pre {
         let w = &self.w;
         let sp = &self.pools[p];
@@ -201,7 +212,7 @@ impl World {
         Pre {
             payee_before: w.bal(&w.xlm, payee),
             healthy: self.healthy(p),
-            live: capital && (armed || !w.frozen(&sp.pool)),
+            live: capital && (armed || w.guard(&sp.guard).armed()),
         }
     }
 
@@ -258,7 +269,48 @@ impl World {
         assert_eq!(w.bal(&w.xlm, &w.registry), held, "escrow_is_conserved: Registry balance != escrows + bonds");
     }
 
+    /// Per pool: (frozen, the Guard's record, an arm open).
+    fn freezes(&self) -> [(bool, FrozenBy, bool); 2] {
+        let f = |sp: &Spawned| {
+            (self.w.frozen(&sp.pool), self.w.frozen_by(&sp.guard), self.w.reg().arm_of(&sp.pool).is_some())
+        };
+        [f(&self.pools[0]), f(&self.pools[1])]
+    }
+
+    /// Invariant 7 across one step.
+    fn check_freezes(&mut self, o: &Op, before: [(bool, FrozenBy, bool); 2]) {
+        let after = self.freezes();
+        let owners = matches!(o, Op::Unfreeze { .. } | Op::Hold { .. });
+        for p in 0..2 {
+            let ((f0, by0, a0), (f1, by1, a1)) = (before[p].clone(), after[p].clone());
+            assert_eq!(
+                f1,
+                by1 != FrozenBy::Nobody,
+                "no_one_lifts_a_freeze_they_did_not_make: record {by1:?}, frozen {f1}"
+            );
+            if owners || !f0 || f1 {
+                continue;
+            }
+            assert!(
+                by0 == FrozenBy::Arm && a0 && !a1,
+                "no_one_lifts_a_freeze_they_did_not_make: {o:?} lifted a freeze held by {by0:?} (arm open {a0} -> {a1})"
+            );
+        }
+        for p in 0..2 {
+            let ((f0, by0, a0), (f1, _, a1)) = (before[p].clone(), after[p].clone());
+            if !owners && f0 && f1 && by0 != FrozenBy::Arm && a0 && !a1 {
+                self.g.stats[8] += 1;
+            }
+        }
+    }
+
     fn step(&mut self, o: &Op) {
+        let before = self.freezes();
+        self.step_inner(o);
+        self.check_freezes(o, before);
+    }
+
+    fn step_inner(&mut self, o: &Op) {
         let e = self.w.env.clone();
         match *o {
             Op::Commit { pool, who: wi, ex } => {
@@ -299,11 +351,26 @@ impl World {
                 let payee = self.w.whitehat.clone();
                 let s = self.salt();
                 let h = self.w.commitment(&payee, &self.pools[p].pool, wasm(ex), &s);
-                self.w.sign(&finder, self.w.arm_inv(&finder, &self.pools[p].pool, &h, self.terms[p].bond));
-                if matches!(self.w.reg().try_arm(&finder, &self.pools[p].pool, &h), Ok(Ok(_))) {
-                    self.g.stats[4] += 1;
-                    assert!(self.w.frozen(&self.pools[p].pool), "arm freezes at once");
-                    self.g.arms[p] = Some((payee, ex, s));
+                let bond = self.w.bond_of(&self.pools[p].pool);
+                let was_frozen = self.w.frozen(&self.pools[p].pool);
+                self.w.sign(&finder, self.w.arm_inv(&finder, &self.pools[p].pool, &h, bond));
+                match self.w.reg().try_arm(&finder, &self.pools[p].pool, &h) {
+                    Ok(Ok(_)) => {
+                        // 7. no_one_lifts_a_freeze_they_did_not_make: an arm only ever freezes an open pool.
+                        assert!(
+                            !was_frozen,
+                            "no_one_lifts_a_freeze_they_did_not_make: an arm started on a frozen pool"
+                        );
+                        self.g.stats[4] += 1;
+                        assert!(self.w.frozen(&self.pools[p].pool), "arm freezes at once");
+                        assert_eq!(self.w.reg().arm_of(&self.pools[p].pool).unwrap().bond, bond);
+                        self.g.arms[p] = Some((payee, ex, s));
+                    }
+                    r => {
+                        if was_frozen && err(r) == 29 {
+                            self.g.stats[7] += 1;
+                        }
+                    }
                 }
             }
             Op::ClaimArmed { pool } => {
@@ -391,6 +458,11 @@ impl World {
                 self.w.sign(&self.w.owner, inv(&g, "forward", self.w.v((f.clone(), a.clone()))));
                 let _ = self.w.guard(&g).try_forward(&f, &a);
             }
+            Op::Hold { pool } => {
+                let g = self.pools[pool as usize].guard.clone();
+                self.w.sign(&self.w.owner, inv(&g, "hold", soroban_sdk::Vec::<soroban_sdk::Val>::new(&e)));
+                let _ = self.w.guard(&g).try_hold();
+            }
             Op::Ratchet { pool } => {
                 ratchet(&self.w, &self.pools[pool as usize].verifier);
             }
@@ -440,7 +512,7 @@ proptest! {
     #![proptest_config(ProptestConfig { cases: cases(), max_shrink_iters: 64, ..ProptestConfig::default() })]
 
     #[test]
-    fn sm_registry_lifecycle_holds_the_six_invariants(ops in prop::collection::vec(op(), 4..24)) {
+    fn sm_registry_lifecycle_holds_the_seven_invariants(ops in prop::collection::vec(op(), 4..24)) {
         let mut world = World::new();
         world.check();
         for o in &ops {
@@ -498,6 +570,20 @@ fn sm_fixed_walk_through_every_branch() {
         Advance(8),
         Advance(8),
         Withdraw { pool: 1 },
+        // F8: pool 1 registered again, still frozen from its payout (a hold): an arm is refused, so is one after the
+        // owner's own hold; released, an arm goes through; the owner holds again under it; the arm expires and the
+        // hold stays.
+        Register { pool: 1 },
+        Arm { pool: 1, who: 0, ex: 2 },
+        Hold { pool: 1 },
+        Advance(3),
+        Arm { pool: 1, who: 1, ex: 2 },
+        Unfreeze { pool: 1 },
+        Arm { pool: 1, who: 1, ex: 2 },
+        Hold { pool: 1 },
+        Advance(8),
+        Expire { pool: 1 },
+        Unfreeze { pool: 1 },
     ];
     let mut world = World::new();
     world.check();
@@ -506,16 +592,19 @@ fn sm_fixed_walk_through_every_branch() {
     }
     let s = world.g.stats;
     std::println!(
-        "[sm-fixed] steps {} paid {} not-paid {} arms {} withdrawals {} round-trips {}",
+        "[sm-fixed] steps {} paid {} not-paid {} arms {} withdrawals {} round-trips {} arms refused on a frozen pool {} \
+         holds kept past an arm's end {}",
         s[0],
         s[1],
         s[2],
         s[4],
         s[5],
-        s[6]
+        s[6],
+        s[7],
+        s[8]
     );
     assert!(
-        s[1] >= 2 && s[2] >= 3 && s[4] >= 3 && s[5] >= 2 && s[6] >= 1,
+        s[1] >= 2 && s[2] >= 3 && s[4] >= 4 && s[5] >= 2 && s[6] >= 1 && s[7] >= 1 && s[8] >= 1,
         "the fixed walk reaches every branch: {s:?}"
     );
 }

@@ -46,4 +46,6 @@ mod rows_d;
 #[cfg(test)]
 mod rows_e;
 #[cfg(test)]
+mod rows_f;
+#[cfg(test)]
 mod sm;

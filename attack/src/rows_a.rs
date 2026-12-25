@@ -62,9 +62,11 @@ fn row01_registry_pays_only_the_proven_range_above_the_floor_armed() {
         if c == 1008 {
             continue; // thaw failed: where the bond goes is row 20 (finding F1)
         }
-        let back = pays || c == 1003;
-        assert_eq!(w.bal(&w.xlm, &w.finder) == f0, back, "code {c}: bond back only if proven or found broken");
-        assert_eq!(w.frozen(&pool), back, "code {c}: frozen only if proven or found broken");
+        // Bond back and frozen under a hold: paid, found broken (1003), or a loss shown but not paid (1006, or a
+        // proven loss under the floor: F11, the exploit is public now). Anything else is slashed and unfrozen.
+        let back = pays || c == 1003 || c == 1006 || (100_001..=100_009).contains(&c);
+        assert_eq!(w.bal(&w.xlm, &w.finder) == f0, back, "code {c}: bond back only if a loss or a break was shown");
+        assert_eq!(w.frozen(&pool), back, "code {c}: frozen only if a loss or a break was shown");
     }
 }
 
@@ -134,13 +136,16 @@ fn row02_reentry_from_inside_the_frame_gets_nothing() {
         (w.registry.clone(), "withdraw", vec![&e, p]),
         (w.registry.clone(), "expire", vec![&e, p]),
         (w.registry.clone(), "bump", vec![&e, p]),
-        (w.sandbox.clone(), "run", vec![&e, p, v, me]),
-        (w.sandbox.clone(), "run_inline", vec![&e, p, v, wasm]),
+        (w.sandbox.clone(), "run", vec![&e, p, v, g, me]),
+        (w.sandbox.clone(), "run_inline", vec![&e, p, v, g, wasm]),
         (w.sandbox.clone(), "run_armed", vec![&e, p, v, g, wasm]),
         (sp.guard.clone(), "thaw", none.clone()),
         (sp.guard.clone(), "refreeze", none.clone()),
         (sp.guard.clone(), "pause", none.clone()),
         (sp.guard.clone(), "unpause", none.clone()),
+        (sp.guard.clone(), "lock", vec![&e, FrozenBy::Proven.into_val(&e)]),
+        (sp.guard.clone(), "hold", none.clone()),
+        (sp.guard.clone(), "release", none.clone()),
         (sp.guard.clone(), "forward", vec![&e, w.sym("set_freeze_status"), fwd_args.into_val(&e)]),
         (w.factory.clone(), "deploy_kit", vec![&e, me, b32]),
         (w.launcher.clone(), "launch", vec![&e, me, wasm]),
@@ -575,7 +580,7 @@ fn row06_limit_a_setting_the_verifier_reads_is_not_pinned() {
     let hv = hverifier::Client::new(&w.env, &sp.verifier);
     w.fund_inline(EXPLOIT_COMET);
     let sb = sandbox::Client::new(&w.env, &w.sandbox);
-    let probe = || err(sb.try_run_inline(&sp.pool, &sp.verifier, &Bytes::from_slice(&w.env, EXPLOIT_COMET)));
+    let probe = || err(sb.try_run_inline(&sp.pool, &sp.verifier, &sp.guard, &Bytes::from_slice(&w.env, EXPLOIT_COMET)));
     hv.set_mode(&1);
     assert!(probe() > 100_010, "an `ok` switch cannot hide the loss: {}", probe());
     hv.set_mode(&5);

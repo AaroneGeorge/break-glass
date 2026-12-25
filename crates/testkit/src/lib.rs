@@ -75,6 +75,9 @@ pub mod weak {
 pub mod oz_vault {
     soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_oz_vault.wasm");
 }
+pub mod oz_stock {
+    soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_oz_stock_vault.wasm");
+}
 pub mod vault_verifier {
     soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_verifier_vault.wasm");
 }
@@ -95,9 +98,9 @@ wasm_bytes!(SKIM, "bg_exploit_skim");
 wasm_bytes!(TO_ACCOUNT, "bg_exploit_to_account");
 wasm_bytes!(GUARD_WASM, "bg_guard");
 wasm_bytes!(EXPLOIT_OZ, "bg_exploit_oz_vault");
-wasm_bytes!(EXPLOIT_OZ_SYNC, "bg_exploit_oz_vault_sync");
 wasm_bytes!(OZ_NORMAL, "bg_exploit_oz_normal");
 
+pub use guard::FrozenBy;
 pub use registry::{ClaimKind, DisarmReason, Outcome, Registration, Terms};
 
 pub const U: i128 = 1_0000000; // one unit of a 7-decimal token
@@ -636,13 +639,22 @@ impl W {
         ))
     }
 
+    /// What the next arm on `pool` costs in the main Registry (`arm_bond`); `BOND` if it cannot be read.
+    pub fn bond_of(&self, pool: &Address) -> i128 {
+        match self.reg().try_arm_bond(pool) {
+            Ok(Ok(b)) => b,
+            _ => BOND,
+        }
+    }
+
+    /// `finder` arms `pool`, signing the transfer of the bond it costs now.
     pub fn arm(&self, finder: &Address, pool: &Address, hash: &BytesN<32>) -> u32 {
-        self.sign(finder, self.arm_inv(finder, pool, hash, BOND));
+        self.sign(finder, self.arm_inv(finder, pool, hash, self.bond_of(pool)));
         self.reg().arm(finder, pool, hash)
     }
 
     pub fn try_arm(&self, finder: &Address, pool: &Address, hash: &BytesN<32>) -> u32 {
-        self.sign(finder, self.arm_inv(finder, pool, hash, BOND));
+        self.sign(finder, self.arm_inv(finder, pool, hash, self.bond_of(pool)));
         err(self.reg().try_arm(finder, pool, hash))
     }
 
@@ -683,6 +695,23 @@ impl W {
         let f = Symbol::new(&self.env, func);
         self.sign(&self.owner, inv(g, "forward", self.v((f.clone(), args.clone()))));
         self.guard(g).forward(&f, &args);
+    }
+
+    /// The owner freezes and holds the pool through its Guard (`Guard.hold`).
+    pub fn hold(&self, g: &Address) {
+        self.sign(&self.owner, inv(g, "hold", Vec::new(&self.env)));
+        self.guard(g).hold();
+    }
+
+    /// The owner lifts any freeze through its Guard (`Guard.release`).
+    pub fn release(&self, g: &Address) {
+        self.sign(&self.owner, inv(g, "release", Vec::new(&self.env)));
+        self.guard(g).release();
+    }
+
+    /// Who holds the freeze, by the Guard's record.
+    pub fn frozen_by(&self, g: &Address) -> FrozenBy {
+        self.guard(g).frozen_by()
     }
 
     pub fn registration(&self, pool: &Address) -> Registration {
@@ -796,8 +825,8 @@ impl W {
 
 // ------------------------------------------------------------------------------------------- OzVault
 
-/// The second pool shape: `contracts/examples/oz-vault`, a share vault on OpenZeppelin Pausable with a `pauser`
-/// role. The Guard holds `pauser`: freeze `[pause(__self)]`, unfreeze `[unpause(__self)]`, role getter `pauser`.
+/// The second pool shape: `contracts/examples/oz-vault`, a share vault on OpenZeppelin FungibleVault and Pausable
+/// with a `pauser` role. The Guard holds `pauser`: freeze `[pause(__self)]`, unfreeze `[unpause(__self)]`, role getter `pauser`.
 impl W {
     pub fn vault(&self, p: &Address) -> oz_vault::Client<'_> {
         oz_vault::Client::new(&self.env, p)
@@ -821,20 +850,23 @@ impl W {
         Symbol::new(&self.env, "pauser")
     }
 
-    /// `who` deposits `amt` TUSDC (minted to it first), signing the deposit and the vault's pull.
+    /// `who` deposits `amt` TUSDC (minted to it first) with OZ `FungibleVault`'s `deposit(assets, receiver, from,
+    /// operator)`, as its own operator, signing the deposit and the vault's pull.
     pub fn vault_deposit(&self, pool: &Address, who: &Address, amt: i128) -> i128 {
         self.mint(&self.a, who, amt);
         self.sign(
             who,
-            inv(pool, "deposit", self.v((who.clone(), amt))).child(self.transfer_inv(&self.a, who, pool, amt)),
+            inv(pool, "deposit", self.v((amt, who.clone(), who.clone(), who.clone())))
+                .child(self.transfer_inv(&self.a, who, pool, amt)),
         );
-        self.vault(pool).deposit(who, &amt)
+        self.vault(pool).deposit(&amt, who, who, who)
     }
 
-    /// `who` withdraws `amt` TUSDC; the contract error code on failure.
+    /// `who` withdraws `amt` TUSDC of its own (OZ's `withdraw(assets, receiver, owner, operator)`); the contract
+    /// error code on failure.
     pub fn try_vault_withdraw(&self, pool: &Address, who: &Address, amt: i128) -> Result<i128, u32> {
-        self.sign(who, inv(pool, "withdraw", self.v((who.clone(), amt))));
-        match self.vault(pool).try_withdraw(who, &amt) {
+        self.sign(who, inv(pool, "withdraw", self.v((amt, who.clone(), who.clone(), who.clone()))));
+        match self.vault(pool).try_withdraw(&amt, who, who, who) {
             Ok(Ok(s)) => Ok(s),
             r => Err(err(r)),
         }
@@ -862,8 +894,13 @@ impl W {
 
     /// A protected OzVault in the main Registry: Guard (OZ call lists), `set_pauser(guard)`, verifier, `register(t)`.
     pub fn spawn_vault(&mut self, t: Terms) -> Spawned {
+        self.spawn_vault_with(t).0
+    }
+
+    /// `spawn_vault`, and the depositor of the vault's `VAULT_SEED`.
+    pub fn spawn_vault_with(&mut self, t: Terms) -> (Spawned, Address) {
         let owner = self.owner.clone();
-        let (pool, _) = self.bare_vault(&owner);
+        let (pool, depositor) = self.bare_vault(&owner);
         let v = self.vault_verifier(&pool);
         let s = salt(&self.env, 100u8.wrapping_add(self.n));
         let g = self.new_guard_with(
@@ -877,7 +914,7 @@ impl W {
         );
         self.set_pauser(&pool, &g);
         self.register_in(&self.registry, &pool, &g, &v, &self.xlm, &t);
-        Spawned { pool, guard: g, verifier: v }
+        (Spawned { pool, guard: g, verifier: v }, depositor)
     }
 
     /// An unprotected twin: the owner is its pauser, nothing registered.

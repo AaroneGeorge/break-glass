@@ -98,11 +98,14 @@ fn row09_floor_refuses_scraps_and_keeps_the_registration() {
 }
 
 #[test]
-fn row09_arm_spam_costs_a_bond_each_and_waits_out_a_cooldown() {
+fn row09_arm_spam_costs_a_rising_bond_and_waits_out_a_cooldown() {
+    // F12: each slashed or expired arm doubles the next arm's bond (1, 2, 4 bonds for three griefing freezes), and a
+    // strike decays every STRIKE_DECAY_LEDGERS after the last.
     let mut w = W::new();
     let sp = w.spawn(w.terms(BOND));
     let (o0, t0) = (w.bal(&w.xlm, &w.owner), w.bal(&w.xlm, &w.thief));
     for i in 0..3u8 {
+        assert_eq!(w.reg().arm_bond(&sp.pool), BOND << i);
         w.arm(&w.thief, &sp.pool, &BytesN::from_array(&w.env, &[i; 32]));
         assert!(w.frozen(&sp.pool));
         w.advance(WINDOW + 1);
@@ -111,8 +114,13 @@ fn row09_arm_spam_costs_a_bond_each_and_waits_out_a_cooldown() {
         assert_eq!(w.try_arm(&w.thief, &sp.pool, &BytesN::from_array(&w.env, &[9; 32])), 23, "cooldown");
         w.advance(2);
     }
-    assert_eq!(w.bal(&w.xlm, &w.owner) - o0, 3 * BOND, "each griefing freeze paid the protocol one bond");
-    assert_eq!(t0 - w.bal(&w.xlm, &w.thief), 3 * BOND);
+    assert_eq!(w.bal(&w.xlm, &w.owner) - o0, 7 * BOND, "three griefing freezes paid the protocol 1 + 2 + 4 bonds");
+    assert_eq!(t0 - w.bal(&w.xlm, &w.thief), 7 * BOND);
+    assert_eq!(w.reg().arm_bond(&sp.pool), 8 * BOND);
+    w.advance(720);
+    assert_eq!(w.reg().arm_bond(&sp.pool), 4 * BOND, "one strike decays per 720 ledgers");
+    w.advance(3 * 720);
+    assert_eq!(w.reg().arm_bond(&sp.pool), BOND, "all decayed");
 }
 
 #[test]

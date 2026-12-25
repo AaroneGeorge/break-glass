@@ -241,7 +241,8 @@ fn two_attacks_pay_two_amounts() {
     w.fund_inline(EXPLOIT_COMET_ONE);
     // Same pool, two probes (what the SDK's probe simulates): two different codes.
     let sb = sandbox::Client::new(&w.env, &w.sandbox);
-    let probe = |wasm: &[u8]| err(sb.try_run_inline(&p1.pool, &p1.verifier, &Bytes::from_slice(&w.env, wasm)));
+    let probe =
+        |wasm: &[u8]| err(sb.try_run_inline(&p1.pool, &p1.verifier, &p1.guard, &Bytes::from_slice(&w.env, wasm)));
     let (c1, c2) = (probe(EXPLOIT_COMET_ONE), probe(EXPLOIT_COMET));
     println!("A5 probe codes: one round {c1}, two rounds {c2}");
     assert!(100_010 <= c1 && c1 < c2 && c2 <= 110_000);

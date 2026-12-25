@@ -45,10 +45,10 @@ fn sandbox_hostile_outer_caller_changes_nothing() {
     assert_eq!(snapshot(&w), before, "pool, escrow, capital, registration, arm and Guard unchanged");
     // The same through run and run_inline, and a direct thaw by the hostile contract is refused.
     let sb = sandbox::Client::new(&w.env, &w.sandbox);
-    assert!(sb.try_run_inline(&sp.pool, &sp.verifier, &Bytes::from_slice(&w.env, EXPLOIT_COMET)).is_err());
+    assert!(sb.try_run_inline(&sp.pool, &sp.verifier, &sp.guard, &Bytes::from_slice(&w.env, EXPLOIT_COMET)).is_err());
     let ex = w.env.register(EXPLOIT_COMET, ());
     w.mint(&w.a, &ex, CAPITAL);
-    assert!(sb.try_run(&sp.pool, &sp.verifier, &ex).is_err());
+    assert!(sb.try_run(&sp.pool, &sp.verifier, &sp.guard, &ex).is_err());
     assert_eq!(w.bal(&w.a, &ex), CAPITAL);
     let caller = w.call_exploit(&sp.guard, "thaw", soroban_sdk::vec![&w.env], 0);
     let r = w.env.try_invoke_contract::<soroban_sdk::Val, soroban_sdk::Error>(
@@ -71,13 +71,13 @@ fn sandbox_never_returns_ok() {
     let junk = Bytes::from_slice(&w.env, b"\0asm not really");
     let fake_v = w.env.register(fake::WASM, (7u32,));
     for v in [sp.verifier.clone(), fake_v] {
-        assert!(sb.try_run(&sp.pool, &v, &harmless).is_err());
-        assert!(sb.try_run_inline(&sp.pool, &v, &Bytes::from_slice(&w.env, HARMLESS)).is_err());
-        assert!(sb.try_run_inline(&sp.pool, &v, &junk).is_err());
+        assert!(sb.try_run(&sp.pool, &v, &sp.guard, &harmless).is_err());
+        assert!(sb.try_run_inline(&sp.pool, &v, &sp.guard, &Bytes::from_slice(&w.env, HARMLESS)).is_err());
+        assert!(sb.try_run_inline(&sp.pool, &v, &sp.guard, &junk).is_err());
         assert!(sb.try_run_armed(&sp.pool, &v, &sp.guard, &junk).is_err());
     }
-    assert_eq!(err(sb.try_run(&sp.pool, &sp.verifier, &harmless)), 1002);
-    assert_eq!(err(sb.try_run_inline(&sp.pool, &sp.verifier, &junk)), 1005);
+    assert_eq!(err(sb.try_run(&sp.pool, &sp.verifier, &sp.guard, &harmless)), 1002);
+    assert_eq!(err(sb.try_run_inline(&sp.pool, &sp.verifier, &sp.guard, &junk)), 1005);
     // run_armed on an unarmed pool: the thaw works (the pool is not frozen), the harmless run proves nothing.
     assert_eq!(err(sb.try_run_armed(&sp.pool, &sp.verifier, &sp.guard, &Bytes::from_slice(&w.env, HARMLESS))), 1002);
 }

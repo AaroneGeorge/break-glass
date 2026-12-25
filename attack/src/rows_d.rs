@@ -34,6 +34,7 @@ fn probe(w: &W, sp: &Spawned, wasm: &[u8]) -> u32 {
     err(sandbox::Client::new(&w.env, &w.sandbox).try_run_inline(
         &sp.pool,
         &sp.verifier,
+        &sp.guard,
         &Bytes::from_slice(&w.env, wasm),
     ))
 }
