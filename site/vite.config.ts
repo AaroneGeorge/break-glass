@@ -13,14 +13,19 @@ const pagesHeaders = Object.fromEntries(
 );
 
 // Static build: dist/ holds plain files for any static host (Cloudflare Pages). No server code.
-// ../deployments/*.json (testnet.json, canonical.json) are bundled at build time when present.
+// ../deployments/testnet.json and canonical.json are bundled at build time when present.
 export default defineConfig({
   base: "./",
+  // The browser-safe SDK (track C) and the generated bindings it imports, from source; one copy of the Stellar SDK.
+  resolve: {
+    alias: { "@break-glass/sdk": resolve(import.meta.dirname, "../sdk/src/index.ts") },
+    dedupe: ["@stellar/stellar-sdk", "buffer"],
+  },
   build: {
     target: "es2022",
     chunkSizeWarningLimit: 900,
     assetsInlineLimit: 0, // fonts as files, so the CSP needs no data: fonts
-    rollupOptions: { input: { main: resolve(import.meta.dirname, "index.html"), e0: resolve(import.meta.dirname, "e0.html") } },
+    rollupOptions: { input: { main: resolve(import.meta.dirname, "index.html") } },
   },
   server: { port: 5173, strictPort: true, host: "127.0.0.1", fs: { allow: [".."] } },
   preview: { host: "127.0.0.1", headers: pagesHeaders },

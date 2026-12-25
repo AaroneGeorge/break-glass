@@ -8,8 +8,8 @@ import "@fontsource/jetbrains-mono/400.css";
 import "@fontsource/jetbrains-mono/700.css";
 import "./style.css";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
-import { Chain, randomBytes, toJson, units, type PairState, type StealPrep, type TxResult } from "./chain";
-import { DEFAULT_RPC, loadDeployment, type Pair } from "./config";
+import { Chain, OUTCOME_TABLE, explainOutcome, toJson, units, type Pair, type PairState, type StealPrep } from "./chain";
+import { DEFAULT_RPC, loadDeployment } from "./config";
 import { recordedRun, type RecordedRun } from "./recorded";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -22,9 +22,11 @@ const WAIT_BUDGET_MS = 30_000;
 const probe: any = { phase: "recorded", timings: {}, errors: [] };
 (window as any).__bg = probe;
 
+const REPO_URL = "https://github.com/AaroneGeorge/break-glass";
+const EXPLORER = "https://stellar.expert/explorer/testnet";
 let rpcUrl = localStorage.getItem("bg.rpc") || DEFAULT_RPC;
-let deployment = loadDeployment(rpcUrl);
-let chain = new Chain(deployment);
+const deployment = loadDeployment();
+let chain = deployment ? new Chain(deployment, rpcUrl) : undefined;
 const rec = recordedRun();
 
 // ---------- rendering helpers ----------
@@ -166,21 +168,26 @@ function showRecorded(r: RecordedRun) {
 // ---------- health ----------
 async function checkHealth() {
   const el = $("health");
+  if (!deployment || !chain) {
+    el.dataset.state = "RESET";
+    $("health-text").textContent = "This build has no testnet deployment file, so only the recorded run is shown.";
+    return;
+  }
   el.dataset.state = "checking";
   $("health-text").textContent = "Checking Stellar testnet…";
-  $("health-source").textContent = `Contracts: ${deployment.source}${deployment.date ? `, ${deployment.date}` : ""} · ${deployment.pairs.length} spare pool pairs`;
+  $("health-source").textContent = `Contracts deployed ${deployment.date.slice(0, 10)}${deployment.commit ? ` from commit ${deployment.commit.slice(0, 7)}` : ""} · ${deployment.pairs.length} spare pool pairs`;
   try {
     const h = await chain.health();
     el.dataset.state = h.state;
     const lead: Record<string, string> = {
-      OK: "Testnet is up.",
-      EXPIRING: "Testnet is up, but the demo contracts expire soon.",
+      OK: "Testnet is up and the demo contracts are live.",
+      EXPIRING: "Testnet is up, but some demo contracts expire soon.",
       ARCHIVED: "Some demo contracts are archived. The live run may fail; the recorded run below needs no network.",
-      RESET: "Testnet was reset. Watch the recorded run below, or run ./deploy.sh to rebuild everything.",
+      RESET: "Testnet looks reset. The recorded run below needs no network; ./deploy.sh rebuilds everything.",
       RPC_DOWN: "Testnet is not reachable right now. The recorded run below needs no network.",
     };
-    $("health-text").textContent = `${lead[h.state]} ${h.detail}`;
-    probe.health = h;
+    $("health-text").textContent = `${lead[h.state]} ${h.message}`;
+    probe.health = { state: h.state, minTtlDays: h.minTtlDays };
     return h;
   } catch (e: any) {
     el.dataset.state = "RPC_DOWN";
@@ -190,7 +197,7 @@ async function checkHealth() {
 }
 
 // ---------- live ----------
-type Live = { finder: Keypair; thief: Keypair; pair: Pair; state: PairState; wasm: Uint8Array; prep?: StealPrep; twinDone?: boolean; claimed?: boolean; armed?: boolean; stolen?: boolean };
+type Live = { finder: Keypair; thief: Keypair; pair: Pair; state: PairState; wasm: Uint8Array; prep?: StealPrep; prepPromise?: Promise<StealPrep>; twinDone?: boolean; claimed?: boolean; armed?: boolean; stolen?: boolean };
 let live: Live | undefined;
 let setupPromise: Promise<Live | undefined> | undefined;
 const usedPairs = new Set<string>();
@@ -222,11 +229,11 @@ function showLivePair(l: Live) {
   $("pool-left").dataset.state = "idle";
   $("left-num").textContent = fmt(units(l.state.twinA));
   $("left-sub").textContent = "in the pool";
-  $("left-note").replaceChildren(link(`${deployment.explorer}/contract/${l.pair.twin}`, "This pool on the explorer"));
+  $("left-note").replaceChildren(link(chain!.explorerContract(l.pair.twin), "This pool on the explorer"));
   $("pool-right").dataset.state = "idle";
   $("right-num").textContent = fmt(units(l.state.protA));
   $("right-sub").textContent = "in the pool";
-  $("right-note").replaceChildren(link(`${deployment.explorer}/contract/${l.pair.protected}`, "This pool on the explorer"));
+  $("right-note").replaceChildren(link(chain!.explorerContract(l.pair.protected), "This pool on the explorer"));
   $("result").hidden = true;
   $("steal").hidden = true;
   setProgress("none");
@@ -235,7 +242,7 @@ function showLivePair(l: Live) {
 }
 
 async function pickFreshPair(): Promise<{ pair: Pair; state: PairState } | undefined> {
-  return chain.pickPair(usedPairs, (p, ok) => {
+  return chain!.pickPair(usedPairs, (p, ok) => {
     if (!ok) usedPairs.add(p.id);
   });
 }
@@ -243,13 +250,19 @@ async function pickFreshPair(): Promise<{ pair: Pair; state: PairState } | undef
 function ensureLive(): Promise<Live | undefined> {
   if (live) return Promise.resolve(live);
   if (setupPromise) return setupPromise;
+  if (!deployment || !chain) {
+    liveLine("This build has no testnet deployment, so there is no live run. The recorded run above shows the result.", "bad");
+    return Promise.resolve(undefined);
+  }
+  const d = deployment;
+  const c = chain;
   setupPromise = (async () => {
     const t0 = performance.now();
     probe.phase = "setup";
     $("live-status").hidden = false;
     // The pair check and the attack's code do not need keys: run them while the keys are funded.
     const pairP = pickFreshPair().then((p) => ((probe.timings.pickMs = Math.round(performance.now() - t0)), p));
-    const wasmP = fetch(deployment.exploitWasm).then(async (r) => new Uint8Array(await r.arrayBuffer()));
+    const wasmP = fetch(d.exploitWasm).then(async (r) => new Uint8Array(await r.arrayBuffer()));
     pairP.catch(() => undefined);
     wasmP.catch(() => undefined);
     try {
@@ -258,14 +271,14 @@ function ensureLive(): Promise<Live | undefined> {
         finder = Keypair.fromSecret(pastedSecret);
         $("k-finder").textContent = finder.publicKey();
         liveLine("Checking your key's balance…", "busy");
-        const bal = await chain.xlmBalance(finder.publicKey());
+        const bal = await c.xlmBalance(finder.publicKey());
         if (bal < 80n * 10_000_000n) throw new Error(`Your key holds ${fmt(Number(bal) / 1e7)} XLM on testnet; it needs at least 80.`);
       } else {
         finder = Keypair.random();
         $("k-finder").textContent = finder.publicKey();
         liveLine("Asking Friendbot for testnet XLM…", "busy");
         const tf = performance.now();
-        await chain.friendbot(finder.publicKey(), (attempt, waitMs, why) => {
+        await c.friendbot(finder.publicKey(), (attempt, waitMs, why) => {
           liveLine(`Friendbot is busy (${why}). Trying again in ${Math.round(waitMs / 1000)} s (try ${attempt + 1} of 6).`, "busy");
           probe.friendbotBusy = (probe.friendbotBusy ?? 0) + 1;
         });
@@ -274,7 +287,7 @@ function ensureLive(): Promise<Live | undefined> {
       const thief = Keypair.random();
       $("k-thief").textContent = thief.publicKey();
       liveLine("Making the thief's account…", "busy");
-      const ca = await chain.createAccount(finder, thief.publicKey(), pastedSecret ? "40" : "100");
+      const ca = await c.createAccount(finder, thief.publicKey(), pastedSecret ? "40" : "100");
       probe.timings.createThiefMs = Math.round(ca.ms);
       if (!ca.ok) throw new Error(`could not create the thief's account: ${ca.error}`);
       liveLine("Picking a fresh pair of pools…", "busy");
@@ -291,6 +304,7 @@ function ensureLive(): Promise<Live | undefined> {
       probe.pair = picked.pair.id;
       probe.phase = "ready";
       showLivePair(live);
+      prepareStealSoon(live);
       liveLine(`Ready in ${(probe.timings.setupMs / 1000).toFixed(1)} s. Both pools hold ${fmt(units(picked.state.twinA))} TUSDC.`, "good");
       return live;
     } catch (e: any) {
@@ -305,8 +319,22 @@ function ensureLive(): Promise<Live | undefined> {
   return setupPromise;
 }
 
+/**
+ * Simulate the thief's run against the protected pool while the pool is still open, in the background, so
+ * "Freeze and claim" does not wait for it. It shows what the attack would do (nothing is sent) and keeps the
+ * thief's transaction ready for "Now try to steal it".
+ */
+function prepareStealSoon(l: Live) {
+  const pairId = l.pair.id;
+  l.prepPromise = chain!.prepareSteal(l.thief, l.pair, l.wasm).then((p) => {
+    if (live?.pair.id === pairId && !live.prep) live.prep = p;
+    return p;
+  });
+  l.prepPromise.catch(() => undefined);
+}
+
 /** Errors that mean someone else used this pair first. */
-const pairTaken = (e?: string) => /#21\b|#3\b|#22\b|ExistingValue|already exists|#24\b/.test(e ?? "");
+const pairTaken = (r: { error?: string; errorCode?: number }) => [3, 21, 22, 23, 24].includes(r.errorCode ?? -1) || /#21\b|#3\b|#22\b|#23\b|ExistingValue|already exists/.test(r.error ?? "");
 
 async function switchPair(reason: string): Promise<boolean> {
   if (!live) return false;
@@ -317,9 +345,10 @@ async function switchPair(reason: string): Promise<boolean> {
     return false;
   }
   usedPairs.add(picked.pair.id);
-  live = { ...live, pair: picked.pair, state: picked.state, prep: undefined, twinDone: false, claimed: false, armed: false, stolen: false };
+  live = { ...live, pair: picked.pair, state: picked.state, prep: undefined, prepPromise: undefined, twinDone: false, claimed: false, armed: false, stolen: false };
   probe.pair = picked.pair.id;
   showLivePair(live);
+  prepareStealSoon(live);
   liveLine(`${reason} Switched to a fresh pair of pools.`, "busy");
   return true;
 }
@@ -347,16 +376,17 @@ async function onAttack() {
     const l = await ensureLive();
     if (!l) return;
     liveLine("The thief is running the August attack on the unprotected pool, for real…", "busy");
-    let r = await chain.runTwinAttack(l.thief, l.pair, l.wasm);
-    if (!r.ok && pairTaken(r.error) && (await switchPair("Someone else just used that pool."))) r = await chain.runTwinAttack(live!.thief, live!.pair, live!.wasm);
+    const c = chain!;
+    let r = await c.runTwinAttack(l.thief, l.pair, l.wasm);
+    if (!r.ok && pairTaken(r) && (await switchPair("Someone else just used that pool."))) r = await c.runTwinAttack(live!.thief, live!.pair, live!.wasm);
     probe.timings.twinMs = Math.round(r.ms);
     if (!r.ok) throw new Error(`the attack did not go through: ${r.error}`);
-    const s = await chain.readPair(live!.pair);
+    const s = await c.readPair(live!.pair);
     live!.twinDone = true;
     $("pool-left").dataset.state = "drained";
     animateNumber($("left-num"), units(live!.state.twinA), units(s.twinA));
     $("left-sub").textContent = `was ${fmt(units(live!.state.twinA))} · thief +${fmt(units(s.twinThiefCapital) - 2000)} TUSDC`;
-    $("left-note").replaceChildren(link(chain.explorerTx(r.hash!), "The attack, for real"));
+    $("left-note").replaceChildren(link(c.explorerTx(r.hash!), "The attack, for real"));
     probe.twin = { hash: r.hash, after: units(s.twinA) };
     liveLine(`Done in ${(r.ms / 1000).toFixed(1)} s. The unprotected pool lost ${fmt(units(live!.state.twinA - s.twinA))} TUSDC. Now press "Freeze and claim" on the right.`, "good");
   });
@@ -374,14 +404,14 @@ async function onFreeze() {
       liveLine("Freezing the pool: the finder posts the 5 XLM deposit and the hash of the attack…", "busy");
       // Before the freeze: what this attack would do to this pool (simulated, nothing sent). Also keeps the
       // thief's ready-made transaction for "Now try to steal it".
-      let prep = await chain.prepareSteal(live!.thief, live!.pair, live!.wasm);
-      let salt = randomBytes(32);
-      let arm: TxResult = await chain.arm(live!.finder, live!.pair, chain.commitment(live!.finder.publicKey(), live!.pair.protected, live!.wasm, salt));
-      if (!arm.ok && pairTaken(arm.error) && (await switchPair("Someone else just froze that pool."))) {
+      const c = chain!;
+      const d = deployment!;
+      let prep = (await live!.prepPromise) ?? (await c.prepareSteal(live!.thief, live!.pair, live!.wasm));
+      let arm = await c.arm(live!.finder, live!.pair, live!.wasm);
+      if (!arm.ok && pairTaken(arm) && (await switchPair("Someone else just froze that pool."))) {
         setProgress("freeze");
-        prep = await chain.prepareSteal(live!.thief, live!.pair, live!.wasm);
-        salt = randomBytes(32);
-        arm = await chain.arm(live!.finder, live!.pair, chain.commitment(live!.finder.publicKey(), live!.pair.protected, live!.wasm, salt));
+        prep = (await live!.prepPromise) ?? (await c.prepareSteal(live!.thief, live!.pair, live!.wasm));
+        arm = await c.arm(live!.finder, live!.pair, live!.wasm);
       }
       if (!arm.ok) throw new Error(`the freeze did not go through: ${arm.error}`);
       const l = live!;
@@ -393,30 +423,28 @@ async function onFreeze() {
       setProgress("wait");
       liveLine("Pool frozen. Waiting one block before the attack is revealed…", "busy");
       const tw = performance.now();
-      await chain.waitForLedger(arm.ledger! + 1);
+      await c.waitForLedger(arm.ledger! + 1);
       probe.timings.ledgerWaitMs = Math.round(performance.now() - tw);
       setProgress("copy");
       liveLine("Running the attack on a throwaway copy of the live pool…", "busy");
-      const claim = await chain.claimArmed(l.finder, l.pair, l.wasm, salt);
+      const claim = await c.claimArmed(l.finder, l.pair, l.wasm, arm.salt, arm.ledger);
       probe.timings.claimMs = Math.round(claim.ms);
-      if (!claim.ok) throw new Error(`the claim did not go through: ${claim.error}`);
+      if (!claim.ok || !claim.outcome) throw new Error(`the claim did not go through: ${claim.error}`);
       const total = performance.now() - t0;
       probe.timings.freezeToResultMs = Math.round(total);
       setProgress("result");
       clearInterval(tick);
       $("timer").textContent = `"Freeze and claim" to result: ${(total / 1000).toFixed(1)} s (budget ${WAIT_BUDGET_MS / 1000} s). Freeze ${(arm.ms / 1000).toFixed(1)} s · one block ${(probe.timings.ledgerWaitMs / 1000).toFixed(1)} s · claim ${(claim.ms / 1000).toFixed(1)} s.`;
-      const ev = claim.events?.find((e) => e.name === "claimed");
-      const v = claim.value;
-      const paid = Array.isArray(v) && v[0] === "Paid";
-      const s = await chain.readPair(l.pair);
-      const frozen = (await chain.isFrozen(l.pair.protected, l.finder.publicKey())).frozen;
+      const o = claim.outcome;
+      const s = await c.readPair(l.pair);
+      const frozen = (await c.isFrozen(l.pair.protected)).frozen;
       l.claimed = true;
-      probe.claim = { hash: claim.hash, value: v, event: ev?.data, frozen, protA: units(s.protA) };
+      probe.claim = { hash: claim.hash, outcome: o, event: claim.claimed, frozen, protA: units(s.protA), pad: claim.pad };
       $("right-num").textContent = fmt(units(s.protA));
       $("right-sub").textContent = `was ${fmt(units(l.state.protA))} · still ${fmt(units(s.protA))}`;
-      $("right-note").textContent = paid ? `${fmt(xlm(v[1]))} XLM paid to the finder.` : `Not paid: ${toJson(v)}`;
-      if (!paid) {
-        liveLine(`The claim was not paid: ${toJson(v)}.`, "bad");
+      $("right-note").textContent = explainOutcome(o);
+      if (!o.paid) {
+        liveLine(`Not paid: ${explainOutcome(o)}`, "bad");
         return;
       }
       renderResult({
@@ -424,19 +452,19 @@ async function onFreeze() {
         simBefore: prep.ok ? units(prep.simulatedBefore) : undefined,
         simAfter: prep.ok ? units(prep.simulatedAfter) : undefined,
         realAfter: units(s.protA),
-        lossBps: Number(v[2]),
-        paidStroops: String(v[1]),
-        bountyXlm: deployment.terms.bountyXlm,
-        fullAtBps: deployment.terms.fullAtBps,
-        bondXlm: deployment.terms.bondXlm,
+        lossBps: o.lossBps,
+        paidStroops: String(o.amount),
+        bountyXlm: d.terms.bountyXlm,
+        fullAtBps: d.terms.fullAtBps,
+        bondXlm: d.terms.bondXlm,
         frozen,
-        explorer: deployment.explorer,
+        explorer: c.explorer,
         claimTx: claim.hash,
         armTx: arm.hash,
         pool: l.pair.protected,
-        raw: { event: ev, result: v, writeBytes: { simulated: claim.simWriteBytes, pad: claim.writePad } },
+        raw: { outcome: explainOutcome(o), event: claim.claimed, disarmed: claim.disarmed, writeBytePad: claim.pad },
       });
-      liveLine(`Paid ${fmt(xlm(v[1]))} XLM, and the pool kept every token. Now let the thief try.`, "good");
+      liveLine(`Paid ${fmt(xlm(o.amount))} XLM, and the pool kept every token. Now let the thief try.`, "good");
     } finally {
       clearInterval(tick);
     }
@@ -448,17 +476,18 @@ async function onSteal() {
     const l = live;
     if (!l?.prep || !l.claimed) return;
     liveLine("The thief sends the same attack, for real, to the frozen pool…", "busy");
-    const r = await chain.steal(l.thief, l.pair, l.prep, l.wasm);
+    const c = chain!;
+    const r = await c.steal(l.thief, l.prep);
     probe.timings.stealMs = Math.round(r.ms);
     l.stolen = true;
-    probe.steal = { ok: r.ok, hash: r.hash, error: r.error, simError: r.simError };
+    probe.steal = { ok: r.ok, hash: r.hash, error: r.error, errorCode: r.errorCode };
     if (r.ok) {
       liveLine("Unexpected: the thief's transaction went through.", "bad");
       return;
     }
-    const err = (r.error ?? "").replace(/^failed on-chain:?\s*/, "") || r.simError;
-    renderSteal(deployment.explorer, r.hash, err);
-    const s = await chain.readPair(l.pair);
+    const err = /Error\(\w+, #?\w+\)/.exec(r.error ?? "")?.[0] ?? r.error;
+    renderSteal(c.explorer, r.hash, err);
+    const s = await c.readPair(l.pair);
     $("right-num").textContent = fmt(units(s.protA));
     liveLine(`Refused. The protected pool still holds ${fmt(units(s.protA))} TUSDC.`, "good");
   });
@@ -481,8 +510,7 @@ function initSettings() {
       rpcUrl = url;
       if (url === DEFAULT_RPC) localStorage.removeItem("bg.rpc");
       else localStorage.setItem("bg.rpc", url);
-      deployment = loadDeployment(rpcUrl);
-      chain = new Chain(deployment);
+      if (deployment) chain = new Chain(deployment, rpcUrl);
       void checkHealth();
     }
     msg.textContent = `Saved.${secret ? " Your key will be the finder." : ""}${live ? " Reload the page to start over with these settings." : ""}`;
@@ -490,15 +518,33 @@ function initSettings() {
 }
 
 function initFooter() {
+  const repo = $("foot-repo");
+  repo.replaceChildren(link(REPO_URL, REPO_URL.replace("https://", "")));
+  if (deployment) $("arm-window").textContent = `${deployment.terms.armWindow} ledgers, about a minute,`;
+  if (!deployment) return;
   const c = deployment.contracts;
   const f = $("foot-ids");
-  f.append(`Contracts (${deployment.source}): `);
-  f.append(link(chain.explorerContract(c.registry), `Registry ${short(c.registry)}`), " · ");
-  f.append(link(chain.explorerContract(c.sandbox), `Sandbox ${short(c.sandbox)}`), " · ");
-  f.append(link(chain.explorerContract(c.runner), `Runner ${short(c.runner)}`));
+  f.append(`Contracts on testnet (deployed ${deployment.date.slice(0, 10)}): `);
+  f.append(link(`${EXPLORER}/contract/${c.registry}`, `Registry ${short(c.registry)}`), " · ");
+  f.append(link(`${EXPLORER}/contract/${c.sandbox}`, `Sandbox ${short(c.sandbox)}`), " · ");
+  f.append(link(`${EXPLORER}/contract/${c.runner}`, `Runner ${short(c.runner)}`));
+}
+
+function initOutcomeTable() {
+  const body = document.querySelector("#outcome-table tbody")!;
+  for (const r of OUTCOME_TABLE) {
+    const tr = document.createElement("tr");
+    for (const v of [r.name, r.paid, r.frozen, r.armed, r.text]) {
+      const td = document.createElement("td");
+      td.textContent = v;
+      tr.append(td);
+    }
+    body.append(tr);
+  }
 }
 
 showRecorded(rec);
+initOutcomeTable();
 initSettings();
 initFooter();
 setButtons();

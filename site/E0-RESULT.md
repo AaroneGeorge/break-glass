@@ -1,5 +1,10 @@
 # E0: the browser path on testnet. Result: PASS (2 of 2 runs, 25 Dec 2026)
 
+> History. E0 ran on the spike's round-3 contracts, whose ids are now superseded. The E0 page (`e0.html`,
+> `src/e0.ts`, `tests/e0.spec.ts`) and `tools/e0-pairs.ts` were removed when the site moved to the SDK and the
+> final deployment. They are in git history at `dff4d04`. The live smoke test (`tests/live.spec.ts`) now covers
+> the same path.
+
 **Question (card-r3 open check 1):** can a static web page, with no server and no wallet, do the whole Break Glass
 flow on the public testnet? That means Friendbot, simulate, pad write bytes, arm, wait a ledger, claim and decode
 the result.

@@ -130,3 +130,7 @@ pre { background: #0a0c0f; border: 1px solid var(--line); border-radius: 10px; p
 .limits ul { padding-left: 22px; display: grid; gap: 6px; max-width: 860px; }
 .foot { margin-top: 50px; padding-top: 22px; padding-bottom: 40px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
 .foot p { margin: 4px 0; }
+.outcomes { margin-top: 18px; max-width: 980px; }
+.outcomes table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 10px; }
+.outcomes th, .outcomes td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.outcomes th { color: var(--muted); font-weight: 600; }
