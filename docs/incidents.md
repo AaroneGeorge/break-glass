@@ -83,7 +83,7 @@ evidence of demand beyond the incidents above.
 | Who presses the freeze? | The same transaction that proves the loss, or a finder's bond when they arm |
 | What do we hand over? | The role that freezes (on Comet, the pool controller). The team keeps it in its own Guard and can take it back |
 | What does it cost while nothing happens? | The reward stays locked in escrow. It can be withdrawn after a notice period the team chose. Break Glass takes no fee. Network rent applies: in the spike, creating a pool, its Guard and its registration in one transaction cost about 0.34 XLM, mostly rent ([spike/RESULTS.md](spike/RESULTS.md)) |
-| What can a false alarm cost? | A finder can freeze the pool for at most `arm_window` ledgers (12 in the demo) and loses the bond (5 XLM in the demo) to the protocol if nothing is proven. The team sets both |
+| What can a false alarm cost? | A finder's arm freezes the pool until the reveal, or until anyone calls `expire` once `arm_window` ledgers (12 in the demo) have passed: the freeze does not end on its own, so the team (or anyone) calls `expire`, and the team can also lift it through its Guard at any time. If nothing is proven the finder loses the bond (5 XLM in the demo) to the protocol. The team sets both |
 | What assurance is there? | None from outside. The code is not audited. See the [attack report](attack-report.md) and [threat model](threat-model.md) |
 | Does it cover attacks that take several transactions? | No |
 

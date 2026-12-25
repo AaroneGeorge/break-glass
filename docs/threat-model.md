@@ -59,7 +59,8 @@ exploit a ledger later; the thaw happens only inside the rolled-back frame.
    non-SAC pool tokens (row 13). SAC issuer powers remain (below).
 6. **Client to network.** Simulation under-counts the bytes a rolled-back frame writes; the SDK pads them (row
    11). No claim needs a signature inside the frame (row 10).
-7. **Time.** Commitments age out after `MAX_COMMIT_AGE`; arms after `arm_window`; entries archive unless bumped
+7. **Time.** Commitments age out after `MAX_COMMIT_AGE`; an arm stops accepting its reveal after `arm_window`, and
+   its freeze then lasts until someone calls `expire` (it never ends on its own); entries archive unless bumped
    (row 12).
 
 ## Attacks and where they are tested

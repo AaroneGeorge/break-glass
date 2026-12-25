@@ -43,7 +43,8 @@ Finder:
   claim <pool> --wasm <file> [--claim-file f | --salt hex] [--payee G...] [--sealed] [--exploit C...]
                                          armed reveal if the pool is armed with your commitment, else a plain
                                          sealed claim (commit, wait one ledger, claim); --exploit claims by address
-  expire <pool>                          after the arm window: bond to the protocol, pool unfrozen
+  expire <pool>                          after the arm window (the freeze never ends on its own): bond to the
+                                         protocol and pool unfrozen, or bond back to the finder if the role was lost
   report <pool> [--wasm <file>]          report a broken pool (sealed claim with a do-nothing Wasm)
 Protocol:
   register --pool C --guard C --verifier C [--token xlm] --bounty 50 [--full-at 1000] [--min-loss 10]

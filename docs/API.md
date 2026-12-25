@@ -33,7 +33,8 @@ struct Terms {
     min_loss_bps: u32,     // smallest loss that pays; 10..=full_at_bps
     notice_ledgers: u32,   // request_withdraw -> withdraw delay; 2..=535_680
     bond: i128,            // bond to arm (freeze first); 0 disables arming; 0..=MAX_BOUNTY
-    arm_window: u32,       // ledgers an arm stays open; 1..=17_280 when bond > 0
+    arm_window: u32,       // ledgers a reveal is accepted after arm; 1..=17_280 when bond > 0. The freeze lasts
+                           // until the reveal or an `expire` call after the window: it never ends on its own
     doc_hash: BytesN<32>,  // sha256 of the bounty terms document
     doc_url: String,       // where it is published; at most 256 bytes
 }
