@@ -1,0 +1,59 @@
+# Why not just put the check inside the protocol?
+
+Often you should. If your code can change and you can write the property that must hold, assert it in the contract.
+A bug that cannot happen needs no bounty. Break Glass is for what is left over.
+
+## Where a check inside the contract does not reach
+
+**Code that cannot be changed.** The Comet pool at the exploited commit has no upgrade function. Its controller can do
+two things: freeze or unfreeze the pool, and hand the controller role to someone else. So for a pool already deployed,
+the only lever is the freeze switch. The fix for the August bug was opened the day after the attack
+([pull request #12](https://github.com/CometDEX/comet-contracts-v1/pull/12)). Our inference: a fix like that reaches
+only pools deployed after it.
+
+**A property over a whole transaction.** A contract can check itself at the end of each of its calls. It cannot check
+at the end of someone else's transaction, after all the calls in it. A verifier measures the pool before and after the
+whole attack, whatever mix of calls it made.
+
+**Cost and risk on the normal path.** A check inside the contract runs on every swap, and every user pays for it. If it
+is wrong, it blocks honest users. A verifier runs only when someone claims.
+
+**Code already audited and shipped.** Adding a check means changing the contract, reviewing it again and moving users.
+Adding a Guard uses the role the contract already has. No line of the protocol changes.
+
+## Why a freeze alone is not enough
+
+A freeze button helps only if someone presses it in time. That needs a person who knows about the bug, a reason to tell
+you, and someone awake to act. A bounty gives an outsider the reason. The claim is the press of the button: the same
+transaction that proves the loss freezes the pool and pays.
+
+## Why the freeze comes first
+
+A claim carries the attack. Anyone who sees it could run the attack for real before the freeze lands. In our early
+prototype, without a freeze first, a thief whose transaction was in the same ledger won 8 of 16 races (spike, see
+[spike/RESULTS.md](spike/RESULTS.md)).
+
+So with freeze first the finder posts a bond and freezes the pool before showing anything. The freeze is lifted only
+inside the sandbox frame, which is always undone. In the final attack run the thief lost 16 of 16 races, with his
+transaction simulated and signed before the freeze ([attack-report.md](attack-report.md), row 4).
+
+This does not help against a thief who strikes before the finder freezes the pool.
+
+## Why the reward follows the damage
+
+A fixed reward pays the same for a scratch and for a drain. A reward decided afterwards is a negotiation. Here the
+verifier measures the value lost inside the frame and the reward is `bounty * min(loss, full_at) / full_at`. Below a
+floor the team sets (at least 0.1%), nothing is paid and nothing freezes.
+
+## What you give up
+
+- You have to write a verifier, and a wrong one is dangerous. Our own template had two such bugs during the build
+  (F2 and F6 in the [attack report](attack-report.md)): one paid for normal use, one let anyone freeze a healthy pool.
+  Both are fixed. See [verifier-template.md](verifier-template.md).
+- A finder can freeze your pool for a short window by posting a bond.
+- Attacks that need several transactions, several ledgers or someone else's later action cannot be proven.
+- The reward sits in escrow while nothing happens.
+- A thief who does not wait for a finder is not stopped. This is a bounty with an emergency brake, not a firewall.
+
+In short: assert what you can in your code, keep a team that can freeze, and add Break Glass for the bug you did not
+think of in code you cannot quickly change.

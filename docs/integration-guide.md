@@ -1,0 +1,117 @@
+# Protecting your protocol with Break Glass
+
+Testnet only. The code is not audited. Read [threat-model.md](threat-model.md) first, in particular its limits.
+
+## What you need
+
+1. **A role that can freeze your contract**, with a getter that takes no arguments and returns the holder's address.
+   The Guard is "armed" only while that getter returns the Guard itself. A `has_role(address)` style check is not
+   accepted.
+2. **Freeze calls** that fit the Guard: at most 4 calls of at most 4 arguments each, fixed when the Guard is deployed.
+   `__self` in the arguments stands for the Guard's address.
+3. **Unfreeze calls**, if you want freeze first. A finder can only arm a pool whose Guard can lift the freeze.
+4. **A verifier** for your pool: the one contract you write. See [verifier-template.md](verifier-template.md).
+5. **A bounty in a Stellar Asset Contract token**, held in escrow from registration.
+
+Your pool, verifier and Guard must be Wasm contracts. Their code hashes are pinned at registration: if any of them
+changes, claims pay nothing and you register again.
+
+## Steps
+
+| Step | Call | Signed by |
+|---|---|---|
+| 1. Get your own Registry and Sandbox | `KitFactory.deploy_kit(protocol, salt)` | your protocol address |
+| 2. Deploy your verifier | your own crate, from the template | you |
+| 3. Deploy a Guard | `Registry.new_guard(owner, target, freeze, unfreeze, role, salt)` | owner |
+| 4. Give the Guard the role | your contract's own call (Comet: `set_controller(guard)`) | current role holder |
+| 5. Post the bounty | `Registry.register(pool, guard, verifier, token, terms)` | your protocol address |
+| 6. Keep it alive | `Registry.bump(pool)` | anyone |
+
+The testnet KitFactory is in [../deployments/testnet.json](../deployments/testnet.json). `cli/bg register` does step
+5, the SDK has `newGuard` for step 3, and `contracts/cometkit` (`spawn`) does the whole sequence for a Comet pool.
+Full signatures: [API.md](API.md).
+
+**Terms you choose:** `bounty`, `full_at_bps` (the loss that earns the whole bounty), `min_loss_bps` (at least 10),
+`notice_ledgers` (how long before you can withdraw), `bond` and `arm_window` (freeze first; `bond = 0` turns it
+off), and the hash and URL of your bounty terms. The demo uses 50 XLM, 1000, 10, 720, 5 XLM and 12.
+
+**Afterwards:** you unfreeze or take the role back with `Guard.forward`, for example
+`forward("set_freeze_status", [false])` or `forward("set_controller", [owner])`. To leave, call `request_withdraw`,
+wait the notice, then `withdraw`. Claims keep paying during the notice.
+
+## Role table per protocol
+
+Source commits were read on 18 December 2026: DeFindex `a0fcabf`, Blend v2 `0bf9b74`, OpenZeppelin
+stellar-contracts `c7e9cc8`, and for Aquarius the Certora audit snapshot `03a865a`. Check your own deployed version.
+
+| Protocol | Role the Guard holds | Freeze | Freeze first? | What else the role can do | Tried? |
+|---|---|---|---|---|---|
+| Comet-style pool | Controller (`get_controller`) | `set_freeze_status(true)` | Yes | Hand the role to another address. Nothing else | **Yes**, on testnet, with Comet's own code |
+| DeFindex vault | Emergency Manager (`get_emergency_manager`) | `rescue(strategy, __self)` | No: `rescue` moves funds and is not undone | Pause and unpause strategies | **Drill only**: the vault has no bug |
+| Aquarius pool | An `EmergencyPauseAdmin` | `kill_deposit`, `kill_swap`, `kill_claim` | No: the role cannot unkill | Nothing else | **No, and it would not work today** |
+| Blend v2 pool | The pool admin: **full admin** | `set_status(4)` | Unclear, see below | Everything the admin can do | **No** |
+| OpenZeppelin `Pausable` | Depends on your contract | `pause(caller)` | Depends | Depends | **No** |
+
+### Comet-style pool
+
+The controller can call two things: `set_freeze_status(bool)` and `set_controller(address)`. There is no upgrade
+function and no controller path to funds. A frozen pool refuses swaps and joins; liquidity providers can still exit.
+
+| Who | Can do through the Guard |
+|---|---|
+| Your Registry (proven claim, or a finder arming) | Freeze. Unfreeze when an armed claim fails or expires |
+| Your Sandbox | Unfreeze and refreeze, only inside its frame that is always rolled back |
+| You (owner) | Any controller call, including taking the role back |
+
+Guard configuration: freeze `[set_freeze_status(true)]`, unfreeze `[set_freeze_status(false)]`, role
+`get_controller`. We have not checked who holds the controller on any mainnet Comet pool.
+
+### DeFindex vault
+
+`rescue(strategy, guard)` pulls the strategy's funds into the vault as idle and pauses the strategy
+([lib.rs](https://github.com/paltalabs/defindex/blob/a0fcabfae38f1c7b0c9c2f10ff51d225f8edc2f1/apps/contracts/vault/src/lib.rs#L431-L483)).
+The role can also pause and unpause strategies. It cannot take funds out of the vault, change roles, rebalance or
+upgrade ([access.rs](https://github.com/paltalabs/defindex/blob/a0fcabfae38f1c7b0c9c2f10ff51d225f8edc2f1/apps/contracts/vault/src/access.rs#L4-L69)).
+There is no vault-level pause, so deposits and withdrawals keep working: this stops investment, not users. The
+Manager grants the role with `set_emergency_manager`.
+
+Guard configuration: freeze `[rescue(<strategy>, __self)]` for each strategy (at most 4), no unfreeze, role
+`get_emergency_manager`, `bond = 0`.
+
+`./run.sh --full` runs this against an unmodified DeFindex vault from DeFindex's testnet factory. DeFindex has no
+bug: the verifier is a tripwire that says the vault must hold a minimum amount, and the "attack" withdraws its own
+deposit. It shows that the freeze works through the vault's own role, and nothing more.
+
+### Aquarius pool
+
+The emergency pause admin is the narrowest role we read: it can stop deposits, swaps and claims and cannot turn
+them back on ([role.rs](https://github.com/Certora/aquarius-cantina-fv/blob/03a865a2b1ccb1e8f20e2754b885f393a6c5e77d/access_control/src/role.rs#L4-L24),
+[contract.rs](https://github.com/Certora/aquarius-cantina-fv/blob/03a865a2b1ccb1e8f20e2754b885f393a6c5e77d/liquidity_pool/src/contract.rs#L853-L923)).
+
+**The current Guard cannot hold it.** The role has several members, and the getter we found returns all privileged
+addresses as a map
+([`get_privileged_addrs`](https://github.com/Certora/aquarius-cantina-fv/blob/03a865a2b1ccb1e8f20e2754b885f393a6c5e77d/liquidity_pool/src/contract.rs#L821)),
+not one address. The Guard would not read as armed, and `register` would refuse it. Supporting Aquarius needs
+either a getter on the pool or a new Guard check, plus a verifier. We built neither.
+
+### Blend v2 pool
+
+> **Caveat: full admin.** Blend has no smaller emergency role. To freeze a pool, the Guard must become its admin.
+> That puts unaudited code in front of everything the admin controls: pool settings, reserves, emissions and the
+> admin handover itself. Do not do this with a pool that holds real money.
+
+`set_status(4)` ("admin frozen") blocks supply and borrow; withdrawals, repayments and liquidations continue
+([contract.rs](https://github.com/blend-capital/blend-contracts-v2/blob/0bf9b74d22affa230554c0422d29936011c61e75/pool/src/contract.rs#L504-L511),
+[pool.rs](https://github.com/blend-capital/blend-contracts-v2/blob/0bf9b74d22affa230554c0422d29936011c61e75/pool/src/pool/pool.rs#L71-L82)).
+The pool has `get_admin`. The handover is `propose_admin(guard)`, then `forward("accept_admin", [])`.
+
+Lifting the freeze with `set_status(0)` has conditions on the pool's backstop, so freeze first may fail on an
+unhealthy pool. None of this has been tried. A Blend verifier would also have to deal with oracle prices, which a
+one-transaction proof cannot attack across ledgers.
+
+### OpenZeppelin `Pausable`
+
+The library leaves authorization to your contract
+([pausable/mod.rs](https://github.com/OpenZeppelin/stellar-contracts/blob/c7e9cc845ccffc21a4caf24fca02eb84727db66f/packages/contract-utils/src/pausable/mod.rs#L59)).
+In `examples/pausable` the owner pauses. If you want a narrow role, add a `pauser` address that may only call
+`pause`, and a getter `pauser()` that returns it. Not tried.
