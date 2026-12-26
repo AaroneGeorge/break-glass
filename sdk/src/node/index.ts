@@ -18,6 +18,7 @@ export * from "./stack.js";
 export * from "./drill.js";
 export * from "./oz.js";
 export * from "./canonical.js";
+export * from "./faucet.js";
 
 /** The repository root (this file is at sdk/src/node/ in source and sdk/dist/sdk/src/node/ when built). */
 export function repoRoot(): string {

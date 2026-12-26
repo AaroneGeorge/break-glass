@@ -8,6 +8,10 @@
 #   ./deploy.sh --no-drill       skip the DeFindex drill
 #   ./deploy.sh --keepalive      only extend the TTL of the deployment in deployments/testnet.json (cli/bg keepalive)
 #
+# It also places standing SDEX offers from bg-owner (the issuer) selling TUSDC and TBLND for XLM, so anyone can buy
+# an exploit's capital with `cli/bg faucet`; a redeploy keeps or refreshes them (found through Horizon; HORIZON_URL to
+# use another) and records them in the file's `sdex` field.
+#
 # Needs node >= 22.18, and for a build the stellar CLI and cargo. The deployer is the stellar CLI identity bg-owner
 # (created and funded when missing; topped up from Friendbot as the cost needs). The cost of the run (fees, TTL
 # rent, escrow) is recorded in the file's `cost` field; every transaction goes to target/runs/deploy-<time>.json.

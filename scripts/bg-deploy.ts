@@ -8,6 +8,8 @@
 //   oz        OZ_PAIRS OzVault pairs (a share vault on OpenZeppelin Pausable with our Guard as its pauser, and an
 //             unprotected twin) on a kit of their own, with registered bounties; the first is the one the README cites;
 //             then ROLE_PAIRS OzRoleVault pairs on the same kit (OZ AccessControl, a has_role Guard granted `pauser`)
+//   sdex      standing SDEX offers from the issuer, TUSDC and TBLND for XLM (sdk/src/node/faucet.ts SDEX_OFFERS), so
+//             anyone can buy an exploit's capital (cli/bg faucet); kept or refreshed, never stacked, on a redeploy
 //   ttl       every instance, code and data entry above extended to the network's maximum TTL (about 180 days)
 // Cost: every fee charged, the escrow, deposits and TTL rent are summed into `cost`.
 // Usage: node sdk/dist/scripts/bg-deploy.js [--pairs 30] [--channels 4] [--oz-pairs 3] [--role-pairs 1] [--prebuilt] [--no-drill] [--no-oz]
@@ -35,7 +37,11 @@ import {
   deploymentPath,
   deployStack,
   ensureFunded,
+  ensureSellOffer,
   fetchPrebuilt,
+  HORIZON_TESTNET,
+  SDEX_OFFERS,
+  type SdexOffer,
   gitCommit,
 
   loadDeployment,
@@ -114,6 +120,20 @@ async function main() {
   }
   book.add("float", "owner", "fund CometKit's attack float (12 runs x 2,000 TUSDC)", await bg.transfer(owner, s.tusdc, s.cometkit, CAPITAL * 12n));
   const stackSecs = (Date.now() - tS) / 1000;
+
+  // ---------- SDEX offers: anyone can buy TUSDC and TBLND for XLM (cli/bg faucet) ----------
+  console.log("\n== SDEX offers");
+  const offers: SdexOffer[] = [];
+  for (const x of SDEX_OFFERS) {
+    try {
+      const f = await ensureSellOffer(bg, owner, x.code, x.amount, x.priceXlm, process.env.HORIZON_URL ?? HORIZON_TESTNET);
+      offers.push(f);
+      console.log(`   ${f.action} offer ${f.offerId}: sell ${f.amount} ${f.code} at ${f.priceXlm} XLM${f.tx ? ` (tx ${f.tx.slice(0, 10)})` : ""}`);
+    } catch (e: any) {
+      // Horizon lists the issuer's offers; without it no offer is placed (never a second one by mistake).
+      console.log(`   SKIPPED ${x.code}: ${String(e?.message ?? e).slice(0, 160)}; cli/bg faucet has nothing to buy from until the next deploy`);
+    }
+  }
 
   // ---------- canonical and spare pairs ----------
   console.log("\n== canonical pair");
@@ -225,7 +245,7 @@ async function main() {
       });
     }
   }
-  const d: Deployment = {
+  const d: Deployment & { sdex?: { horizon: string; offers: SdexOffer[] } } = {
     network: "testnet",
     date: new Date(t0).toISOString(),
     ledger: startLedger,
@@ -255,6 +275,7 @@ async function main() {
     canonical,
     defindex,
     oz,
+    ...(offers.length ? { sdex: { horizon: process.env.HORIZON_URL ?? HORIZON_TESTNET, offers } } : {}),
   };
   writeJson(OUT, d);
   console.log(`\nwrote ${OUT} (${d.pairs.length} spare pairs)`);

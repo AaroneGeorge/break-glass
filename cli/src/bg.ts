@@ -42,7 +42,7 @@ import {
   type Deployment,
   type TxResult,
 } from "../../sdk/src/index.js";
-import { deploymentKeys, deploymentPath, fetchPrebuilt, hasTool, identity, loadDeployment, repoRoot, sha256Hex, wasmSource } from "../../sdk/src/node/index.js";
+import { buyWithXlm, deploymentKeys, deploymentPath, fetchPrebuilt, hasTool, identity, loadDeployment, repoRoot, sacAsset, sha256Hex, wasmSource } from "../../sdk/src/node/index.js";
 
 const ROOT = repoRoot();
 /** In the repo (cli/bg), or installed from the package (repoRoot falls back to the working directory). */
@@ -62,8 +62,14 @@ Finder:
   list [--pairs]                         registered pools of every kit (or the spare pairs, Comet and OZ vault) and their state
   status <pool>                          registration, arm, pins, freeze, balances
   probe <pool> --wasm <file>             simulate the claim's Sandbox run: would it pay, and how much (nothing sent)
-  fund-exploit --wasm <file> [--token tusdc] [--amount 2000] [--pool C...]
-                                         fund the exploit's in-claim address with its capital (locked there for good; reused by later claims with the same Wasm)
+  faucet [--token tusdc|tblnd] [--amount 2000] [--max-xlm n]
+                                         buy test tokens with XLM from the deployment's standing SDEX offer
+                                         (trustline + one path payment; without --source a throwaway key, whose
+                                         tokens are then stranded: use your key, or fund-exploit)
+  fund-exploit --wasm <file> [--token tusdc] [--amount 2000] [--pool C...] [--buy]
+                                         fund the exploit's in-claim address with its capital (locked there for
+                                         good; reused by later claims with the same Wasm). Without --source it buys
+                                         the capital first from a throwaway Friendbot key; with yours, --buy does
   arm <pool> --wasm <file> [--payee G...]
                                          freeze first: bond + freeze now; writes a claim file with the salt.
                                          Refused (Frozen) if the pool is frozen already; the bond doubles after
@@ -98,8 +104,9 @@ Operations:
                                          permissionless: without --source it pays from a throwaway Friendbot key
   outcomes                               the plain-language outcome table: what a sealed and an armed claim do
 
-Options: --source <identity | env:VAR> (default bg-alice; register, hold, release: bg-owner; keepalive and
+Options: --source <identity | env:VAR> (default bg-alice; register, hold, release: bg-owner; keepalive, faucet and
   fund-exploit: a throwaway Friendbot key), --as <identity> (same as --source), --deployment <file>, --rpc <url>, --json,
+  --horizon <url> (faucet, fund-exploit --buy; default horizon-testnet.stellar.org),
   --registry <C...> (default: the kit the pool belongs to in the deployment, e.g. the OZ vault kit for an oz pair)
 Wasm: a path, or a demo name (exploit_comet, exploit_comet_one_round, exploit_harmless, exploit_oz_vault,
   exploit_oz_normal) from target/, else fetched from testnet by the sha256 the deployment file records (cached).
@@ -148,6 +155,9 @@ const { values: o, positionals } = parseArgs({
     from: { type: "string" },
     interval: { type: "string" },
     once: { type: "boolean", default: false },
+    buy: { type: "boolean", default: false },
+    horizon: { type: "string" },
+    "max-xlm": { type: "string" },
     help: { type: "boolean", short: "h", default: false },
   },
 });
@@ -381,19 +391,41 @@ async function main() {
       const at = await bg.exploitAddress(w.bytes);
       const has = await bg.balance(tok, at).catch(() => 0n);
       if (has >= amount) return out(`${at} already holds ${units(has)} (at least ${units(amount)}): nothing to send`, { ok: true, address: at, amount: units(amount), already: units(has) });
+      const throwaway = !(o.source ?? o.as);
       const signer = await keyOrThrowaway(bg, "fund-exploit");
-      const own = await bg.balance(tok, signer.publicKey()).catch(() => 0n);
+      let own = await bg.balance(tok, signer.publicKey()).catch(() => 0n);
+      let bought: Awaited<ReturnType<typeof buyWithXlm>> | undefined;
+      const xlm = tok === dep().contracts.xlm;
+      if (own < amount - has && !xlm && (throwaway || o.buy)) {
+        // The throwaway key holds only Friendbot's XLM: buy the capital from the SDEX offer first (as `faucet`).
+        bought = await buyWithXlm(bg, signer, tok, units(amount - has - own), { horizonUrl: o.horizon, maxXlm: o["max-xlm"] }).catch((e) => fail(`fund-exploit: ${e?.message ?? e}`));
+        if (!o.json) console.log(`bought ${bought.amount} ${bought.asset.split(":")[0]} for at most ${bought.maxXlm} XLM (quote ${bought.costXlm}); tx ${bought.tx ? tx(bg, { hash: bought.tx } as TxResult) : "-"}`);
+        own = bought.balance;
+      }
       if (own < amount - has) {
-        const d = dep();
-        const issued = tok === d.contracts.tusdc || tok === d.contracts.tblnd;
+        const code = xlm ? "XLM" : await sacAsset(bg, tok).then((a) => a.getCode()).catch(() => tok);
         return fail(
-          `${signer.publicKey()} holds ${units(own)} of ${tok}, needs ${units(amount - has)}.` +
-            (issued ? ` This deployment's TUSDC and TBLND are issued by its deployer (${d.viewSource}), so only accounts it paid hold any; fund with --token xlm, or use a demo exploit whose in-claim address is already funded (exploit_comet, exploit_oz_vault).` : ""),
+          `${signer.publicKey()} holds ${units(own)} ${code}, needs ${units(amount - has)}.` +
+            (xlm ? "" : ` Buy it with XLM: ${BIN} faucet --token ${o.token ?? "tusdc"} --amount ${units(amount - has - own)}${o.source ? ` --source ${o.source}` : ""} (or pass --buy here).`),
         );
       }
       const r = await bg.fundExploit(signer, w.bytes, tok, amount - has);
       check(r, "fund-exploit");
-      return out(`funded ${r.address} with ${units(amount - has)} (now ${units(amount)}); tx ${tx(bg, r)}`, { ok: true, address: r.address, amount: units(amount), sent: units(amount - has), tx: r.hash });
+      return out(`funded ${r.address} with ${units(amount - has)} (now ${units(amount)}); tx ${tx(bg, r)}\n  locked there for good: later claims with this Wasm on this kit reuse it`, { ok: true, address: r.address, amount: units(amount), sent: units(amount - has), tx: r.hash, bought: bought ? { ...bought, balance: units(bought.balance) } : undefined });
+    }
+
+    case "faucet": {
+      const bg = client();
+      const tok = token(bg);
+      if (tok === dep().contracts.xlm) fail("faucet: that is XLM; Friendbot gives XLM (https://friendbot.stellar.org?addr=G...)");
+      const signer = await keyOrThrowaway(bg, "faucet");
+      if (!(o.source ?? o.as) && !o.json) console.log("faucet: the tokens stay at that throwaway account, whose key is not kept: pass --source to keep them, or use fund-exploit, which buys and funds in one go");
+      const r = await buyWithXlm(bg, signer, tok, o.amount ?? "2000", { horizonUrl: o.horizon, maxXlm: o["max-xlm"] }).catch((e) => fail(`faucet: ${e?.message ?? e}`));
+      const code = r.asset.split(":")[0];
+      return out(
+        `bought ${r.amount} ${code} for at most ${r.maxXlm} XLM (quote ${r.costXlm} XLM); trustline ${r.trustline}\n  tx ${r.tx ? tx(bg, { hash: r.tx } as TxResult) : "-"}\n  ${signer.publicKey()} now holds ${units(r.balance)} ${code} (SAC ${tok})`,
+        { ok: true, account: signer.publicKey(), ...r, balance: units(r.balance) },
+      );
     }
 
     case "arm": {
