@@ -1,0 +1,331 @@
+{
+  "about": "./run.sh (the fast Comet story) on Stellar testnet: a fresh stack; the August attack drains the unprotected twin for real; the protected pool is armed (frozen at once), paid by the size of its loss and keeps its balance; the thief's run, signed before the arm, is refused with Comet's #14; a one-round exploit is paid a smaller amount. Every hash links to stellar.expert.",
+  "date": "2026-12-26T01:17:41.370Z",
+  "commit": "0e7beb719d858e7c08d535d0b20be5b164727039",
+  "mode": {
+    "prebuilt": false,
+    "race": false,
+    "full": false,
+    "keys": "stellar"
+  },
+  "timings": {
+    "keys": 0.7,
+    "wasm": 0,
+    "stack": 36.9,
+    "twin": 20.7,
+    "freezeToResult": 14.6,
+    "protect": 24.8,
+    "oneround": 25,
+    "total": 108.1
+  },
+  "twin": {
+    "before": "1000",
+    "after": "885.443047",
+    "thiefProfit": "114.556953",
+    "tx": "a61f7f085494a25b1172949b7c9e867ec80e6fac3e4be1bc54d4a12db445bb99"
+  },
+  "protected": {
+    "pool": "CD7JJWOEMRUJYAE32BVH77NS4G4XGAWGZADFPL7LC4NAUA7AUAG37SR2",
+    "before": "1000",
+    "after": "1000",
+    "frozen": true
+  },
+  "claim": {
+    "armTx": "813f8e8916b59a9c3afa7c21cbe6aee396f52f5effd239f5823fcfb6009555ce",
+    "tx": "d3dbf3fa8c619ba100475e83839c5b0ebe0a0b41a34e5364426f9f3897cefa3f",
+    "lossBps": 241,
+    "paid": "12.05",
+    "code": 100241,
+    "frozen": true,
+    "freezeBlocks": true,
+    "pad": {
+      "simWriteBytes": 2832,
+      "pad": 4292,
+      "writeBytes": 7124,
+      "resourceFee": "88577"
+    }
+  },
+  "oneRound": {
+    "pool": "CD5CRMMSHB4AQTIQQFTYKJC4MX6O5R3NFYAXGID4XRPSUWWPJWFCCMS6",
+    "armTx": "e6f2ce1015fd40a79863b79a8c7c76683e2dcfa46cea7b3f6f6638b0bccd2c46",
+    "tx": "f3fb25655e0b72e648b1aee6aafa737722871ee96d971afa994de1ee0a356460",
+    "lossBps": 121,
+    "paid": "6.05"
+  },
+  "steal": {
+    "tx": "cbcbc72eb60198d808674c280b0b5336da8ba210dfa7643bc04a7a6905413e32",
+    "error": "Error(Contract, #14)"
+  },
+  "checks": [
+    {
+      "section": "comet",
+      "what": "twin drained for real (TUSDC falls, TBLND unchanged)",
+      "pass": true,
+      "detail": "TUSDC 1000 -> 885.443047 (-114.556953), TBLND 100000"
+    },
+    {
+      "section": "comet",
+      "what": "the thief is ahead",
+      "pass": true,
+      "detail": "+114.556953 TUSDC"
+    },
+    {
+      "section": "protect",
+      "what": "probe (simulated, nothing sent) proves the loss",
+      "pass": true,
+      "detail": "Error(Contract, #100241): Paid 12.05 XLM for a 2.41% loss; the pool is frozen. The same attack run against the frozen pool took nothing: the freeze blocks it."
+    },
+    {
+      "section": "protect",
+      "what": "before the freeze the thief's run simulates fine (it would drain the pool)",
+      "pass": true,
+      "detail": "signed, held back"
+    },
+    {
+      "section": "protect",
+      "what": "arm froze the pool at once (Comet's own set_freeze_status)",
+      "pass": true,
+      "detail": "swap simulation: Error(Contract, #14)"
+    },
+    {
+      "section": "protect",
+      "what": "arm took the bond",
+      "pass": true,
+      "detail": "5 XLM"
+    },
+    {
+      "section": "protect",
+      "what": "paid by loss: Paid(bounty x loss / full_at), frozen",
+      "pass": true,
+      "detail": "Paid 12.05 XLM for a 2.41% loss; the pool is frozen. The same attack run against the frozen pool took nothing: the freeze blocks it."
+    },
+    {
+      "section": "protect",
+      "what": "the claim proves the same loss the probe simulated",
+      "pass": true,
+      "detail": "241 bps"
+    },
+    {
+      "section": "protect",
+      "what": "claimed event: kind Armed, code 100000 + loss, paid, frozen",
+      "pass": true,
+      "detail": "code 100241, paid 12.05, frozen true"
+    },
+    {
+      "section": "protect",
+      "what": "freeze check: the same attack against the frozen pool took nothing (freeze_blocks true)",
+      "pass": true,
+      "detail": "outcome true, event true, probe true (freeze check code 1002)"
+    },
+    {
+      "section": "protect",
+      "what": "disarmed event: Proven, bond back to the finder",
+      "pass": true,
+      "detail": "Proven, 5 XLM to finder"
+    },
+    {
+      "section": "protect",
+      "what": "the payee received exactly the payout",
+      "pass": true,
+      "detail": "+12.05 XLM"
+    },
+    {
+      "section": "protect",
+      "what": "the finder got the bond back (paid only fees)",
+      "pass": true,
+      "detail": "fees 0.0231155 XLM"
+    },
+    {
+      "section": "protect",
+      "what": "protected pool's balances unchanged (the drain ran only in the erased frame)",
+      "pass": true,
+      "detail": "TUSDC 1000, TBLND 100000"
+    },
+    {
+      "section": "protect",
+      "what": "still frozen after the claim",
+      "pass": true,
+      "detail": "swap simulation: #14"
+    },
+    {
+      "section": "protect",
+      "what": "write-byte pad applied to the claim",
+      "pass": true,
+      "detail": "simulated 2832 B + pad 4292 B"
+    },
+    {
+      "section": "protect",
+      "what": "the thief is refused with Comet's error",
+      "pass": true,
+      "detail": "on-chain: failed on-chain (txFailed: trapped): Error(Contract, #14); simulation: Error(Contract, #14)"
+    },
+    {
+      "section": "protect",
+      "what": "pool still unchanged after the thief",
+      "pass": true,
+      "detail": "TUSDC 1000"
+    },
+    {
+      "section": "oneround",
+      "what": "one round pays less than two rounds, both by the formula",
+      "pass": true,
+      "detail": "one round Paid 6.05 XLM for a 1.21% loss; the pool is frozen. The same attack run against the frozen pool took nothing: the freeze blocks it. Two rounds: 12.05 XLM."
+    }
+  ],
+  "transactions": [
+    {
+      "step": "deploy",
+      "actor": "owner",
+      "what": "deploy Launcher",
+      "ok": true,
+      "hash": "03a9929d4fe15b231c4e5a2cd49bd92d747c2d4a780f8833b6af314f6c955e52",
+      "ledger": 6444820,
+      "url": "https://stellar.expert/explorer/testnet/tx/03a9929d4fe15b231c4e5a2cd49bd92d747c2d4a780f8833b6af314f6c955e52"
+    },
+    {
+      "step": "deploy",
+      "actor": "owner",
+      "what": "deploy KitFactory",
+      "ok": true,
+      "hash": "47a5ebbe8818804755ebed3cfb6cb012808c5abafaa78ec7b07cbb01c472defc",
+      "ledger": 6444821,
+      "url": "https://stellar.expert/explorer/testnet/tx/47a5ebbe8818804755ebed3cfb6cb012808c5abafaa78ec7b07cbb01c472defc"
+    },
+    {
+      "step": "kit",
+      "actor": "owner",
+      "what": "factory.deploy_kit(owner)",
+      "ok": true,
+      "hash": "257e1ed312704b3c3282198e2e3144ce8b91b4043bc2cfcfa104aafad0a5fdc6",
+      "ledger": 6444822,
+      "url": "https://stellar.expert/explorer/testnet/tx/257e1ed312704b3c3282198e2e3144ce8b91b4043bc2cfcfa104aafad0a5fdc6"
+    },
+    {
+      "step": "deploy",
+      "actor": "owner",
+      "what": "deploy CometKit",
+      "ok": true,
+      "hash": "d6690b06ebd27452f6b85b973d97a9bc4c8b07b84d4dc4309664628bf4b22434",
+      "ledger": 6444823,
+      "url": "https://stellar.expert/explorer/testnet/tx/d6690b06ebd27452f6b85b973d97a9bc4c8b07b84d4dc4309664628bf4b22434"
+    },
+    {
+      "step": "deploy",
+      "actor": "owner",
+      "what": "deploy Runner",
+      "ok": true,
+      "hash": "b97685c14da2d367ab94be9c5186d9dd1ecb5ba18db7c9a8562dac6582c9b616",
+      "ledger": 6444824,
+      "url": "https://stellar.expert/explorer/testnet/tx/b97685c14da2d367ab94be9c5186d9dd1ecb5ba18db7c9a8562dac6582c9b616"
+    },
+    {
+      "step": "fund",
+      "actor": "owner",
+      "what": "fund exploit_comet's in-claim address with 2,000 TUSDC",
+      "ok": true,
+      "hash": "e508b49a72dceab8e41934dfa68c5251863ace4b0dd9c5925024ac4921f5090e",
+      "ledger": 6444825,
+      "url": "https://stellar.expert/explorer/testnet/tx/e508b49a72dceab8e41934dfa68c5251863ace4b0dd9c5925024ac4921f5090e"
+    },
+    {
+      "step": "fund",
+      "actor": "owner",
+      "what": "fund exploit_comet_one_round's in-claim address with 2,000 TUSDC",
+      "ok": true,
+      "hash": "f0df1fc8e7a4dffc820164531a84d64ebc9a824f39d4957d61641298b58326d1",
+      "ledger": 6444826,
+      "url": "https://stellar.expert/explorer/testnet/tx/f0df1fc8e7a4dffc820164531a84d64ebc9a824f39d4957d61641298b58326d1"
+    },
+    {
+      "step": "pair",
+      "actor": "owner",
+      "what": "cometkit.spawn_pair (protected pool + twin)",
+      "ok": true,
+      "hash": "a497072ab0cd809e1583568696a04b677f66c5911404f9b0a81f9574e3bb60da",
+      "ledger": 6444827,
+      "url": "https://stellar.expert/explorer/testnet/tx/a497072ab0cd809e1583568696a04b677f66c5911404f9b0a81f9574e3bb60da"
+    },
+    {
+      "step": "pair",
+      "actor": "owner",
+      "what": "fund twinSalt (2,000 TUSDC at the Runner's address)",
+      "ok": true,
+      "hash": "150a764489dc63cd0be0c9469678fc2ba9024151e38b9e4d12973e2804b84c37",
+      "ledger": 6444828,
+      "url": "https://stellar.expert/explorer/testnet/tx/150a764489dc63cd0be0c9469678fc2ba9024151e38b9e4d12973e2804b84c37"
+    },
+    {
+      "step": "pair",
+      "actor": "owner",
+      "what": "fund stealSalt (2,000 TUSDC)",
+      "ok": true,
+      "hash": "5d816bffabe8cf8142c9d6db4a98e460237e54912e9d4e3907a058dbbe66324e",
+      "ledger": 6444829,
+      "url": "https://stellar.expert/explorer/testnet/tx/5d816bffabe8cf8142c9d6db4a98e460237e54912e9d4e3907a058dbbe66324e"
+    },
+    {
+      "step": "twin",
+      "actor": "thief",
+      "what": "runner.run(exploit_comet, twin) FOR REAL",
+      "ok": true,
+      "hash": "a61f7f085494a25b1172949b7c9e867ec80e6fac3e4be1bc54d4a12db445bb99",
+      "ledger": 6444830,
+      "url": "https://stellar.expert/explorer/testnet/tx/a61f7f085494a25b1172949b7c9e867ec80e6fac3e4be1bc54d4a12db445bb99"
+    },
+    {
+      "step": "arm",
+      "actor": "finder",
+      "what": "registry.arm(finder, P, commitment)  [bond 5 XLM, freeze now]",
+      "ok": true,
+      "hash": "813f8e8916b59a9c3afa7c21cbe6aee396f52f5effd239f5823fcfb6009555ce",
+      "ledger": 6444832,
+      "url": "https://stellar.expert/explorer/testnet/tx/813f8e8916b59a9c3afa7c21cbe6aee396f52f5effd239f5823fcfb6009555ce"
+    },
+    {
+      "step": "claim",
+      "actor": "finder",
+      "what": "registry.claim_armed(payee = whitehat, padded)",
+      "ok": true,
+      "hash": "d3dbf3fa8c619ba100475e83839c5b0ebe0a0b41a34e5364426f9f3897cefa3f",
+      "ledger": 6444834,
+      "url": "https://stellar.expert/explorer/testnet/tx/d3dbf3fa8c619ba100475e83839c5b0ebe0a0b41a34e5364426f9f3897cefa3f"
+    },
+    {
+      "step": "steal",
+      "actor": "thief",
+      "what": "runner.run(exploit_comet, P) after the freeze (pre-signed)",
+      "ok": false,
+      "hash": "cbcbc72eb60198d808674c280b0b5336da8ba210dfa7643bc04a7a6905413e32",
+      "ledger": 6444835,
+      "url": "https://stellar.expert/explorer/testnet/tx/cbcbc72eb60198d808674c280b0b5336da8ba210dfa7643bc04a7a6905413e32"
+    },
+    {
+      "step": "pool2",
+      "actor": "owner",
+      "what": "cometkit.spawn (protected pool)",
+      "ok": true,
+      "hash": "a60a0289eba5a6ba23daf09cddb64fbcd0a716cdeba95551cabba4dab63c20df",
+      "ledger": 6444836,
+      "url": "https://stellar.expert/explorer/testnet/tx/a60a0289eba5a6ba23daf09cddb64fbcd0a716cdeba95551cabba4dab63c20df"
+    },
+    {
+      "step": "arm2",
+      "actor": "finder",
+      "what": "registry.arm(finder, Q, commitment of the one-round attack)",
+      "ok": true,
+      "hash": "e6f2ce1015fd40a79863b79a8c7c76683e2dcfa46cea7b3f6f6638b0bccd2c46",
+      "ledger": 6444838,
+      "url": "https://stellar.expert/explorer/testnet/tx/e6f2ce1015fd40a79863b79a8c7c76683e2dcfa46cea7b3f6f6638b0bccd2c46"
+    },
+    {
+      "step": "claim2",
+      "actor": "finder",
+      "what": "registry.claim_armed(one round)",
+      "ok": true,
+      "hash": "f3fb25655e0b72e648b1aee6aafa737722871ee96d971afa994de1ee0a356460",
+      "ledger": 6444840,
+      "url": "https://stellar.expert/explorer/testnet/tx/f3fb25655e0b72e648b1aee6aafa737722871ee96d971afa994de1ee0a356460"
+    }
+  ],
+  "feesXlm": "0.8936759"
+}

@@ -1,0 +1,261 @@
+{
+  "about": "Break Glass on a share vault built on OpenZeppelin Stellar Contracts' FungibleVault, Pausable and AccessControl (contracts/examples/oz-role-vault), on the published testnet deployment. The Guard was made with new_role_guard and holds OZ role pauser (granted with OZ's grant_role); its armed check is OZ's own has_role(guard, pauser). The vault's bug is a withdraw that never asks for the operator's authorization: the steal takes one holder's position at an unchanged share price. On the twin it takes the depositor's whole position for real; on the protected vault the finder aims it at the verifier's canary, arms (paused at once), and the claim is paid by the canary's loss; the thief's run, signed before the arm, is refused with OpenZeppelin's EnforcedPause (#1000). Every hash links to stellar.expert.",
+  "date": "2026-12-26T02:01:36.746Z",
+  "commit": "d23c6ada9e3c76fc68ca0a7d46f1af0538510460",
+  "deployment": {
+    "commit": "882d5268c7207d6daea7047cdb9437782aa22470",
+    "date": "2026-12-26T00:57:45.171Z",
+    "file": "deployments/testnet.json",
+    "ozRegistry": "CCN62V7DWMG57P47RHBN7UPKY7HRLEWHWHZP4UGO6JDDJWRADL64LGWF",
+    "ozSandbox": "CBML6EXEUAY6MP22BDG4MLDPK4PUCMNZZGQNZC45AJNPZXRT2AA5E7I2"
+  },
+  "pair": {
+    "id": "role-1",
+    "vault": "CBDF7VYRGYJMJ5FE4XBEWLT64MNPT46DZFHESMBTMASHJGFUBMVYOEGT",
+    "twin": "CDDI7SROJYZSFAQ47BT2IP5RSKXB5B3PFSYVIAUV24MULE4J6VCJRZ5E",
+    "guard": "CBD65EJ3JFO5GLGTDLI2X4CHGFLRYZBFRZOEZQX3JG6H2IDP64HHVQY3",
+    "verifier": "CBA4DXNCWVIJMS7XR3MYWNQNTCVKWDQ2NLOUZ7AYKGBJURFMEVTF4C6R"
+  },
+  "terms": {
+    "bountyXlm": 50,
+    "bondXlm": 5,
+    "fullAtBps": 1000,
+    "minLossBps": 10,
+    "armWindow": 12,
+    "graceLedgers": 720,
+    "seedTusdc": 1000,
+    "capitalTusdc": 1,
+    "canaryTusdc": 1
+  },
+  "deployTxs": {
+    "kit": {
+      "kit": "27f6f4219b4efe8adc797e861340d1b3f1e0f2c6f826bed3b42002d0884db25e",
+      "fundExploit": "36f7311e0b57e297d03bc63abe99efb8090f478987bcbb9fa47e7ee1daf781a9",
+      "fundNormal": "27b0587a659cd753c4186e77b1de6c69d774219d8fd58a7a91d16537ffc7ebd6"
+    },
+    "pair": {
+      "vault": "2b07ea341df5d6c65bdd387e72b742ceeef4c66802762049305c2c8d6717fd69",
+      "seed": "a37ae977a7a8874c3e5930e30a6477695bd63354b850093bc240000a061495cd",
+      "canary": "6a92735b6929861e8a82bbdac497605190257d156058ad19d22c108676e7b5c9",
+      "verifier": "d4e70f260c70081ecb1868c7ee2c948df561ffea19cffab136bebf8cfdf0d396",
+      "guard": "dffaf6d4fc7e4056303f9f468aa37506ccaf9a21df51ad5a9c16e298334c0507",
+      "grantRole": "54ebaa718dec6402a9371cc0cefa7c616e3f8f5efe28bf7b135c3f17ae194a42",
+      "register": "b074313bd5d5a89440227c068e90e57a86f5e7906e5ae63096716d9188fec5f9",
+      "twin": "2780ef19173258b291f4b843c6752c0998920bf585f81446edee041e6b6cbf2a",
+      "twinSeed": "fdf075533ad4d37af882222c6cbd98d3bacc7d3eb95e77ec5ea0ff3fe7a44595"
+    }
+  },
+  "twin": {
+    "pool": "CDDI7SROJYZSFAQ47BT2IP5RSKXB5B3PFSYVIAUV24MULE4J6VCJRZ5E",
+    "before": "1000",
+    "after": "0",
+    "thiefGain": "1000",
+    "tx": "894ee3bacc0805a9df773d20bf56911b3a42f4e87af8a9cb5147faa5be58c97d"
+  },
+  "probe": {
+    "raw": "Error(Contract, #110000)",
+    "lossBps": 10000,
+    "normalRaw": "Error(Contract, #1002)",
+    "normalCode": 1002
+  },
+  "protected": {
+    "pool": "CBDF7VYRGYJMJ5FE4XBEWLT64MNPT46DZFHESMBTMASHJGFUBMVYOEGT",
+    "before": "1001",
+    "after": "1001",
+    "afterThief": "1001",
+    "paused": true
+  },
+  "claim": {
+    "armTx": "71f7b7e06712d964df090c2af2660f97eb34092c779364160fb4f84137fb56a2",
+    "armLedger": 6445364,
+    "tx": "af5c59db225ff5c8d5d8cb0dfc7013e16ba38777864ffd59c763e3759c69adce",
+    "ledger": 6445366,
+    "lossBps": 10000,
+    "paid": "50",
+    "code": 110000,
+    "frozen": true,
+    "freezeBlocks": true,
+    "text": "Paid 50 XLM for a 100% loss; the pool is frozen. The same attack run against the frozen pool took nothing: the freeze blocks it.",
+    "feesXlm": "0.0294356"
+  },
+  "steal": {
+    "tx": "c8f70ccda57f4f4c475bf76d70ba6da0614bfc3487411d26c86c25293d82af3b",
+    "ledger": 6445367,
+    "error": "failed on-chain (txFailed: trapped): Error(Contract, #1000)",
+    "simulation": "Error(Contract, #1000)"
+  },
+  "timings": {
+    "keys": 1,
+    "load": 2.2,
+    "role": 36.2,
+    "roleFreezeToResult": 17.7,
+    "total": 39.5
+  },
+  "checks": [
+    {
+      "section": "role",
+      "what": "twin vault drained for real: the depositor's whole position, taken without its signature",
+      "pass": true,
+      "detail": "TUSDC 1000 -> 0"
+    },
+    {
+      "section": "role",
+      "what": "the thief took the whole vault",
+      "pass": true,
+      "detail": "thief's contract holds 1001 TUSDC"
+    },
+    {
+      "section": "role",
+      "what": "probe proves a total loss of the canary (10000 bps; the share price did not move)",
+      "pass": true,
+      "detail": "Error(Contract, #110000): Paid 50 XLM for a 100% loss; the pool is frozen. The same attack run against the frozen pool took nothing: the freeze blocks it."
+    },
+    {
+      "section": "role",
+      "what": "probe of normal use (deposit, withdraw, redeem) is not proven (1002)",
+      "pass": true,
+      "detail": "Error(Contract, #1002)"
+    },
+    {
+      "section": "role",
+      "what": "before the freeze the thief's run simulates fine (it would drain the vault)",
+      "pass": true,
+      "detail": "signed, held back"
+    },
+    {
+      "section": "role",
+      "what": "arm paused the vault at once (OZ Pausable, the Guard holding OZ role pauser)",
+      "pass": true,
+      "detail": "paused() = true; deposit simulation: Error(Contract, #1000)"
+    },
+    {
+      "section": "role",
+      "what": "paid by loss: Paid(bounty x min(loss, full_at) / full_at), frozen",
+      "pass": true,
+      "detail": "Paid 50 XLM for a 100% loss; the pool is frozen. The same attack run against the frozen pool took nothing: the freeze blocks it."
+    },
+    {
+      "section": "role",
+      "what": "claimed event: kind Armed, code 110000, frozen",
+      "pass": true,
+      "detail": "code 110000, paid 50, frozen true"
+    },
+    {
+      "section": "role",
+      "what": "freeze check: the same attack against the paused vault took nothing (freeze_blocks true)",
+      "pass": true,
+      "detail": "outcome true, event true, probe true"
+    },
+    {
+      "section": "role",
+      "what": "the payee received exactly the payout",
+      "pass": true,
+      "detail": "+50 XLM"
+    },
+    {
+      "section": "role",
+      "what": "the finder got the bond back (paid only fees)",
+      "pass": true,
+      "detail": "fees 0.0294356 XLM"
+    },
+    {
+      "section": "role",
+      "what": "vault balance unchanged (the drain ran only in the erased frame)",
+      "pass": true,
+      "detail": "TUSDC 1001"
+    },
+    {
+      "section": "role",
+      "what": "still paused after the claim",
+      "pass": true,
+      "detail": "paused() = true"
+    },
+    {
+      "section": "role",
+      "what": "the thief is refused with OpenZeppelin's EnforcedPause (#1000)",
+      "pass": true,
+      "detail": "on-chain: failed on-chain (txFailed: trapped): Error(Contract, #1000); simulation: Error(Contract, #1000)"
+    },
+    {
+      "section": "role",
+      "what": "vault still unchanged after the thief",
+      "pass": true,
+      "detail": "TUSDC 1001"
+    }
+  ],
+  "transactions": [
+    {
+      "step": "role.twin",
+      "actor": "thief",
+      "what": "runner.run(exploit_oz_steal, twin) FOR REAL",
+      "ok": true,
+      "hash": "894ee3bacc0805a9df773d20bf56911b3a42f4e87af8a9cb5147faa5be58c97d",
+      "ledger": 6445361,
+      "feeStroops": "110677",
+      "url": "https://stellar.expert/explorer/testnet/tx/894ee3bacc0805a9df773d20bf56911b3a42f4e87af8a9cb5147faa5be58c97d"
+    },
+    {
+      "step": "role.arm",
+      "actor": "finder",
+      "what": "registry.arm(finder, vault, commitment)  [bond, pause now]",
+      "ok": true,
+      "hash": "71f7b7e06712d964df090c2af2660f97eb34092c779364160fb4f84137fb56a2",
+      "ledger": 6445364,
+      "feeStroops": "242157",
+      "url": "https://stellar.expert/explorer/testnet/tx/71f7b7e06712d964df090c2af2660f97eb34092c779364160fb4f84137fb56a2"
+    },
+    {
+      "step": "role.claim",
+      "actor": "finder",
+      "what": "registry.claim_armed(payee = whitehat, padded)",
+      "ok": true,
+      "hash": "af5c59db225ff5c8d5d8cb0dfc7013e16ba38777864ffd59c763e3759c69adce",
+      "ledger": 6445366,
+      "feeStroops": "52199",
+      "url": "https://stellar.expert/explorer/testnet/tx/af5c59db225ff5c8d5d8cb0dfc7013e16ba38777864ffd59c763e3759c69adce"
+    },
+    {
+      "step": "role.steal",
+      "actor": "thief",
+      "what": "runner.run(exploit_oz_steal, vault) after the pause (pre-signed)",
+      "ok": false,
+      "hash": "c8f70ccda57f4f4c475bf76d70ba6da0614bfc3487411d26c86c25293d82af3b",
+      "ledger": 6445367,
+      "feeStroops": "15402",
+      "url": "https://stellar.expert/explorer/testnet/tx/c8f70ccda57f4f4c475bf76d70ba6da0614bfc3487411d26c86c25293d82af3b",
+      "error": "failed on-chain (txFailed: trapped): Error(Contract, #1000)"
+    }
+  ],
+  "runReport": "target/runs/oz-2026-12-26T02-01-36-745Z.md (not committed)",
+  "openzeppelin": {
+    "repo": "https://github.com/OpenZeppelin/stellar-contracts",
+    "rev": "bb10b0a51dd331e6cacb6adf7bf87b706e413a12",
+    "crates": [
+      "stellar-tokens (FungibleVault)",
+      "stellar-contract-utils (Pausable)",
+      "stellar-access (AccessControl)",
+      "stellar-macros (when_not_paused, only_role)"
+    ],
+    "licence": "MIT"
+  },
+  "guard": {
+    "freeze": "pause(__self)",
+    "unfreeze": "unpause(__self)",
+    "role": "pauser",
+    "mode": "has_role (Registry.new_role_guard)"
+  },
+  "bug": "withdraw calls Vault::withdraw_internal with the owner as operator and never asks for the operator's authorization: anyone can withdraw any holder's position",
+  "wasmSha256": {
+    "oz_role_vault": "79b08208d8387a58d3345b03d54bdac14fd2fbe3d0ac8a246ba8a7d2af60f3d6",
+    "verifier_vault": "84a42bce50650a230c40e82a1e5c3cc7d52a6d86e557d911bcec9ba48d620370",
+    "exploit_oz_steal": "806fbcba9b407c528a90d91c6887d0161e1ff30b32b5b5db8481340ab99e06a4",
+    "exploit_oz_normal": "b77d567973fc8d9cb7682d875bc7c989f2240403320c4a66d5fd9879e8696cc4",
+    "guard": "99c85e89a3b626d512e145db99423cc80fad823a654ab745b18c2f5a0049ff95",
+    "registry": "c255d34c90c60f33697bdcecf6cc3882ce4d5a7cecc9173925a02b9880792d85",
+    "sandbox": "06882a17a70a9171f604190e66dec08de7cb2f30bebfffdd8f3d1799a01a52ae"
+  },
+  "victims": {
+    "protected": "CBA4DXNCWVIJMS7XR3MYWNQNTCVKWDQ2NLOUZ7AYKGBJURFMEVTF4C6R (the verifier's canary)",
+    "twin": "GCA77SMCV6G3HQE4VCRQ3FEIMTHWYIBRRXR47TIAB4DOZFLI35U2WDEM (the twin's depositor)"
+  }
+}

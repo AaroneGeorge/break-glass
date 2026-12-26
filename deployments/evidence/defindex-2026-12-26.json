@@ -1,0 +1,155 @@
+{
+  "about": "The DeFindex drill from one ./run.sh --full: an unmodified DeFindex vault (testnet factory) behind our Guard, frozen through its own EmergencyManager `rescue` by a sealed claim against a tripwire verifier. DeFindex has no bug here; the verifier is a tripwire (docs/integration-guide.md). Every hash links to stellar.expert.",
+  "date": "2026-12-26T01:29:16.663Z",
+  "commit": "fa92daa086c481a7f60df35c2d0fc3e1d0eb4170",
+  "note": "run.sh deploys its own fresh stack and drill kit from this commit (not the published deployments/testnet.json); the contracts are the same Wasm as that deployment.",
+  "sameWasmAsDeployment": {
+    "deployment": "882d5268c7207d6daea7047cdb9437782aa22470",
+    "registry": "CDIAT6Q2C6JIN3CJSKOWIXQWJSN5BZAQR7E653WMQBTCVARAXNDCLDW5"
+  },
+  "mode": {
+    "prebuilt": false,
+    "race": false,
+    "full": true,
+    "keys": "stellar"
+  },
+  "drill": {
+    "factory": "CDSCWE4GLNBYYTES2OCYDFQA2LLY4RBIAX6ZI32VSUXD7GO6HRPO4A32",
+    "strategy": "CDVLOSPJPQOTB6ZCWO5VSGTOLGMKTXSFWYTUP572GTPNOWX4F76X3HPM",
+    "router": "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+    "vault": "CBMTHEZM77RC3AMAZ22TPOG2Y5YTDISDQXB6WETW75XPPPMJJSQRUIFU",
+    "guard": "CDF2IVYATHTNHJMGWUGDCRHHV2J3X5N5H3IOGDBCVMT6FJEGZ3LWDDV6",
+    "floorVerifier": "CDQ6U66SLQ2U37HTSWSZLQCSI62ZWPZFTS6EU3P4EDUBHIYR2HW4CVJO",
+    "exploit": "CCOWFX7LJJWM3CWVYBZPLVL7HRPDSPGTLLDREZVQ3CX7RQLTJZEQZZVO",
+    "registry": "CBU74TMSA4RSRVQUZGGLBNIXAGY3PO6VGSIUTC4PDO5XZM3PZGJZDMOS",
+    "sandbox": "CB7UJ6J2VV3Q2ZHFZKUCC2YUIMA65GQZRKBCWXV6WWDS5PFJI4XQHRIF",
+    "bountyXlm": 20,
+    "floorXlm": 105,
+    "depositXlm": 100
+  },
+  "checks": [
+    {
+      "section": "drill",
+      "what": "claim paid and frozen through the vault's own EmergencyManager role",
+      "pass": true,
+      "detail": "Paid 0.95 XLM for a 4.77% loss; the pool is frozen. The same attack still took value from the frozen pool (or the pool could not be frozen, or that run failed): the freeze is not shown to block it."
+    },
+    {
+      "section": "drill",
+      "what": "the payee received the payout",
+      "pass": true,
+      "detail": "+0.954 XLM before fees"
+    },
+    {
+      "section": "drill",
+      "what": "DeFindex's rescue() paused the strategy",
+      "pass": true,
+      "detail": "get_assets()[0].strategies[0].paused = true"
+    },
+    {
+      "section": "drill",
+      "what": "vault balance and the exploit's shares unchanged (rolled back)",
+      "pass": true,
+      "detail": "vault 110 XLM"
+    },
+    {
+      "section": "drill",
+      "what": "depositors can still withdraw after the freeze",
+      "pass": true,
+      "detail": "withdraw ok"
+    }
+  ],
+  "transactions": [
+    {
+      "step": "dfx.1",
+      "actor": "owner",
+      "call": "factory.deploy_kit(owner) for the DeFindex drill",
+      "ok": true,
+      "hash": "7e315b0da1546c64b118c69c1d115a32416692d410dd965d5962308beca6724e",
+      "url": "https://stellar.expert/explorer/testnet/tx/7e315b0da1546c64b118c69c1d115a32416692d410dd965d5962308beca6724e",
+      "ledger": 6444928
+    },
+    {
+      "step": "dfx.2",
+      "actor": "owner",
+      "call": "DeFindex factory.create_defindex_vault (unmodified vault)",
+      "ok": true,
+      "hash": "31b514f704809f6232c9cd89da3f0a2a8d5fa41634158edf6fa28bfab416b641",
+      "url": "https://stellar.expert/explorer/testnet/tx/31b514f704809f6232c9cd89da3f0a2a8d5fa41634158edf6fa28bfab416b641",
+      "ledger": 6444929
+    },
+    {
+      "step": "dfx.3",
+      "actor": "owner",
+      "call": "vault.deposit(100 XLM, invest=false)",
+      "ok": true,
+      "hash": "5406685054903df18d4e7a345cf411b4f2d0d9063462dba7db952278b467920b",
+      "url": "https://stellar.expert/explorer/testnet/tx/5406685054903df18d4e7a345cf411b4f2d0d9063462dba7db952278b467920b",
+      "ledger": 6444930
+    },
+    {
+      "step": "dfx.4",
+      "actor": "owner",
+      "call": "registry.new_guard(vault, freeze = [rescue(strategy, self)])",
+      "ok": true,
+      "hash": "41b0198e8e47887b332227820f82fb1254c15092c00193ad618031b4e0e7a8b6",
+      "url": "https://stellar.expert/explorer/testnet/tx/41b0198e8e47887b332227820f82fb1254c15092c00193ad618031b4e0e7a8b6",
+      "ledger": 6444931
+    },
+    {
+      "step": "dfx.5",
+      "actor": "owner",
+      "call": "vault.set_emergency_manager(guard) (the vault's Manager)",
+      "ok": true,
+      "hash": "819f7f43b6002a34766f76e4b8ecb93ce7ce9afe7eec6665fc689ab772d2234d",
+      "url": "https://stellar.expert/explorer/testnet/tx/819f7f43b6002a34766f76e4b8ecb93ce7ce9afe7eec6665fc689ab772d2234d",
+      "ledger": 6444932
+    },
+    {
+      "step": "dfx.6",
+      "actor": "finder",
+      "call": "exploit.fund(10 XLM into the vault)",
+      "ok": true,
+      "hash": "eba0d1f3cd36afd47fe21377ce4204569ea18a8bb22111b349cdefc47a7fc4ee",
+      "url": "https://stellar.expert/explorer/testnet/tx/eba0d1f3cd36afd47fe21377ce4204569ea18a8bb22111b349cdefc47a7fc4ee",
+      "ledger": 6444935
+    },
+    {
+      "step": "dfx.7",
+      "actor": "owner",
+      "call": "registry.register(vault, guard, tripwire, 20 XLM, bond 0)",
+      "ok": true,
+      "hash": "9e420dfb54ebf3d3c619972a566ab89c4a149c22942f1f13e740bf86ef804e56",
+      "url": "https://stellar.expert/explorer/testnet/tx/9e420dfb54ebf3d3c619972a566ab89c4a149c22942f1f13e740bf86ef804e56",
+      "ledger": 6444936
+    },
+    {
+      "step": "dfx.8",
+      "actor": "finder",
+      "call": "registry.commit(commitment_at)",
+      "ok": true,
+      "hash": "b29ba5bbbcee52780cecc3a0e046c327126b245ca4587e6b3c7d78148a095fce",
+      "url": "https://stellar.expert/explorer/testnet/tx/b29ba5bbbcee52780cecc3a0e046c327126b245ca4587e6b3c7d78148a095fce",
+      "ledger": 6444937
+    },
+    {
+      "step": "dfx.9",
+      "actor": "finder",
+      "call": "registry.claim_sealed_at(vault, drill exploit)",
+      "ok": true,
+      "hash": "ffad967d08e5f80dac80a330cd04923867217aa5ce7dc10c2b1448e081621996",
+      "url": "https://stellar.expert/explorer/testnet/tx/ffad967d08e5f80dac80a330cd04923867217aa5ce7dc10c2b1448e081621996",
+      "ledger": 6444939
+    },
+    {
+      "step": "dfx.10",
+      "actor": "owner",
+      "call": "vault.withdraw(10% of the depositor's shares) after the freeze",
+      "ok": true,
+      "hash": "f724f2741974625bc10d8483a0a9b24a94647b2c15de980f952f9c5129311bf1",
+      "url": "https://stellar.expert/explorer/testnet/tx/f724f2741974625bc10d8483a0a9b24a94647b2c15de980f952f9c5129311bf1",
+      "ledger": 6444940
+    }
+  ],
+  "runReport": "run-2026-12-26T01-29-16-662Z.json"
+}
