@@ -125,7 +125,7 @@ impl ToyPool {
         token_addr(&env)
     }
 
-    /// Round 2: the Registry binds a registration to this address's auth (no squatting).
+    /// Since the second spike: the Registry binds a registration to this address's auth (no squatting).
     pub fn admin(env: Env) -> Address {
         env.storage().instance().get(&Key::Admin).unwrap()
     }

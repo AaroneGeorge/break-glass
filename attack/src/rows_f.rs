@@ -1,4 +1,4 @@
-//! Rows 23 to 27: the round-5 reviews (code quality R1 to R5, innovation, market fit).
+//! Rows 23 to 27: findings F8 to F13, found in review (code quality R1 to R5, innovation, market fit).
 //!
 //! - Row 23 (F8): a stranger can never lift a freeze he did not create. Before the fix `arm` never asked whether the
 //!   pool was already frozen, and a slashed or expired arm called `Guard.unpause`, so for one bond anyone could
@@ -180,7 +180,7 @@ fn row23_only_the_owner_releases_a_hold_and_arming_works_again_after() {
 
 #[test]
 fn row23_a_pool_held_under_its_old_guard_stays_held_under_a_new_one() {
-    // The round-3 review of F8: a payout's hold is recorded in the old Guard. The owner withdraws, moves Comet's
+    // Found in review of F8: a payout's hold is recorded in the old Guard. The owner withdraws, moves Comet's
     // controller to a new Guard and registers again. A new Guard records `Nobody` and Comet has no getter for its
     // freeze, so before the fix a stranger could arm, reveal junk and have the slash lift the payout's freeze.
     let mut w = W::new();
@@ -205,7 +205,7 @@ fn row23_a_pool_held_under_its_old_guard_stays_held_under_a_new_one() {
 
 #[test]
 fn row23_forwarding_one_call_of_a_longer_unfreeze_list_keeps_the_hold() {
-    // The round-3 review of F8: with an unfreeze list of several calls, one forwarded call may leave the others
+    // Found in review of F8: with an unfreeze list of several calls, one forwarded call may leave the others
     // still holding the freeze. Only a one-call list is cleared by a forward; otherwise the owner's hold stays until
     // `release` runs the whole list, so no arm can start (and later lift what the owner kept).
     let mut w = W::new();
@@ -296,7 +296,7 @@ fn row24_emptied_comet_pool_reads_healthy() {
 
 #[test]
 fn row24_an_exploit_holding_every_vault_share_redeems_them_and_is_not_paid() {
-    // The round-3 review of the F9 fix: a vault with no share read value 0, so an exploit that held every share
+    // Found in review of the F9 fix: a vault with no share read value 0, so an exploit that held every share
     // of an otherwise empty vault and redeemed them all (normal use: nobody else loses anything) read as a 100%
     // loss and took the whole bounty. Now the verifier's canary is a share no exit takes, and the price never falls
     // on an exit: the exploit holds every share but the canary.

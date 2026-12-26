@@ -1,4 +1,4 @@
-//! Round-1 and round-2 spoof and payout tests, ported to the final Registry (sealed claims only).
+//! The first and second spikes' spoof and payout tests, ported to the final Registry (sealed claims only).
 use bg_testkit::*;
 use soroban_sdk::{testutils::Address as _, Address, BytesN, String, Symbol};
 
@@ -50,7 +50,7 @@ pub struct Toy {
     pub verifier: Address,
 }
 
-/// The round-1 toy pool (a clamp bug in `withdraw`), with a halt-only Guard (`pause`, role getter `pauser`), a
+/// The first spike's toy pool (a clamp bug in `withdraw`), with a halt-only Guard (`pause`, role getter `pauser`), a
 /// DEPOSIT from a depositor, and a registration at `full_at` with no bond.
 pub fn toy(w: &mut W, full_at: u32) -> Toy {
     let pool = w.env.register(toy_pool::WASM, (w.owner.clone(), w.a.clone()));
@@ -111,7 +111,7 @@ fn spoof(w: &W, mode: u32, target: Option<Address>, code: u32) -> Address {
     w.env.register(spoof::WASM, (mode, target, code))
 }
 
-// ------------------------------------------------------------------------------------------------ round 1
+// ------------------------------------------------------------------------------------------------ spike 1
 
 #[test]
 fn t1_proven_exploit_freezes_pays_and_rolls_back() {
@@ -247,7 +247,7 @@ fn t5_direct_deploy_does_not_leak_constructor_code() {
     assert_eq!(out, Outcome::NotPaid(0));
 }
 
-// ------------------------------------------------------------------------------------------------ round 2
+// ------------------------------------------------------------------------------------------------ spike 2
 
 #[test]
 fn e1_skim_pays_by_loss_and_full_at_caps_the_curve() {

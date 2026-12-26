@@ -1,4 +1,4 @@
-//! The vault verifier's two limits found in round 6, as regression tests:
+//! The vault verifier's two limits found in review (F14, F15), as regression tests:
 //!
 //! - vaults that deploy capital (`test-fixtures/oz-strategy-vault`: `total_assets` counts assets held elsewhere).
 //!   The verifier counted `min(balance, total_assets)`, so a normal redemption paid out of the idle balance read

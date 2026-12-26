@@ -480,7 +480,7 @@ fn found_broken_under_an_arm_refreezes_if_the_owner_lifted_the_freeze() {
 
 // ------------------------------------------------------------------------------- F7: the loss is measured in-frame
 
-/// Lift `sp`'s value the way the round-4 code-quality scorer did: anyone sends 3.5% of token B (the 80% side) to
+/// Lift `sp`'s value as in the repro of finding F7: anyone sends 3.5% of token B (the 80% side) to
 /// the pool and calls the open `gulp`, which works while the pool is frozen. Returns (value before, after).
 fn lift_by_donate_and_gulp(w: &W, sp: &Spawned) -> (i128, i128) {
     let v0 = w.value(sp);
@@ -491,8 +491,8 @@ fn lift_by_donate_and_gulp(w: &W, sp: &Spawned) -> (i128, i128) {
 }
 
 #[test]
-fn f7_scorer_repro_armed_donate_and_gulp_then_the_real_exploit_is_paid_and_stays_frozen() {
-    // Scorer repro (scores-r4/code-quality.md, objection 1): arm (bond 20), advance one ledger, any address sends
+fn f7_armed_donate_and_gulp_then_the_real_exploit_is_paid_and_stays_frozen() {
+    // The repro of finding F7 (objection 1): arm (bond 20), advance one ledger, any address sends
     // 3.5% of token B and calls gulp, then claim_armed(EXPLOIT_COMET). On de6d3e5 this gave NotPaid(1002): bond
     // to the protocol, pool unfrozen, and run_for_real then drained it. Now: Paid, frozen, bond back.
     let mut w = W::new();
@@ -517,8 +517,8 @@ fn f7_scorer_repro_armed_donate_and_gulp_then_the_real_exploit_is_paid_and_stays
 }
 
 #[test]
-fn f7_scorer_repro_sealed_donate_and_gulp_then_the_real_exploit_pays_the_real_loss() {
-    // Scorer repro, without an arm: the same lift, then a sealed claim. On de6d3e5: NotPaid(1002) while the real
+fn f7_sealed_donate_and_gulp_then_the_real_exploit_pays_the_real_loss() {
+    // The same repro without an arm: the same lift, then a sealed claim. On de6d3e5: NotPaid(1002) while the real
     // run takes pool A from 1,000 to 885.44. Now the claim pays exactly the loss the real run causes on a twin.
     let mut w = W::new();
     let sp = w.spawn(w.terms(0));

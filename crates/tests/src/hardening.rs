@@ -1,4 +1,4 @@
-//! Registry hardening, ported from round 2 onto the final API: who may register what, the terms checks, the
+//! Registry hardening, ported from the second spike onto the final API: who may register what, the terms checks, the
 //! notice period, and commitments bound to their parts.
 use bg_testkit::*;
 use soroban_sdk::{Bytes, BytesN, String};

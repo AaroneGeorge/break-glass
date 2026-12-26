@@ -1,4 +1,4 @@
-//! Rows 28 to 31: the round-6 reviews (market fit, code quality, SDF standards).
+//! Rows 28 to 31: findings F14 to F16, found in review (market fit, code quality, SDF standards).
 //!
 //! - Row 28 (F14): a vault that deploys capital. Its `total_assets` counts assets held elsewhere; the vault
 //!   verifier counted `min(balance, total_assets)`, so an ordinary redemption paid out of the idle balance read as a
@@ -62,7 +62,7 @@ fn row28_capital_deployed_after_registration_never_pays_a_redemption() {
 
 #[test]
 fn row28_an_open_earn_inside_the_claims_frame_is_never_paid() {
-    // Found by the round-6 critic pass on the F14 fix: idle at registration and at v0, the exploit is one keeper
+    // Found in review of the F14 fix: idle at registration and at v0, the exploit is one keeper
     // call that moves half the idle balance to the strategy inside the frame. Counting the balance paid 49.96%.
     let mut w = W::new();
     let sp = w.spawn_vault_of(oz_strategy::WASM, w.terms(BOND));
@@ -75,7 +75,8 @@ fn row28_an_open_earn_inside_the_claims_frame_is_never_paid() {
 // ------------------------------------------------------------------------------------------------ row 29 (F15)
 
 #[test]
-fn row29_the_scorers_repro_missing_auth_theft_of_the_canary_under_an_arm_is_paid() {
+fn row29_missing_auth_theft_of_the_canary_under_an_arm_is_paid() {
+    // The repro of finding F15.
     let mut w = W::new();
     let sp = w.spawn_vault_of(oz_noauth::WASM, w.terms(BOND));
     let steal = with_victim(OZ_STEAL, &sp.verifier);

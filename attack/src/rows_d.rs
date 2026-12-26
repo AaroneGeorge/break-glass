@@ -1,4 +1,4 @@
-//! Row 21: the loss is measured inside the claim's frame (finding F7, round-4 code-quality review).
+//! Row 21: the loss is measured inside the claim's frame (finding F7, found in review).
 //!
 //! Before the fix the Sandbox paid only if the verifier's `ok` turned false, and `ok` compares with the floor set
 //! when the verifier was deployed. Value that accrued since (swap fees, or anyone's donation booked with the open

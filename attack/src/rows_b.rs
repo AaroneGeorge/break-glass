@@ -32,7 +32,7 @@ fn row08_terms_out_of_range_are_refused() {
         (Terms { bond: MAX_BOUNTY + 1, ..base.clone() }, 19, "bond over MAX_BOUNTY"),
         (Terms { arm_window: 0, ..base.clone() }, 19, "window 0 with a bond"),
         (Terms { arm_window: 17_281, ..base.clone() }, 19, "window over MAX_ARM_WINDOW"),
-        (Terms { notice_ledgers: u32::MAX, ..base.clone() }, 9, "notice u32::MAX (the round-2 hole)"),
+        (Terms { notice_ledgers: u32::MAX, ..base.clone() }, 9, "notice u32::MAX (the second spike's hole)"),
         (Terms { doc_url: long_url, ..base.clone() }, 28, "doc URL over 256 bytes"),
         (Terms { grace_ledgers: 17_281, ..base.clone() }, 30, "grace over MAX_GRACE_LEDGERS"),
         (Terms { grace_ledgers: u32::MAX, ..base.clone() }, 30, "grace u32::MAX"),
