@@ -188,11 +188,13 @@ fn e5_commitment_is_bound_to_pool_wasm_and_salt() {
     assert!(matches!(w.reg().claim_sealed(&w.whitehat, &p1.pool, &wasm, &s), Outcome::Paid(..)));
     w.unsigned();
     assert_eq!(err(w.reg().try_claim_sealed(&w.whitehat, &p1.pool, &wasm, &s)), 3, "AlreadyPaid");
-    // A claim on an armed pool must use claim_armed.
+    // A sealed claim committed after the open arm is refused (the arm keeps its priority); one committed no later
+    // than the arm settles under it (attack row 32).
     let p3 = w.spawn(w.terms(BOND));
     let s3 = salt(&w.env, 7);
-    w.commit(&w.whitehat, &p3.pool, &w.commitment(&w.whitehat, &p3.pool, EXPLOIT_COMET, &s3));
     w.armed(&p3.pool, EXPLOIT_COMET, 8);
+    w.advance(1);
+    w.commit(&w.whitehat, &p3.pool, &w.commitment(&w.whitehat, &p3.pool, EXPLOIT_COMET, &s3));
     w.advance(1);
     w.unsigned();
     assert_eq!(err(w.reg().try_claim_sealed(&w.whitehat, &p3.pool, &wasm, &s3)), 21, "Armed");

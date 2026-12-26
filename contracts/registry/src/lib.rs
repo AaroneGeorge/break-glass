@@ -1,12 +1,21 @@
 //! Break Glass Registry. One per protocol, deployed by the KitFactory together with its own Sandbox. It holds the
 //! protocol's bounty in escrow and settles claims. It has no admin and no upgrade function.
 //!
-//! **Claims are sealed.** A finder first fixes the payee with a commitment hash, so a copier who resubmits or
-//! re-targets the claim gains nothing. Three ways to claim, each paying the committed payee:
+//! **Claims are sealed.** A finder first fixes the payee with a commitment hash. A copier who resubmits the
+//! reveal pays the committed payee; one who swaps in his own payee matches no commitment; his own new commitment
+//! is too young in the reveal's ledger. Three ways to claim, each paying the committed payee:
 //! - `commit` then `claim_sealed` (inline): the exploit Wasm rides in the claim and is deployed inside the frame.
 //! - `commit` then `claim_sealed_at` (by address): for an exploit that needs setup state (already deployed).
 //! - `arm` then `claim_armed` (freeze first): `arm` posts a bond and freezes the pool at once, with only the
 //!   hash public; the reveal proves the exploit inside the freeze. Default where the role can also unfreeze.
+//!
+//! **First to disclose is paid** (F17). `arm` needs no earlier commitment, so a copier who reads the Wasm of a
+//! pending sealed reveal can arm with it first, with his own payee. A sealed claim therefore settles under an open
+//! arm when its commitment is no newer than the arm (`commit.at <= arm.at`): it pays its committed payee and the
+//! arm ends `Superseded` (bond back, no strike, no grace; the pool stays frozen under the payout's `Proven` hold).
+//! A sealed claim committed after the arm is refused (`Armed`, 21): the arm's hash was public first. What is left
+//! is the window plain commit-reveal always has: a reveal that waits in the queue for more than a ledger lets a
+//! copier who saw it commit or arm and reveal before it.
 //!
 //! **Whose freeze it is** (F8). An arm may only ever undo a freeze it created. `arm` is refused (`Frozen`, 29)
 //! unless the pool is open: no freeze recorded by its Guard (`FrozenBy`) and the target does not report itself
@@ -16,6 +25,15 @@
 //! time; anyone may end it after its last ledger (`end_grace`). A found-broken claim, a proven loss and a pin
 //! change under an arm lock the pool under a hold that only the owner lifts (`Guard.lock`); so does the owner's
 //! own freeze (`Guard.hold`, or a `forward` of a call in the freeze list).
+//!
+//! **Arm budget** (F19). Arming is permissionless, so the freeze it makes is bounded: each arm reserves
+//! `arm_window + grace_ledgers` of the pool's `ARM_BUDGET_LEDGERS` (4,320, about six hours) per
+//! `ARM_BUDGET_PERIOD` (17,280, about a day); an arm that does not fit is refused (`ArmBudget`, 33) until the
+//! period ends, with no owner action needed. A bond must be at least `MIN_BOND_BPS` (1%) of the bounty, so the
+//! budget always costs a griefer in proportion to the pool's bounty. An expiry's grace counts from the window's
+//! end, so once `arm_window + grace_ledgers` have passed since an arm, anyone can lift its freeze with one call
+//! (`expire` on the open arm, `end_grace` on its grace hold). Sealed claims need no budget. `arm_budget(pool)`
+//! shows what is left.
 //!
 //! **Rising bond** (F12). The bond an arm costs is `terms.bond * 2^strikes`: each slashed or expired arm on the
 //! pool adds a strike (at most `MAX_STRIKES`), and one strike decays every `STRIKE_DECAY_LEDGERS` after the last
@@ -35,6 +53,10 @@
 //!   it, so the bond goes back (`RoleLost`).
 //! - Every claim lifts the freeze inside its own erased frame first (the Sandbox's `thaw`), so a pool the owner
 //!   froze still proves a loss (F10); after a proof the pool stays frozen (`Proven`).
+//! - The freeze check (F18): after a proven loss the same exploit runs again in a second erased frame against the
+//!   pool frozen (`Sandbox.run_frozen`). `freeze_blocks` in the outcome and the `Claimed` event is true when it
+//!   proved no loss there. False (the freeze does not stop this attack, or the pool could not be frozen) changes
+//!   nothing about the payout.
 //! - "Proven" is decided in the Sandbox against the reading taken in the same frame just before the exploit,
 //!   never against the verifier's floor, so value accrued since registration cannot turn a real exploit into a
 //!   slash.
@@ -75,6 +97,15 @@ pub const MAX_STRIKES: u32 = 6;
 pub const STRIKE_DECAY_LEDGERS: u32 = 720;
 /// Longest grace hold a registration may choose (about one day).
 pub const MAX_GRACE_LEDGERS: u32 = 17_280;
+/// The arm budget (F19): arms may keep one pool frozen for at most this many ledgers (about six hours) in any
+/// budget period. Each arm reserves `arm_window + grace_ledgers` of it when it starts; an arm that does not fit is
+/// refused (`ArmBudget`) until the period ends. A registration with a bond must fit one arm in it.
+pub const ARM_BUDGET_LEDGERS: u32 = 4_320;
+/// The budget period (about one day), starting at the first arm after the last period ended.
+pub const ARM_BUDGET_PERIOD: u32 = 17_280;
+/// A registration with a bond must ask at least this share of the bounty (1%), so a freeze always costs a griefer
+/// in proportion to what the pool offers (F19).
+pub const MIN_BOND_BPS: i128 = 100;
 pub const MAX_DOC_URL: u32 = 256;
 pub const MAX_PAGE: u32 = 50;
 const TTL_THRESHOLD: u32 = 120_960;
@@ -115,12 +146,15 @@ pub enum RegistryError {
     /// `arm` on a pool that is already frozen (by the owner, a found-broken claim, a proven loss, anyone); or
     /// `register` with a new Guard on a pool its last registration's Guard still holds (hold through the new one).
     Frozen = 29,
-    /// `terms.grace_ledgers` above `MAX_GRACE_LEDGERS`.
+    /// `terms.grace_ledgers` above `MAX_GRACE_LEDGERS`, or with a bond `arm_window + grace_ledgers` above
+    /// `ARM_BUDGET_LEDGERS` (one arm must fit in the arm budget).
     BadGrace = 30,
     /// `end_grace` on a pool whose Guard records no grace hold.
     NotInGrace = 31,
     /// `end_grace` before the grace hold's last ledger has passed.
     GraceNotOver = 32,
+    /// `arm` when the pool's arm budget for the period cannot fit this arm's `arm_window + grace_ledgers` (F19).
+    ArmBudget = 33,
 }
 
 #[contracttype]
@@ -165,6 +199,18 @@ pub struct Registration {
     /// Slashed or expired arms counted in the next arm's bond (see `arm_bond`), as of `strike_at`.
     pub strikes: u32,
     pub strike_at: u32,
+    /// The arm budget (F19): the first ledger of the current budget period, and the ledgers its arms reserved.
+    pub budget_from: u32,
+    pub budget_used: u32,
+}
+
+/// What is left of a pool's arm budget (`arm_budget`): ledgers of arm-held freeze still free in the current period,
+/// and the ledger from which a new period starts with the whole budget.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Budget {
+    pub left: u32,
+    pub resets_at: u32,
 }
 
 #[contracttype]
@@ -189,7 +235,7 @@ pub enum DisarmReason {
     /// for `terms.grace_ledgers` (lifted at once if 0).
     Slashed,
     /// Not revealed within the window: bond to the protocol, a strike added, the arm's own freeze kept as a grace
-    /// hold for `terms.grace_ledgers` (lifted at once if 0).
+    /// hold until `terms.grace_ledgers` after the window's end (lifted at once if that has passed, or if 0).
     Expired,
     /// The Guard lost the pool's role while armed (the thaw failed, or it is no longer armed at expiry): the
     /// protocol took its role back, so the bond goes back to the finder. The freeze is the owner's now.
@@ -197,6 +243,9 @@ pub enum DisarmReason {
     /// A loss was proven but not paid (under the floor, 1007; or the verifier reads broken after, 1006): bond back
     /// to the finder, the pool stays frozen under a hold (the exploit is public now).
     Unpaid,
+    /// A sealed claim committed no later than the arm was paid while the arm was open (F17): bond back to the
+    /// finder, no strike, the pool stays frozen under the payout's hold (`Proven`).
+    Superseded,
 }
 
 #[contracttype]
@@ -248,6 +297,10 @@ pub struct Armed {
 }
 
 /// Published for every settled claim, paid or not. `code` is the code table value (`bg_iface::code`).
+/// `freeze_blocks` is the freeze check (F18), run only after a proven loss (`loss_bps > 0`): true if the same
+/// exploit, run again against the pool frozen, proved no loss. With `loss_bps > 0` and `freeze_blocks` false the
+/// freeze does not stop this attack (or the pool could not be frozen in the frame). Always false when nothing was
+/// proven.
 #[contractevent]
 pub struct Claimed {
     #[topic]
@@ -259,6 +312,7 @@ pub struct Claimed {
     pub loss_bps: u32,
     pub paid: i128,
     pub frozen: bool,
+    pub freeze_blocks: bool,
 }
 
 #[contractevent]
@@ -438,10 +492,11 @@ fn bond_now(env: &Env, r: &Registration) -> i128 {
     r.terms.bond.saturating_mul(1i128 << strikes_now(env, r).min(MAX_STRIKES))
 }
 
-/// End an open arm. The bond goes to the finder (`Proven`, `FoundBroken`, `PinChanged`, `RoleLost`, `Unpaid`) or
-/// to the protocol (`Slashed`, `Expired`, which also add a strike). For `Slashed` and `Expired` the Guard keeps the
-/// arm's own freeze (`FrozenBy::Arm`) as a grace hold for `terms.grace_ledgers` (with 0, and for `RoleLost`, it
-/// lifts it); never an owner's hold or a lock (for `RoleLost` it records the freeze as the owner's). `try_` calls.
+/// End an open arm. The bond goes to the finder (`Proven`, `FoundBroken`, `PinChanged`, `RoleLost`, `Unpaid`,
+/// `Superseded`) or to the protocol (`Slashed`, `Expired`, which also add a strike). For `Slashed` and `Expired` the
+/// Guard keeps the arm's own freeze (`FrozenBy::Arm`) as a grace hold for `terms.grace_ledgers` (from the reveal,
+/// or from the window's end for an expiry; with 0, a grace already over, and for `RoleLost`, it lifts it); never an
+/// owner's hold or a lock (for `RoleLost` it records the freeze as the owner's). `try_` calls.
 fn disarm(env: &Env, pool: &Address, r: &mut Registration, reason: DisarmReason) {
     let Some(arm) = get_arm(env, pool) else { return };
     env.storage().persistent().remove(&Key::Arm(pool.clone()));
@@ -450,9 +505,15 @@ fn disarm(env: &Env, pool: &Address, r: &mut Registration, reason: DisarmReason)
     pay(env, &r.token, &to, arm.bond);
     let now = env.ledger().sequence();
     let g = GuardClient::new(env, &r.guard);
-    let grace = if slashed { r.terms.grace_ledgers } else { 0 };
-    let until = now.saturating_add(grace);
-    let unfrozen = if grace > 0 {
+    // The grace hold's last ledger: from the reveal for a slash (its Wasm is public from then), from the end of the
+    // window for an expiry (F19: a late `expire` adds no hold of its own, so an arm never holds the pool longer than
+    // `arm_window + grace_ledgers` before anyone may lift it; past that, `expire` lifts it at once).
+    let until = match reason {
+        DisarmReason::Slashed => now.saturating_add(r.terms.grace_ledgers),
+        DisarmReason::Expired => arm.until.saturating_add(r.terms.grace_ledgers),
+        _ => now,
+    };
+    let unfrozen = if slashed && until > now {
         if matches!(g.try_grace(&until), Ok(Ok(true))) {
             GraceHeld { pool: pool.clone(), until }.publish(env);
         }
@@ -461,10 +522,10 @@ fn disarm(env: &Env, pool: &Address, r: &mut Registration, reason: DisarmReason)
         (slashed || reason == DisarmReason::RoleLost) && matches!(g.try_unpause(), Ok(Ok(true)))
     };
     if slashed {
-        // Strikes start to decay when the grace hold ends, so a pool held for its grace after each slash still
-        // costs a griefer a doubling bond per arm.
+        // Strikes start to decay when the arm's freeze ends (the grace hold's last ledger, or now when it is lifted
+        // at once), so a pool held for its grace after each slash still costs a griefer a doubling bond per arm.
         r.strikes = strikes_now(env, r).saturating_add(1).min(MAX_STRIKES);
-        r.strike_at = until;
+        r.strike_at = until.max(now);
     }
     r.next_arm_at = now.saturating_add(ARM_COOLDOWN);
     Disarmed { pool: pool.clone(), reason, bond_to: to, bond: arm.bond, unfrozen }.publish(env);
@@ -480,21 +541,50 @@ fn claimed(
     loss_bps: u32,
     paid: i128,
     frozen: bool,
+    freeze_blocks: bool,
 ) {
-    Claimed { pool: pool.clone(), payee: payee.clone(), kind, code, loss_bps, paid, frozen }.publish(env);
+    Claimed { pool: pool.clone(), payee: payee.clone(), kind, code, loss_bps, paid, frozen, freeze_blocks }
+        .publish(env);
 }
 
-/// Parse the Sandbox code (with `bg_iface::decode_loss`, the only parser) and act on it.
+/// The exploit a claim runs: inline Wasm (sealed or armed) or a deployed contract (by address).
+enum Exploit<'a> {
+    Wasm(&'a Bytes),
+    At(&'a Address),
+}
+
+/// Run the claim's proof in the Sandbox (one frame that always fails) and return its code; after a proven loss, also
+/// the freeze check (F18): the same exploit in a second failing frame with the pool frozen, from the same state.
+/// True only if that run proved no loss (1002, 1006): the freeze blocks this exploit.
+fn prove(env: &Env, pool: &Address, reg: &Registration, ex: Exploit, armed: bool) -> (u32, bool) {
+    let sb = sandbox(env);
+    let (v, g) = (&reg.verifier, &reg.guard);
+    let raw = code_of(match (&ex, armed) {
+        (Exploit::Wasm(w), true) => sb.try_run_armed(pool, v, g, w),
+        (Exploit::Wasm(w), false) => sb.try_run_inline(pool, v, g, w),
+        (Exploit::At(a), _) => sb.try_run(pool, v, g, a),
+    });
+    if decode_loss(raw).is_none() {
+        return (raw, false);
+    }
+    let frozen_run = match ex {
+        Exploit::Wasm(w) => sb.try_run_frozen(pool, v, g, w),
+        Exploit::At(a) => sb.try_run_frozen_at(pool, v, g, a),
+    };
+    (raw, matches!(code_of(frozen_run), code::NOT_PROVEN | code::PROVEN_NO_LOSS))
+}
+
+/// Parse the Sandbox code (with `bg_iface::decode_loss`, the only parser) and act on it. `blocks` is the freeze
+/// check's answer (`prove`), reported as it is.
 fn settle(
     env: &Env,
     pool: Address,
     mut reg: Registration,
     payee: Address,
-    r: SandboxResult,
+    (raw, blocks): (u32, bool),
     kind: ClaimKind,
 ) -> Outcome {
     let armed = kind == ClaimKind::Armed;
-    let raw = code_of(r);
     let proven = decode_loss(raw);
     if let Some(bps) = proven {
         if bps >= reg.terms.min_loss_bps {
@@ -505,12 +595,12 @@ fn settle(
             pay(env, &reg.token, &payee, amount);
             reg.escrow -= amount;
             reg.paid = true;
-            if armed {
-                disarm(env, &pool, &mut reg, DisarmReason::Proven);
-            }
+            // An armed claim's own arm ends Proven; a sealed claim that settled under an open arm (it committed no
+            // later than the arm) ends that arm Superseded. Both return the bond.
+            disarm(env, &pool, &mut reg, if armed { DisarmReason::Proven } else { DisarmReason::Superseded });
             save(env, &pool, &reg);
-            claimed(env, &pool, &payee, kind, raw, bps, amount, frozen);
-            return Outcome::Paid(amount, bps, frozen);
+            claimed(env, &pool, &payee, kind, raw, bps, amount, frozen, blocks);
+            return Outcome::Paid(amount, bps, frozen, blocks);
         }
     }
     let out = if proven.is_some() { code::BELOW_FLOOR } else { raw };
@@ -544,7 +634,7 @@ fn settle(
     } else {
         held(env, &reg.guard)
     };
-    claimed(env, &pool, &payee, kind, out, proven.unwrap_or(0), 0, frozen);
+    claimed(env, &pool, &payee, kind, out, proven.unwrap_or(0), 0, frozen, blocks);
     Outcome::NotPaid(out)
 }
 
@@ -561,7 +651,7 @@ fn refuse_if_changed(
     }
     mark_changed(env, pool, reg);
     save(env, pool, reg);
-    claimed(env, pool, payee, kind, code::PIN_CHANGED, 0, 0, false);
+    claimed(env, pool, payee, kind, code::PIN_CHANGED, 0, 0, false, false);
     Some(Outcome::NotPaid(code::PIN_CHANGED))
 }
 
@@ -586,8 +676,9 @@ fn commitment_at(env: &Env, payee: &Address, pool: &Address, exploit: &Address, 
     tagged(env, b"bg1/addr", payee, pool, exploit.clone().to_xdr(env), salt)
 }
 
-/// Consume a commitment: it must exist, be at least one ledger old and at most `MAX_COMMIT_AGE`.
-fn take_commit(env: &Env, pool: &Address, hash: BytesN<32>) {
+/// Consume a commitment: it must exist, be at least one ledger old and at most `MAX_COMMIT_AGE`. Returns the ledger
+/// it was recorded at.
+fn take_commit(env: &Env, pool: &Address, hash: BytesN<32>) -> u32 {
     let t = env.storage().temporary();
     let k = Key::Commit(pool.clone(), hash.clone());
     let c: CommitState = t.get(&k).unwrap_or_else(|| panic_with_error!(env, RegistryError::NoCommitment));
@@ -599,6 +690,17 @@ fn take_commit(env: &Env, pool: &Address, hash: BytesN<32>) {
         panic_with_error!(env, RegistryError::CommitTooOld);
     }
     t.remove(&k);
+    c.at
+}
+
+/// F17: a sealed claim may settle under an open arm only if its commitment is no newer than the arm (`at <= arm.at`):
+/// it was fixed before anything of the arm's exploit was public, and a copier who arms with the Wasm of a pending
+/// sealed reveal arms after that reveal's commitment. A commitment made after the arm is refused (`Armed`), so an
+/// arm keeps its priority over everything committed later.
+fn sealed_may_settle(env: &Env, pool: &Address, committed_at: u32) {
+    if get_arm(env, pool).is_some_and(|a| committed_at > a.at) {
+        panic_with_error!(env, RegistryError::Armed);
+    }
 }
 
 fn check_terms(env: &Env, t: &Terms) {
@@ -614,14 +716,29 @@ fn check_terms(env: &Env, t: &Terms) {
     if t.notice_ledgers < MIN_NOTICE_LEDGERS || t.notice_ledgers > MAX_NOTICE_LEDGERS {
         panic_with_error!(env, RegistryError::BadNotice);
     }
-    if t.bond < 0 || t.bond > MAX_BOUNTY || (t.bond > 0 && (t.arm_window == 0 || t.arm_window > MAX_ARM_WINDOW)) {
+    if t.bond < 0
+        || t.bond > MAX_BOUNTY
+        || (t.bond > 0
+            && (t.arm_window == 0 || t.arm_window > MAX_ARM_WINDOW || t.bond * 10_000 < t.bounty * MIN_BOND_BPS))
+    {
         panic_with_error!(env, RegistryError::BadBond);
     }
     if t.doc_url.len() > MAX_DOC_URL {
         panic_with_error!(env, RegistryError::BadDocUrl);
     }
-    if t.grace_ledgers > MAX_GRACE_LEDGERS {
+    if t.grace_ledgers > MAX_GRACE_LEDGERS || (t.bond > 0 && t.arm_window + t.grace_ledgers > ARM_BUDGET_LEDGERS) {
         panic_with_error!(env, RegistryError::BadGrace);
+    }
+}
+
+/// The arm budget as of `now`: (first ledger of the period, ledgers used). A period starts at the first arm after
+/// the last period ended (or after `register`).
+fn budget_now(env: &Env, r: &Registration) -> (u32, u32) {
+    let now = env.ledger().sequence();
+    if r.budget_used == 0 || now >= r.budget_from.saturating_add(ARM_BUDGET_PERIOD) {
+        (now, 0)
+    } else {
+        (r.budget_from, r.budget_used)
     }
 }
 
@@ -765,6 +882,8 @@ impl Registry {
             next_arm_at: 0,
             strikes: 0,
             strike_at: 0,
+            budget_from: 0,
+            budget_used: 0,
         };
         save(&env, &pool, &reg);
         keep(&env, &Key::Guard(guard.clone()));
@@ -855,32 +974,34 @@ impl Registry {
         at
     }
 
-    /// Sealed inline claim on an unarmed pool. Anyone may submit it; the bounty goes to the committed `payee`.
-    /// Freezes after the proof (or on "found broken").
+    /// Sealed inline claim. Anyone may submit it; the bounty goes to the committed `payee`. Freezes after the proof
+    /// (or on "found broken"). Under an open arm only with a commitment no newer than the arm (else `Armed`): a
+    /// paid claim then ends the arm as `Superseded`, its bond back to its finder (F17).
     pub fn claim_sealed(env: Env, payee: Address, pool: Address, wasm: Bytes, salt: BytesN<32>) -> Outcome {
         bump_instance(&env);
         let mut reg = live(&env, &pool);
-        not_armed(&env, &pool);
-        take_commit(&env, &pool, commitment(&env, &payee, &pool, &wasm, &salt));
+        let at = take_commit(&env, &pool, commitment(&env, &payee, &pool, &wasm, &salt));
+        sealed_may_settle(&env, &pool, at);
         if let Some(o) = refuse_if_changed(&env, &pool, &mut reg, &payee, ClaimKind::Inline) {
             return o;
         }
         keep_contracts(&env, &pool, &reg);
-        let r = sandbox(&env).try_run_inline(&pool, &reg.verifier, &reg.guard, &wasm);
+        let r = prove(&env, &pool, &reg, Exploit::Wasm(&wasm), false);
         settle(&env, pool, reg, payee, r, ClaimKind::Inline)
     }
 
-    /// Sealed claim with an exploit contract that is already deployed (for exploits that need setup state).
+    /// Sealed claim with an exploit contract that is already deployed (for exploits that need setup state). Under an
+    /// open arm as `claim_sealed`.
     pub fn claim_sealed_at(env: Env, payee: Address, pool: Address, exploit: Address, salt: BytesN<32>) -> Outcome {
         bump_instance(&env);
         let mut reg = live(&env, &pool);
-        not_armed(&env, &pool);
-        take_commit(&env, &pool, commitment_at(&env, &payee, &pool, &exploit, &salt));
+        let at = take_commit(&env, &pool, commitment_at(&env, &payee, &pool, &exploit, &salt));
+        sealed_may_settle(&env, &pool, at);
         if let Some(o) = refuse_if_changed(&env, &pool, &mut reg, &payee, ClaimKind::ByAddress) {
             return o;
         }
         keep_contracts(&env, &pool, &reg);
-        let r = sandbox(&env).try_run(&pool, &reg.verifier, &reg.guard, &exploit);
+        let r = prove(&env, &pool, &reg, Exploit::At(&exploit), false);
         settle(&env, pool, reg, payee, r, ClaimKind::ByAddress)
     }
 
@@ -891,7 +1012,7 @@ impl Registry {
     pub fn arm(env: Env, finder: Address, pool: Address, hash: BytesN<32>) -> u32 {
         finder.require_auth();
         bump_instance(&env);
-        let reg = live(&env, &pool);
+        let mut reg = live(&env, &pool);
         not_armed(&env, &pool);
         if reg.terms.bond == 0 {
             panic_with_error!(&env, RegistryError::ArmingDisabled);
@@ -907,6 +1028,16 @@ impl Registry {
         if !guard.unfrozen() {
             panic_with_error!(&env, RegistryError::Frozen);
         }
+        // F19: reserve the most this arm can keep the pool frozen before anyone may lift it (its window, then the
+        // grace), within the pool's arm budget for the period.
+        let need = reg.terms.arm_window + reg.terms.grace_ledgers;
+        let (from, used) = budget_now(&env, &reg);
+        if used + need > ARM_BUDGET_LEDGERS {
+            panic_with_error!(&env, RegistryError::ArmBudget);
+        }
+        reg.budget_from = from;
+        reg.budget_used = used + need;
+        save(&env, &pool, &reg);
         keep_contracts(&env, &pool, &reg);
         let bond = bond_now(&env, &reg);
         token::TokenClient::new(&env, &reg.token).transfer(&finder, env.current_contract_address(), &bond);
@@ -923,9 +1054,9 @@ impl Registry {
 
     /// Reveal an armed claim. Anyone may submit it; the bounty goes to the committed `payee`, the bond back to the
     /// finder. A reveal that proves nothing (1002, 1004, 1005) slashes the bond and keeps the arm's own freeze as a
-    /// grace hold for `terms.grace_ledgers`, lifted at once if 0 (never a hold the owner made meanwhile). These return the bond and keep the pool frozen under a hold (freezing again
-    /// if the owner lifted it): "already broken" (1003), a pin change (1009), and a loss proven but not paid (1007,
-    /// 1006). A thaw that failed (1008, the protocol took the Guard's role back) returns the bond as `RoleLost` and
+    /// grace hold for `terms.grace_ledgers`, lifted at once if 0 (never a hold the owner made meanwhile). These
+    /// return the bond and keep the pool frozen under a hold (freezing again if the owner lifted it): "already
+    /// broken" (1003), a pin change (1009), and a loss proven but not paid (1007, 1006). A thaw that failed (1008, the protocol took the Guard's role back) returns the bond as `RoleLost` and
     /// leaves the freeze to the protocol, which holds the role again. The published `frozen` is the result of that
     /// freeze call or the Guard's record, never assumed.
     pub fn claim_armed(env: Env, payee: Address, pool: Address, wasm: Bytes, salt: BytesN<32>) -> Outcome {
@@ -949,17 +1080,18 @@ impl Registry {
             let frozen = try_lock(&env, &reg.guard, FrozenBy::PinChanged);
             disarm(&env, &pool, &mut reg, DisarmReason::PinChanged);
             save(&env, &pool, &reg);
-            claimed(&env, &pool, &payee, ClaimKind::Armed, code::PIN_CHANGED, 0, 0, frozen);
+            claimed(&env, &pool, &payee, ClaimKind::Armed, code::PIN_CHANGED, 0, 0, frozen, false);
             return Outcome::NotPaid(code::PIN_CHANGED);
         }
         keep_contracts(&env, &pool, &reg);
-        let r = sandbox(&env).try_run_armed(&pool, &reg.verifier, &reg.guard, &wasm);
+        let r = prove(&env, &pool, &reg, Exploit::Wasm(&wasm), true);
         settle(&env, pool, reg, payee, r, ClaimKind::Armed)
     }
 
     /// No reveal in time: anyone may end the arm after its window. The bond goes to the protocol, a strike is
-    /// added and the arm's own freeze is kept as a grace hold for `terms.grace_ledgers`, lifted at once if 0
-    /// (`Expired`; a hold the owner made meanwhile stays). If the Guard no
+    /// added and the arm's own freeze is kept as a grace hold until `terms.grace_ledgers` after the window's last
+    /// ledger, lifted at once if 0 or if that ledger is reached already (`Expired`, F19; a hold the owner made
+    /// meanwhile stays). If the Guard no
     /// longer holds the pool's role (the protocol took it back during the arm), the bond goes back to the finder
     /// instead and the freeze is the protocol's (`RoleLost`). If a pinned code hash changed, the bond goes back and
     /// the pool stays frozen under a hold (`PinChanged`), as on a reveal. Returns the bond.
@@ -1042,6 +1174,13 @@ impl Registry {
     /// `STRIKE_DECAY_LEDGERS`).
     pub fn arm_bond(env: Env, pool: Address) -> i128 {
         bond_now(&env, &load(&env, &pool))
+    }
+
+    /// What is left of `pool`'s arm budget now (F19): ledgers of arm-held freeze free in the current period, and
+    /// the ledger a new period (the whole `ARM_BUDGET_LEDGERS`) starts. An arm needs `arm_window + grace_ledgers`.
+    pub fn arm_budget(env: Env, pool: Address) -> Budget {
+        let (from, used) = budget_now(&env, &load(&env, &pool));
+        Budget { left: ARM_BUDGET_LEDGERS - used, resets_at: from.saturating_add(ARM_BUDGET_PERIOD) }
     }
 
     pub fn commit_of(env: Env, pool: Address, hash: BytesN<32>) -> Option<CommitState> {

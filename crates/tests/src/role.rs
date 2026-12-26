@@ -21,7 +21,7 @@ fn oz_role_vault_is_protected_by_a_has_role_guard_and_the_canary_theft_is_paid()
     w.advance(1);
     let out = w.claim_armed(&sp.pool, &steal, &s);
     println!("[role] armed claim of the missing-auth theft of the canary: {out:?}");
-    assert_eq!(out, Outcome::Paid(BOUNTY, code::MAX_BPS, true));
+    assert_eq!(out, Outcome::Paid(BOUNTY, code::MAX_BPS, true, true));
     assert_eq!(w.bal(&w.xlm, &w.finder), f0, "bond back");
     assert!(w.vault_paused(&sp.pool) && w.frozen_by(&sp.guard) == FrozenBy::Proven);
 }

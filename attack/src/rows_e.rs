@@ -24,7 +24,7 @@ fn row22_thief_with_the_wasm_is_refused_by_ozs_enforced_pause_after_the_arm() {
     w.advance(1);
     let out = w.claim_armed(&sp.pool, EXPLOIT_OZ, &s);
     std::println!("[row22] thief refused 3 times with #1000 under the arm; claim: {out:?}");
-    assert_eq!(out, Outcome::Paid(w.terms(0).bounty, code::MAX_BPS, true));
+    assert_eq!(out, Outcome::Paid(w.terms(0).bounty, code::MAX_BPS, true, true));
     assert_eq!(w.try_run_for_real(EXPLOIT_OZ, &sp.pool, 5), Err(OZ_ENFORCED_PAUSE));
     assert_eq!(w.bal(&w.a, &sp.pool), bal0);
 }
@@ -62,14 +62,18 @@ fn row22_owner_unpausing_under_an_arm_then_the_claim_pauses_again() {
     assert!(!w.vault_paused(&sp.pool));
     w.advance(1);
     let out = w.claim_armed(&sp.pool, EXPLOIT_OZ, &s);
-    assert_eq!(out, Outcome::Paid(w.terms(0).bounty, code::MAX_BPS, true));
+    assert_eq!(out, Outcome::Paid(w.terms(0).bounty, code::MAX_BPS, true, true));
     assert!(w.vault_paused(&sp.pool));
     let sp2 = w.spawn_vault(w.terms(BOND));
     let s2 = w.armed(&sp2.pool, EXPLOIT_OZ, 8);
     w.advance(1);
     let out2 = w.claim_armed(&sp2.pool, EXPLOIT_OZ, &s2);
     std::println!("[row22] owner unpaused under the arm: {out:?}; still paused from the arm: {out2:?}");
-    assert_eq!(out2, Outcome::Paid(w.terms(0).bounty, code::MAX_BPS, true), "frozen = true: the re-pause succeeded");
+    assert_eq!(
+        out2,
+        Outcome::Paid(w.terms(0).bounty, code::MAX_BPS, true, true),
+        "frozen = true: the re-pause succeeded"
+    );
 }
 
 #[test]
@@ -119,7 +123,7 @@ fn row22_donations_before_and_under_an_arm_do_not_hide_the_drain() {
     assert!(v > 4 * f && f == 1_000_000_000, "the price is about 5x the fixed floor");
     let out = w.claim_armed(&sp.pool, EXPLOIT_OZ, &s);
     std::println!("[row22] 300% donated before the arm + 100% under it (value {v}, floor {f}): {out:?}");
-    assert_eq!(out, Outcome::Paid(w.terms(0).bounty, code::MAX_BPS, true));
+    assert_eq!(out, Outcome::Paid(w.terms(0).bounty, code::MAX_BPS, true, true));
     assert_eq!(w.bal(&w.xlm, &w.finder), f0);
 }
 

@@ -11,6 +11,8 @@
 //!                │                 ├──try_──► exploit.exploit(pool)
 //!                │                 ├──try_──► Verifier.reading        (after)
 //!                │                 └── always fails with one u32 code: everything above is rolled back
+//!                ├──try_──► Sandbox.run_frozen (only after a proven loss: the same exploit with the pool frozen,
+//!                │                              in a second frame that also always fails)
 //!                ├──► Guard.pause / lock / unpause (freeze), token.transfer (payout)
 //!                └──► events
 //! ```
@@ -23,6 +25,7 @@ use soroban_sdk::{contractclient, contracttype, Address, Bytes, BytesN, Env, Str
 /// The Sandbox fails with exactly one of these codes, so every effect of the exploit is undone. Codes 1002 to
 /// 1008 are fixed outcomes; a proven exploit fails with `LOSS_BASE + bps`, where bps (1..=10000) is the loss in
 /// the verifier's own unit. Everything else is unknown and pays nothing. The Registry adds 1007 and 1009 itself.
+/// 1010 is a code of the freeze check only (`run_frozen`, `run_frozen_at`), never a claim's outcome.
 ///
 /// **Proven** means the verifier's `value` fell by more than `TOLERANCE_BPS` from `v0`, the reading the Sandbox
 /// takes in the same frame just before the exploit runs. The verifier's own `ok` (its floor) is used only for that
@@ -39,6 +42,7 @@ use soroban_sdk::{contractclient, contracttype, Address, Bytes, BytesN, Env, Str
 /// | 1007              | Registry only: proven, but under the registration's floor       | no   |
 /// | 1008              | armed claim: the Guard could not lift the freeze in the frame   | no   |
 /// | 1009              | Registry only: a pinned code hash changed since `register`      | no   |
+/// | 1010              | freeze check only: the Guard could not freeze the pool in frame | -    |
 /// | 100_001..=110_000 | proven, loss = code - 100_000 basis points                      | yes  |
 /// | anything else     | unknown (includes 0: Ok, a host error or a non-contract error)  | no   |
 pub mod code {
@@ -50,6 +54,8 @@ pub mod code {
     pub const BELOW_FLOOR: u32 = 1007;
     pub const THAW_FAILED: u32 = 1008;
     pub const PIN_CHANGED: u32 = 1009;
+    /// Freeze check only: the Guard could not freeze the pool inside the frame (it no longer holds the role).
+    pub const FREEZE_FAILED: u32 = 1010;
     pub const LOSS_BASE: u32 = 100_000;
     pub const MAX_BPS: u32 = 10_000;
     /// Rounding allowance: a fall of at most this many basis points from `v0` is not a loss.
@@ -131,12 +137,15 @@ pub struct Reading {
     pub value: i128,
 }
 
-/// What a claim returns. `Paid(amount, loss_bps, frozen)`: `frozen` is false only if the freeze call failed (the
-/// role was taken back after `register`); the bounty is still paid. `NotPaid(code)` carries the code table value.
+/// What a claim returns. `Paid(amount, loss_bps, frozen, freeze_blocks)`: `frozen` is false only if the freeze
+/// call failed (the role was taken back after `register`); the bounty is still paid. `freeze_blocks` is the freeze
+/// check: the same exploit, run again in a second rolled-back frame against the pool frozen, proved no loss there.
+/// False means it still took value while frozen (or the pool could not be frozen in the frame): the freeze does
+/// not stop this attack, and the bounty is paid all the same. `NotPaid(code)` carries the code table value.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Outcome {
-    Paid(i128, u32, bool),
+    Paid(i128, u32, bool, bool),
     NotPaid(u32),
 }
 
@@ -220,6 +229,22 @@ pub trait SandboxIface {
         verifier: Address,
         guard: Address,
         wasm: Bytes,
+    ) -> Result<(), soroban_sdk::Error>;
+    /// The freeze check of an inline or armed claim: the same run with the pool frozen in the frame.
+    fn run_frozen(
+        env: Env,
+        pool: Address,
+        verifier: Address,
+        guard: Address,
+        wasm: Bytes,
+    ) -> Result<(), soroban_sdk::Error>;
+    /// The freeze check of a claim by address.
+    fn run_frozen_at(
+        env: Env,
+        pool: Address,
+        verifier: Address,
+        guard: Address,
+        exploit: Address,
     ) -> Result<(), soroban_sdk::Error>;
     fn launcher(env: Env) -> Address;
     fn exploit_address(env: Env, wasm_hash: BytesN<32>) -> Address;

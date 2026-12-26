@@ -59,7 +59,8 @@ fn row08_largest_bounty_pays_exactly_without_overflow() {
         let (reg, _f, pool) = fake_kit_terms(&mut w, code, &t);
         let out = w.sealed_in(&reg, &w.whitehat.clone(), &pool, HARMLESS, 1);
         let want = payout(MAX_BOUNTY, code - 100_000, t.full_at_bps);
-        assert_eq!(out, Outcome::Paid(want, code - 100_000, true), "code {code} full_at {}", t.full_at_bps);
+        // The fake Sandbox's freeze check fails with the same code: freeze_blocks is false.
+        assert_eq!(out, Outcome::Paid(want, code - 100_000, true, false), "code {code} full_at {}", t.full_at_bps);
         assert!(want <= MAX_BOUNTY);
         assert_eq!(w.reg_at(&reg).registration(&pool).unwrap().escrow, MAX_BOUNTY - want);
     }
@@ -96,7 +97,7 @@ fn row09_floor_refuses_scraps_and_keeps_the_registration() {
     assert!(!r.paid && r.escrow == BOUNTY);
     assert!(!w.frozen(&pool), "no freeze for a scrap");
     set_code(&w, &fake, 100_500);
-    assert!(matches!(w.sealed_in(&reg, &w.whitehat.clone(), &pool, HARMLESS, 9), Outcome::Paid(_, 500, true)));
+    assert!(matches!(w.sealed_in(&reg, &w.whitehat.clone(), &pool, HARMLESS, 9), Outcome::Paid(_, 500, true, _)));
 }
 
 #[test]
@@ -270,7 +271,7 @@ fn row12_bump_keeps_the_registration_and_contracts_alive_past_every_ttl() {
         w.claim_armed(&sp.pool, EXPLOIT_COMET, &s)
     }));
     match r {
-        Ok(out) => assert!(matches!(out, Outcome::Paid(_, _, true)), "{out:?}"),
+        Ok(out) => assert!(matches!(out, Outcome::Paid(_, _, true, _)), "{out:?}"),
         Err(_) => panic!("after 1.6M ledgers with bumps, a claim must still settle"),
     }
 }

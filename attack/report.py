@@ -289,7 +289,7 @@ def main():
     w("## State machine (proptest)")
     w("")
     sm = [l for l in notes if l.startswith("[sm")]
-    smt = "sm_registry_lifecycle_holds_the_seven_invariants"
+    smt = "sm_registry_lifecycle_holds_the_eight_invariants"
     w(f"`attack/src/sm.rs`: random sequences of up to 24 operations (commit, sealed claim, copier claim, arm, armed claim, expire,")
     w(f"request withdraw, withdraw, register again, owner unfreeze, owner hold, ratchet, a thief's real run, a trader's fee-paying round trip,")
     w(f"a donation, anyone's gulp, anyone's end of a grace hold, ledger advance) over three pools (the third with a grace),")

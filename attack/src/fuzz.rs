@@ -154,7 +154,8 @@ fn fuzz_verdicts_through_the_registry() {
         assert_eq!(r0 - w.bal(&w.xlm, &reg), paid, "escrow out == payee in");
         match decode_loss(c.code) {
             Some(bps) if bps >= c.floor => {
-                assert_eq!(out, Outcome::Paid(payout(c.bounty, bps, c.full_at), bps, true));
+                // The fake Sandbox fails its freeze check with the same paying code: the freeze does not block it.
+                assert_eq!(out, Outcome::Paid(payout(c.bounty, bps, c.full_at), bps, true, false));
                 assert!(r.paid && r.escrow == c.bounty - paid && w.frozen(&pool));
             }
             Some(_) => {
@@ -267,7 +268,7 @@ fn fuzz_claim_inputs() {
         let r = w.reg().try_claim_sealed(&reveal_payee, &sp.pool, &Bytes::from_slice(&e, &reveal_wasm), &reveal_salt);
         let after = snap(&w, &sp);
         match r {
-            Ok(Ok(Outcome::Paid(amount, bps, frozen))) => {
+            Ok(Ok(Outcome::Paid(amount, bps, frozen, _))) => {
                 assert!(matches, "paid without a matching commitment");
                 assert!(after.frozen && frozen, "frozen after a payout");
                 assert_eq!(amount, payout(BOUNTY, bps, FULL_AT));

@@ -118,7 +118,7 @@ fn t1_proven_exploit_freezes_pays_and_rolls_back() {
     let mut w = W::new();
     let t = toy(&mut w, 10_000);
     let x0 = w.bal(&w.xlm, &w.whitehat);
-    assert_eq!(w.sealed(&w.whitehat, &t.pool, DRAIN, 1), Outcome::Paid(BOUNTY, 10_000, true));
+    assert_eq!(w.sealed(&w.whitehat, &t.pool, DRAIN, 1), Outcome::Paid(BOUNTY, 10_000, true, true));
     w.report("T1 claim_sealed(drain)");
     assert!(paused(&w, &t.pool));
     assert_eq!(w.bal(&w.xlm, &w.whitehat) - x0, BOUNTY);
@@ -180,7 +180,8 @@ fn t2_naive_sandbox_is_spoofable() {
     w.advance(1);
     w.unsigned();
     let out = r.claim_sealed_at(&w.whitehat, &pool, &ex, &s);
-    assert_eq!(out, Outcome::Paid(BOUNTY, 10_000, true), "paid although nothing was broken");
+    // The naive Sandbox has no freeze check: the call fails, which never reads as "blocks", so freeze_blocks false.
+    assert_eq!(out, Outcome::Paid(BOUNTY, 10_000, true, false), "paid although nothing was broken");
 }
 
 #[test]
@@ -218,7 +219,7 @@ fn t4_outside_account_needs_its_own_root_signature_inside_the_frame() {
     w.commit(&w.whitehat, &t.pool, &w.reg().commitment_at(&w.whitehat, &t.pool, &ex, &s));
     w.advance(1);
     w.sign(&outsider, inv(&t.pool, "withdraw", w.v((outsider.clone(), DEPOSIT))));
-    assert_eq!(w.reg().claim_sealed_at(&w.whitehat, &t.pool, &ex, &s), Outcome::Paid(BOUNTY, 10_000, true));
+    assert_eq!(w.reg().claim_sealed_at(&w.whitehat, &t.pool, &ex, &s), Outcome::Paid(BOUNTY, 10_000, true, true));
     assert_eq!(w.bal(&w.a, &outsider), 0);
 }
 
@@ -252,10 +253,10 @@ fn t5_direct_deploy_does_not_leak_constructor_code() {
 fn e1_skim_pays_by_loss_and_full_at_caps_the_curve() {
     let mut w = W::new();
     let t = toy(&mut w, 10_000);
-    assert_eq!(w.sealed(&w.whitehat, &t.pool, SKIM, 1), Outcome::Paid(BOUNTY * 500 / 10_000, 500, true));
+    assert_eq!(w.sealed(&w.whitehat, &t.pool, SKIM, 1), Outcome::Paid(BOUNTY * 500 / 10_000, 500, true, true));
     assert_eq!(w.registration(&t.pool).escrow, BOUNTY - BOUNTY / 20);
     let t2 = toy(&mut w, 1_000);
-    assert_eq!(w.sealed(&w.whitehat, &t2.pool, SKIM, 2), Outcome::Paid(BOUNTY / 2, 500, true));
+    assert_eq!(w.sealed(&w.whitehat, &t2.pool, SKIM, 2), Outcome::Paid(BOUNTY / 2, 500, true, true));
 }
 
 #[test]
@@ -296,7 +297,7 @@ fn e1_below_the_floor_uses_nothing_up() {
     };
     assert_eq!(w.sealed(&w.whitehat, &t2, SKIM, 1), Outcome::NotPaid(1007));
     assert!(!paused(&w, &t2));
-    assert_eq!(w.sealed(&w.whitehat, &t2, DRAIN, 2), Outcome::Paid(BOUNTY, 10_000, true));
+    assert_eq!(w.sealed(&w.whitehat, &t2, DRAIN, 2), Outcome::Paid(BOUNTY, 10_000, true, true));
     untouched(&w, &t);
 }
 
@@ -356,7 +357,8 @@ fn e1_registry_code_sweep() {
         match decode_loss(c) {
             Some(bps) if bps >= 10 => {
                 let amount = payout(BOUNTY, bps, FULL_AT);
-                assert_eq!(out, Outcome::Paid(amount, bps, true), "code {c}");
+                // The fake Sandbox fails its freeze check with the same code: freeze_blocks false.
+                assert_eq!(out, Outcome::Paid(amount, bps, true, false), "code {c}");
                 assert_eq!(w.bal(&w.xlm, &w.whitehat) - before, amount);
                 paid_n += 1;
                 pool = w.pool_in(&reg);

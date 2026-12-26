@@ -1,7 +1,7 @@
 //! Break Glass attack suite: one or more tests per row of the attack table, against the built Wasm, with auth in
 //! enforcing mode (`bg_testkit`, no `mock_all_auths`).
 //!
-//! Test names start with the row (`row01_` .. `row31_`), the state machine (`sm_`) or the fuzz targets (`fuzz_`),
+//! Test names start with the row (`row01_` .. `row34_`), the state machine (`sm_`) or the fuzz targets (`fuzz_`),
 //! so `attack/run.sh` can print pass/fail per row and write `docs/attack-report.md`.
 //!
 //! - Rows 1 to 13: the attack table of the plan (spoofed verdict, re-entry, budget burn, copiers, squatting,
@@ -20,7 +20,10 @@
 //! - Rows 28 to 31: from the round-6 reviews (findings F14 to F16): a vault that deploys capital, an authorization
 //!   bug caught by the verifier's canary, the grace hold after a slashed or expired arm, and the `has_role` Guard
 //!   on OpenZeppelin `AccessControl`.
-//! - `sm`: a state-machine property test over the Registry lifecycle with seven named invariants (six safety, one
+//! - Rows 32 to 34: findings F17 to F19, found in review: a copier who arms with the Wasm of a pending
+//!   sealed reveal gains nothing on any claim path, the freeze check (the same exploit run again against the frozen
+//!   pool), and the arm budget that bounds how long arms can keep a pool frozen.
+//! - `sm`: a state-machine property test over the Registry lifecycle with eight named invariants (seven safety, one
 //!   liveness).
 //! - `fuzz`: time-boxed random inputs to verdict decoding, payout and claims (`BG_FUZZ_SECS`). The same codec
 //!   properties also run under libFuzzer (`attack/fuzz`, cargo-fuzz, nightly).
@@ -55,5 +58,7 @@ mod rows_e;
 mod rows_f;
 #[cfg(test)]
 mod rows_g;
+#[cfg(test)]
+mod rows_h;
 #[cfg(test)]
 mod sm;

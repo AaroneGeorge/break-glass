@@ -355,7 +355,7 @@ fn row25_owner_freeze_just_before_a_sealed_reveal_still_proves_and_pays() {
     let (a0, wh0) = (w.bal(&w.a, &sp.pool), w.bal(&w.xlm, &w.whitehat));
     let out = w.sealed(&w.whitehat.clone(), &sp.pool, EXPLOIT_COMET, 18);
     std::println!("[row25] team froze before the sealed reveal: {out:?}; frozen after {}", w.frozen(&sp.pool));
-    let Outcome::Paid(amount, _, frozen) = out else { panic!("the owner dodged the sealed claim: {out:?}") };
+    let Outcome::Paid(amount, _, frozen, _) = out else { panic!("the owner dodged the sealed claim: {out:?}") };
     assert!(frozen && w.frozen(&sp.pool), "the pool stays frozen after the proof");
     assert_eq!(w.bal(&w.xlm, &w.whitehat) - wh0, amount);
     assert_eq!(w.bal(&w.a, &sp.pool), a0, "the exploit ran only in the erased frame");
@@ -369,7 +369,7 @@ fn row25_oz_owner_pause_just_before_a_sealed_reveal_still_pays() {
     w.forward(&sp.guard, "pause", w.v((w.sym("__self"),)));
     let out = w.sealed(&w.whitehat.clone(), &sp.pool, EXPLOIT_OZ, 19);
     std::println!("[row25] OZ team paused before the sealed reveal: {out:?}");
-    assert_eq!(out, Outcome::Paid(BOUNTY, code::MAX_BPS, true));
+    assert_eq!(out, Outcome::Paid(BOUNTY, code::MAX_BPS, true, true));
     assert!(w.vault_paused(&sp.pool));
 }
 

@@ -196,7 +196,7 @@ fn row16_hostile_caller_of_run_armed_on_an_armed_pool_changes_nothing() {
     // The real claim still settles normally afterwards.
     w.advance(1);
     let out = w.claim_armed(&sp.pool, EXPLOIT_COMET, &salt(&w.env, 9));
-    assert!(matches!(out, Outcome::Paid(_, _, true)), "{out:?}");
+    assert!(matches!(out, Outcome::Paid(_, _, true, _)), "{out:?}");
 }
 
 #[test]
@@ -379,7 +379,10 @@ fn row19_reveal_window_edges() {
     w.advance(WINDOW);
     w.unsigned();
     assert_eq!(err(w.reg().try_expire(&sp.pool)), 25, "at `until`: ArmNotExpired");
-    assert!(matches!(w.claim_armed(&sp.pool, EXPLOIT_COMET, &s), Outcome::Paid(_, _, true)), "the last ledger counts");
+    assert!(
+        matches!(w.claim_armed(&sp.pool, EXPLOIT_COMET, &s), Outcome::Paid(_, _, true, _)),
+        "the last ledger counts"
+    );
 }
 
 #[test]
@@ -520,6 +523,6 @@ fn row20_owner_unfreezing_under_an_arm_only_exposes_the_owners_pool() {
         "[row20] owner unfroze under the arm; claim returned {out:?}; pool frozen now: {}",
         w.frozen(&sp.pool)
     );
-    assert!(matches!(out, Outcome::Paid(_, _, true)), "{out:?}");
+    assert!(matches!(out, Outcome::Paid(_, _, true, _)), "{out:?}");
     assert!(w.frozen(&sp.pool), "the reported freeze is the real one");
 }

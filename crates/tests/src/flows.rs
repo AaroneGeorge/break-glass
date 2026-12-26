@@ -14,7 +14,7 @@ fn sealed_inline_claim_freezes_and_pays_by_loss() {
     let out = w.sealed(&w.whitehat, &sp.pool, EXPLOIT_COMET, 7);
     w.report("claim_sealed(Comet exploit)");
     println!("claim_sealed: {:?}", out);
-    let Outcome::Paid(amount, bps, frozen) = out else { panic!("not paid: {:?}", out) };
+    let Outcome::Paid(amount, bps, frozen, _) = out else { panic!("not paid: {:?}", out) };
     assert!(frozen);
     assert!((10..10_000).contains(&bps));
     assert_eq!(amount, BOUNTY * bps.min(FULL_AT) as i128 / FULL_AT as i128);
@@ -41,7 +41,7 @@ fn armed_claim_pays_and_keeps_the_freeze() {
     w.env.cost_estimate().budget().reset_unlimited();
     let out = w.claim_armed(&sp.pool, EXPLOIT_COMET, &s);
     w.report("claim_armed(Comet exploit)");
-    let Outcome::Paid(amount, bps, frozen) = out else { panic!("{:?}", out) };
+    let Outcome::Paid(amount, bps, frozen, _) = out else { panic!("{:?}", out) };
     assert!(frozen && bps >= 10);
     assert_eq!(w.bal(&w.xlm, &w.whitehat) - h0, amount, "bounty to the committed payee");
     assert_eq!(w.bal(&w.xlm, &w.finder), f0, "bond back to the finder");
@@ -64,7 +64,7 @@ fn sealed_claim_by_address_pays_the_committed_payee() {
     let x0 = w.bal(&w.xlm, &w.whitehat);
     w.unsigned();
     let out = w.reg().claim_sealed_at(&w.whitehat, &sp.pool, &ex, &s);
-    let Outcome::Paid(amount, _, true) = out else { panic!("{:?}", out) };
+    let Outcome::Paid(amount, _, true, _) = out else { panic!("{:?}", out) };
     assert_eq!(w.bal(&w.xlm, &w.whitehat) - x0, amount);
     assert_eq!(w.bal(&w.a, &ex), CAPITAL, "the exploit's run was erased");
     // The inline commitment for the same parts is a different hash (domain-separated).
@@ -73,27 +73,40 @@ fn sealed_claim_by_address_pays_the_committed_payee() {
 
 #[test]
 fn copier_cannot_redirect_a_sealed_claim() {
-    let mut w = W::new();
-    let sp = w.spawn(w.terms(0));
-    w.fund_inline(EXPLOIT_COMET);
-    let s = salt(&w.env, 4);
-    w.commit(&w.whitehat, &sp.pool, &w.commitment(&w.whitehat, &sp.pool, EXPLOIT_COMET, &s));
-    w.advance(1);
-    let wasm = Bytes::from_slice(&w.env, EXPLOIT_COMET);
-    // The copier swaps in his own payee: no commitment matches.
-    w.unsigned();
-    assert_eq!(err(w.reg().try_claim_sealed(&w.thief, &sp.pool, &wasm, &s)), 12, "NoCommitment");
-    // His own fresh commitment is too young in the same ledger.
-    w.commit(&w.thief, &sp.pool, &w.commitment(&w.thief, &sp.pool, EXPLOIT_COMET, &s));
-    w.unsigned();
-    assert_eq!(err(w.reg().try_claim_sealed(&w.thief, &sp.pool, &wasm, &s)), 13, "CommitTooYoung");
-    // Resubmitting the whitehat's reveal unchanged pays the whitehat.
-    let (h0, t0) = (w.bal(&w.xlm, &w.whitehat), w.bal(&w.xlm, &w.thief));
-    w.unsigned();
-    let out = w.reg().claim_sealed(&w.whitehat, &sp.pool, &wasm, &s);
-    let Outcome::Paid(amount, ..) = out else { panic!("{:?}", out) };
-    assert_eq!(w.bal(&w.xlm, &w.whitehat) - h0, amount);
-    assert_eq!(w.bal(&w.xlm, &w.thief), t0);
+    // With and without a bond: on a bonded pool the copier can also arm with the Wasm he read in the pending reveal,
+    // applied before it. The reveal still settles and pays the committed payee; his arm ends with his bond back.
+    for bond in [0, BOND] {
+        let mut w = W::new();
+        let sp = w.spawn(w.terms(bond));
+        w.fund_inline(EXPLOIT_COMET);
+        let s = salt(&w.env, 4);
+        w.commit(&w.whitehat, &sp.pool, &w.commitment(&w.whitehat, &sp.pool, EXPLOIT_COMET, &s));
+        w.advance(1);
+        let wasm = Bytes::from_slice(&w.env, EXPLOIT_COMET);
+        let t0 = w.bal(&w.xlm, &w.thief);
+        // The copier swaps in his own payee: no commitment matches.
+        w.unsigned();
+        assert_eq!(err(w.reg().try_claim_sealed(&w.thief, &sp.pool, &wasm, &s)), 12, "NoCommitment");
+        // His own fresh commitment is too young in the same ledger.
+        w.commit(&w.thief, &sp.pool, &w.commitment(&w.thief, &sp.pool, EXPLOIT_COMET, &s));
+        w.unsigned();
+        assert_eq!(err(w.reg().try_claim_sealed(&w.thief, &sp.pool, &wasm, &s)), 13, "CommitTooYoung");
+        if bond > 0 {
+            let cs = salt(&w.env, 40);
+            w.arm(&w.thief, &sp.pool, &w.commitment(&w.thief, &sp.pool, EXPLOIT_COMET, &cs));
+        }
+        // Resubmitting the whitehat's reveal unchanged pays the whitehat.
+        let h0 = w.bal(&w.xlm, &w.whitehat);
+        w.unsigned();
+        let out = match w.reg().try_claim_sealed(&w.whitehat, &sp.pool, &wasm, &s) {
+            Ok(Ok(o)) => o,
+            r => panic!("bond {bond}: the whitehat's reveal was refused: {}", err(r)),
+        };
+        let Outcome::Paid(amount, ..) = out else { panic!("{:?}", out) };
+        assert_eq!(w.bal(&w.xlm, &w.whitehat) - h0, amount);
+        assert_eq!(w.bal(&w.xlm, &w.thief), t0, "bond {bond}: the copier gains nothing");
+        assert!(w.reg().arm_of(&sp.pool).is_none());
+    }
 }
 
 #[test]
@@ -226,7 +239,7 @@ fn proven_with_a_failing_freeze_still_pays_and_says_so() {
     assert!(!w.guard(&sp.guard).armed());
     w.fund_inline(EXPLOIT_COMET);
     let out = w.sealed(&w.whitehat, &sp.pool, EXPLOIT_COMET, 12);
-    let Outcome::Paid(_, _, frozen) = out else { panic!("{:?}", out) };
+    let Outcome::Paid(_, _, frozen, _) = out else { panic!("{:?}", out) };
     assert!(!frozen, "paid, and reported not frozen");
     assert!(!w.frozen(&sp.pool));
 }
@@ -252,7 +265,7 @@ fn two_attacks_pay_two_amounts() {
     let o1 = w.claim_armed(&p1.pool, EXPLOIT_COMET_ONE, &s1);
     let o2 = w.claim_armed(&p2.pool, EXPLOIT_COMET, &s2);
     println!("A5: one round {:?}, two rounds {:?}", o1, o2);
-    let (Outcome::Paid(x1, b1, true), Outcome::Paid(x2, b2, true)) = (o1, o2) else { panic!() };
+    let (Outcome::Paid(x1, b1, true, _), Outcome::Paid(x2, b2, true, _)) = (o1, o2) else { panic!() };
     assert_eq!((b1, b2), (c1 - 100_000, c2 - 100_000), "the claim pays what the probe measured");
     assert!(x1 < x2 && b1 < b2);
 }
@@ -365,7 +378,7 @@ fn proven_armed_claim_refreezes_if_the_owner_lifted_the_freeze() {
     w.forward(&sp.guard, "set_freeze_status", args);
     assert!(!w.frozen(&sp.pool));
     w.advance(1);
-    let Outcome::Paid(_, _, frozen) = w.claim_armed(&sp.pool, EXPLOIT_COMET, &s) else { panic!() };
+    let Outcome::Paid(_, _, frozen, _) = w.claim_armed(&sp.pool, EXPLOIT_COMET, &s) else { panic!() };
     assert!(frozen && w.frozen(&sp.pool));
 }
 
@@ -495,7 +508,7 @@ fn f7_scorer_repro_armed_donate_and_gulp_then_the_real_exploit_is_paid_and_stays
     assert!(bg_iface::loss_bps(v1, floor) > 250, "the floor now lags the value by more than the attack takes");
     let out = w.claim_armed(&sp.pool, EXPLOIT_COMET, &s);
     println!("F7 armed: {out:?}");
-    let Outcome::Paid(amount, bps, frozen) = out else { panic!("a real exploit was not paid: {out:?}") };
+    let Outcome::Paid(amount, bps, frozen, _) = out else { panic!("a real exploit was not paid: {out:?}") };
     assert!(frozen && bps >= 10 && amount == bg_iface::payout(BOUNTY, bps, FULL_AT));
     assert_eq!(w.bal(&w.xlm, &w.finder), f0, "bond back to the finder");
     assert_eq!(w.bal(&w.xlm, &w.owner), o0, "the protocol got no bond");
@@ -523,5 +536,5 @@ fn f7_scorer_repro_sealed_donate_and_gulp_then_the_real_exploit_pays_the_real_lo
         units(POOL_A),
         units(w.bal(&w.a, &twin.pool))
     );
-    assert_eq!(out, Outcome::Paid(bg_iface::payout(BOUNTY, lost, FULL_AT), lost, true));
+    assert_eq!(out, Outcome::Paid(bg_iface::payout(BOUNTY, lost, FULL_AT), lost, true, true));
 }

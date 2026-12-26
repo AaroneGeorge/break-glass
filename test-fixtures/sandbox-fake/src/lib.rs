@@ -1,5 +1,5 @@
 //! TEST FIXTURE, never deploy. FakeCode: Fails with whatever u32 code it holds, wherever it is plugged in:
-//! as the Registry's Sandbox (`run`, `run_inline`), as an exploit (`exploit`) or as a verifier (`reading`). Used
+//! as the Registry's Sandbox (`run`, `run_inline`, `run_armed` and the freeze check), as an exploit (`exploit`) or as a verifier (`reading`). Used
 //! to test that the Registry pays only for codes in the proven-loss range, and that a callee's computed
 //! code never leaks through the real Sandbox.
 #![no_std]
@@ -42,6 +42,27 @@ impl FakeCode {
     }
 
     pub fn run_armed(env: Env, _pool: Address, _verifier: Address, _guard: Address, _wasm: Bytes) -> Result<(), Error> {
+        Err(fail(&env))
+    }
+
+    /// The freeze check fails with the same code: a paying code reads as "the freeze does not block it".
+    pub fn run_frozen(
+        env: Env,
+        _pool: Address,
+        _verifier: Address,
+        _guard: Address,
+        _wasm: Bytes,
+    ) -> Result<(), Error> {
+        Err(fail(&env))
+    }
+
+    pub fn run_frozen_at(
+        env: Env,
+        _pool: Address,
+        _verifier: Address,
+        _guard: Address,
+        _exploit: Address,
+    ) -> Result<(), Error> {
         Err(fail(&env))
     }
 

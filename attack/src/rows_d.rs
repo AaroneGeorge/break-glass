@@ -58,7 +58,7 @@ fn row21_donate_and_gulp_after_arm_then_a_real_exploit_is_paid_and_frozen() {
     assert!(w.frozen(&sp.pool));
     let out = w.claim_armed(&sp.pool, EXPLOIT_COMET, &s);
     std::println!("[row21] ratchet, then 5% of both tokens donated + gulp under an arm (value {lift} bps over the old floor): {out:?}");
-    assert!(matches!(out, Outcome::Paid(_, bps, true) if bps >= 10), "{out:?}");
+    assert!(matches!(out, Outcome::Paid(_, bps, true, _) if bps >= 10), "{out:?}");
     assert_eq!((w.bal(&w.xlm, &w.finder), w.bal(&w.xlm, &w.owner)), (f0, o0), "bond back, nothing to the protocol");
     assert!(w.frozen(&sp.pool) && w.run_for_real(EXPLOIT_COMET, &sp.pool, 2).is_none());
 }
@@ -79,7 +79,7 @@ fn row21_a_donation_left_unbooked_cannot_be_booked_inside_the_frame() {
     let v = w.value(&sp);
     let out = w.claim_armed(&sp.pool, EXPLOIT_COMET_GULP, &s);
     std::println!("[row21] 5% of B donated without gulp under an arm (outside reading unchanged: {v}); attack ending in gulp: {out:?}");
-    assert!(matches!(out, Outcome::Paid(_, bps, true) if bps >= 10), "{out:?}");
+    assert!(matches!(out, Outcome::Paid(_, bps, true, _) if bps >= 10), "{out:?}");
     assert_eq!(w.bal(&w.xlm, &w.finder), f0, "bond back");
     assert!(w.frozen(&sp.pool));
 }
@@ -111,7 +111,7 @@ fn row21_fees_from_many_normal_swaps_then_a_real_exploit_pays_the_measured_bps()
     std::println!(
         "[row21] {swaps} normal swaps lift the value 300+ bps over the floor; real loss {lost} bps; claim {out:?}"
     );
-    assert_eq!(out, Outcome::Paid(bg_iface::payout(BOUNTY, lost, FULL_AT), lost, true));
+    assert_eq!(out, Outcome::Paid(bg_iface::payout(BOUNTY, lost, FULL_AT), lost, true, true));
 }
 
 #[test]

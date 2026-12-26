@@ -2,7 +2,8 @@
 //! back everything the frame did. The only thing that leaves is one u32 code (table in `bg_iface::code`).
 //!
 //! Rules this contract keeps, each with a test:
-//! 1. `run`, `run_inline` and `run_armed` never return `Ok`. Every path ends in `fail(code)`.
+//! 1. `run`, `run_inline`, `run_armed`, `run_frozen` and `run_frozen_at` never return `Ok`. Every path ends in
+//!    `fail(code)`.
 //! 2. Every call into code it does not control (verifier, launcher, exploit, Guard) is a `try_` call, so no
 //!    callee's error code can become this frame's code.
 //! 3. The verifier is read before the exploit; a broken reading gives `ALREADY_BROKEN` (1003) without running it.
@@ -16,6 +17,12 @@
 //!    `run_armed` must thaw (an arm froze the pool; a failed thaw is 1008), `run` and `run_inline` try to and go on
 //!    without it (the pool may be open, or the Guard may have lost the role). So an owner who freezes just before a
 //!    sealed reveal no longer turns the real exploit into 1002: the claim proves the loss and pays.
+//! 6. **The freeze check** (F18). After a proven loss the Registry calls `run_frozen` (`run_frozen_at` for a claim
+//!    by address): the same steps with the pool frozen in the frame (`Guard.refreeze`; 1010 if the Guard cannot)
+//!    instead of thawed. A loss code there means the freeze does not stop this exploit; 1002 or 1006 means it
+//!    does. It is one more frame that always fails, started from the same state as the claim's own, so nothing of
+//!    it stays. A finder controls the exploit, so "blocks" only says this exploit took nothing while frozen; "does
+//!    not block" is a proof that the pool's freeze leaves the exploited path open.
 //!
 //! **Hostile callers.** These functions are open to anyone (the SDK's probe simulates `run_inline` directly), and
 //! that is safe because of rule 1: whoever calls, the frame fails and the host undoes the thaw, the exploit, the
@@ -92,6 +99,11 @@ fn thaw(env: &Env, guard: &Address) -> bool {
     matches!(GuardClient::new(env, guard).try_thaw(), Ok(Ok(())))
 }
 
+/// Rule 6: freeze the pool for this frame (a no-op on a pool that reports itself paused); true if the Guard did.
+fn refreeze(env: &Env, guard: &Address) -> bool {
+    matches!(GuardClient::new(env, guard).try_refreeze(), Ok(Ok(())))
+}
+
 fn launch(env: &Env, wasm: &Bytes) -> Option<Address> {
     match LauncherClient::new(env, &launcher(env)).try_launch(&env.current_contract_address(), wasm) {
         Ok(Ok(a)) => Some(a),
@@ -147,8 +159,44 @@ impl Sandbox {
         };
         let _ = ExploitClient::new(&env, &exploit).try_exploit(&pool);
         let c = verdict(&env, &pool, &verifier, v0);
-        let _ = GuardClient::new(&env, &guard).try_refreeze(); // cosmetic: the whole frame is rolled back anyway
+        let _ = refreeze(&env, &guard); // cosmetic: the whole frame is rolled back anyway
         fail(c)
+    }
+
+    /// Rule 6, the freeze check of an inline or armed claim: freeze (in this frame only), prepare and read `v0`,
+    /// run the same exploit, measure, then fail with the code. A loss code: the freeze does not stop it.
+    pub fn run_frozen(env: Env, pool: Address, verifier: Address, guard: Address, wasm: Bytes) -> Result<(), Error> {
+        if !refreeze(&env, &guard) {
+            return fail(code::FREEZE_FAILED);
+        }
+        let v0 = match before(&env, &pool, &verifier) {
+            Ok(v) => v,
+            Err(c) => return fail(c),
+        };
+        let Some(exploit) = launch(&env, &wasm) else {
+            return fail(code::DEPLOY_FAILED);
+        };
+        let _ = ExploitClient::new(&env, &exploit).try_exploit(&pool);
+        fail(verdict(&env, &pool, &verifier, v0))
+    }
+
+    /// Rule 6 for a claim by address: `run_frozen` with the exploit contract already deployed.
+    pub fn run_frozen_at(
+        env: Env,
+        pool: Address,
+        verifier: Address,
+        guard: Address,
+        exploit: Address,
+    ) -> Result<(), Error> {
+        if !refreeze(&env, &guard) {
+            return fail(code::FREEZE_FAILED);
+        }
+        let v0 = match before(&env, &pool, &verifier) {
+            Ok(v) => v,
+            Err(c) => return fail(c),
+        };
+        let _ = ExploitClient::new(&env, &exploit).try_exploit(&pool);
+        fail(verdict(&env, &pool, &verifier, v0))
     }
 
     pub fn launcher(env: Env) -> Address {

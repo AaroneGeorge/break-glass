@@ -86,7 +86,7 @@ fn row29_the_scorers_repro_missing_auth_theft_of_the_canary_under_an_arm_is_paid
     w.advance(1);
     let out = w.claim_armed(&sp.pool, &steal, &s);
     println!("[row29] armed claim of the missing-auth theft of the canary: {out:?}");
-    assert_eq!(out, Outcome::Paid(BOUNTY, code::MAX_BPS, true));
+    assert_eq!(out, Outcome::Paid(BOUNTY, code::MAX_BPS, true, true));
     assert_eq!(w.bal(&w.xlm, &w.finder), f0, "bond back");
     assert_eq!(w.frozen_by(&sp.guard), FrozenBy::Proven, "the vault stays paused under a hold");
     assert_eq!(w.vault_value(&sp), price0, "rolled back: the canary is still there");
@@ -222,7 +222,7 @@ fn row31_oz_access_control_vault_arms_pays_and_a_copier_meets_enforced_pause() {
     assert!(w.vault_paused(&sp.pool), "paused through OZ's #[only_role(caller, \"pauser\")]");
     assert_eq!(w.try_run_for_real(&steal, &sp.pool, 41), Err(OZ_ENFORCED_PAUSE));
     w.advance(1);
-    assert_eq!(w.claim_armed(&sp.pool, &steal, &s), Outcome::Paid(BOUNTY, code::MAX_BPS, true));
+    assert_eq!(w.claim_armed(&sp.pool, &steal, &s), Outcome::Paid(BOUNTY, code::MAX_BPS, true, true));
     assert_eq!(w.frozen_by(&sp.guard), FrozenBy::Proven);
 }
 

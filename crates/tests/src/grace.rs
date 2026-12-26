@@ -77,7 +77,7 @@ fn a_real_exploit_during_the_grace_is_paid_and_held() {
     w.advance(1);
     assert_eq!(w.claim_armed(&sp.pool, OZ_NORMAL, &s), Outcome::NotPaid(code::NOT_PROVEN));
     let out = w.sealed(&w.whitehat.clone(), &sp.pool, EXPLOIT_OZ, 11);
-    assert_eq!(out, Outcome::Paid(BOUNTY, code::MAX_BPS, true));
+    assert_eq!(out, Outcome::Paid(BOUNTY, code::MAX_BPS, true, true));
     assert_eq!(w.frozen_by(&sp.guard), FrozenBy::Proven, "the grace became a proven hold");
     w.advance(GRACE + 1);
     w.unsigned();

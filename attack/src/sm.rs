@@ -1,6 +1,7 @@
 //! State-machine property test over the Registry lifecycle.
 //!
-//! proptest draws a sequence of operations (commit, sealed claim, copier claim, arm, armed claim, expire, request
+//! proptest draws a sequence of operations (commit, sealed claim, copier claim, a copier arming with the Wasm of a
+//! pending sealed reveal, arm, armed claim, expire, request
 //! withdraw, withdraw, register again, owner unfreeze, owner hold, ratchet, a thief running the attack for real, a
 //! trader's normal round trip that pays fees, a donation, anyone's `gulp`, anyone's `end_grace`, ledger advance) over
 //! three pools of one kit: one without a bond (sealed claims only), one with a bond (freeze first) and one with a
@@ -28,6 +29,10 @@
 //!    recorded). With the
 //!    Guard's arm-only check removed (what 418532a did: any slashed or expired arm unfroze), the fixed walk fails it:
 //!    "Expire { pool: 1 } lifted a freeze held by Owner".
+//! 8. `first_discloser_is_paid` (finding F17): when a copier arms with the Wasm of a pending sealed reveal and his
+//!    arm applies first, the reveal is never refused for it (`Armed`, 21); a real exploit on a healthy pool pays the
+//!    committed payee (invariant 6), and the copier gets back exactly his bond. On 57032af the fixed walk fails it:
+//!    "first_discloser_is_paid: a copier's arm refused the reveal it copied".
 //!
 //! "Healthy" in 2 and 6 is the Sandbox's own first reading (after `prepare`), taken with a rolled-back probe.
 //!
@@ -51,6 +56,12 @@ enum Op {
         who: u8,
     },
     CopierClaim {
+        pool: u8,
+        who: u8,
+    },
+    /// `who`'s sealed reveal is pending; a copier (the thief) arms with its Wasm and his own payee, applied first,
+    /// then the reveal lands in the same ledger.
+    CopierArm {
         pool: u8,
         who: u8,
     },
@@ -116,6 +127,7 @@ fn op() -> impl Strategy<Value = Op> {
         4 => (p.clone(), 0u8..3, 0u8..3).prop_map(|(pool, who, ex)| Op::Commit { pool, who, ex }),
         4 => (p.clone(), 0u8..3).prop_map(|(pool, who)| Op::ClaimSealed { pool, who }),
         1 => (p.clone(), 0u8..3).prop_map(|(pool, who)| Op::CopierClaim { pool, who }),
+        2 => (p.clone(), 0u8..2).prop_map(|(pool, who)| Op::CopierArm { pool, who }),
         3 => (p.clone(), 0u8..2, 0u8..3).prop_map(|(pool, who, ex)| Op::Arm { pool, who, ex }),
         3 => p.clone().prop_map(|pool| Op::ClaimArmed { pool }),
         1 => p.clone().prop_map(|pool| Op::Expire { pool }),
@@ -145,13 +157,15 @@ struct Ghost {
     paid_in_epoch: [i128; 3],
     /// The last commitment each (pool, payee) made: (ex, salt).
     commits: V<((u8, u8), (u8, BytesN<32>))>,
-    /// The open arm's reveal data per pool: (payee, ex, salt), as the finder knows it.
-    arms: [Option<(Address, u8, BytesN<32>)>; 3],
+    /// The open arm's reveal data per pool: (payee, ex, salt, copied), as the finder knows it. `copied`: a copier's
+    /// arm, made with the Wasm of someone else's reveal.
+    arms: [Option<(Address, u8, BytesN<32>, bool)>; 3],
     n: u8,
     total_xlm: i128,
     /// Counters for the report: [steps, paid, not paid, refused, armed, withdrawn, round trips, arms refused on a
-    /// frozen pool, holds that outlived an arm's end, grace holds set, grace holds ended by anyone].
-    stats: [u32; 11],
+    /// frozen pool, holds that outlived an arm's end, grace holds set, grace holds ended by anyone, copiers' arms
+    /// that applied before the reveal they copied].
+    stats: [u32; 12],
 }
 
 struct World {
@@ -201,7 +215,7 @@ impl World {
                 arms: [None, None, None],
                 n: 0,
                 total_xlm,
-                stats: [0; 11],
+                stats: [0; 12],
             },
         }
     }
@@ -247,7 +261,7 @@ impl World {
             );
         }
         self.g.stats[if matches!(out, Outcome::Paid(..)) { 1 } else { 2 }] += 1;
-        if let Outcome::Paid(amount, bps, frozen) = out {
+        if let Outcome::Paid(amount, bps, frozen, _) = out {
             let bounty = self.terms[p].bounty;
             // 1. never_pays_above_the_bounty
             assert!(*amount > 0 && *amount <= bounty, "never_pays_above_the_bounty: {amount} > {bounty}");
@@ -287,20 +301,21 @@ impl World {
         assert_eq!(w.bal(&w.xlm, &w.registry), held, "escrow_is_conserved: Registry balance != escrows + bonds");
     }
 
-    /// Per pool: (frozen, the Guard's record, an arm open).
-    fn freezes(&self) -> [(bool, FrozenBy, bool); 3] {
+    /// Per pool: (frozen, the Guard's record, an arm open, the open arm's last ledger or 0).
+    fn freezes(&self) -> [(bool, FrozenBy, bool, u32); 3] {
         let f = |sp: &Spawned| {
-            (self.w.frozen(&sp.pool), self.w.frozen_by(&sp.guard), self.w.reg().arm_of(&sp.pool).is_some())
+            let arm = self.w.reg().arm_of(&sp.pool);
+            (self.w.frozen(&sp.pool), self.w.frozen_by(&sp.guard), arm.is_some(), arm.map_or(0, |a| a.until))
         };
         [f(&self.pools[0]), f(&self.pools[1]), f(&self.pools[2])]
     }
 
     /// Invariant 7 across one step.
-    fn check_freezes(&mut self, o: &Op, before: [(bool, FrozenBy, bool); 3], now: u32) {
+    fn check_freezes(&mut self, o: &Op, before: [(bool, FrozenBy, bool, u32); 3], now: u32) {
         let after = self.freezes();
         let owners = matches!(o, Op::Unfreeze { .. } | Op::Hold { .. });
         for p in 0..3 {
-            let ((f0, by0, a0), (f1, by1, a1)) = (before[p].clone(), after[p].clone());
+            let ((f0, by0, a0, until0), (f1, by1, a1, _)) = (before[p].clone(), after[p].clone());
             assert_eq!(
                 f1,
                 by1 != FrozenBy::Nobody,
@@ -314,7 +329,10 @@ impl World {
                 continue;
             }
             let grace = self.terms[p].grace_ledgers;
-            let arm_end = by0 == FrozenBy::Arm && a0 && !a1 && grace == 0;
+            // An arm's own freeze ends with the arm when there is no grace, and (F19) when `expire` comes after the
+            // window and the grace both passed: the arm held the pool as long as its terms let it.
+            let late_expire = matches!(o, Op::Expire { pool } if *pool as usize == p) && now >= until0 + grace;
+            let arm_end = by0 == FrozenBy::Arm && a0 && !a1 && (grace == 0 || late_expire);
             let graced = by0 == FrozenBy::Grace
                 && matches!(o, Op::EndGrace { pool } if *pool as usize == p)
                 && now > self.w.guard(&self.pools[p].guard).grace_until();
@@ -327,7 +345,7 @@ impl World {
             );
         }
         for p in 0..3 {
-            let ((f0, by0, a0), (f1, _, a1)) = (before[p].clone(), after[p].clone());
+            let ((f0, by0, a0, _), (f1, _, a1, _)) = (before[p].clone(), after[p].clone());
             if !owners && f0 && f1 && by0 != FrozenBy::Arm && a0 && !a1 {
                 self.g.stats[8] += 1;
             }
@@ -375,6 +393,64 @@ impl World {
                     self.on_claim(p, &out, ex, &payee, &pre, !copier);
                     self.g.commits.retain(|(k, _)| *k != (pool, src));
                 }
+                // A sealed claim committed no later than the open arm settles under it; a paid one ends the arm.
+                if self.w.reg().arm_of(&self.pools[p].pool).is_none() {
+                    self.g.arms[p] = None;
+                }
+            }
+            Op::CopierArm { pool, who: wi } => {
+                let p = pool as usize;
+                let pl = self.pools[p].pool.clone();
+                let Some((_, (ex, s))) = self.g.commits.iter().find(|(k, _)| *k == (pool, wi)).cloned() else {
+                    return;
+                };
+                let payee = who(&self.w, wi);
+                // The reveal is only sent (and its Wasm only public) once it would be taken: the commitment at least
+                // a ledger old, the registration live.
+                let h = self.w.commitment(&payee, &pl, wasm(ex), &s);
+                let now = e.ledger().sequence();
+                let Some(c) = self.w.reg().commit_of(&pl, &h) else { return };
+                if c.at >= now || self.w.reg().registration(&pl).map(|r| r.paid).unwrap_or(true) {
+                    return;
+                }
+                let copier = self.w.thief.clone();
+                let cs = self.salt();
+                let ch = self.w.commitment(&copier, &pl, wasm(ex), &cs);
+                let bond = self.w.bond_of(&pl);
+                let c0 = self.w.bal(&self.w.xlm, &copier);
+                self.w.sign(&copier, self.w.arm_inv(&copier, &pl, &ch, bond));
+                let armed = matches!(self.w.reg().try_arm(&copier, &pl, &ch), Ok(Ok(_)));
+                if armed {
+                    self.g.stats[11] += 1;
+                }
+                let pre = self.pre(p, ex, &payee, false);
+                self.w.unsigned();
+                match self.w.reg().try_claim_sealed(&payee, &pl, &Bytes::from_slice(&e, wasm(ex)), &s) {
+                    Ok(Ok(out)) => {
+                        self.on_claim(p, &out, ex, &payee, &pre, true);
+                        self.g.commits.retain(|(k, _)| *k != (pool, wi));
+                        // 8. first_discloser_is_paid: the copier gets back exactly his bond.
+                        if armed && matches!(out, Outcome::Paid(..)) {
+                            assert_eq!(
+                                self.w.bal(&self.w.xlm, &copier),
+                                c0,
+                                "first_discloser_is_paid: the copier kept more or less than his bond"
+                            );
+                        }
+                    }
+                    r => {
+                        let code = err(r);
+                        assert!(
+                            !(armed && code == 21),
+                            "first_discloser_is_paid: a copier's arm refused the reveal it copied (Armed, 21)"
+                        );
+                    }
+                }
+                if self.w.reg().arm_of(&pl).is_none() {
+                    self.g.arms[p] = None;
+                } else if armed {
+                    self.g.arms[p] = Some((copier, ex, cs, true));
+                }
             }
             Op::Arm { pool, who: wi, ex } => {
                 let p = pool as usize;
@@ -395,7 +471,7 @@ impl World {
                         self.g.stats[4] += 1;
                         assert!(self.w.frozen(&self.pools[p].pool), "arm freezes at once");
                         assert_eq!(self.w.reg().arm_of(&self.pools[p].pool).unwrap().bond, bond);
-                        self.g.arms[p] = Some((payee, ex, s));
+                        self.g.arms[p] = Some((payee, ex, s, false));
                     }
                     r => {
                         if was_frozen && err(r) == 29 {
@@ -406,7 +482,7 @@ impl World {
             }
             Op::ClaimArmed { pool } => {
                 let p = pool as usize;
-                let Some((payee, ex, s)) = self.g.arms[p].clone() else { return };
+                let Some((payee, ex, s, copied)) = self.g.arms[p].clone() else { return };
                 let arm = self.w.reg().arm_of(&self.pools[p].pool);
                 let pre = self.pre(p, ex, &payee, true);
                 let finder_before = arm.as_ref().map(|a| self.w.bal(&self.w.xlm, &a.finder));
@@ -415,7 +491,7 @@ impl World {
                 let r = self.w.reg().try_claim_armed(&payee, &self.pools[p].pool, &Bytes::from_slice(&e, wasm(ex)), &s);
                 if let (Ok(Ok(out)), Some(a)) = (r, arm) {
                     self.g.arms[p] = None;
-                    self.on_claim(p, &out, ex, &payee, &pre, true);
+                    self.on_claim(p, &out, ex, &payee, &pre, !copied);
                     // 4. bond_is_conserved: the bond went to the finder or to the protocol, nowhere else.
                     let to_finder = self.w.bal(&self.w.xlm, &a.finder) - finder_before.unwrap();
                     let to_owner = self.w.bal(&self.w.xlm, &self.w.owner) - owner_before;
@@ -425,7 +501,7 @@ impl World {
                         a.bond
                     );
                     // 6. real_exploit_on_a_healthy_pool_is_paid: and never slashed for it.
-                    if ex < 2 && pre.healthy && pre.live {
+                    if ex < 2 && pre.healthy && pre.live && !copied {
                         assert_eq!(to_finder, a.bond, "real_exploit_on_a_healthy_pool_is_paid: the finder was slashed");
                     }
                 }
@@ -547,7 +623,7 @@ proptest! {
     #![proptest_config(ProptestConfig { cases: cases(), max_shrink_iters: 64, ..ProptestConfig::default() })]
 
     #[test]
-    fn sm_registry_lifecycle_holds_the_seven_invariants(ops in prop::collection::vec(op(), 4..24)) {
+    fn sm_registry_lifecycle_holds_the_eight_invariants(ops in prop::collection::vec(op(), 4..24)) {
         let mut world = World::new();
         world.check();
         for o in &ops {
@@ -655,6 +731,17 @@ fn sm_fixed_walk_through_every_branch() {
         Advance(8),
         Expire { pool: 2 },
         Unfreeze { pool: 2 },
+        // F17: the whitehat's sealed reveal on the bonded pool is pending; the thief arms with its Wasm first. The
+        // reveal still settles and pays the whitehat; the thief's bond comes back. Then on the grace pool, where
+        // the copier's arm comes after an earlier one ended.
+        Advance(3),
+        Commit { pool: 1, who: 1, ex: 0 },
+        Advance(1),
+        CopierArm { pool: 1, who: 1 },
+        Advance(3),
+        Commit { pool: 2, who: 0, ex: 1 },
+        Advance(1),
+        CopierArm { pool: 2, who: 0 },
     ];
     let mut world = World::new();
     world.check();
@@ -664,7 +751,7 @@ fn sm_fixed_walk_through_every_branch() {
     let s = world.g.stats;
     std::println!(
         "[sm-fixed] steps {} paid {} not-paid {} arms {} withdrawals {} round-trips {} arms refused on a frozen pool {} \
-         holds kept past an arm's end {} grace holds {} ended by anyone {}",
+         holds kept past an arm's end {} grace holds {} ended by anyone {} copiers' arms first {}",
         s[0],
         s[1],
         s[2],
@@ -674,7 +761,8 @@ fn sm_fixed_walk_through_every_branch() {
         s[7],
         s[8],
         s[9],
-        s[10]
+        s[10],
+        s[11]
     );
     assert!(
         s[1] >= 2
@@ -685,7 +773,8 @@ fn sm_fixed_walk_through_every_branch() {
             && s[7] >= 1
             && s[8] >= 1
             && s[9] >= 2
-            && s[10] >= 1,
+            && s[10] >= 1
+            && s[11] >= 1,
         "the fixed walk reaches every branch: {s:?}"
     );
 }

@@ -398,6 +398,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "bg-oz-exit-vault"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+ "stellar-access",
+ "stellar-contract-utils",
+ "stellar-macros",
+ "stellar-tokens",
+]
+
+[[package]]
 name = "bg-oz-noauth-vault"
 version = "0.1.0"
 dependencies = [

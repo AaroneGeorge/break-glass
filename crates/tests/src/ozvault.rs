@@ -54,7 +54,7 @@ fn oz_vault_sealed_claim_is_paid_and_frozen_and_the_thief_gets_enforced_pause() 
     assert_eq!(probe(&w, &sp, EXPLOIT_OZ), code::LOSS_BASE + code::MAX_BPS, "the probe proves a total loss");
     let out = w.sealed(&w.whitehat.clone(), &sp.pool, EXPLOIT_OZ, 1);
     println!("[oz] sealed claim: {out:?}");
-    assert_eq!(out, Outcome::Paid(payout_full(&w), code::MAX_BPS, true));
+    assert_eq!(out, Outcome::Paid(payout_full(&w), code::MAX_BPS, true, true));
     assert_eq!(w.bal(&w.xlm, &w.whitehat) - w0, payout_full(&w));
     assert!(w.vault_paused(&sp.pool), "frozen by the Guard through OZ's pause");
     assert_eq!(w.bal(&w.a, &sp.pool), bal0, "the drain ran only in the rolled-back frame");
@@ -76,7 +76,7 @@ fn oz_vault_armed_claim_freezes_first_pays_and_stays_frozen() {
     w.advance(1);
     let out = w.claim_armed(&sp.pool, EXPLOIT_OZ, &s);
     println!("[oz] armed claim: {out:?}");
-    assert_eq!(out, Outcome::Paid(payout_full(&w), code::MAX_BPS, true));
+    assert_eq!(out, Outcome::Paid(payout_full(&w), code::MAX_BPS, true, true));
     assert_eq!(w.bal(&w.xlm, &w.finder), f0, "bond back");
     assert!(w.vault_paused(&sp.pool) && w.bal(&w.a, &sp.pool) == bal0);
     assert_eq!(w.try_run_for_real(EXPLOIT_OZ, &sp.pool, 6), Err(OZ_ENFORCED_PAUSE));
@@ -210,7 +210,7 @@ fn oz_vault_a_donation_under_an_arm_does_not_block_the_claim() {
     assert!(w.vault_value(&sp) > v, "a donation counts at once");
     let out = w.claim_armed(&sp.pool, EXPLOIT_OZ, &s);
     println!("[oz] 20% donated under an arm: {out:?}");
-    assert_eq!(out, Outcome::Paid(payout_full(&w), code::MAX_BPS, true));
+    assert_eq!(out, Outcome::Paid(payout_full(&w), code::MAX_BPS, true, true));
     assert_eq!(w.bal(&w.xlm, &w.finder), f0);
     assert_eq!(w.bal(&w.a, &sp.pool), VAULT_SEED + CANARY + VAULT_SEED / 5, "rolled back, donation still there");
 }

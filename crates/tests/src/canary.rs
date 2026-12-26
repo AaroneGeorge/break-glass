@@ -101,7 +101,7 @@ fn missing_auth_theft_of_the_canary_is_paid_and_frozen() {
     w.advance(1);
     let out = w.claim_armed(&sp.pool, &steal, &s);
     println!("[canary] armed claim: {out:?}");
-    assert_eq!(out, Outcome::Paid(w.terms(0).bounty, code::MAX_BPS, true), "the canary's whole position is gone");
+    assert_eq!(out, Outcome::Paid(w.terms(0).bounty, code::MAX_BPS, true, true), "the canary's whole position is gone");
     assert_eq!(w.bal(&w.xlm, &w.finder), f0, "bond back");
     assert!(w.vault_paused(&sp.pool), "frozen, and it stays frozen");
     assert_eq!(w.frozen_by(&sp.guard), FrozenBy::Proven);

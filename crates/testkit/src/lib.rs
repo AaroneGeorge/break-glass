@@ -87,6 +87,10 @@ pub mod oz_role {
 pub mod oz_noauth {
     soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_oz_noauth_vault.wasm");
 }
+/// The no-auth vault with exits open during a pause: the freeze does not cover its bug (F18).
+pub mod oz_exit {
+    soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_oz_exit_vault.wasm");
+}
 pub mod vault_verifier {
     soroban_sdk::contractimport!(file = "../../target/wasm32v1-none/release/bg_verifier_vault.wasm");
 }
@@ -127,7 +131,7 @@ pub fn with_victim(wasm: &[u8], victim: &Address) -> StdVec<u8> {
 }
 
 pub use guard::FrozenBy;
-pub use registry::{ClaimKind, DisarmReason, Outcome, Registration, Terms};
+pub use registry::{Budget, ClaimKind, DisarmReason, Outcome, Registration, Terms};
 
 pub const U: i128 = 1_0000000; // one unit of a 7-decimal token
 pub const POOL_A: i128 = 1_000 * U; // "USDC"

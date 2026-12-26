@@ -37,7 +37,7 @@ fn row01_registry_pays_only_the_proven_range_above_the_floor_sealed() {
         let r = w.reg_at(&reg).registration(&pool).unwrap();
         assert_eq!(matches!(out, Outcome::Paid(..)), pays, "code {c}: {out:?}");
         assert_eq!(r.paid, pays, "code {c}: only a payout uses the registration up");
-        if let Outcome::Paid(amount, bps, frozen) = out {
+        if let Outcome::Paid(amount, bps, frozen, _) = out {
             assert_eq!(amount, bg_iface::payout(BOUNTY, c - 100_000, FULL_AT), "code {c}: exactly the formula");
             assert_eq!(bps, c - 100_000);
             assert!(frozen);
@@ -353,23 +353,36 @@ fn row04_copier_cannot_redirect_or_block_an_armed_claim() {
 
 #[test]
 fn row04_copier_cannot_redirect_a_sealed_claim_or_replay_it() {
-    let mut w = W::new();
-    let sp = w.spawn(w.terms(0));
-    w.fund_inline(EXPLOIT_COMET);
-    let s = salt(&w.env, 3);
-    w.commit(&w.whitehat, &sp.pool, &w.commitment(&w.whitehat, &sp.pool, EXPLOIT_COMET, &s));
-    // The copier sees the reveal and commits for himself in the same ledger: too young, and it is a new hash.
-    w.commit(&w.thief, &sp.pool, &w.commitment(&w.thief, &sp.pool, EXPLOIT_COMET, &s));
-    w.advance(1);
-    let wasm = bytes(&w.env, EXPLOIT_COMET);
-    let h0 = w.bal(&w.xlm, &w.whitehat);
-    w.unsigned();
-    let Outcome::Paid(amount, ..) = w.reg().claim_sealed(&w.whitehat, &sp.pool, &wasm, &s) else { panic!() };
-    assert_eq!(w.bal(&w.xlm, &w.whitehat) - h0, amount);
-    w.unsigned();
-    assert_eq!(err(w.reg().try_claim_sealed(&w.thief, &sp.pool, &wasm, &s)), 3, "one payout per registration");
-    w.unsigned();
-    assert_eq!(err(w.reg().try_claim_sealed(&w.whitehat, &sp.pool, &wasm, &s)), 3, "the reveal cannot be replayed");
+    // With and without a bond (row 32 has every claim path with a bond): on a bonded pool the copier also arms
+    // with the Wasm he read in the pending reveal, applied first. The reveal still pays its committed payee.
+    for bond in [0, BOND] {
+        let mut w = W::new();
+        let sp = w.spawn(w.terms(bond));
+        w.fund_inline(EXPLOIT_COMET);
+        let s = salt(&w.env, 3);
+        w.commit(&w.whitehat, &sp.pool, &w.commitment(&w.whitehat, &sp.pool, EXPLOIT_COMET, &s));
+        // The copier sees the reveal and commits for himself in the same ledger: too young, and it is a new hash.
+        w.commit(&w.thief, &sp.pool, &w.commitment(&w.thief, &sp.pool, EXPLOIT_COMET, &s));
+        w.advance(1);
+        let t0 = w.bal(&w.xlm, &w.thief);
+        if bond > 0 {
+            w.arm(&w.thief, &sp.pool, &w.commitment(&w.thief, &sp.pool, EXPLOIT_COMET, &salt(&w.env, 30)));
+        }
+        let wasm = bytes(&w.env, EXPLOIT_COMET);
+        let h0 = w.bal(&w.xlm, &w.whitehat);
+        w.unsigned();
+        let out = match w.reg().try_claim_sealed(&w.whitehat, &sp.pool, &wasm, &s) {
+            Ok(Ok(o)) => o,
+            r => panic!("bond {bond}: the whitehat's reveal was refused: {}", err(r)),
+        };
+        let Outcome::Paid(amount, ..) = out else { panic!() };
+        assert_eq!(w.bal(&w.xlm, &w.whitehat) - h0, amount);
+        assert_eq!(w.bal(&w.xlm, &w.thief), t0, "bond {bond}: the copier gains nothing");
+        w.unsigned();
+        assert_eq!(err(w.reg().try_claim_sealed(&w.thief, &sp.pool, &wasm, &s)), 3, "one payout per registration");
+        w.unsigned();
+        assert_eq!(err(w.reg().try_claim_sealed(&w.whitehat, &sp.pool, &wasm, &s)), 3, "the reveal cannot be replayed");
+    }
 }
 
 #[test]
@@ -381,7 +394,7 @@ fn row04_thief_running_the_wasm_for_real_fails_16_of_16_under_freeze_first() {
     w.advance(1);
     let wins = (0..16u8).filter(|n| w.run_for_real(EXPLOIT_COMET, &sp.pool, 120 + n).is_some()).count();
     assert_eq!(wins, 0, "the pool is frozen before the Wasm is public");
-    assert!(matches!(w.claim_armed(&sp.pool, EXPLOIT_COMET, &s), Outcome::Paid(_, _, true)));
+    assert!(matches!(w.claim_armed(&sp.pool, EXPLOIT_COMET, &s), Outcome::Paid(_, _, true, _)));
 }
 
 #[test]
