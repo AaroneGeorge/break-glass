@@ -96,8 +96,8 @@ Finder:
 Protocol:
   register --pool C --guard C --verifier C [--token xlm] --bounty 50 [--full-at 1000] [--min-loss 10]
            [--notice 720] [--bond 5] [--window 12] [--grace 720] [--doc file] [--doc-url url]
-                                         a bond, when set, is at least 1% of the bounty; window + grace at most
-                                         4,320 ledgers (checked before anything is sent)
+                                         a bond, when set, is at least 1% of the bounty, and window + grace + 1 is
+                                         at most 4,320 ledgers (checked before anything is sent)
   protect <vault|pool> --source <owner> --bounty 50 [--bond 5] [terms as for register] [--shape pauser|role|comet]
           [--role pauser] [--setter set_pauser] [--weights 1,4] [--registry C...] [--out file]
                                          put Break Glass in front of a vault or pool you deployed and control, in
@@ -350,10 +350,12 @@ function termsFromFlags() {
   };
 }
 
-/** The Registry's register rules on bond and grace, checked before anything is sent (BadBond 19, BadGrace 30). */
+/** The Registry's register rules on bond and grace, checked before anything is sent (BadBond 19, BadGrace 30).
+ *  With a bond: bond >= 1% of the bounty, and arm_window + grace_ledgers + 1 <= 4,320. */
 function checkTerms(t: ReturnType<typeof termsFromFlags>) {
   if (t.bond > 0n && t.bond * 100n < t.bounty) fail(`--bond ${units(t.bond)}: with a bond, it must be at least 1% of the bounty (${units((t.bounty + 99n) / 100n)}); the Registry refuses it (BadBond, #19)`);
-  if (t.armWindow + t.graceLedgers > 4_320) fail(`--window ${t.armWindow} + --grace ${t.graceLedgers} = ${t.armWindow + t.graceLedgers} ledgers: at most 4,320 (an arm's whole hold must fit the arm budget); the Registry refuses it (BadGrace, #30)`);
+  // Only with a bond: bond 0 turns arming off, and the Registry's own bounds on grace still apply.
+  if (t.bond > 0n && t.armWindow + t.graceLedgers + 1 > 4_320) fail(`--window ${t.armWindow} + --grace ${t.graceLedgers} + 1 = ${t.armWindow + t.graceLedgers + 1} ledgers: with a bond, window + grace + 1 must be at most 4,320 (an arm's whole hold must fit the arm budget); the Registry refuses it (BadGrace, #30)`);
   return t;
 }
 
@@ -740,8 +742,8 @@ async function main() {
 
     case "register": {
       const bg = clientFor(o.pool);
-      const terms = checkTerms(termsFromFlags());
       const protocol = key("bg-owner");
+      const terms = checkTerms(termsFromFlags());
       const r = await bg.register(protocol, { pool: need(o.pool, "--pool"), guard: need(o.guard, "--guard"), verifier: need(o.verifier, "--verifier"), token: token(bg, o.token ?? "xlm"), terms });
       check(r, "register");
       return out(`registered ${o.pool}; tx ${tx(bg, r)}`, { ok: true, pool: o.pool, tx: r.hash });
