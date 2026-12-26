@@ -16,18 +16,19 @@
 //             on the paused vault, as the check said. Output: deployments/evidence/exit-vault-<date>.json
 //
 // Keys are made in memory and never printed or written; the CLI gets K's secret in one environment variable.
-// Usage: node sdk/dist/scripts/bg-protect.js [--exit] [--work <dir>]
+// Usage: node sdk/dist/scripts/bg-protect.js [--exit] [--work <dir>]   (default work folder: target/bg-protect)
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { Contract, Keypair, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { BreakGlass, explainOutcome, runnerOp, units } from "../sdk/src/index.js";
 import { Book, U, XLM, buyWithXlm, deployContract, gitCommit, loadDeployment, repoRoot, sha256Hex, uploadIfMissing, wasmSource, readWasm, withVictim, writeJson } from "../sdk/src/node/index.js";
 import { randomBytes, scAddress, scI128 } from "../sdk/src/util.js";
 
-const { values: o } = parseArgs({ options: { exit: { type: "boolean", default: false }, work: { type: "string", default: "/data/scratch/hackathons/bg-r9/protect" } } });
+const { values: o } = parseArgs({ options: { exit: { type: "boolean", default: false }, work: { type: "string", default: "target/bg-protect" } } });
 const ROOT = repoRoot();
+o.work = resolve(ROOT, o.work!); // relative paths are taken from the repository root (target/ is git-ignored)
 const D = loadDeployment();
 const C = D.contracts;
 const bg = new BreakGlass({ deployment: D, rpcUrl: process.env.RPC_URL ?? D.rpcUrl });
