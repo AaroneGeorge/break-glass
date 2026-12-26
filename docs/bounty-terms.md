@@ -31,11 +31,13 @@ are the document whose sha256 every registration pins as `terms.doc_hash`. The d
    claim, paid or not (`Proven`, `Unpaid`), a found-broken pool, a pin change, a superseded arm (term 4), or when
    the protocol has taken the Guard's role back (`RoleLost`, at the reveal or at `expire`). A reveal that proves
    nothing (`Slashed`), or an `expire` by anyone after the arm's last ledger with the role still held
-   (`Expired`), gives the bond to the protocol and adds a strike. Strikes decay one per 720 ledgers, counted from
-   the last ledger of the latest such arm's grace hold (term 6), or from its `expire` when that came later.
+   (`Expired`), gives the bond to the protocol and adds a strike. A bond whose recipient cannot receive it (an
+   account merged or a trustline removed since) joins the pool's escrow instead, and the arm ends all the same.
+   Strikes decay one per 720 ledgers, counted from the last ledger of the latest such arm's grace hold (term 6), or
+   from its `expire` when that came later.
 6. **Grace and holds.** After `Slashed` the arm's own freeze stays for `grace_ledgers` from the reveal; after
-   `Expired`, until `grace_ledgers` after the arm's last ledger, so an `expire` that comes later than that lifts the
-   freeze at once. This grace hold ends when the protocol releases it (at any time) or when anyone calls
+   `Expired`, through the ledger `grace_ledgers` after the arm's last ledger, so an `expire` on that ledger still
+   holds it through that ledger, and one that comes later lifts the freeze at once. This grace hold ends when the protocol releases it (at any time) or when anyone calls
    `end_grace` after its last ledger. Every other freeze is a hold that only the protocol lifts: after a payout, a
    found-broken pool, a pin change, a proven loss under an arm that is not paid, and the protocol's own freeze. A
    grace hold never replaces such a hold.
@@ -47,8 +49,10 @@ are the document whose sha256 every registration pins as `terms.doc_hash`. The d
    at least 1% of the bounty. Sealed claims need no budget.
 8. **Freeze check.** After a proven loss, the claim runs the same exploit a second time against the pool frozen,
    in its own rolled-back frame, and reports `freeze_blocks` in the outcome and the `Claimed` event: true if it
-   proved no loss there, false if it still took value or the pool could not be frozen. It never changes whether
-   or how much is paid. True says only that this exploit took nothing while the pool was frozen.
+   proved no loss there; false if it still took value, the pool could not be frozen, or the second run failed in
+   any other way. Its answer never changes whether or how much is paid. But both runs share the transaction's
+   limits (400M instructions, 40 MB of memory), so an exploit is paid only if it fits twice; the claim's
+   simulation shows the cost of both. True says only that this exploit took nothing while the pool was frozen.
 9. **Escrow.** The protocol withdraws the escrow only after `request_withdraw` and a full `notice_ledgers`, never
    while an arm is open; claims keep paying during the notice. After a payout the rest can be withdrawn at once.
 10. **Safe harbour.** The exploit runs only inside frames that are always rolled back, so testing through Break

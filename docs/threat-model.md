@@ -98,6 +98,7 @@ exploit a ledger later; the thaw happens only inside the rolled-back frame.
 | Copier redirects, replays or races a claim | the commitment binds the payee and salt; freeze first stops a thief who sees the arm (16 of 16 on testnet). Without an arm, a thief whose run was signed in advance and sent in the same moment as the reveal drained the pool 11 of 16 (`deployments/evidence/race-2026-12-25.json`): two ready transactions in the same ledger, an upper bound for a copier who must react with one copy (one with a node of his own sending many copies can do better: a ledger's transactions are ordered by hash, not fee), so the defence is freeze first, not winning the order | 4, 14 |
 | A copier reads the Wasm of a pending sealed reveal and arms with it first, with his own payee: the reveal was refused (`Armed`) and his own reveal a ledger later took the bounty (F17, found in review; the copier tests had used no bond) | a sealed claim whose commitment is no newer than the open arm settles under it and pays its payee; the arm ends `Superseded` (bond back, nothing gained). A commitment made after an arm is refused while the arm is open, so an honest arm keeps its priority | 32 |
 | A freeze that does not stop the attack: the pause leaves the exploited path open (a vault whose exits stay open during a pause), and the bounty pays for a freeze that protects nothing (F18) | the freeze check: after the proof the claim runs the same exploit against the frozen pool and publishes `freeze_blocks`; false on such a pool, true on Comet and the OZ vault. The payout is unchanged either way | 33 |
+| A copier who arms first and then makes his account unable to receive (merges it, removes a trustline): returning his bond failed, so the sealed claim that ended his arm failed whole and its Wasm went public; a finder who could not receive made `expire` fail for good (F20) | a bond whose recipient cannot receive it joins the pool's escrow, so nothing that ends an arm can be made to fail by the account it pays | 32 |
 | An unbounded permissionless freeze: a griefer re-arms after every grace and keeps a pool frozen almost all day (about 6,000 XLM a day on the demo terms), and an `expire` sent late started a full grace of its own (F19) | the arm budget (4,320 ledgers of arm-held freeze per 17,280-ledger period, `ArmBudget`), the expiry's grace counted from the window's end, and a bond of at least 1% of the bounty | 34 |
 | Squatting a pool or a Guard | the target's own role getter, the owner's signature, call-list caps | 5, 17 |
 | Verifier, pool or Guard code swapped | code-hash pins; a full notice after a change before the escrow can leave | 6 |
@@ -245,8 +246,11 @@ These are design limits, not bugs. A protocol should read them before it relies 
    to other protocols, oracle manipulation that hurts someone else, governance capture, stolen keys, front-end
    attacks and anything off-chain are outside it.
 3. **It proves only what fits in one transaction.** The exploit, the measurement and the settlement share one
-   transaction's budget (400M instructions on testnet per `stellar network settings`, 25 Dec 2026; a proven Comet claim costs about 50M). Exploits that
-   need several transactions, several ledgers, time to pass, or another party's later action cannot be proven.
+   transaction's budget (400M instructions on testnet per `stellar network settings`, 25 Dec 2026). A proven claim
+   runs the exploit twice, the second time against the frozen pool for the freeze check, so the exploit must fit
+   twice: a proven Comet claim measured 71.9M instructions and 17.0 MB with the check, and the claim's simulation
+   shows the whole cost. Exploits that need several transactions, several ledgers, time to pass, or
+   another party's later action cannot be proven.
 4. **It needs the attack's capital, and that capital is locked for good.** An inline exploit runs at its own
    contract address (`exploit_address(sha256(wasm))`), funded beforehand; the funding stands in for a flash loan.
    No claim spends it, because the run is rolled back, but nothing can ever withdraw it either: the Launcher
