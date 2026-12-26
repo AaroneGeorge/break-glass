@@ -127,6 +127,32 @@ unchanged; the claim is paid because the exploit takes the verifier's canary pos
 | The claim: the canary's 100% loss, the full 50 XLM; the vault keeps its 1,001 TUSDC and stays paused; `freeze_blocks` true | [tx af5c59db...](https://stellar.expert/explorer/testnet/tx/af5c59db225ff5c8d5d8cb0dfc7013e16ba38777864ffd59c763e3759c69adce) |
 | The thief's run, signed before the arm: `EnforcedPause`, `Error(Contract, #1000)` | [tx c8f70ccd...](https://stellar.expert/explorer/testnet/tx/c8f70ccda57f4f4c475bf76d70ba6da0614bfc3487411d26c86c25293d82af3b) |
 
+**When the pause does not stop the attack: `freeze_blocks` false.** The open-exit vault
+([`test-fixtures/oz-exit-vault`](../test-fixtures/oz-exit-vault/src/lib.rs), a test fixture) is OZ's `FungibleVault`
+whose `withdraw` never asks the holder to authorize and, as many vaults choose, stays open during a pause. A throwaway
+key deployed a pair and protected one with `bg protect` (its own kit from the KitFactory; no core contract deployed).
+The finder, another throwaway key, armed and claimed with `cli/bg arm` and `cli/bg claim`. 9 of 9 checks
+([evidence](../deployments/evidence/exit-vault-2026-12-26.json)).
+
+| Step | On testnet |
+|---|---|
+| The bug run for real on the unprotected twin: the depositor's position taken, 1,000 -> 0 | [tx b4492372...](https://stellar.expert/explorer/testnet/tx/b4492372098722ac45ba84168baf2f6f73873a23de381a3b39ae78d703546d3a) |
+| Arm on the protected vault [CDRSLABL...](https://stellar.expert/explorer/testnet/contract/CDRSLABLWTE4MTZF4UDSC64OZ4HNWNGK274ARF2GDBXLHU3JFI2HKU5Y): bond posted, paused at once | [tx 63403d82...](https://stellar.expert/explorer/testnet/tx/63403d824a6ac2264c04505ea91545cc00f56d917b77b82b4d53da94eac9786f) |
+| The claim: the canary's 100% loss, the full 50 XLM; the vault keeps its 1,001 TUSDC and stays paused (Proven); `freeze_blocks` **false** | [tx 1db07176...](https://stellar.expert/explorer/testnet/tx/1db07176248a530a3e388112f868c175ef94d0fd6f5e02510ef3c948a543ae7d) |
+| The thief's run, signed before the arm and sent after the claim: it goes through on the paused vault, as the check said | [tx a4569f04...](https://stellar.expert/explorer/testnet/tx/a4569f04cfdd29401af1e861c307a90b6f6f39f50e30c8b438ff4cb2c9c5a729) |
+
+**`bg protect` on contracts a team deployed itself.** A throwaway key deployed an OzVault, an OzRoleVault and a Comet
+pool (`ef4cbfad`, `init` from its own account) and protected each through the CLI with `--source env:VAR`, after a
+`--dry-run`. 20 of 20 checks ([evidence](../deployments/evidence/protect-2026-12-26.json)). On the OzVault the first
+run stopped at `register` (a bounty the key could not pay, `Error(Contract, #10)`) after the role had gone to the
+Guard; the same command with a smaller bounty resumed it and sent only `register`.
+
+| Shape | Target | Its own Registry | `register` |
+|---|---|---|---|
+| pauser | [CAJAU57T...](https://stellar.expert/explorer/testnet/contract/CAJAU57TMQLELXTBGBLQUI3LHZR2YTJNFJZPDGTBZVKHKT23WPSX2AXW) | [CBPSC437...](https://stellar.expert/explorer/testnet/contract/CBPSC437CZLNYRUY37NRD576LA36E3J4NZDIY5AAQ7BKOFFN2WO4EQTD) | [tx fa541177...](https://stellar.expert/explorer/testnet/tx/fa541177062d5d9ba939d92df57a36fba1a2ffce918ade6c7449fc8daf8ae750) (resumed) |
+| role | [CCUNO556...](https://stellar.expert/explorer/testnet/contract/CCUNO556LTU7OAP3MBJCCIEEOPQIHKOBDRNKKLKEZCBW5OMFPJDKNE6S) | [CDPBML2Z...](https://stellar.expert/explorer/testnet/contract/CDPBML2ZRKUJTGLXO6YUKULBG2RJ3CRMAQ6RV5WT4AAB7JJT4O3M37MQ) | [tx e0dfeff9...](https://stellar.expert/explorer/testnet/tx/e0dfeff94fe470b643f21aa2deb2b3f793c5b6fede28b042d9f2236e3ef4d2e0) |
+| comet | [CBXBVZ32...](https://stellar.expert/explorer/testnet/contract/CBXBVZ324TLRCUSK6DQENDFPNECOJPKOJ7MRHOYWHGRNSBXBX2SCSY6F) | [CDWNY2YS...](https://stellar.expert/explorer/testnet/contract/CDWNY2YSGBMLA2Y3O7OZ3FMPGOJ3YTGWMODKXA6A2HKF3CZEHJRWWTWQ) | [tx 6a081c26...](https://stellar.expert/explorer/testnet/tx/6a081c26a0079f922e4342f90cca699e1537d966228263bf2b093b49fcb3f367) |
+
 **What the vault verifier supports.** Only vaults whose `total_assets` is exactly their own balance, which is
 OpenZeppelin's default. Its constructor refuses a vault that counts assets deployed elsewhere (`NotIdle`), a reading
 that finds `total_assets` above the balance pays nothing (1003), and capital moved out inside a claim's frame reads 1006
