@@ -250,7 +250,11 @@ impl W {
         env.cost_estimate().budget().reset_unlimited();
         env.ledger().with_mut(|l| l.sequence_number = 1_000);
         let issuer = Address::generate(&env);
-        let xlm = env.register_stellar_asset_contract_v2(issuer.clone()).address();
+        let xlm = env.register_stellar_asset_contract_v2(issuer.clone());
+        // Revocable, so a test can make an account unable to receive (as a merged account or a removed trustline
+        // would on the network): `W::cannot_receive`.
+        xlm.issuer().set_flag(soroban_sdk::testutils::IssuerFlags::RevocableFlag);
+        let xlm = xlm.address();
         let a = env.register_stellar_asset_contract_v2(issuer.clone()).address();
         let b = env.register_stellar_asset_contract_v2(issuer.clone()).address();
         let owner = Address::generate(&env);
@@ -352,6 +356,13 @@ impl W {
 
     pub fn transfer_inv(&self, tok: &Address, from: &Address, to: &Address, amt: i128) -> Inv {
         inv(tok, "transfer", self.v((from.clone(), to.clone(), amt)))
+    }
+
+    /// `who` can no longer receive XLM (the issuer deauthorizes its balance), as an account merged after it armed,
+    /// or a trustline removed, could not on the network.
+    pub fn cannot_receive(&self, who: &Address) {
+        self.sign(&self.issuer, inv(&self.xlm, "set_authorized", self.v((who.clone(), false))));
+        token::StellarAssetClient::new(&self.env, &self.xlm).set_authorized(who, &false);
     }
 
     pub fn mint(&self, t: &Address, to: &Address, amt: i128) {

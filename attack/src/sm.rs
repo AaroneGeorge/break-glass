@@ -331,7 +331,7 @@ impl World {
             let grace = self.terms[p].grace_ledgers;
             // An arm's own freeze ends with the arm when there is no grace, and (F19) when `expire` comes after the
             // window and the grace both passed: the arm held the pool as long as its terms let it.
-            let late_expire = matches!(o, Op::Expire { pool } if *pool as usize == p) && now >= until0 + grace;
+            let late_expire = matches!(o, Op::Expire { pool } if *pool as usize == p) && now > until0 + grace;
             let arm_end = by0 == FrozenBy::Arm && a0 && !a1 && (grace == 0 || late_expire);
             let graced = by0 == FrozenBy::Grace
                 && matches!(o, Op::EndGrace { pool } if *pool as usize == p)

@@ -27,8 +27,8 @@
 //! own freeze (`Guard.hold`, or a `forward` of a call in the freeze list).
 //!
 //! **Arm budget** (F19). Arming is permissionless, so the freeze it makes is bounded: each arm reserves the most
-//! it can hold the pool, `arm_window + grace_ledgers + 1` ledgers (its own ledger through the first ledger anyone
-//! may lift it), of the pool's `ARM_BUDGET_LEDGERS` (4,320, about six hours) per `ARM_BUDGET_PERIOD` (17,280, about
+//! it can hold the pool, `arm_window + grace_ledgers + 1` ledgers (its own ledger through the grace's last ledger;
+//! anyone may lift it on the ledger after), of the pool's `ARM_BUDGET_LEDGERS` (4,320, about six hours) per `ARM_BUDGET_PERIOD` (17,280, about
 //! a day); an arm that does not fit is refused (`ArmBudget`, 33) until the period ends, with no owner action needed. A bond must be at least `MIN_BOND_BPS` (1%) of the bounty, so the
 //! budget always costs a griefer in proportion to the pool's bounty. An expiry's grace counts from the window's
 //! end, so from `arm_window + grace_ledgers + 1` ledgers after an arm, anyone can lift its freeze with one call
@@ -55,8 +55,9 @@
 //!   froze still proves a loss (F10); after a proof the pool stays frozen (`Proven`).
 //! - The freeze check (F18): after a proven loss the same exploit runs again in a second erased frame against the
 //!   pool frozen (`Sandbox.run_frozen`). `freeze_blocks` in the outcome and the `Claimed` event is true when it
-//!   proved no loss there. False (the freeze does not stop this attack, or the pool could not be frozen) changes
-//!   nothing about the payout.
+//!   proved no loss there. False (the freeze does not stop this attack, the pool could not be frozen, or the second
+//!   run failed in another way) changes nothing about the payout; but both runs share the transaction's limits, so
+//!   an exploit is paid only if it fits twice.
 //! - "Proven" is decided in the Sandbox against the reading taken in the same frame just before the exploit,
 //!   never against the verifier's floor, so value accrued since registration cannot turn a real exploit into a
 //!   slash.
@@ -299,8 +300,8 @@ pub struct Armed {
 /// Published for every settled claim, paid or not. `code` is the code table value (`bg_iface::code`).
 /// `freeze_blocks` is the freeze check (F18), run only after a proven loss (`loss_bps > 0`): true if the same
 /// exploit, run again against the pool frozen, proved no loss. With `loss_bps > 0` and `freeze_blocks` false the
-/// freeze does not stop this attack (or the pool could not be frozen in the frame). Always false when nothing was
-/// proven.
+/// freeze does not stop this attack, the pool could not be frozen in the frame, or that run failed in another way
+/// (1003 to 1005). Always false when nothing was proven.
 #[contractevent]
 pub struct Claimed {
     #[topic]
@@ -315,6 +316,8 @@ pub struct Claimed {
     pub freeze_blocks: bool,
 }
 
+/// An arm ended. `bond_to` is where its bond went: the finder, the protocol, or the Registry itself when that
+/// account could not receive it (the bond then joins the pool's escrow).
 #[contractevent]
 pub struct Disarmed {
     #[topic]
@@ -470,6 +473,19 @@ fn pay(env: &Env, tok: &Address, to: &Address, amount: i128) {
     }
 }
 
+/// Return or slash an arm's bond. If `to` cannot receive it (an account merged since it armed, a trustline
+/// removed, a balance deauthorized), the bond joins the pool's escrow instead, so the account an arm pays can never
+/// make the step that ends the arm fail: not a sealed claim that settles under it (F20), not `expire`. Where the
+/// bond went: `to`, or the Registry itself.
+fn pay_bond(env: &Env, r: &mut Registration, to: &Address, amount: i128) -> Address {
+    let me = env.current_contract_address();
+    if amount <= 0 || matches!(token::TokenClient::new(env, &r.token).try_transfer(&me, to, &amount), Ok(Ok(()))) {
+        return to.clone();
+    }
+    r.escrow = r.escrow.saturating_add(amount);
+    me
+}
+
 /// Freeze and hold (`why`: FoundBroken, Proven or PinChanged). True if the Guard did; false if it no longer holds
 /// the role (the owner took it back), and then the freeze is the owner's to keep or lift.
 fn try_lock(env: &Env, guard: &Address, why: FrozenBy) -> bool {
@@ -493,7 +509,8 @@ fn bond_now(env: &Env, r: &Registration) -> i128 {
 }
 
 /// End an open arm. The bond goes to the finder (`Proven`, `FoundBroken`, `PinChanged`, `RoleLost`, `Unpaid`,
-/// `Superseded`) or to the protocol (`Slashed`, `Expired`, which also add a strike). For `Slashed` and `Expired` the
+/// `Superseded`) or to the protocol (`Slashed`, `Expired`, which also add a strike); to the pool's escrow if that
+/// account cannot receive it (`pay_bond`). For `Slashed` and `Expired` the
 /// Guard keeps the arm's own freeze (`FrozenBy::Arm`) as a grace hold for `terms.grace_ledgers` (from the reveal,
 /// or from the window's end for an expiry; with 0, a grace already over, and for `RoleLost`, it lifts it); never an
 /// owner's hold or a lock (for `RoleLost` it records the freeze as the owner's). `try_` calls.
@@ -501,8 +518,7 @@ fn disarm(env: &Env, pool: &Address, r: &mut Registration, reason: DisarmReason)
     let Some(arm) = get_arm(env, pool) else { return };
     env.storage().persistent().remove(&Key::Arm(pool.clone()));
     let slashed = matches!(reason, DisarmReason::Slashed | DisarmReason::Expired);
-    let to = if slashed { r.owner.clone() } else { arm.finder.clone() };
-    pay(env, &r.token, &to, arm.bond);
+    let to = pay_bond(env, r, &if slashed { r.owner.clone() } else { arm.finder.clone() }, arm.bond);
     let now = env.ledger().sequence();
     let g = GuardClient::new(env, &r.guard);
     // The grace hold's last ledger: from the reveal for a slash (its Wasm is public from then), from the end of the
@@ -513,7 +529,9 @@ fn disarm(env: &Env, pool: &Address, r: &mut Registration, reason: DisarmReason)
         DisarmReason::Expired => arm.until.saturating_add(r.terms.grace_ledgers),
         _ => now,
     };
-    let unfrozen = if slashed && until > now {
+    // The hold lasts through `until` (`end_grace` is accepted after it), so an expiry on that very ledger still
+    // holds it; with a grace of 0 nothing is held.
+    let unfrozen = if slashed && r.terms.grace_ledgers > 0 && until >= now {
         if matches!(g.try_grace(&until), Ok(Ok(true))) {
             GraceHeld { pool: pool.clone(), until }.publish(env);
         }
@@ -731,8 +749,8 @@ fn check_terms(env: &Env, t: &Terms) {
     }
 }
 
-/// The most one arm can keep the pool frozen before anyone may lift it: its own ledger, the window, the grace, and
-/// the ledger after them (where `expire` or `end_grace` is first accepted). What an arm reserves of the budget.
+/// The most ledgers one arm can keep the pool frozen before anyone may lift it: from its own ledger through the last
+/// ledger of its grace (`expire` or `end_grace` is accepted on the ledger after). What an arm reserves of the budget.
 fn arm_hold(t: &Terms) -> u32 {
     t.arm_window + t.grace_ledgers + 1
 }

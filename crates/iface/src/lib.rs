@@ -140,8 +140,8 @@ pub struct Reading {
 /// What a claim returns. `Paid(amount, loss_bps, frozen, freeze_blocks)`: `frozen` is false only if the freeze
 /// call failed (the role was taken back after `register`); the bounty is still paid. `freeze_blocks` is the freeze
 /// check: the same exploit, run again in a second rolled-back frame against the pool frozen, proved no loss there.
-/// False means it still took value while frozen (or the pool could not be frozen in the frame): the freeze does
-/// not stop this attack, and the bounty is paid all the same. `NotPaid(code)` carries the code table value.
+/// False means it still took value while frozen, the pool could not be frozen in the frame, or that run failed in
+/// another way (1003 to 1005): the freeze is not shown to stop this attack, and the bounty is paid all the same. `NotPaid(code)` carries the code table value.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Outcome {

@@ -243,6 +243,50 @@ fn row32_an_older_sealed_claim_that_proves_nothing_leaves_the_arm_alone() {
     assert!(matches!(w.claim_armed(&sp.pool, EXPLOIT_COMET, &s), Outcome::Paid(..)));
 }
 
+#[test]
+fn row32_a_copier_who_cannot_take_his_bond_back_cannot_block_the_sealed_claim() {
+    // The repro of finding F20, found in review of the F17 fix: the copier arms first, then makes his account unable
+    // to receive (merged, a trustline removed; here the issuer deauthorizes it). Ending his arm returns his bond, and
+    // a refund that failed made the whole sealed claim fail, with its Wasm now public. The bond joins the pool's
+    // escrow instead.
+    let mut w = W::new();
+    let sp = w.spawn(w.terms(BOND));
+    w.fund_inline(EXPLOIT_COMET);
+    let s = salt(&w.env, 12);
+    w.commit(&w.whitehat, &sp.pool, &w.commitment(&w.whitehat, &sp.pool, EXPLOIT_COMET, &s));
+    w.advance(1);
+    let copier = w.thief.clone();
+    let c0 = w.bal(&w.xlm, &copier);
+    copier_arms(&w, &copier, &sp.pool, EXPLOIT_COMET, 49);
+    w.cannot_receive(&copier);
+    let (h0, e0) = (w.bal(&w.xlm, &w.whitehat), w.registration(&sp.pool).escrow);
+    w.unsigned();
+    let out = settled(w.reg().try_claim_sealed(&w.whitehat, &sp.pool, &wasm_of(&w, EXPLOIT_COMET), &s));
+    let Outcome::Paid(amount, ..) = out else { panic!("not paid: {out:?}") };
+    println!("[row32] a copier who cannot receive his bond back: the sealed claim {out:?}");
+    assert_eq!(w.bal(&w.xlm, &w.whitehat) - h0, amount, "the first to disclose is paid");
+    assert!(w.reg().arm_of(&sp.pool).is_none(), "the copier's arm ended");
+    assert_eq!(w.registration(&sp.pool).escrow, e0 - amount + BOND, "his bond joined the escrow");
+    assert_eq!(w.bal(&w.xlm, &copier), c0 - BOND, "and he lost it");
+}
+
+#[test]
+fn row32_an_expire_whose_finder_cannot_receive_the_bond_still_ends_the_arm() {
+    // RoleLost returns the bond: a finder who cannot receive it made `expire` fail for good, and the open arm kept
+    // refusing every newer commitment. The bond joins the escrow and the arm ends.
+    let mut w = W::new();
+    let sp = w.spawn_role_vault(w.terms_grace(BOND));
+    let _ = w.armed(&sp.pool, HARMLESS, 50);
+    w.set_role(&sp.pool, &sp.guard, false);
+    w.cannot_receive(&w.finder.clone());
+    let e0 = w.registration(&sp.pool).escrow;
+    w.advance(WINDOW + 1);
+    w.unsigned();
+    assert!(w.reg().try_expire(&sp.pool).is_ok(), "expire ends the arm");
+    assert!(w.reg().arm_of(&sp.pool).is_none());
+    assert_eq!(w.registration(&sp.pool).escrow, e0 + BOND, "the bond joined the escrow");
+}
+
 // ------------------------------------------------------------------------------------------------ row 33 (F18)
 
 /// A field of the last `claimed` event, decoded from the event's data map.
@@ -465,6 +509,26 @@ fn row34_an_expire_after_the_window_and_the_grace_lifts_the_freeze_at_once() {
     w.expire(&sp.pool);
     assert!(!w.frozen(&sp.pool) && w.frozen_by(&sp.guard) == FrozenBy::Nobody, "lifted at once");
     assert_eq!(w.registration(&sp.pool).strikes, 1, "still a strike");
+}
+
+#[test]
+fn row34_an_expire_on_the_last_grace_ledger_still_holds_through_it() {
+    // The grace lasts through its last ledger (`end_grace` is accepted after it), so an expiry landing on that
+    // ledger holds the pool through it too. Found in review: it lifted the freeze a ledger early.
+    let mut w = W::new();
+    let sp = w.spawn(w.terms_grace(BOND));
+    let t0 = w.env.ledger().sequence();
+    junk_arm(&w, &sp.pool, 102).unwrap();
+    w.advance(WINDOW + GRACE);
+    assert_eq!(w.env.ledger().sequence(), t0 + WINDOW + GRACE);
+    w.expire(&sp.pool);
+    assert_eq!(w.frozen_by(&sp.guard), FrozenBy::Grace, "held through the grace's last ledger");
+    assert_eq!(w.guard(&sp.guard).grace_until(), t0 + WINDOW + GRACE);
+    w.unsigned();
+    assert_eq!(err(w.reg().try_end_grace(&sp.pool)), 32, "GraceNotOver on that ledger");
+    w.advance(1);
+    w.unsigned();
+    assert!(w.reg().end_grace(&sp.pool), "anyone ends it on the next");
 }
 
 #[test]
