@@ -544,10 +544,14 @@ export class BreakGlass {
 
   /**
    * After the arm window: bond to the protocol and a strike (the next arm costs double); the arm's own freeze is
-   * lifted, never an owner's hold. Anyone may call it.
+   * kept as a grace hold through `grace_ledgers` after the window's last ledger (lifted at once when that is 0 or
+   * has passed), never an owner's hold. If the Guard lost its role (`RoleLost`) or a pin changed, the bond goes back
+   * to the finder. A bond its recipient cannot receive joins the pool's escrow (`disarmed.bond_to` is then the
+   * Registry). Anyone may call it. Padded like a claim: a refused bond transfer is a rolled-back frame, whose writes
+   * the simulation undercounts (`pad.ts`).
    */
   async expire(submitter: Keypair, pool: string) {
-    const r = await this.invoke<bigint>(submitter, this.registryClient(), "expire", { pool });
+    const r = await this.invoke<bigint>(submitter, this.registryClient(), "expire", { pool }, { pad: true });
     return { ...r, disarmed: registryEvents(r.events, this.registryId).find((e) => e.name === "disarmed") };
   }
 
