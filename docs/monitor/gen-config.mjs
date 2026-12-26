@@ -1,6 +1,8 @@
 // Writes docs/monitor/config/ (OpenZeppelin Monitor config for Break Glass on Stellar testnet) from
 // deployments/testnet.json. The contract ids change on every redeploy: run this again after one.
-//   node docs/monitor/gen-config.mjs [deployments/testnet.json] [webhook URL]
+//   node docs/monitor/gen-config.mjs [deployments/testnet.json] [webhook URL] [RPC URL]
+// The RPC URL defaults to the deployment's; give the local rpc-shim.mjs (http://127.0.0.1:18932) for OZ Monitor
+// v1.7.0, which cannot parse today's Stellar RPC getEvents responses without it (README.md, "Running it").
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,7 +20,7 @@ write("networks/stellar_testnet.json", {
   network_type: "Stellar",
   slug: "stellar_testnet",
   name: "Stellar Testnet",
-  rpc_urls: [{ type_: "rpc", url: { type: "plain", value: d.rpcUrl ?? "https://soroban-testnet.stellar.org" }, weight: 100 }],
+  rpc_urls: [{ type_: "rpc", url: { type: "plain", value: process.argv[4] ?? d.rpcUrl ?? "https://soroban-testnet.stellar.org" }, weight: 100 }],
   network_passphrase: d.passphrase ?? "Test SDF Network ; September 2015",
   block_time_ms: 5000,
   confirmation_blocks: 1,

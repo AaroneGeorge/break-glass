@@ -1,0 +1,60 @@
+{
+  "note": "Webhook POSTs captured from OpenZeppelin Monitor v1.7.0 (release binary, x86_64 Linux, sha256 4b907ced...7ee7), one capture per run: --monitor-path config/monitors/<monitor> --network stellar_testnet --block <ledger>, config from docs/monitor/gen-config.mjs on the deployment of 2026-12-25 (commit c9851d9), RPC through docs/monitor/rpc-shim.mjs. Ledgers: pair-28 armed at 6442602 and claimed at 6442604 (paid 12.05 XLM for 2.41%); pair-29 armed at 6442607 and was slashed at 6442609 (1002, a grace hold). Captured 2026-12-26.",
+  "captures": [
+    {
+      "monitor": "break_glass_registry.json",
+      "block": 6442604,
+      "receivedAt": "2026-12-26T00:12:14.334Z",
+      "method": "POST",
+      "contentType": "application/json",
+      "payload": {
+        "body": "Disarmed(Address,Vec<Symbol>,Address,I128,Bool) on pool CDMNB3HVVRU6U6ULHTJEXQ5TNFWYPDIDPSQT4LP74L4X2SXUQSGUDTAY | https://stellar.expert/explorer/testnet/tx/496b4bd56cc4108b887ae8ed10e791114ed772ec32039ab105eac9963db83d0d\n\n\n\n*Matched Events:*\n\n*Reason 1*\n\n*Signature:* `Disarmed(Address,Vec<Symbol>,Address,I128,Bool)`\n\n*Params:*\n\nbond: `50000000`\nbond_to: `GASDFHI7XKM2N2CNXTU7ECBSWJNZ2RZPALCZMN5A3C3DBV3QN42OUT2Y`\npool: `CDMNB3HVVRU6U6ULHTJEXQ5TNFWYPDIDPSQT4LP74L4X2SXUQSGUDTAY`\nreason: `[Proven]`\nunfrozen: `false`\n\n*Reason 2*\n\n*Signature:* `Claimed(Address,Address,Vec<Symbol>,U32,U32,I128,Bool)`\n\n*Params:*\n\ncode: `100241`\nfrozen: `true`\nkind: `[Armed]`\nloss_bps: `241`\npaid: `120500000`\npayee: `GDCWEQBC6HUXFNZQJUF4WWNGJ2NRUJGDJWBNWPWEGMEBGHRFTANBIBS6`\npool: `CDMNB3HVVRU6U6ULHTJEXQ5TNFWYPDIDPSQT4LP74L4X2SXUQSGUDTAY`",
+        "title": "Break Glass Registry: Disarmed(Address,Vec<Symbol>,Address,I128,Bool)"
+      }
+    },
+    {
+      "monitor": "break_glass_registry.json",
+      "block": 6442602,
+      "receivedAt": "2026-12-26T00:12:31.055Z",
+      "method": "POST",
+      "contentType": "application/json",
+      "payload": {
+        "body": "Armed(Address,Address,Bytes32,U32,I128) on pool CDMNB3HVVRU6U6ULHTJEXQ5TNFWYPDIDPSQT4LP74L4X2SXUQSGUDTAY | https://stellar.expert/explorer/testnet/tx/a12c0a22889b96bd394fe0d2eb4031b3dfb14ac6efc7e97d113358e4a30361b6\n\n\n\n*Matched Events:*\n\n*Reason 1*\n\n*Signature:* `Armed(Address,Address,Bytes32,U32,I128)`\n\n*Params:*\n\nbond: `50000000`\nfinder: `GASDFHI7XKM2N2CNXTU7ECBSWJNZ2RZPALCZMN5A3C3DBV3QN42OUT2Y`\nhash: `546b6f7be571bd6a8b39f9b6306fdb4baa2616cd39debe84513d0eb42f722de0`\npool: `CDMNB3HVVRU6U6ULHTJEXQ5TNFWYPDIDPSQT4LP74L4X2SXUQSGUDTAY`\nuntil: `6442614`",
+        "title": "Break Glass Registry: Armed(Address,Address,Bytes32,U32,I128)"
+      }
+    },
+    {
+      "monitor": "break_glass_registry.json",
+      "block": 6442609,
+      "receivedAt": "2026-12-26T00:12:42.697Z",
+      "method": "POST",
+      "contentType": "application/json",
+      "payload": {
+        "body": "GraceHeld(Address,U32) on pool CDHVHQDL4QLI3DBKEGNLS3LC5Z2YILXNQDEDR665QOUEDW3S2UFQK24V | https://stellar.expert/explorer/testnet/tx/d6bcc3e66e563a2ee36e51df4829c9d196b093e72b2e9ac6d704da0940113a64\n\n\n\n*Matched Events:*\n\n*Reason 1*\n\n*Signature:* `GraceHeld(Address,U32)`\n\n*Params:*\n\npool: `CDHVHQDL4QLI3DBKEGNLS3LC5Z2YILXNQDEDR665QOUEDW3S2UFQK24V`\nuntil: `6443329`\n\n*Reason 2*\n\n*Signature:* `Disarmed(Address,Vec<Symbol>,Address,I128,Bool)`\n\n*Params:*\n\nbond: `50000000`\nbond_to: `GCA77SMCV6G3HQE4VCRQ3FEIMTHWYIBRRXR47TIAB4DOZFLI35U2WDEM`\npool: `CDHVHQDL4QLI3DBKEGNLS3LC5Z2YILXNQDEDR665QOUEDW3S2UFQK24V`\nreason: `[Slashed]`\nunfrozen: `false`\n\n*Reason 3*\n\n*Signature:* `Claimed(Address,Address,Vec<Symbol>,U32,U32,I128,Bool)`\n\n*Params:*\n\ncode: `1002`\nfrozen: `true`\nkind: `[Armed]`\nloss_bps: `0`\npaid: `0`\npayee: `GASDFHI7XKM2N2CNXTU7ECBSWJNZ2RZPALCZMN5A3C3DBV3QN42OUT2Y`\npool: `CDHVHQDL4QLI3DBKEGNLS3LC5Z2YILXNQDEDR665QOUEDW3S2UFQK24V`",
+        "title": "Break Glass Registry: GraceHeld(Address,U32)"
+      }
+    },
+    {
+      "monitor": "break_glass_guards.json",
+      "block": 6442602,
+      "receivedAt": "2026-12-26T00:12:53.917Z",
+      "method": "POST",
+      "contentType": "application/json",
+      "payload": {
+        "body": "FreezeHeld(Address,Vec<Symbol>) on pool CDMNB3HVVRU6U6ULHTJEXQ5TNFWYPDIDPSQT4LP74L4X2SXUQSGUDTAY | https://stellar.expert/explorer/testnet/tx/a12c0a22889b96bd394fe0d2eb4031b3dfb14ac6efc7e97d113358e4a30361b6\n\n\n\n*Matched Events:*\n\n*Reason 1*\n\n*Signature:* `FreezeHeld(Address,Vec<Symbol>)`\n\n*Params:*\n\nby: `[Arm]`\ntarget: `CDMNB3HVVRU6U6ULHTJEXQ5TNFWYPDIDPSQT4LP74L4X2SXUQSGUDTAY`",
+        "title": "Break Glass Guards: FreezeHeld(Address,Vec<Symbol>)"
+      }
+    },
+    {
+      "monitor": "break_glass_guards.json",
+      "block": 6442609,
+      "receivedAt": "2026-12-26T00:13:04.135Z",
+      "method": "POST",
+      "contentType": "application/json",
+      "payload": {
+        "body": "FreezeHeld(Address,Vec<Symbol>) on pool CDHVHQDL4QLI3DBKEGNLS3LC5Z2YILXNQDEDR665QOUEDW3S2UFQK24V | https://stellar.expert/explorer/testnet/tx/d6bcc3e66e563a2ee36e51df4829c9d196b093e72b2e9ac6d704da0940113a64\n\n\n\n*Matched Events:*\n\n*Reason 1*\n\n*Signature:* `FreezeHeld(Address,Vec<Symbol>)`\n\n*Params:*\n\nby: `[Grace]`\ntarget: `CDHVHQDL4QLI3DBKEGNLS3LC5Z2YILXNQDEDR665QOUEDW3S2UFQK24V`",
+        "title": "Break Glass Guards: FreezeHeld(Address,Vec<Symbol>)"
+      }
+    }
+  ]
+}
