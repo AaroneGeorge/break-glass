@@ -202,6 +202,13 @@ export class BreakGlass {
     this.server = withRetry(new rpc.Server(this.rpcUrl, { allowHttp: this.rpcUrl.startsWith("http://") }));
   }
 
+  /** A client on another Registry (a kit's) that shares this one's RPC connection and settings. */
+  forRegistry(registry: string, viewSource = this.viewSource): BreakGlass {
+    const b = new BreakGlass({ rpcUrl: this.rpcUrl, passphrase: this.passphrase, friendbotUrl: this.friendbotUrl, explorer: this.explorer, registry, viewSource, inclusionFee: this.inclusionFee, pollMs: this.pollMs, timeoutSec: this.timeoutSec });
+    (b as { server: rpc.Server }).server = this.server;
+    return b;
+  }
+
   // ---------- bindings ----------
 
   private client<T>(Ctor: new (o: any) => T, id: string): T {
