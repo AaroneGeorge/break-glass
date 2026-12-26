@@ -38,12 +38,15 @@ transaction that proves the loss freezes the pool and pays.
 
 ## Why the freeze comes first
 
-Freeze first: finder 16, thief 0. Without it: finder 5, thief 11. A claim carries the attack, and anyone who sees it
-could run the attack for real before the freeze lands. On the final contracts, with a plain sealed claim and no arm, a
-thief whose real run was sent in the same moment as the reveal drained the pool 11 of 16 times: both landed in the
-same ledger every time, and whichever the network applied first won; when it was the thief's, the claim found the pool
-already broken (1003) and paid nothing ([attack-report.md](attack-report.md#race-baseline-the-same-thief-without-an-arm),
-`deployments/evidence/race-2026-12-25.json`). The early prototype lost 8 of 16 the same way on 18 Dec
+Freeze first: finder 16, thief 0. Without it: finder 8, thief 8. A claim carries the attack, and anyone who sees it
+could run the attack for real before the freeze lands. On the final contracts (26 Dec 2026), with a plain sealed claim
+and no arm, a thief whose real run was signed in advance and sent in the same moment as the reveal drained the pool 8
+of 16 times: both landed in the same ledger in 15 of 16 trials, and transactions in one ledger are applied in the
+order of their hashes; when the thief's came first, the claim found the pool already broken (1003) and paid nothing
+([attack-report.md](attack-report.md#race-baseline-two-ready-transactions-in-the-same-ledger),
+`deployments/evidence/race-2026-12-26.json`; the run of 25 Dec, `race-2026-12-25.json`, had 11 of 16). Read that as
+an upper bound for a copier who reacts with one transaction: testnet has no public mempool, so a real copier would
+first have to see the reveal. The early prototype lost 8 of 16 the same way on 18 Dec
 ([spike/RESULTS.md](spike/RESULTS.md)).
 
 So with freeze first the finder posts a bond and freezes the pool before showing anything. The freeze is lifted only
