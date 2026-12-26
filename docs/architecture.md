@@ -153,7 +153,7 @@ such settings; the test `row06_limit_a_setting_the_verifier_reads_is_not_pinned`
 |---|---|---|
 | SDK | `sdk/` | Simulate, pad write bytes, commit, arm, claim, decode outcomes and events, health check |
 | CLI | `cli/` | The same actions from a shell, and `watch` (every Registry and Guard event as it lands, optionally POSTed to a webhook) |
-| Monitoring | `docs/monitor/` | An OpenZeppelin Monitor configuration for the same events (not yet run under the OZ Monitor binary) |
+| Monitoring | `docs/monitor/` | An OpenZeppelin Monitor configuration for the same events, run on testnet on 26 Dec 2026: the OZ Monitor v1.7.0 release binary (sha256 checked), one `--block` run per test ledger (6444802, 6444804, 6445028) on the 882d526 deployment, reading testnet RPC through `rpc-shim.mjs`, a local pass-through that adds back the `getEvents` field `inSuccessfulContractCall` v1.7.0 still requires; all five event signatures matched and the webhook POSTs it sent are in `sample-webhook.json`. It has not been left running as a poller |
 | Conformance | `crates/verifier-conformance` | The checks a new verifier should pass before it is registered |
 | Site | `site/` | A recorded run (and an offline replay of it), and "Try it live" with throwaway keys made in the browser |
 | Deployment | `deploy.sh`, `deployments/testnet.json` | Contract ids, Wasm hashes, terms and spare pool pairs |
