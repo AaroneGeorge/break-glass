@@ -103,9 +103,9 @@
 
     <section class="rules" aria-label="The rules">
       <p class="adopt" id="adopt">
-        <b>Who can use it today:</b> vaults on OpenZeppelin <code>Pausable</code> with a <code>pauser()</code> getter or
-        an OpenZeppelin <code>AccessControl</code> role, Comet-style pools whose controller can still sign, and new
-        deployments.
+        <b>Who can use it today:</b> no live Stellar vault or pool we checked qualifies yet; the target is new
+        deployments. It fits vaults on OpenZeppelin <code>Pausable</code> with a <code>pauser()</code> getter or an
+        OpenZeppelin <code>AccessControl</code> role, and Comet-style pools whose controller can still sign.
       </p>
       <p>
         Freezing the pool costs a <b>5 XLM deposit</b>, so anyone can do it, but not for free. The deposit doubles
@@ -199,6 +199,14 @@
         position, so the theft of that position pays even when the share price does not move; the theft of another
         holder's position alone is not paid. After an attempt that proves nothing or runs out of time the vault stays
         paused for the grace (720 ledgers, about an hour).
+      </p>
+      <p id="oz-exit">
+        <b>When the pause does not stop the attack, the claim says so.</b> On a test vault whose withdraw stays open
+        during a pause, the armed claim paid 50 XLM with <code>freeze_blocks</code> <b>false</b>, and the thief's copy
+        then went through on the paused vault.
+        <a href="https://stellar.expert/explorer/testnet/tx/1db07176248a530a3e388112f868c175ef94d0fd6f5e02510ef3c948a543ae7d" target="_blank" rel="noopener">claim tx 1db07176…</a> ·
+        <a href="https://stellar.expert/explorer/testnet/tx/a4569f04cfdd29401af1e861c307a90b6f6f39f50e30c8b438ff4cb2c9c5a729" target="_blank" rel="noopener">thief tx a4569f04…</a> ·
+        <a href="https://github.com/AaroneGeorge/break-glass/blob/HEAD/deployments/evidence/exit-vault-2026-12-26.json" target="_blank" rel="noopener">evidence</a>
       </p>
       <p>
         <a id="oz-guide" href="https://github.com/AaroneGeorge/break-glass/blob/HEAD/docs/integration-guide.md#openzeppelin-pausable" target="_blank" rel="noopener">Integration guide</a> ·
