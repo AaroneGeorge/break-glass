@@ -45,6 +45,7 @@ export {
   describeCode,
   decodeOutcome,
   explainOutcome,
+  freezeCheckText,
   payoutFor,
   fmtBps,
   parseError,
