@@ -45,6 +45,7 @@ import {
   repoRoot,
   setupOzKit,
   sha256Hex,
+  topUp,
   wasmSource,
   withVictim,
   writeJson,
@@ -73,6 +74,8 @@ async function main() {
   console.log(`RPC ${bg.rpcUrl}; keys from ${keyMode() === "stellar" ? "the stellar CLI (bg-* identities)" : "memory (throwaway, BG_KEYS=ephemeral)"}; ${o.published ? `published pair ${o.pair}` : "fresh stack"}`);
   const tk = Date.now();
   const [owner, finder, whitehat, thief] = await Promise.all(["bg-owner", "bg-alice", "bg-whitehat", "bg-thief"].map((a) => ensureFunded(bg, a)));
+  // Each run escrows fresh bounties from the owner: top it up from Friendbot first (bg-story.ts does the same).
+  await topUp(bg, owner, 1_500n, (m) => console.log(`   ${m}`));
   bg.viewSource = owner.publicKey();
   lap("keys", tk);
   const docHash = sha256(new Uint8Array(readFileSync(join(ROOT, "docs/bounty-terms.md"))));

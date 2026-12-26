@@ -53,6 +53,7 @@ import {
   spawnProtected,
   fundRunnerSalt,
   strategyPaused,
+  topUp,
   uploadIfMissing,
   wasmSource,
   withVictim,
@@ -89,6 +90,9 @@ async function main() {
   console.log(`RPC ${bg.rpcUrl}; keys from ${keyMode() === "stellar" ? "the stellar CLI (bg-* identities)" : "memory (throwaway, BG_KEYS=ephemeral)"}`);
   const tk = Date.now();
   const [owner, finder, whitehat, thief] = await Promise.all(["bg-owner", "bg-alice", "bg-whitehat", "bg-thief"].map((a) => ensureFunded(bg, a)));
+  // Every run escrows fresh bounties from the owner (about 1,000 XLM for --full and --race together), so an owner
+  // key used for many runs and a deploy runs dry: top it up from Friendbot first.
+  await topUp(bg, owner, 1_500n, (m) => console.log(`   ${m}`));
   lap("keys", tk);
   bg.viewSource = owner.publicKey();
 
