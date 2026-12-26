@@ -26,7 +26,7 @@ import { Client as CometKitClient } from "./bindings/cometkit.js";
 import { Client as KitFactoryClient } from "./bindings/kit-factory.js";
 import { Client as LauncherClient } from "./bindings/launcher.js";
 import { Client as VerifierClient } from "./bindings/verifier-comet.js";
-import { CODE, COMET_FROZEN_ERROR, OZ_ENFORCED_PAUSE, decodeLoss, decodeOutcome, errorText, parseError, type Outcome } from "./codes.js";
+import { CODE, COMET_FROZEN_ERROR, OZ_ENFORCED_PAUSE, claimVerdict, decodeLoss, decodeOutcome, errorText, parseError, type ClaimVerdict, type Outcome } from "./codes.js";
 import { decodeEvents, firstDiagnosticError, registryEvents, type DecodedEvent, type RegistryEvent } from "./events.js";
 import { padWriteBytes, type PadResult } from "./pad.js";
 import { TESTNET, type Deployment } from "./deployment.js";
@@ -88,6 +88,8 @@ export type TxResult<T = any> = {
   /** What padWriteBytes changed (claims). */
   pad?: PadResult;
   resources?: Resources;
+  /** Not sent: the simulation's result failed `SendOptions.vet` (a claim that would neither pay nor return the bond). */
+  refused?: ClaimVerdict;
   /** Wall time from the first RPC call to the final result. */
   ms: number;
 };
@@ -103,12 +105,24 @@ export type SendOptions = {
   inclusionFee?: string;
   /** Decode the return value with this function. */
   decode?: (v: xdr.ScVal) => any;
+  /**
+   * Judge the simulated (decoded) return value before anything is signed: a verdict with `send: false` stops here
+   * and the result comes back `ok: false` with `refused` set. The claim helpers set it (`claimVerdict`) unless
+   * `force`.
+   */
+  vet?: (value: any) => ClaimVerdict;
 };
 
 /** A prepared (simulated, padded, signed) transaction, ready to send later. */
-export type Prepared = { ok: true; tx: Transaction; pad?: PadResult; resources: Resources; t0: number; decode?: (v: xdr.ScVal) => any } | { ok: false; error: string; errorCode?: number; t0: number };
+export type Prepared = { ok: true; tx: Transaction; pad?: PadResult; resources: Resources; t0: number; decode?: (v: xdr.ScVal) => any } | { ok: false; error: string; errorCode?: number; refused?: ClaimVerdict; t0: number };
 
 export type ClaimInput = { pool: string; payee: string; wasm: Uint8Array; salt: Uint8Array };
+/**
+ * `force`: send even when the simulated outcome would neither pay nor return the bond (`claimVerdict`). Without it
+ * the claim helpers refuse such a claim: nothing is signed or sent, and the result has `refused` (the verdict, with
+ * the simulated outcome and the reason) and `outcome` set to the simulated one.
+ */
+export type ClaimOptions = { allowPinChange?: boolean; force?: boolean };
 export type ClaimResult = TxResult & { outcome?: Outcome; claimed?: Extract<RegistryEvent, { name: "claimed" }>; disarmed?: Extract<RegistryEvent, { name: "disarmed" }> };
 
 export type HealthState = "OK" | "EXPIRING" | "ARCHIVED" | "RESET" | "RPC_DOWN";
@@ -282,6 +296,11 @@ export class BreakGlass {
       sim = await this.server.simulateTransaction(tx);
       if (rpc.Api.isSimulationError(sim)) return { ok: false, error: errorText(sim.error), errorCode: parseError(sim.error)?.code, t0 };
     }
+    if (opts.vet) {
+      const rv = sim.result?.retval;
+      const verdict = opts.vet(rv ? (opts.decode ? opts.decode(rv) : scValToNative(rv)) : undefined);
+      if (!verdict.send) return { ok: false, error: verdict.reason, refused: verdict, t0 };
+    }
     const pad = opts.pad && !opts.simulateOnly ? await padWriteBytes(sim, this.server) : undefined;
     const resources = resourcesOf(sim);
     const prepared = rpc.assembleTransaction(tx, sim).build();
@@ -311,7 +330,7 @@ export class BreakGlass {
 
   /** Send a prepared transaction and wait for its result. */
   async submit<T = any>(p: Prepared): Promise<TxResult<T>> {
-    if (!p.ok) return { ok: false, error: p.error, errorCode: p.errorCode, events: [], ms: ms(p.t0) };
+    if (!p.ok) return { ok: false, error: p.error, errorCode: p.errorCode, refused: p.refused, events: [], ms: ms(p.t0) };
     let sent = await this.server.sendTransaction(p.tx);
     for (let i = 0; sent.status === "TRY_AGAIN_LATER" && i < 10; i++) {
       await sleep(1000 + i * 500);
@@ -491,55 +510,79 @@ export class BreakGlass {
     return { ...r, salt, commitment, until: r.value, armed: registryEvents(r.events, this.registryId).find((e) => e.name === "armed") };
   }
 
-  /** Reveal an armed claim. Waits until one ledger after the arm. Anyone may submit it; no signature is needed. */
-  async claimArmed(submitter: Keypair, c: ClaimInput, opts: { allowPinChange?: boolean; armedAtLedger?: number } = {}): Promise<ClaimResult> {
+  /**
+   * Reveal an armed claim. Waits until one ledger after the arm. Anyone may submit it; no signature is needed.
+   * Refused (nothing sent, `refused` set) when the simulation shows it would neither pay nor return the bond, e.g.
+   * NotPaid(1002) after a donation to the pool since the arm; `force` sends it anyway (`claimVerdict`).
+   */
+  async claimArmed(submitter: Keypair, c: ClaimInput, opts: ClaimOptions & { armedAtLedger?: number } = {}): Promise<ClaimResult> {
     await this.guardPins(c.pool, opts.allowPinChange);
     const at = opts.armedAtLedger ?? (await this.armOf(c.pool))?.at;
     if (at !== undefined) await this.waitForLedger(Number(at) + 1);
-    return this.claimResult(await this.invoke(submitter, this.registryClient(), "claim_armed", { payee: c.payee, pool: c.pool, wasm: c.wasm, salt: c.salt }, { pad: true }));
+    return this.claimResult(await this.invoke(submitter, this.registryClient(), "claim_armed", { payee: c.payee, pool: c.pool, wasm: c.wasm, salt: c.salt }, { pad: true, vet: this.vetFor("armed", opts.force) }));
   }
 
   /**
    * A plain sealed claim whose commitment is already recorded (at least one ledger ago). It also settles while the
    * pool is armed if the commitment is no newer than the arm (the open arm then ends `Superseded`, bond back); a
-   * commitment made after the arm is refused with `Armed` (21).
+   * commitment made after the arm is refused with `Armed` (21). Refused (nothing sent) when the simulation shows
+   * it would pay nothing (only a pool found broken, 1003, is sent unpaid); `force` sends it anyway.
    */
-  async claimSealed(submitter: Keypair, c: ClaimInput, opts: { allowPinChange?: boolean } = {}): Promise<ClaimResult> {
+  async claimSealed(submitter: Keypair, c: ClaimInput, opts: ClaimOptions = {}): Promise<ClaimResult> {
     await this.guardPins(c.pool, opts.allowPinChange);
-    return this.claimResult(await this.invoke(submitter, this.registryClient(), "claim_sealed", { payee: c.payee, pool: c.pool, wasm: c.wasm, salt: c.salt }, { pad: true }));
+    return this.claimResult(await this.invoke(submitter, this.registryClient(), "claim_sealed", { payee: c.payee, pool: c.pool, wasm: c.wasm, salt: c.salt }, { pad: true, vet: this.vetFor("sealed", opts.force) }));
   }
 
-  /** A sealed claim with an already-deployed exploit (commitment_at must be recorded). */
-  async claimSealedAt(submitter: Keypair, c: { pool: string; payee: string; exploit: string; salt: Uint8Array }, opts: { allowPinChange?: boolean } = {}): Promise<ClaimResult> {
+  /** A sealed claim with an already-deployed exploit (commitment_at must be recorded). Refused as `claimSealed`. */
+  async claimSealedAt(submitter: Keypair, c: { pool: string; payee: string; exploit: string; salt: Uint8Array }, opts: ClaimOptions = {}): Promise<ClaimResult> {
     await this.guardPins(c.pool, opts.allowPinChange);
-    return this.claimResult(await this.invoke(submitter, this.registryClient(), "claim_sealed_at", { payee: c.payee, pool: c.pool, exploit: c.exploit, salt: c.salt }, { pad: true }));
+    return this.claimResult(await this.invoke(submitter, this.registryClient(), "claim_sealed_at", { payee: c.payee, pool: c.pool, exploit: c.exploit, salt: c.salt }, { pad: true, vet: this.vetFor("sealed", opts.force) }));
   }
 
-  /** Commit, wait one ledger, claim (plain sealed, inline Wasm). `by` signs the commit and submits the claim. */
-  async sealedClaim(by: Keypair, c: Omit<ClaimInput, "salt"> & { salt?: Uint8Array }, opts: { allowPinChange?: boolean } = {}) {
+  /**
+   * Commit, wait one ledger, claim (plain sealed, inline Wasm). `by` signs the commit and submits the claim. Unless
+   * `force`, the probe runs first and nothing is committed when it shows the claim would pay nothing (`refused`).
+   */
+  async sealedClaim(by: Keypair, c: Omit<ClaimInput, "salt"> & { salt?: Uint8Array }, opts: ClaimOptions = {}): Promise<SealedRun> {
     const salt = c.salt ?? randomBytes(32);
     await this.guardPins(c.pool, opts.allowPinChange);
+    if (!opts.force) {
+      const v = claimVerdict((await this.probe(c.pool, c.wasm)).outcome, "sealed");
+      if (!v.send) return refusedRun(v, salt);
+    }
     const commit = await this.commit(by, c.pool, this.commitment(c.payee, c.pool, c.wasm, salt));
     if (!commit.ok) return { commit, claim: undefined, salt };
     await this.waitForLedger(Number(commit.value) + 1);
-    const claim = await this.claimSealed(by, { ...c, salt }, { allowPinChange: true });
-    return { commit, claim, salt };
+    const claim = await this.claimSealed(by, { ...c, salt }, { allowPinChange: true, force: opts.force });
+    return { commit, claim, salt, refused: claim.refused };
   }
 
-  /** Commit, wait, claim by address. */
-  async sealedClaimAt(by: Keypair, c: { pool: string; payee: string; exploit: string; salt?: Uint8Array }, opts: { allowPinChange?: boolean } = {}) {
+  /** Commit, wait, claim by address. Unless `force`, `probeAt` runs first, as in `sealedClaim`. */
+  async sealedClaimAt(by: Keypair, c: { pool: string; payee: string; exploit: string; salt?: Uint8Array }, opts: ClaimOptions = {}): Promise<SealedRun> {
     const salt = c.salt ?? randomBytes(32);
     await this.guardPins(c.pool, opts.allowPinChange);
+    if (!opts.force) {
+      const v = claimVerdict(await this.probeAt(c.pool, c.exploit), "sealed");
+      if (!v.send) return refusedRun(v, salt);
+    }
     const commit = await this.commit(by, c.pool, this.commitmentAt(c.payee, c.pool, c.exploit, salt));
     if (!commit.ok) return { commit, claim: undefined, salt };
     await this.waitForLedger(Number(commit.value) + 1);
-    const claim = await this.claimSealedAt(by, { ...c, salt }, { allowPinChange: true });
-    return { commit, claim, salt };
+    const claim = await this.claimSealedAt(by, { ...c, salt }, { allowPinChange: true, force: opts.force });
+    return { commit, claim, salt, refused: claim.refused };
   }
 
-  /** Report a broken pool: a plain sealed claim with a do-nothing Wasm. Expect NotPaid(1003) and a frozen pool. */
+  /**
+   * Report a broken pool: a plain sealed claim with a do-nothing Wasm. Expect NotPaid(1003) and a frozen pool. Sent
+   * whatever the simulation says (`force`): the do-nothing Wasm has nothing to keep private.
+   */
   report(by: Keypair, pool: string, harmlessWasm: Uint8Array, payee = by.publicKey()) {
-    return this.sealedClaim(by, { pool, payee, wasm: harmlessWasm }, { allowPinChange: true });
+    return this.sealedClaim(by, { pool, payee, wasm: harmlessWasm }, { allowPinChange: true, force: true });
+  }
+
+  /** The `vet` a claim helper sends with: `claimVerdict` on the simulated Outcome, none when forced. */
+  private vetFor(kind: "armed" | "sealed", force?: boolean): SendOptions["vet"] {
+    return force ? undefined : (v) => claimVerdict(decodeOutcome(v), kind);
   }
 
   /**
@@ -605,6 +648,23 @@ export class BreakGlass {
     };
   }
 
+  /**
+   * `probe` for a claim by address: simulate `Sandbox.run(pool, verifier, guard, exploit)` and read the Outcome a
+   * sealed `claim_sealed_at` would settle with (no freeze check). Nothing is sent.
+   */
+  async probeAt(pool: string, exploit: string, source = this.viewSource): Promise<Outcome> {
+    const reg = await this.registration(pool);
+    if (!reg) throw new Error(`pool ${pool} is not registered in ${this.registryId}`);
+    const sandbox: string = await this.view(this.registryClient(), "sandbox");
+    const sim = await this.simulate(source, this.op(this.sandboxClient(sandbox), "run", { pool, verifier: reg.verifier, guard: reg.guard, exploit }));
+    const err = rpc.Api.isSimulationError(sim) ? parseError(sim.error) : undefined;
+    const code = err?.kind === "Contract" ? err.code : 0;
+    const loss = decodeLoss(code);
+    if (loss === undefined) return decodeOutcome(["NotPaid", code]);
+    if (loss < Number(reg.terms.min_loss_bps)) return decodeOutcome(["NotPaid", CODE.UNDER_FLOOR]);
+    return decodeOutcome(["Paid", payoutOf(reg.terms, loss), loss, true]);
+  }
+
   private async guardPins(pool: string, allow?: boolean) {
     if (allow) return;
     const p = await this.pinCheck(pool);
@@ -615,7 +675,7 @@ export class BreakGlass {
     const evs = registryEvents(r.events, this.registryId);
     return {
       ...r,
-      outcome: r.ok && r.value !== undefined ? decodeOutcome(r.value) : undefined,
+      outcome: r.ok && r.value !== undefined ? decodeOutcome(r.value) : r.refused?.outcome,
       claimed: evs.find((e) => e.name === "claimed") as any,
       disarmed: evs.find((e) => e.name === "disarmed") as any,
     };
@@ -906,6 +966,13 @@ export class BreakGlass {
 // ---------- helpers ----------
 
 export class PinCheckError extends Error {}
+
+/** What `sealedClaim` and `sealedClaimAt` return; `refused` when nothing (or only the commitment) was sent. */
+export type SealedRun = { commit: TxResult<number>; claim?: ClaimResult; salt: Uint8Array; refused?: ClaimVerdict };
+
+function refusedRun(v: ClaimVerdict, salt: Uint8Array): SealedRun {
+  return { commit: { ok: false, error: v.reason, refused: v, events: [], ms: 0 }, claim: undefined, salt, refused: v };
+}
 export class ContractCallError extends Error {
   constructor(msg: string, public readonly code?: number) {
     super(msg);

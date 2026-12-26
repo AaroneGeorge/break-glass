@@ -245,6 +245,40 @@ export function explainOutcome(o: Outcome, opts: { symbol?: string; decimals?: n
   return o.info.text;
 }
 
+// ---------- should this claim be sent? ----------
+
+/**
+ * Codes after which an armed claim's bond goes back to the finder (registry `settle` and `disarm`): FoundBroken,
+ * Unpaid (1006, 1007), RoleLost (1008) and PinChanged. Every other unpaid code slashes the bond.
+ */
+export const BOND_BACK = [CODE.ALREADY_BROKEN, CODE.PROVEN_NO_LOSS, CODE.UNDER_FLOOR, CODE.UNFREEZE_FAILED, CODE.PIN_CHANGED] as const;
+
+/** What a claim's simulation says, and whether the clients send it: `send` false means they refuse unless forced. */
+export type ClaimVerdict = { send: boolean; kind: "armed" | "sealed"; outcome: Outcome; reason: string };
+
+/**
+ * Whether a claim whose simulated Outcome is `o` is worth sending. A claim publishes the exploit Wasm for good, so
+ * the SDK, the CLI and the site send it only when it pays, or (armed) when the bond comes back, or (sealed) when it
+ * freezes a pool found broken (1003, `report`). An armed claim that would be slashed (1002, 1004, 1005, an unknown
+ * code) is refused: sent, it loses the bond and publishes the exploit; not sent, the bond is lost at the arm's expiry
+ * but the exploit stays private. A sealed claim that would pay nothing is refused for the same reason.
+ * Typical cause of a slash the probe at arm time did not show: the pool's state changed after the arm (on Comet a
+ * token transfer to the pool, or `gulp`, is not blocked by the freeze; docs/threat-model.md "Changes between arm and
+ * reveal").
+ */
+export function claimVerdict(o: Outcome, kind: "armed" | "sealed"): ClaimVerdict {
+  const sim = o.paid ? `Paid ${o.amount} for ${fmtBps(o.lossBps)}` : `NotPaid(${o.code}) ${o.info.name}`;
+  if (o.paid) return { send: true, kind, outcome: o, reason: `the simulation pays (${sim})` };
+  if (kind === "armed" && (BOND_BACK as readonly number[]).includes(o.code))
+    return { send: true, kind, outcome: o, reason: `the simulation pays nothing but returns the bond (${sim}): ${o.info.armed}` };
+  if (kind === "sealed" && o.code === CODE.ALREADY_BROKEN) return { send: true, kind, outcome: o, reason: `the simulation freezes a pool found broken (${sim})` };
+  const why =
+    kind === "armed"
+      ? "it would neither pay nor return the bond: the bond goes to the protocol with a strike, and the exploit Wasm becomes public. Not sending also loses the bond when the arm expires, but keeps the exploit private"
+      : "it would pay nothing, and the exploit Wasm becomes public";
+  return { send: false, kind, outcome: o, reason: `refused: the simulated outcome is ${sim} (${o.info.text}) and ${why}. If the probe paid at arm time, the pool's state has changed since (docs/threat-model.md, "Changes between arm and reveal")` };
+}
+
 // ---------- contract errors ----------
 
 /** Registry errors (docs/API.md "Registry errors"). */

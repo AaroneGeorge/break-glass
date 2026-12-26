@@ -239,7 +239,8 @@ async function main() {
     const esc0 = await bg.balance(s.xlm, s.registry);
     const sw = book.add("u", "owner", "ref.publish(tag, VerifierOk): the swap, no call on the verifier", await bg.send(owner, new Contract(rp).call("publish", tag, sc.bytes(Buffer.from(okh, "hex")))));
     const ok1 = await bg.pinsOk(pool);
-    const r = await bg.sealedClaim(whitehat, { pool, payee: whitehat.publicKey(), wasm: EXPLOIT }, { allowPinChange: true });
+    // force: this row sends the claim the clients would refuse (NotPaid(1009)), to show the Registry marks it.
+    const r = await bg.sealedClaim(whitehat, { pool, payee: whitehat.publicKey(), wasm: EXPLOIT }, { allowPinChange: true, force: true });
     book.add("u", "whitehat", "commit", r.commit);
     book.add("u", "whitehat", "claim_sealed after the swap", r.claim!);
     const o1 = r.claim!.outcome;

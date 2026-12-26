@@ -26,7 +26,7 @@ export {
   withRetry,
   transientRpcError,
 } from "./client.js";
-export type { BreakGlassOptions, TxResult, SendOptions, Prepared, ClaimInput, ClaimResult, HealthState, HealthReport, Resources, TermsInput } from "./client.js";
+export type { BreakGlassOptions, TxResult, SendOptions, Prepared, ClaimInput, ClaimOptions, ClaimResult, SealedRun, HealthState, HealthReport, Resources, TermsInput } from "./client.js";
 export {
   CODE,
   LOSS_BASE,
@@ -51,8 +51,10 @@ export {
   parseError,
   errorText,
   registryErrorName,
+  claimVerdict,
+  BOND_BACK,
 } from "./codes.js";
-export type { CodeInfo, Outcome, ContractError } from "./codes.js";
+export type { CodeInfo, Outcome, ContractError, ClaimVerdict } from "./codes.js";
 export { padWriteBytes, applyPad, writePadFor, ENTRY_OVERHEAD, PAD_FEE_MARGIN } from "./pad.js";
 export type { PadResult, EntryReader } from "./pad.js";
 export { decodeEvents, decodeEvent, parseRegistryEvent, registryEvents, parseTransfer, firstDiagnosticError, diagnosticErrors, nativeOf } from "./events.js";
