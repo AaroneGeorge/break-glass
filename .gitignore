@@ -13,3 +13,5 @@ identity/
 .bg/
 # Comet (AGPL-3.0) is fetched and built at build time; never commit its source or Wasm
 comet*.wasm
+# Python bytecode (film/cut.py)
+__pycache__/
