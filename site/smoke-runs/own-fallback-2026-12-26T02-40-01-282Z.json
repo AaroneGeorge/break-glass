@@ -1,0 +1,168 @@
+{
+  "clicks": [
+    "attack",
+    "freeze",
+    "steal"
+  ],
+  "phase": "ready",
+  "timings": {
+    "pickMs": 35,
+    "friendbotMs": 5948,
+    "ownPairMs": 15534,
+    "setupMs": 21518,
+    "twinMs": 4318,
+    "armMs": 7161,
+    "ledgerWaitMs": 6169,
+    "claimMs": 8450,
+    "freezeToResultMs": 24191,
+    "stealMs": 2609
+  },
+  "errors": [],
+  "health": {
+    "state": "OK",
+    "minTtlDays": 180
+  },
+  "own": {
+    "ms": 15533,
+    "rounds": [
+      4477,
+      5560,
+      5184
+    ],
+    "feeXlm": 0.5214931,
+    "escrowXlm": 50,
+    "sentXlm": 210,
+    "steps": [
+      {
+        "what": "create accounts; P pays each holder its capital",
+        "ok": true,
+        "hash": "2a36e9fde2bd901704f066997d56edc2467752a3c6510eb477416b18ea7ece4b",
+        "ms": 4475,
+        "feeStroops": "1000"
+      },
+      {
+        "what": "TUSDC token (P issues it)",
+        "ok": true,
+        "hash": "211477fa876c7934e07959cef6fa9dcc275f120449bdf0c19012be5584fa8994",
+        "ms": 5559,
+        "feeStroops": "51711"
+      },
+      {
+        "what": "TBLND token (P issues it)",
+        "ok": true,
+        "hash": "f340f7b5059938ba1df518a116988b8b30b7487da37217a75909b24a726cefb1",
+        "ms": 4750,
+        "feeStroops": "51711"
+      },
+      {
+        "what": "factory.deploy_kit(P)",
+        "ok": true,
+        "hash": "d5b9cc5255474a98246043fb050e137ffc5ab0e64ecf13ae2d3c311a474f2a01",
+        "ms": 4896,
+        "feeStroops": "514420"
+      },
+      {
+        "what": "cometkit.spawn_pair(P)",
+        "ok": true,
+        "hash": "1a10c792536830dfcfe24ba17d717b93b55a1d68bbc7bb458e501ca074ce9aac",
+        "ms": 5181,
+        "feeStroops": "4289906"
+      },
+      {
+        "what": "capital: in-claim address of P's Sandbox",
+        "ok": true,
+        "hash": "8ed16f7a6be140ff39dd4ef2fdbfe9a64268fa7d8efd8f7bb4f8ea381c3efff0",
+        "ms": 4750,
+        "feeStroops": "102061"
+      },
+      {
+        "what": "capital: twin attack (Runner salt)",
+        "ok": true,
+        "hash": "01e6c65d86e4fe1012219a355766446001fcbc4a11e827680cb4ba1cd21e06ef",
+        "ms": 4759,
+        "feeStroops": "102061"
+      },
+      {
+        "what": "capital: thief's attempt (Runner salt)",
+        "ok": true,
+        "hash": "ee254dd17ef11cfd485e1cd4c2bf8fc2a230a668fcbe7cfb5707eada3929a307",
+        "ms": 4752,
+        "feeStroops": "102061"
+      }
+    ],
+    "kit": {
+      "protocol": "GAAFVUJWI6OQYINRQ4ICSEYTBWB33YJJIO7YJN2Q4BFVNKKGJEWQEXSA",
+      "registry": "CCHQEA7MEL3LOAG65QLDG4A6XBKQCX3V6MZEZY423RBHPHDKLXCLJGEZ",
+      "sandbox": "CB653ULREOTGE6SHDHFGWRNBHGJCGZQHACFKJSMMBUPQGEWX2OQTJ6AY",
+      "tusdc": "CCMVURAY6SHSRBNKJ37HGPAAGZ6PU6JQCAW7W4EKQX2DGSOJSZNZ6BOY",
+      "tblnd": "CCAQBTTKLOGEHURJNYJCG3M6ARWXXRC5TTUGIA3GRY6FPEI6RKTPTZ22",
+      "inClaim": "CCMFD2DWB4TM2R37NKDP3OIKXWM6H5HETQDVJWQZPRVUSMWNWYIRFVW2"
+    },
+    "pair": {
+      "protected": "CC3OUPYX2FDHPOSGBGSX3MLRB3SAWG5G6NUYLECNDAANT5RVCC673WMD",
+      "twin": "CBO2TBHULGNT36PBJN35OJFN5HKKQ67QOEZ6GVU6MNXZNMLJUEBXL5SW",
+      "guard": "CDKF4I32GYYZZIG2SDCIUYKOGVI6STUMWYNWUEOMN42KPRWWFTCNXADT",
+      "verifier": "CCP52IFRGFR2NRKXNTKO422ORIC2WJ44VA7MUJXY2LXABOFDWFL7PRWW"
+    }
+  },
+  "pair": "own-CC3OUP",
+  "pairKind": "own",
+  "twin": {
+    "hash": "70e371b7ccf75be76410644002c71eed4834825ab7dadfa48645f0f5500f6f17",
+    "after": 885.443047
+  },
+  "claim": {
+    "hash": "fae9ab87efeea6a4b9a6b253f55e1bebd2312342ea16cf64081b2601c659b107",
+    "armHash": "2a8e738ae4ef0c49ba33c3de0e83b6a2f91c97bf31770f217fa4ee0d2e5fc7be",
+    "outcome": {
+      "paid": true,
+      "amount": "120500000",
+      "lossBps": 241,
+      "frozen": true,
+      "code": 100241,
+      "freezeBlocks": true
+    },
+    "event": {
+      "name": "claimed",
+      "contract": "CCHQEA7MEL3LOAG65QLDG4A6XBKQCX3V6MZEZY423RBHPHDKLXCLJGEZ",
+      "pool": "CC3OUPYX2FDHPOSGBGSX3MLRB3SAWG5G6NUYLECNDAANT5RVCC673WMD",
+      "payee": "GDWT2BH4TFSI6LPJNRL6UIO2QZCMJAQSFKAIVXTYUNODNMCKPFGR725N",
+      "kind": "Armed",
+      "code": 100241,
+      "lossBps": 241,
+      "paid": "120500000",
+      "frozen": true,
+      "info": {
+        "code": 100241,
+        "name": "Proven",
+        "lossBps": 241,
+        "paid": true,
+        "frozen": true,
+        "sealed": "paid by the size of the loss; the pool is frozen and held (Proven) until the owner lifts it",
+        "armed": "paid by the size of the loss; the pool stays frozen and held (Proven) until the owner lifts it; bond back to the finder",
+        "text": "Proven: the attack would have cut the pool's value by 2.41%. The pool was frozen and the reward paid."
+      },
+      "freezeBlocks": true
+    },
+    "frozen": true,
+    "protA": 1000,
+    "pad": {
+      "simWriteBytes": 2688,
+      "pad": 4148,
+      "writeBytes": 6836,
+      "resourceFee": "86360"
+    },
+    "bond": {
+      "armed": "50000000",
+      "returned": "50000000",
+      "to": "GDWT2BH4TFSI6LPJNRL6UIO2QZCMJAQSFKAIVXTYUNODNMCKPFGR725N",
+      "reason": "Proven"
+    }
+  },
+  "steal": {
+    "ok": false,
+    "hash": "1add63f4e62cd8a907c00bc4008e122d7b183f8374876bc3f7a98df4649d36d8",
+    "error": "failed on-chain (txFailed: trapped): Error(Contract, #14)",
+    "errorCode": 14
+  }
+}
