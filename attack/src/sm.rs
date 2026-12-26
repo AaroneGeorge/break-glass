@@ -385,7 +385,12 @@ impl World {
                     return;
                 };
                 let payee = who(&self.w, wi);
-                let pre = self.pre(p, ex, &payee, false);
+                let mut pre = self.pre(p, ex, &payee, false);
+                // A paid claim under the payee's own open arm (he committed, then armed) ends it Superseded and
+                // returns his bond as well: count it as his before the claim.
+                if let Some(a) = self.w.reg().arm_of(&self.pools[p].pool).filter(|a| a.finder == payee) {
+                    pre.payee_before += a.bond;
+                }
                 self.w.unsigned();
                 let r =
                     self.w.reg().try_claim_sealed(&payee, &self.pools[p].pool, &Bytes::from_slice(&e, wasm(ex)), &s);
