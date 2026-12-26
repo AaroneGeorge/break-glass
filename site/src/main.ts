@@ -47,9 +47,9 @@ function animateNumber(el: HTMLElement, from: number, to: number, ms = 900) {
 
 function setProgress(active: "freeze" | "wait" | "copy" | "result" | "none" | "all") {
   const order = ["freeze", "wait", "copy", "result"];
-  const ai = active === "all" ? order.length : active === "none" ? -1 : order.indexOf(active);
+  const at = active === "all" ? order.length : active === "none" ? -1 : order.indexOf(active);
   document.querySelectorAll<HTMLElement>("#progress li").forEach((li, i) => {
-    li.dataset.s = ai === -1 ? "" : i < ai ? "done" : i === ai ? (active === "result" ? "done" : "active") : "";
+    li.dataset.s = at === -1 ? "" : i < at ? "done" : i === at ? (active === "result" ? "done" : "active") : "";
   });
 }
 

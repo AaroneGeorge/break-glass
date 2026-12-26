@@ -278,7 +278,7 @@ Changes to the card's design:
    A Guard handle must be one this Registry deployed (`new_guard`), must target the registered pool, and must be
    `armed()` per the target's own getter. A squatter's own genuine Guard is refused (`NotPauser`); an outside
    contract is refused (`NotGuard`).
-   **Review fix (after the evidence run):** an independent review found that `new_guard` accepted any role check,
+   **Review fix (after the evidence run):** a review found that `new_guard` accepted any role check,
    so a check such as `is_paused() == true` could make a squatter's Guard read as armed once a pool was paused.
    The Guard constructor now refuses a check that does not ask about this Guard (`WeakRoleCheck`). Allowed:
    `IsSelf` with no arguments (a getter that returns the stored role holder), or `IsTrue` with `__self` among the
