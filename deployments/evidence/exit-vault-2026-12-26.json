@@ -1,0 +1,282 @@
+{
+  "about": "freeze_blocks false on testnet: the open-exit vault (test-fixtures/oz-exit-vault, a TEST FIXTURE: an OpenZeppelin FungibleVault whose withdraw never asks for the operator's authorization and, as many vaults choose, stays open during a pause). A throwaway key K deployed it as a pair and put Break Glass in front of the protected one with bg protect (its own kit through the deployment's KitFactory; no core contract deployed). The steal ran for real on the twin. On the protected vault the finder probed, armed with bg arm (paused at once) and revealed with bg claim: paid by the canary's loss, and the claim's freeze check (the same exploit run again against the paused vault) reported freeze_blocks false. The thief's copy, signed before the arm, then went through on the paused vault, as the check said: the pause does not cover this path. Every hash links to stellar.expert.",
+  "date": "2026-12-26T04:03:10.748Z",
+  "commit": "b869881a785cdd9f705d65091f2840a03c08c1a5",
+  "deployment": {
+    "file": "deployments/testnet.json",
+    "commit": "882d5268c7207d6daea7047cdb9437782aa22470",
+    "factory": "CBVCQ4AGELNQUGE2OW5LIIFSKH37UB3FEN54BWQ6BHO2G5DY2RCPJA3F",
+    "runner": "CD6DD6CV27OR4EVUNVZKJTTHGFBTM2N5G2OO4JAAXVYZV6NK26YEXJVP"
+  },
+  "keys": {
+    "team": "GDND23AVYPH5KVIOIYW5FKFXZJQMFPWO2U5SVBTH5V7MGWEKG5SOGNJX",
+    "finder": "GCGI5CMH6XMBACOL6JLUKXDCIRK5DXHL6XE7ML27JINAUXSUCSAFQC2R",
+    "thief": "GADYZUC6LBHQDGI5IMQFJDAWG2S7UTRF3ZM4BHGPD3BZYCZRZS3AOTYP"
+  },
+  "wasmSha256": {
+    "oz_exit_vault": "2b4e7c8032fe700db62d233c54faaef4055d045fde07df3ce340d598458caf74",
+    "exploit_oz_steal": "806fbcba9b407c528a90d91c6887d0161e1ff30b32b5b5db8481340ab99e06a4",
+    "exploit_at_canary": "49caba4f433c15dcd0a5e20473bf129dc7e99196a415bd413ac1cbc522f324e3"
+  },
+  "upload": {
+    "tx": "7203bee5b439c86589c20e8f444fa70666001aeb80216566a71dca535a6e6f6c",
+    "note": "The oz_exit_vault Wasm was uploaded by an earlier run of scripts/bg-protect.ts --exit on 26 Dec 2026 (key GD2LHUJO...), so this run found it on chain by its hash and uploaded nothing. That earlier run's arm and claim were signed with a local CLI identity instead of the finder's throwaway key, so it is not the recorded run; it ended the same way (paid 50 XLM, freeze_blocks false, the thief's copy through)."
+  },
+  "pair": {
+    "protected": "CDRSLABLWTE4MTZF4UDSC64OZ4HNWNGK274ARF2GDBXLHU3JFI2HKU5Y",
+    "twin": "CAJDDQSC5Q3UVGL4GQM4FFLROVGMPADU3NQDFCKBRSXUNXHRHZK7BBRC",
+    "registry": "CCISANQFPZUSJFLV4C2GGTSXVCIF2GEDGOIUUGCNAMDUH25MMIGPNMX2",
+    "sandbox": "CA5RVTGHO6UEOUOOARTKEMRDRD3XH23SUCKOXZ2LJSO6XPDWO2LEZZ3X",
+    "guard": "CAAZ3C6PLJOWIJWK326T7YFKLOY7KAGUVIZDCTWREROHUYG7FTEBGTYK",
+    "verifier": "CB2M7PWZRHLOEHZ4B5WT3LD3JWGAK53SDQSU3F43KPTF6NTEHFKPLX35",
+    "canary": "1",
+    "protocol": "GDND23AVYPH5KVIOIYW5FKFXZJQMFPWO2U5SVBTH5V7MGWEKG5SOGNJX",
+    "shape": "pauser",
+    "deployTxs": {
+      "protected": "3ad97c7e8a6b59e699af619536dcedc3fbd48fe00265cab11646e396d9353de6",
+      "seed": "c2e68faad7558c3622ac86cc675ea4349177883578cb149f1b8ccf56b0a8809a",
+      "twin": "26367c8c8df200e78dfe87caaed3b9a0b6c1baaff502d4541e2b36d08983d064",
+      "twinSeed": "8f00b6f20cf02857bb86ed4f2f2d7b922cce7eac4e6e89dfa5828b080dd29a7c"
+    }
+  },
+  "protect": [
+    {
+      "step": "kit",
+      "status": "sent",
+      "what": "factory.deploy_kit(you): your own Registry and Sandbox",
+      "tx": "148a5ce826bf19c955cd8aebbaf209189bf69b10f3854e97f7e09cd2f4cd6c48"
+    },
+    {
+      "step": "canary",
+      "status": "sent",
+      "what": "vault.deposit(1, receiver = the verifier's address CB2M7PWZRHLOEHZ4B5WT3LD3JWGAK53SDQSU3F43KPTF6NTEHFKPLX35, from you)",
+      "tx": "daed919eae499ba55ee1712662a1f6085ac3659b5f8a904ae7f728b2d82c8fac"
+    },
+    {
+      "step": "verifier",
+      "status": "sent",
+      "what": "deploy the vault assets-per-share verifier at CB2M7PWZRHLOEHZ4B5WT3LD3JWGAK53SDQSU3F43KPTF6NTEHFKPLX35",
+      "tx": "3e515a3502c4bcd5472d79c107d60870e2f0fc877bcc1757f60a69e7582d5c49"
+    },
+    {
+      "step": "guard",
+      "status": "sent",
+      "what": "registry.new_guard(target, freeze [pause], unfreeze [unpause], getter pauser)",
+      "tx": "73e6f4a051038e98f82adfedc8f3f263c8f5bf9430d62edb559385f3e15737be"
+    },
+    {
+      "step": "role",
+      "status": "sent",
+      "what": "vault.set_pauser(guard)",
+      "tx": "7226d8882950b9e8e3261499f0720ca971b003203ebd9acf889206b887480e9d"
+    },
+    {
+      "step": "register",
+      "status": "sent",
+      "what": "registry.register(target, guard, verifier, bounty 50)",
+      "tx": "a3b8db29f2b095884e1f871ca1688421a7d4eb4f3f39a673284a2861e5dfa798"
+    }
+  ],
+  "twin": {
+    "before": "1000",
+    "after": "0",
+    "tx": "b4492372098722ac45ba84168baf2f6f73873a23de381a3b39ae78d703546d3a"
+  },
+  "probe": {
+    "raw": "Error(Contract, #110000)",
+    "lossBps": 10000,
+    "freezeBlocks": false,
+    "freezeCode": 110000
+  },
+  "arm": {
+    "tx": "63403d824a6ac2264c04505ea91545cc00f56d917b77b82b4d53da94eac9786f",
+    "ledger": 6446823,
+    "until": 6446835
+  },
+  "claim": {
+    "tx": "1db07176248a530a3e388112f868c175ef94d0fd6f5e02510ef3c948a543ae7d",
+    "outcome": {
+      "paid": true,
+      "amount": "500000000",
+      "lossBps": 10000,
+      "frozen": true,
+      "code": 110000,
+      "freezeBlocks": false
+    },
+    "claimed": {
+      "name": "claimed",
+      "contract": "CCISANQFPZUSJFLV4C2GGTSXVCIF2GEDGOIUUGCNAMDUH25MMIGPNMX2",
+      "pool": "CDRSLABLWTE4MTZF4UDSC64OZ4HNWNGK274ARF2GDBXLHU3JFI2HKU5Y",
+      "payee": "GCGI5CMH6XMBACOL6JLUKXDCIRK5DXHL6XE7ML27JINAUXSUCSAFQC2R",
+      "kind": "Armed",
+      "code": 110000,
+      "lossBps": 10000,
+      "paid": "500000000",
+      "frozen": true,
+      "info": {
+        "code": 110000,
+        "name": "Proven",
+        "lossBps": 10000,
+        "paid": true,
+        "frozen": true,
+        "sealed": "paid by the size of the loss; the pool is frozen and held (Proven) until the owner lifts it",
+        "armed": "paid by the size of the loss; the pool stays frozen and held (Proven) until the owner lifts it; bond back to the finder",
+        "text": "Proven: the attack would have cut the pool's value by 100%. The pool was frozen and the reward paid."
+      },
+      "freezeBlocks": false
+    },
+    "disarmed": {
+      "name": "disarmed",
+      "contract": "CCISANQFPZUSJFLV4C2GGTSXVCIF2GEDGOIUUGCNAMDUH25MMIGPNMX2",
+      "pool": "CDRSLABLWTE4MTZF4UDSC64OZ4HNWNGK274ARF2GDBXLHU3JFI2HKU5Y",
+      "reason": "Proven",
+      "bondTo": "GCGI5CMH6XMBACOL6JLUKXDCIRK5DXHL6XE7ML27JINAUXSUCSAFQC2R",
+      "bond": "50000000",
+      "unfrozen": false
+    },
+    "text": "Paid 50 XLM for a 100% loss; the pool is frozen. The same attack still took value from the frozen pool (or the pool could not be frozen, or that run failed): the freeze is not shown to block it."
+  },
+  "vault": {
+    "before": "1001",
+    "afterClaim": "1001",
+    "afterThief": "1000",
+    "paused": true,
+    "frozenBy": "Proven"
+  },
+  "steal": {
+    "tx": "a4569f04cfdd29401af1e861c307a90b6f6f39f50e30c8b438ff4cb2c9c5a729",
+    "ledger": 6446826,
+    "ok": true
+  },
+  "timings": {
+    "armToResult": 20
+  },
+  "checks": [
+    {
+      "section": "exit",
+      "what": "bg protect on the open-exit vault (shape pauser, K's own kit)",
+      "pass": true,
+      "detail": "kit:sent, canary:sent, verifier:sent, guard:sent, role:sent, register:sent"
+    },
+    {
+      "section": "exit",
+      "what": "twin drained for real: the depositor's position taken without its signature",
+      "pass": true,
+      "detail": "TUSDC 1000 -> 0"
+    },
+    {
+      "section": "exit",
+      "what": "probe: a total loss of the canary (10000 bps), and the freeze check says the freeze does NOT block it",
+      "pass": true,
+      "detail": "Error(Contract, #110000); freeze check code 110000"
+    },
+    {
+      "section": "exit",
+      "what": "before the freeze the thief's copy simulates fine (signed, held back)",
+      "pass": true,
+      "detail": "signed"
+    },
+    {
+      "section": "exit",
+      "what": "bg arm (signed by F with --source env:VAR): bond posted, the vault paused at once",
+      "pass": true,
+      "detail": "arm tx 63403d824a6ac2264c04505ea91545cc00f56d917b77b82b4d53da94eac9786f, ledger 6446823, finder GCGI5CMH6XMBACOL6JLUKXDCIRK5DXHL6XE7ML27JINAUXSUCSAFQC2R"
+    },
+    {
+      "section": "exit",
+      "what": "bg claim: paid by the loss, the pool frozen (Proven), and freeze_blocks FALSE on chain",
+      "pass": true,
+      "detail": "outcome {\"paid\":true,\"amount\":\"500000000\",\"lossBps\":10000,\"frozen\":true,\"code\":110000,\"freezeBlocks\":false}"
+    },
+    {
+      "section": "exit",
+      "what": "the vault is still paused after the claim, held as Proven",
+      "pass": true,
+      "detail": "paused() true, frozen_by Proven"
+    },
+    {
+      "section": "exit",
+      "what": "the claim changed no balance (the theft ran only in the erased frame)",
+      "pass": true,
+      "detail": "TUSDC 1001"
+    },
+    {
+      "section": "exit",
+      "what": "the thief's copy still goes through on the paused vault: the freeze does not block this path, as the check said",
+      "pass": true,
+      "detail": "tx a4569f04cfdd29401af1e861c307a90b6f6f39f50e30c8b438ff4cb2c9c5a729; vault TUSDC 1001 -> 1000 (the canary's 1 TUSDC)"
+    }
+  ],
+  "allPass": true,
+  "transactions": [
+    {
+      "step": "buy",
+      "actor": "K",
+      "what": "buy 2,100 TUSDC from the SDEX offer",
+      "ok": true,
+      "hash": "b382e4cebcf3a78175135433a17767a21f8a18cc777faa7f126a4373762362c5",
+      "ms": 0
+    },
+    {
+      "step": "deploy",
+      "actor": "owner",
+      "what": "deploy open-exit vault (protected)",
+      "ok": true,
+      "hash": "3ad97c7e8a6b59e699af619536dcedc3fbd48fe00265cab11646e396d9353de6",
+      "feeStroops": "54645",
+      "ms": 3715,
+      "ledger": 6446810
+    },
+    {
+      "step": "seed",
+      "actor": "K",
+      "what": "open-exit vault (protected).deposit(1000 TUSDC)",
+      "ok": true,
+      "hash": "c2e68faad7558c3622ac86cc675ea4349177883578cb149f1b8ccf56b0a8809a",
+      "feeStroops": "134318",
+      "ms": 4553,
+      "ledger": 6446811
+    },
+    {
+      "step": "deploy",
+      "actor": "owner",
+      "what": "deploy open-exit vault (twin, unprotected)",
+      "ok": true,
+      "hash": "26367c8c8df200e78dfe87caaed3b9a0b6c1baaff502d4541e2b36d08983d064",
+      "feeStroops": "54645",
+      "ms": 5312,
+      "ledger": 6446818
+    },
+    {
+      "step": "seed",
+      "actor": "K",
+      "what": "open-exit vault (twin, unprotected).deposit(1000 TUSDC)",
+      "ok": true,
+      "hash": "8f00b6f20cf02857bb86ed4f2f2d7b922cce7eac4e6e89dfa5828b080dd29a7c",
+      "feeStroops": "134318",
+      "ms": 4535,
+      "ledger": 6446819
+    },
+    {
+      "step": "twin",
+      "actor": "thief",
+      "what": "runner.run(exploit_oz_steal aimed at the depositor, twin) FOR REAL",
+      "ok": true,
+      "hash": "b4492372098722ac45ba84168baf2f6f73873a23de381a3b39ae78d703546d3a",
+      "feeStroops": "1635163",
+      "ms": 5355,
+      "ledger": 6446820
+    },
+    {
+      "step": "steal",
+      "actor": "thief",
+      "what": "runner.run(exploit_oz_steal aimed at the canary, protected vault) after the pause (pre-signed)",
+      "ok": true,
+      "hash": "a4569f04cfdd29401af1e861c307a90b6f6f39f50e30c8b438ff4cb2c9c5a729",
+      "feeStroops": "1550807",
+      "ms": 25604,
+      "ledger": 6446826
+    }
+  ],
+  "explorer": "https://stellar.expert/explorer/testnet"
+}
