@@ -15,14 +15,17 @@ The same attack, our copy of the August one, on two test pools with the same bal
 | Test USDC after | 885.44 | 1,000, frozen |
 | Finder | nothing | paid 12.05 XLM |
 
-![The site's first screen: the same attack on two pools. The unprotected pool falls from 1,000 to 885.44 test USDC; the protected pool keeps 1,000, is frozen, and the thief is refused.](docs/img/first-screen.png)
+![The offline replay: the unprotected pool drops to 885.44; the protected pool freezes in ledger 6446013 with the attack still secret, is proven and paid 12.05 XLM in ledger 6446015, and the thief is refused](docs/img/replay.gif)
 
-*The web page's recorded run, the [canonical run](#canonical-run) of 26 Dec 2026 on test tokens (screenshot taken with the network blocked).*
+*The recorded [canonical run](#canonical-run) of 26 Dec 2026, replayed offline by the site (no network): ledger
+6446013 frozen, attack still secret; 6446015 proven and paid; thief refused. Test tokens.
+[Still of the first screen](docs/img/first-screen.png).*
 
 ## See it in 2 minutes
 
-- **Live site: will be listed here.** It opens on a recorded run; "Run live on testnet" and "Freeze and claim, live on
-  testnet" repeat it with throwaway keys made in your browser.
+- **Live site: [break-glass-soroban.pages.dev](https://break-glass-soroban.pages.dev)** (Cloudflare Pages, built
+  from `site/` by `site/deploy-pages.sh`; not yet published on 26 Dec 2026). It opens on a recorded run; "Run live
+  on testnet" and "Freeze and claim, live on testnet" repeat it with throwaway keys made in your browser.
 - **Offline replay:** press "Watch the recorded run (15 s, offline)" on the site: no network, no keys. Locally:
   `cd site && npm ci && npm run dev`, then open `http://127.0.0.1:5173/`.
 - **The whole story on testnet:** `./run.sh` builds, deploys a fresh stack and plays it (19 checks, about two
@@ -30,21 +33,37 @@ The same attack, our copy of the August one, on two test pools with the same bal
 
 ## Who can adopt it today
 
+**No live Stellar vault or pool we checked qualifies today.** The target is new deployments built with one narrow
+freeze role. What we checked:
+
+- **Upshift's OpenZeppelin-based vaults** (Gami Earn USDC `CCL3WITW...` and Gami Earn XLM `CC6TRAPQ...`, read on
+  mainnet by simulation, 26 Dec 2026) deploy their capital: `total_assets` about 37.2M and 39.9M against own balances
+  of about 1.49M and 2.07M. Our vault verifier refuses such a vault (`NotIdle`). Their interfaces have no `pauser()`
+  getter and no `has_role`: `pause` sits with the admin, who can also `upgrade`.
+- **The live Comet BLND-USDC pools**: their controllers can no longer sign (checked 25 Dec 2026).
+- **Aquarius**: its emergency role cannot restart a pool. **Blend**: it would mean handing over full admin.
+- **DeFindex**: a vault manager is one address that can be handed over, shown in a drill on a real DeFindex vault,
+  but its rescue leaves withdrawals open (no freeze first; `freeze_blocks` false).
+
+What fits, on testnet, with our own deployments:
+
 - **Vaults on OpenZeppelin `Pausable`** with a `pauser()` getter or an OZ `AccessControl` role, if the vault counts
-  exactly its own balance (OpenZeppelin's default). Both shapes are shown on testnet with OZ's own `FungibleVault`.
-  **While frozen, withdrawals are blocked.**
-- **Comet-style pools whose controller can still sign**, and protocols whose emergency role is one address they can
-  hand over (a DeFindex vault manager is shown in a drill).
-- **New deployments that keep a freeze role.**
+  exactly its own balance (OpenZeppelin's default). Both shapes are shown with OZ's own `FungibleVault`. **While
+  frozen, withdrawals are blocked.** A stock `Pausable` vault whose pause is gated by its Owner is refused.
+- **Comet-style pools whose controller can still sign.**
 - **Finders**, paid automatically by a published formula ([try your own exploit](docs/try-your-own-exploit.md)).
 
-A team sets it up in one command: `break-glass protect <vault|pool> --source <owner> --bounty 50 --bond 5`
-([command line](docs/cli.md)).
+A team sets it up in one command: `break-glass protect <vault|pool> --source <identity|env:VAR> --bounty 50 --bond 5`
+(`--dry-run` lists the steps and sends nothing; a failed run resumes when run again). Recorded on testnet on three
+contracts a throwaway key deployed itself, an OzVault, an OzRoleVault and a Comet pool
+([evidence](deployments/evidence/protect-2026-12-26.json); [integration guide](docs/integration-guide.md#the-one-command-protect)).
 
-Not covered: the live Comet BLND-USDC pools, whose controllers can no longer sign (checked 25 December 2026);
-Aquarius, whose emergency role cannot restart a pool; Blend, which would mean handing over full admin
-([integration guide](docs/integration-guide.md)). **No protocol team has been contacted.** Nobody has asked for this or
-agreed to use it.
+**What a false freeze costs, on the demo terms:** about 25 XLM a day (five arms at the 5 XLM bond) buys about 5.1 hours
+of freeze a day, every day, unless the team releases each grace hold; on the OZ vaults that is 5.1 hours of blocked
+withdrawals. `bond = 0` at registration turns arming off: only sealed claims, no freeze before a proof
+([cost table](docs/threat-model.md#griefing-what-a-false-freeze-costs)).
+
+**No protocol team has been contacted.** Nobody has asked for this or agreed to use it.
 
 ## How it works
 
@@ -78,6 +97,14 @@ first does not stop a thief who strikes before anyone freezes the pool.
 twice as much (at most 64 times), and the pool stays frozen for its *grace* (about an hour in the demo) unless the team
 releases it; after the grace anyone can end it. Some results return the bond instead
 ([code table](docs/API.md#the-code-table-sandbox-codes-and-registry-codes)).
+
+**An armed finder is safe only if the pool does not change before the reveal.** Comet's freeze blocks swaps and
+joins, not transfers to the pool or `gulp`. A donation of 3,000 TUSDC to the demo pool after the arm makes the shipped
+exploit prove nothing (1002): the bond goes to the protocol. The SDK, `cli/bg claim` and the site simulate the reveal
+first and do not send one that would neither pay nor return the bond (`--force` overrides), so the attack stays
+private, but the bond is lost when the arm expires. A contract change would return the bond when the reserves
+changed since the arm; it is not made, because the core contracts are frozen for this submission
+([threat model](docs/threat-model.md#changes-between-arm-and-reveal)).
 
 **Bounds on a false freeze.** An arm is refused on a frozen pool, and an arm budget allows at most 4,320 ledgers of
 arm-held freeze (about six hours) in each 17,280-ledger period (about a day): on the demo terms, five arms for 25 to
@@ -119,7 +146,11 @@ One live run of the web page on this deployment (pair-15, 26 Dec 2026; "Freeze a
 
 On the OZ pairs, both planted vault bugs drained their twins; the protected vaults were paused first and paid 50 XLM,
 and the thief met OpenZeppelin's `EnforcedPause` ([oz-1](deployments/evidence/oz-vault-2026-12-26.json),
-[role-1](deployments/evidence/oz-role-2026-12-26.json)).
+[role-1](deployments/evidence/oz-role-2026-12-26.json)). When the pause does not stop the attack, the claim says so: on
+a test vault whose withdraw stays open during a pause, the armed claim paid 50 XLM with `freeze_blocks` **false**, and
+the thief's copy then went through on the paused vault
+([exit-vault evidence](deployments/evidence/exit-vault-2026-12-26.json), claim
+[tx 1db07176...](https://stellar.expert/explorer/testnet/tx/1db07176248a530a3e388112f868c175ef94d0fd6f5e02510ef3c948a543ae7d)).
 
 ### Canonical run
 
@@ -170,18 +201,21 @@ checks pass; this run passed 9 of 9).
 A first run compiles Comet and our contracts too. On a Friendbot HTTP 429, wait a few minutes. Each run writes `target/runs/run-<time>.json` and `.md` with every transaction, fee and explorer
 link. What each check proves: [testnet evidence](docs/testnet-evidence.md#the-fast-story-runsh).
 
-Tests: `cargo test --workspace` runs 235 (96 contract tests and the attack suite's 139) after
-`./scripts/fetch-comet.sh` and `stellar contract build`; `cd sdk && npm test` runs the SDK's 59;
+Tests: `cargo test --workspace` runs 236 (97 contract tests and the attack suite's 139) after
+`./scripts/fetch-comet.sh` and `stellar contract build`; `cd sdk && npm test` runs the SDK's 71;
 `cd site && npm run test:offline` runs the page's offline tests.
 
 **Tools.** `cli/bg` (installed from the SDK package as `break-glass`) probes, arms, claims, funds an exploit
 (`fund-exploit --buy`), buys test tokens (`faucet`), protects a pool (`protect`) and watches events
 ([docs/cli.md](docs/cli.md)); the SDK is in `sdk/`. Your own verifier: [examples/own-verifier/](examples/own-verifier/).
-Monitoring: [docs/monitor/](docs/monitor/README.md) (OpenZeppelin Monitor v1.7.0).
+Monitoring: [docs/monitor/](docs/monitor/README.md), an OpenZeppelin Monitor v1.7.0 config run on testnet on 26 Dec
+2026 against three recorded ledgers, through a small RPC shim (v1.7.0 still requires a `getEvents` field today's RPC
+no longer sends); not left running as a poller.
 
 ## Live site
 
-**Will be listed here.**
+[break-glass-soroban.pages.dev](https://break-glass-soroban.pages.dev), the static build of `site/` on Cloudflare
+Pages (not yet published on 26 Dec 2026). Without it, the same page runs locally (`cd site && npm ci && npm run dev`) and its replay needs no network.
 
 ## Attack suite
 
@@ -200,6 +234,11 @@ finding and its fix. It is our own testing, not an audit. To report a bug, see [
   attack borrowed 530,000 USDC). Lending it inside the throwaway run is future work.
 - **Anyone with the deposit can freeze a pool**, within the arm budget and at a rising price; the team can lift any
   freeze at any time. After a payout the pool stays frozen until the team releases it.
+- **An armed reveal that proves a loss below the floor (1007), or with the verifier reading broken after (1006),
+  holds the pool frozen with no time limit** until the team lifts it. The bond comes back, so it costs only fees, and
+  it can be repeated after every release within the arm budget
+  ([threat model](docs/threat-model.md#an-unpaid-proof-under-an-arm-an-open-ended-hold)).
+- **A change to the pool between arm and reveal**, such as a donation, can cost an armed finder the bond (above).
 - **A finder still trusts the protocol for some things**, such as not taking its role back before a reveal
   ([threat model](docs/threat-model.md#what-a-finder-must-still-trust-finding-f10)).
 - **A thief who does not wait** and strikes before anyone freezes the pool is not stopped. Nothing is recovered.
