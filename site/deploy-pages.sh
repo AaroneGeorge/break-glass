@@ -17,5 +17,5 @@ if [[ "${CONFIRM_PUBLIC:-}" != "1" ]]; then
   exit 0
 fi
 : "${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN}" "${CLOUDFLARE_ACCOUNT_ID:?set CLOUDFLARE_ACCOUNT_ID}"
-npx --yes wrangler@4 pages project list | grep -qE "(^|[│| ])${PROJECT}([│| ]|$)" || npx --yes wrangler@4 pages project create "$PROJECT" --production-branch main
+npx --yes wrangler@4 pages project list | grep -qE "(^|[│| ])${PROJECT}([│| ]|$)" || npx --yes wrangler@4 pages project create "$PROJECT" --production-branch main --force  # --force: classic Pages, not the Workers delegation (wrangler 4.16x); needed only when creating
 npx --yes wrangler@4 pages deploy dist --project-name "$PROJECT" --branch "$BRANCH" --commit-dirty=true

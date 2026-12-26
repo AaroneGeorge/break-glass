@@ -24,7 +24,7 @@ The same attack, our copy of the August one, on two test pools with the same bal
 ## See it in 2 minutes
 
 - **Live site: [break-glass-soroban.pages.dev](https://break-glass-soroban.pages.dev)** (Cloudflare Pages, built
-  from `site/` by `site/deploy-pages.sh`; not yet published on 26 Dec 2026). It opens on a recorded run; "Run live
+  from `site/` by `site/deploy-pages.sh`; published 26 Dec 2026). It opens on a recorded run; "Run live
   on testnet" and "Freeze and claim, live on testnet" repeat it with throwaway keys made in your browser.
 - **Offline replay:** press "Watch the recorded run (15 s, offline)" on the site: no network, no keys. Locally:
   `cd site && npm ci && npm run dev`, then open `http://127.0.0.1:5173/`.
@@ -215,7 +215,7 @@ no longer sends); not left running as a poller.
 ## Live site
 
 [break-glass-soroban.pages.dev](https://break-glass-soroban.pages.dev), the static build of `site/` on Cloudflare
-Pages (not yet published on 26 Dec 2026). Without it, the same page runs locally (`cd site && npm ci && npm run dev`) and its replay needs no network.
+Pages (published 26 Dec 2026). Without it, the same page runs locally (`cd site && npm ci && npm run dev`) and its replay needs no network.
 
 ## Attack suite
 
