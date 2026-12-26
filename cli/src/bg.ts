@@ -72,12 +72,19 @@ Finder:
                                          the capital first from a throwaway Friendbot key; with yours, --buy does
   arm <pool> --wasm <file> [--payee G...]
                                          freeze first: bond + freeze now; writes a claim file with the salt.
-                                         Refused (Frozen) if the pool is frozen already; the bond doubles after
-                                         each slashed or expired arm (status shows the bond now). Probes first and
-                                         refuses an exploit whose reveal would be slashed (--no-probe to skip)
+                                         Refused (Frozen) if the pool is frozen already, and (ArmBudget) when the
+                                         pool's arm budget for the period is spent (status shows it and when it
+                                         resets); the bond doubles after each slashed or expired arm (status shows
+                                         the bond now). Probes first and refuses an exploit whose reveal would be
+                                         slashed (--no-probe to skip)
   claim <pool> --wasm <file> [--claim-file f | --salt hex] [--payee G...] [--sealed] [--exploit C...]
                                          armed reveal if the pool is armed with your commitment, else a plain
-                                         sealed claim (commit, wait one ledger, claim); --exploit claims by address
+                                         sealed claim (commit, wait one ledger, claim; with --salt of a commitment
+                                         already made, no new one). Under someone else's arm a sealed claim goes
+                                         ahead only with a commitment no newer than the arm (if paid, that arm
+                                         ends Superseded, bond back); --exploit claims by address
+  probe/claim print "freeze blocks this attack: yes/no": the claim runs the exploit once more with the pool
+  frozen, and a "no" means the pool's freeze does not stop it
   expire <pool>                          after the arm window (the freeze never ends on its own): bond to the
                                          protocol; the arm's freeze becomes a grace hold for terms.grace_ledgers
                                          (lifted at once when the terms have no grace; an owner's hold stays), or
@@ -89,6 +96,8 @@ Finder:
 Protocol:
   register --pool C --guard C --verifier C [--token xlm] --bounty 50 [--full-at 1000] [--min-loss 10]
            [--notice 720] [--bond 5] [--window 12] [--grace 720] [--doc file] [--doc-url url]
+                                         a bond, when set, is at least 1% of the bounty; window + grace at most
+                                         4,320 ledgers (checked before anything is sent)
   protect <vault|pool> --source <owner> --bounty 50 [--bond 5] [terms as for register] [--shape pauser|role|comet]
           [--role pauser] [--setter set_pauser] [--weights 1,4] [--registry C...] [--out file]
                                          put Break Glass in front of a vault or pool you deployed and control, in
@@ -305,6 +314,26 @@ function check(r: TxResult, what: string, registry = what !== "fund-exploit") {
   return fail(`${what}: ${r.error}${name}${r.hash ? ` (tx ${r.hash})` : ""}`);
 }
 
+/** The freeze check's answer from Sandbox.run_frozen's code: 1002 or 1006 blocked, 1010 could not freeze, a loss not blocked. */
+function freezeLine(code: number): string {
+  if (code === 1002 || code === 1006) return `yes (the frozen run proved nothing: ${code})`;
+  if (code === 1010) return "no (the pool could not be frozen in the frame: 1010)";
+  if (code > 100_000 && code <= 110_000) return `no (the frozen run still proved a ${((code - 100_000) / 100).toFixed(2)}% loss: ${code})`;
+  return `no (the frozen run gave ${code})`;
+}
+
+/** formatEvent, with a claimed event's freeze check as "freeze blocks it: yes/no" and the Superseded disarm named. */
+function formatWatched(e: Parameters<typeof formatEvent>[0]): string {
+  const f = e.fields as Record<string, unknown>;
+  if (e.event === "claimed" && "freeze_blocks" in f) {
+    const { freeze_blocks, ...rest } = f;
+    const line = formatEvent({ ...e, fields: rest });
+    return Number(f.loss_bps ?? 0) > 0 ? line.replace(/ \(tx /, `, freeze blocks it: ${freeze_blocks === true || freeze_blocks === "true" ? "yes" : "no"} (tx `) : line;
+  }
+  if (e.event === "disarmed" && f.reason === "Superseded") return formatEvent(e).replace(/ \(tx /, " (a sealed claim committed no later than the arm was paid; bond back, no strike) (tx ");
+  return formatEvent(e);
+}
+
 /** Terms from the register/protect flags (amounts in display units of the bounty token). */
 function termsFromFlags() {
   const doc = o.doc ? new Uint8Array(readFileSync(o.doc)) : undefined;
@@ -321,6 +350,13 @@ function termsFromFlags() {
   };
 }
 
+/** The Registry's register rules on bond and grace, checked before anything is sent (BadBond 19, BadGrace 30). */
+function checkTerms(t: ReturnType<typeof termsFromFlags>) {
+  if (t.bond > 0n && t.bond * 100n < t.bounty) fail(`--bond ${units(t.bond)}: with a bond, it must be at least 1% of the bounty (${units((t.bounty + 99n) / 100n)}); the Registry refuses it (BadBond, #19)`);
+  if (t.armWindow + t.graceLedgers > 4_320) fail(`--window ${t.armWindow} + --grace ${t.graceLedgers} = ${t.armWindow + t.graceLedgers} ledgers: at most 4,320 (an arm's whole hold must fit the arm budget); the Registry refuses it (BadGrace, #30)`);
+  return t;
+}
+
 const CLAIMS = () => join(process.cwd(), ".bg/claims");
 
 async function main() {
@@ -329,7 +365,12 @@ async function main() {
   switch (cmd) {
     case "outcomes":
       // Sealed and armed claims settle differently (registry `settle`, `claim_armed`, `disarm`): one line each.
-      return out(OUTCOME_TABLE.map((r) => `${r.code.padEnd(16)} ${r.name.padEnd(15)} ${r.text}\n  sealed: ${r.sealed}\n  armed:  ${r.armed}`).join("\n"), OUTCOME_TABLE);
+      return out(
+        OUTCOME_TABLE.map((r) => `${r.code.padEnd(16)} ${r.name.padEnd(15)} ${r.text}\n  sealed: ${r.sealed}\n  armed:  ${r.armed}`).join("\n") +
+          `\n\nFreeze check (every paid claim): the same exploit runs again against the pool frozen. "freeze blocks it: yes" when it took nothing; "no" when it still took value, or the pool could not be frozen (1010): then the freeze does not stop this attack.` +
+          `\nSuperseded (an arm's end): a sealed claim committed no later than the open arm was paid; the bond goes back to the arm's finder and no strike is added.`,
+        OUTCOME_TABLE,
+      );
 
     case "health": {
       const bg = client();
@@ -407,16 +448,17 @@ async function main() {
         }
       }
       const frozenOf = async () => (kind === "vault" ? { frozen: (await bg.vaultPaused(pool)) === true } : bg.cometFrozen(pool, toks[0], toks[1]));
+      const budget = await bg.armBudget(pool).catch(() => undefined);
       const [arm, pins, frozen, bals, book, bondNow, by] = await Promise.all([bg.armOf(pool), bg.pinsOk(pool), frozenOf(), bg.sacBalances([{ token: toks[0], holder: pool }, { token: toks[1], holder: pool }]), kind === "vault" ? bg.vaultBook(pool) : Promise.resolve(undefined), bg.armBond(pool).catch(() => undefined), bg.frozenBy(reg.guard).catch(() => undefined)]);
       const latest = await bg.latestLedger();
-      const s = { pool, kind, registry: bg.registryId, registered: true, paid: reg.paid, escrow: units(reg.escrow), terms: reg.terms, guard: reg.guard, verifier: reg.verifier, token: reg.token, pinsOk: pins, changedAt: reg.changed_at, withdrawAt: reg.withdraw_at, nextArmAt: reg.next_arm_at, armBond: bondNow === undefined ? undefined : units(bondNow), strikes: reg.strikes, armed: arm ?? null, frozen: frozen.frozen, frozenBy: by, balances: { tusdc: units(bals[0]), tblnd: units(bals[1]) }, ...(book ? { vault: { totalAssets: units(book.totalAssets), totalSupply: units(book.totalSupply) } } : {}), latestLedger: latest };
+      const s = { pool, kind, registry: bg.registryId, registered: true, paid: reg.paid, escrow: units(reg.escrow), terms: reg.terms, guard: reg.guard, verifier: reg.verifier, token: reg.token, pinsOk: pins, changedAt: reg.changed_at, withdrawAt: reg.withdraw_at, nextArmAt: reg.next_arm_at, armBond: bondNow === undefined ? undefined : units(bondNow), armBudget: budget, strikes: reg.strikes, armed: arm ?? null, frozen: frozen.frozen, frozenBy: by, balances: { tusdc: units(bals[0]), tblnd: units(bals[1]) }, ...(book ? { vault: { totalAssets: units(book.totalAssets), totalSupply: units(book.totalSupply) } } : {}), latestLedger: latest };
       const state = kind === "vault" ? (frozen.frozen ? "PAUSED (OZ Pausable)" : "open for deposits") : frozen.frozen ? "FROZEN" : "trading";
       return out(
         [
           `pool ${pool} (${kind === "vault" ? "OZ vault" : kind}; registry ${bg.registryId})`,
           `  ${reg.paid ? "PAID" : "open"}; escrow ${units(reg.escrow)} of bounty ${units(reg.terms.bounty)}; full at ${reg.terms.full_at_bps} bps, floor ${reg.terms.min_loss_bps} bps; bond ${units(reg.terms.bond)}${bondNow !== undefined && bondNow !== reg.terms.bond ? ` (the next arm costs ${units(bondNow)}: ${reg.strikes} strikes)` : ""}, window ${reg.terms.arm_window}`,
           `  pins ${pins ? "intact" : "CHANGED (claims pay nothing)"}; ${state}${by && by !== "Nobody" ? ` (held by ${by}${by === "Arm" ? "" : by === "Grace" ? ": a grace hold after a slashed or expired arm; the owner can release it, anyone can end it after the grace period (${BIN} end-grace)" : ": no arm starts, only the owner lifts it"})` : ""}; ${book ? `${names[0]} ${units(bals[0])} (total_assets ${units(book.totalAssets)}, ${units(book.totalSupply)} shares)` : `${names[0]} ${units(bals[0])}, ${names[1]} ${units(bals[1])}`}`,
-          `  ${arm ? `ARMED by ${arm.finder} at ${arm.at}, until ${arm.until} (now ${latest})` : "not armed"}`,
+          `  ${arm ? `ARMED by ${arm.finder} at ${arm.at}, until ${arm.until} (now ${latest})` : "not armed"}${budget ? `; arm budget ${budget.left} ledgers left this period (an arm takes ${Number(reg.terms.arm_window) + Number(reg.terms.grace_ledgers ?? 0) + 1}), resets at ledger ${budget.resetsAt}` : ""}`,
           `  guard ${reg.guard}, verifier ${reg.verifier}`,
         ].join("\n"),
         s,
@@ -430,7 +472,7 @@ async function main() {
       const p = await bg.probe(pool, w.bytes);
       const cap = await bg.balance(token(bg), p.exploitAddress).catch(() => 0n);
       return out(
-        `${basename(w.path)} on ${pool}: ${p.raw}\n  ${explainOutcome(p.outcome)}${p.paid ? "\n  (this registration already paid out: a claim would be refused, AlreadyPaid)" : ""}\n  exploit runs at ${p.exploitAddress} (capital there: ${units(cap)})`,
+        `${basename(w.path)} on ${pool}: ${p.raw}\n  ${explainOutcome(p.outcome)}${p.freezeCode !== undefined ? `\n  freeze blocks this attack: ${freezeLine(p.freezeCode)}` : ""}${p.paid ? "\n  (this registration already paid out: a claim would be refused, AlreadyPaid)" : ""}\n  exploit runs at ${p.exploitAddress} (capital there: ${units(cap)})`,
         { ...p, wasm: w.path, wasmSha256: bytesToHex(sha256(w.bytes)), capital: units(cap) },
       );
     }
@@ -495,6 +537,12 @@ async function main() {
         if (!p.outcome.paid && !bondBack)
           fail(`arm: the probe says a reveal would not pay on ${pool} (${p.outcome.code}: ${explainOutcome(p.outcome)}), and under an arm that loses the bond. Check the exploit and its capital (${BIN} probe, ${BIN} fund-exploit), or pass --no-probe to arm anyway.`);
       }
+      // An arm reserves window + grace + 1 ledgers of the pool's arm budget (Registry error 33 ArmBudget when it does
+      // not fit): check first, so nothing is sent and no claim file is written for an arm the Registry would refuse.
+      const reg = await bg.registration(pool).catch(() => undefined);
+      const budget = await bg.armBudget(pool).catch(() => undefined);
+      const needs = reg ? Number(reg.terms.arm_window) + Number(reg.terms.grace_ledgers ?? 0) + 1 : 0;
+      if (budget && reg && budget.left < needs) fail(`arm: ${pool}'s arm budget is spent for this period (${budget.left} ledgers left, an arm takes ${needs}; ArmBudget, Registry #33). It resets at ledger ${budget.resetsAt} (now ${await bg.latestLedger()}). A sealed claim needs no budget: ${BIN} claim ${pool} --sealed`);
       const commitment = bytesToHex(bg.commitment(payee, pool, w.bytes, salt));
       const file = join(CLAIMS(), `${pool.slice(0, 8)}-${commitment.slice(0, 8)}.json`);
       // The claim file (with the salt) is written BEFORE the arm is sent. A crash or an RPC timeout after the
@@ -509,7 +557,11 @@ async function main() {
           throw e;
         }),
       );
-      if (!r.ok) writeClaimFile(file, { ...base, status: "unconfirmed", error: r.error, armTx: r.hash, note: `the arm may still have landed: check ${BIN} status ${pool}; this file keeps the salt` });
+      if (!r.ok) writeClaimFile(file, { ...base, status: r.hash ? "unconfirmed" : "not sent", error: r.error, armTx: r.hash, note: `the arm may still have landed: check ${BIN} status ${pool}; this file keeps the salt` });
+      if (!r.ok && parseError(r.error)?.code === 33) {
+        const b = await bg.armBudget(pool).catch(() => undefined);
+        fail(`arm: ${r.error} ArmBudget: the pool's arm budget for this period is spent${b ? `; it resets at ledger ${b.resetsAt}` : ""}`);
+      }
       check(r, "arm");
       if (bytesToHex(r.commitment) !== commitment) fail(`arm: the SDK committed ${bytesToHex(r.commitment)}, expected ${commitment}`);
       const claim = { ...base, status: "armed", armTx: r.hash, armedAt: r.ledger, until: r.until };
@@ -540,17 +592,25 @@ async function main() {
         const armedHere = !!arm && !!salt && bytesToHex(arm.hash) === bytesToHex(bg.commitment(payee, pool, w.bytes, salt));
         if (armedHere && !o.sealed) r = await guarded(() => bg.claimArmed(submitter, { pool, payee, wasm: w.bytes, salt: salt! }, { ...allow, armedAtLedger: Number(arm.at) }));
         else {
-          if (arm) fail(`${pool} is armed by ${arm.finder} with another commitment; a sealed claim is refused while armed (Registry #21)`);
-          const s = await guarded(() => bg.sealedClaim(submitter, { pool, payee, wasm: w.bytes, salt }, allow));
-          check(s.commit, "commit");
-          commitTx = s.commit.hash;
-          r = s.claim;
+          // Under an open arm a sealed claim settles only with a commitment no newer than the arm (commit.at <=
+          // arm.at; a paid one ends the arm Superseded, bond back to its finder). A commitment made now would be
+          // newer, and the Registry refuses it (Armed, #21).
+          const mine = salt ? await bg.view<any>(bg.registryClient(), "commit_of", { pool, hash: bg.commitment(payee, pool, w.bytes, salt) }).catch(() => undefined) : undefined;
+          if (arm && !mine) fail(`${pool} is armed by ${arm.finder} (at ledger ${arm.at}) with another commitment. A sealed claim settles under an open arm only with a commitment made no later than the arm, and you have none for this payee, Wasm and salt; a new one would be refused (Armed, Registry #21)`);
+          if (arm && Number(mine.at) > Number(arm.at)) fail(`${pool} is armed by ${arm.finder} at ledger ${arm.at}; your commitment is from ledger ${mine.at}, after the arm, so a sealed claim is refused (Armed, Registry #21)`);
+          if (mine) r = await guarded(() => bg.claimSealed(submitter, { pool, payee, wasm: w.bytes, salt: salt! }, allow));
+          else {
+            const s = await guarded(() => bg.sealedClaim(submitter, { pool, payee, wasm: w.bytes, salt }, allow));
+            check(s.commit, "commit");
+            commitTx = s.commit.hash;
+            r = s.claim;
+          }
         }
       }
       check(r!, "claim");
       const oc = r!.outcome!;
       return out(
-        `${explainOutcome(oc)}\n  ${r!.claimed ? `claimed event: kind ${r!.claimed.kind}, code ${r!.claimed.code} (${describeCode(r!.claimed.code).name}), paid ${units(r!.claimed.paid)}, frozen ${r!.claimed.frozen}` : "no claimed event"}${r!.disarmed ? `\n  disarmed: ${r!.disarmed.reason}, bond ${units(r!.disarmed.bond)} to ${r!.disarmed.bondTo}${r!.disarmed.reason === "Slashed" && !r!.disarmed.unfrozen ? `; the pool stays frozen: a grace hold if the freeze was the arm's (the owner can release it; anyone can end it after the grace period: ${BIN} end-grace ${pool})` : ""}` : ""}\n  tx ${tx(bg, r!)}${r!.pad ? `\n  write bytes: simulated ${r!.pad.simWriteBytes} + pad ${r!.pad.pad}` : ""}`,
+        `${explainOutcome(oc)}\n  ${r!.claimed ? `claimed event: kind ${r!.claimed.kind}, code ${r!.claimed.code} (${describeCode(r!.claimed.code).name}), paid ${units(r!.claimed.paid)}, frozen ${r!.claimed.frozen}${r!.claimed.lossBps > 0 && r!.claimed.freezeBlocks !== undefined ? `, freeze blocks it: ${r!.claimed.freezeBlocks ? "yes" : "no"}` : ""}` : "no claimed event"}${r!.disarmed ? `\n  disarmed: ${r!.disarmed.reason}${r!.disarmed.reason === "Superseded" ? " (this sealed claim was committed no later than the open arm and was paid; the arm ends, its bond goes back to its finder, no strike)" : ""}, bond ${units(r!.disarmed.bond)} to ${r!.disarmed.bondTo}${r!.disarmed.reason === "Slashed" && !r!.disarmed.unfrozen ? `; the pool stays frozen: a grace hold if the freeze was the arm's (the owner can release it; anyone can end it after the grace period: ${BIN} end-grace ${pool})` : ""}` : ""}\n  tx ${tx(bg, r!)}${r!.pad ? `\n  write bytes: simulated ${r!.pad.simWriteBytes} + pad ${r!.pad.pad}` : ""}`,
         { ok: true, outcome: oc, claimed: r!.claimed, disarmed: r!.disarmed, tx: r!.hash, commitTx, pad: r!.pad, feeCharged: r!.feeCharged },
       );
     }
@@ -562,7 +622,11 @@ async function main() {
       const dz = r.disarmed;
       const where = dz?.reason === "Expired" ? "to the protocol" : `back to the finder (${dz?.reason ?? "?"})`;
       const by = dz?.unfrozen ? undefined : await bg.frozenBy((await bg.registration(arg!))?.guard ?? "").catch(() => undefined);
-      const freeze = dz?.unfrozen ? "the arm's freeze lifted" : by === "Grace" ? `the arm's freeze is a grace hold now (the owner can release it; anyone can end it after the grace period: ${BIN} end-grace ${arg})` : "the pool stays frozen (a hold, or the owner's role)";
+      const reg = by === "Grace" ? await bg.registration(arg!).catch(() => undefined) : undefined;
+      const until = reg ? await bg.graceUntil(reg.guard).catch(() => undefined) : undefined;
+      // The grace period counts from the end of the arm window, so an expiry sent after window + grace lifts the
+      // freeze at once.
+      const freeze = dz?.unfrozen ? "the arm's freeze lifted (no grace left: it counts from the end of the arm window)" : by === "Grace" ? `the arm's freeze is a grace hold now${until ? ` until ledger ${until}` : ""} (counted from the end of the arm window; the owner can release it; anyone can end it after that: ${BIN} end-grace ${arg})` : "the pool stays frozen (a hold, or the owner's role)";
       return out(`expired: bond ${units(r.value as bigint)} ${where}; ${freeze}; tx ${tx(bg, r)}`, { ok: true, bond: units(r.value as bigint), disarmed: dz, tx: r.hash });
     }
 
@@ -663,7 +727,7 @@ async function main() {
         sleep,
         onNote: (m) => console.error(`watch: ${m}`),
         onEvent: async (e) => {
-          console.log(o.json ? JSON.stringify(webhookBody(e)) : formatEvent(e));
+          console.log(o.json ? JSON.stringify(webhookBody(e)) : formatWatched(e));
           if (o.webhook) {
             const err = await postWebhook(o.webhook, e);
             if (err) console.error(`watch: webhook ${o.webhook}: ${err} (event ${e.id} not delivered)`);
@@ -676,8 +740,9 @@ async function main() {
 
     case "register": {
       const bg = clientFor(o.pool);
+      const terms = checkTerms(termsFromFlags());
       const protocol = key("bg-owner");
-      const r = await bg.register(protocol, { pool: need(o.pool, "--pool"), guard: need(o.guard, "--guard"), verifier: need(o.verifier, "--verifier"), token: token(bg, o.token ?? "xlm"), terms: termsFromFlags() });
+      const r = await bg.register(protocol, { pool: need(o.pool, "--pool"), guard: need(o.guard, "--guard"), verifier: need(o.verifier, "--verifier"), token: token(bg, o.token ?? "xlm"), terms });
       check(r, "register");
       return out(`registered ${o.pool}; tx ${tx(bg, r)}`, { ok: true, pool: o.pool, tx: r.hash });
     }
@@ -687,6 +752,7 @@ async function main() {
       if (!isContractId(target)) fail(`protect: ${target} is not a contract id (C...)`);
       // Never a default identity here: protect signs as the target's owner, and every step moves a role or funds.
       if (!(o.source ?? o.as)) fail("protect signs as the owner (or admin, or controller) of the target: pass --source <identity> or --source env:VAR");
+      const terms = checkTerms(termsFromFlags());
       const owner = key();
       const bg = client();
       const d = dep();
@@ -696,7 +762,6 @@ async function main() {
       if (!shape) return fail(`protect: ${target} answers none of get_controller (Comet), pauser() (OZ example vault) or has_role (OZ AccessControl); pass --shape if it has another getter`);
       const vw = d.wasmSha256.verifier_vault, cw = d.wasmSha256.verifier_comet;
       if (!vw || !cw) fail("protect: the deployment file records no verifier_vault / verifier_comet Wasm hash");
-      const terms = termsFromFlags();
       const weights = o.weights ? o.weights.split(",").map(Number) : undefined;
       if (weights?.some((w) => !(Number.isInteger(w) && w > 0))) fail(`protect: --weights ${o.weights} is not a list of positive integers`);
       if (!o.json) console.log(`protect ${target} (${shape === "comet" ? "Comet, getter get_controller" : shape === "role" ? `OZ AccessControl, role ${o.role ?? "pauser"}` : "OZ pauser() getter"}) as ${owner.publicKey()}${o.registry ? `, on your kit ${o.registry}` : ""}`);
