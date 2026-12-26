@@ -37,7 +37,7 @@ export async function threeClicks(page: Page, clicks: string[]) {
   await expect(page.locator("#r-copy")).toContainText("1,000.00 → 885.44");
   // On the card itself: what the claim erased, and why that paid.
   await expect(page.locator("#right-sub")).toContainText("throwaway copy: 1,000 → 885.44 TUSDC, then erased");
-  await expect(page.locator("#right-copy")).toHaveText("The erased copy lost 2.41%, so the finder was paid.");
+  await expect(page.locator("#right-copy")).toHaveText("11.5% of the USDC = a 2.41% loss in pool value.");
   // The freeze check of the claim: the same attack, run again on the frozen pool, took nothing.
   await expect(page.locator("#r-blocks")).toContainText("The freeze blocks this attack: yes");
   await expect(page.locator("#stage-line")).toBeInViewport({ ratio: 1 });

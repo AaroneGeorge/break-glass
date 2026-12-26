@@ -10,7 +10,6 @@
 <body>
   <div id="health" class="health" data-state="checking" role="status" aria-live="polite">
     <span class="dot"></span><span id="health-text">Checking Stellar testnet…</span>
-    <span id="health-source" class="health-source"></span>
   </div>
 
   <header class="hero wrap">
@@ -33,6 +32,11 @@
         <p class="mode" id="mode-line"></p>
       </div>
       <p class="stakes" id="stakes"><b>On 25 Aug 2026 an attack on Comet, a Stellar pool, took $717,518.92 USDC.</b> Here our copy of it runs on two test pools.</p>
+      <ol class="timeline" id="timeline" aria-label="What happened on the protected pool, in order">
+        <li data-step="freeze"><span class="tl-ledger" id="tl-freeze"></span>pool frozen, attack still secret</li>
+        <li data-step="paid"><span class="tl-ledger" id="tl-paid"></span>proven and paid</li>
+        <li data-step="refused"><span class="tl-ledger" id="tl-refused"></span>thief refused</li>
+      </ol>
       <div class="pools">
         <article class="pool" id="pool-left" data-state="idle">
           <div class="pool-tag">No protection</div>
@@ -41,9 +45,11 @@
           <div class="pool-note" id="left-note"></div>
           <button class="btn btn-danger" id="btn-attack" disabled>Run live on testnet</button>
           <p class="pool-foot">Comet's August attack. The real attacker repeated it for 53 minutes.</p>
+          <p class="pool-race" id="race-line"></p>
         </article>
 
         <article class="pool protected" id="pool-right" data-state="idle">
+          <div class="stamp" id="right-stamp" aria-hidden="true" hidden><span></span></div>
           <div class="pool-tag">Protected · 1,000 TUSDC at stake</div>
           <div class="pool-num"><span class="num" id="right-num">1,000.00</span><span class="unit">TUSDC</span></div>
           <div class="pool-sub" id="right-sub">in the pool</div>
@@ -55,6 +61,7 @@
           <p class="pool-foot">Break Glass: a 50 XLM reward is locked for whoever proves a bug.</p>
         </article>
       </div>
+      <p class="status-line" id="stage-line" aria-live="polite"></p>
       <div class="progress-row">
       <ol class="progress" id="progress" aria-label="Progress">
         <li data-step="freeze">Freezing the pool</li>
@@ -63,7 +70,6 @@
         <li data-step="result">Result</li>
       </ol>
       </div>
-      <p class="status-line" id="stage-line" aria-live="polite"></p>
       <p class="timer" id="timer"></p>
 
       <p class="loss-line" id="loss-line">The attack takes 11.5% of one token's balance (TUSDC), which is a 2.41% loss in what one pool share is worth.</p>
@@ -284,6 +290,7 @@
     <p>Source: <span id="foot-repo"></span>. We attacked it ourselves: the attack report is in the repository (<code>docs/attack-report.md</code>).</p>
     <p>Prior art: Hydra (automatic bounties with an emergency halt, USENIX Security 2018), HoneyPause (the same base design), ProofOfHack, MakerDAO's Emergency Shutdown Module, Drosera, Veil, Validus.</p>
     <p>Run it yourself: <code>./run.sh</code>. Deploy your own copy of the contracts: <code>./deploy.sh</code>.</p>
+    <p class="muted" id="foot-deploy"></p>
     <p class="muted" id="foot-ids"></p>
   </footer>
   <script type="module" src="/src/main.ts"></script>

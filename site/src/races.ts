@@ -81,3 +81,19 @@ export const RACES: RaceSet[] = [
     note: "The thief's run was simulated and signed before the arm and sent together with the reveal, a ledger after the arm had landed. Every time Comet refused it with #14 (frozen); the pool kept every token. This is not luck: the pool was already frozen.",
   },
 ];
+
+/** The race comparison in one line: how often the thief won without freeze first, and with it. */
+export function raceSummary(): { baselineThief: number; baselineTotal: number; freezeThief: number; freezeTotal: number } {
+  const tally = (key: string) => {
+    const all = RACES.find((r) => r.key === key)!.runs.flatMap((r) => r.races);
+    return { thief: all.filter((r) => r.winner === "thief").length, total: all.length };
+  };
+  const b = tally("sealed");
+  const f = tally("freeze");
+  return { baselineThief: b.thief, baselineTotal: b.total, freezeThief: f.thief, freezeTotal: f.total };
+}
+
+/** The first baseline trial the thief won: its run, which really drained the pool (race-2026-12-26.json trial 1). */
+export function baselineDrain(): string | undefined {
+  return RACES.find((r) => r.key === "sealed")!.runs.flatMap((r) => r.races).find((r) => r.winner === "thief" && r.thief)?.thief;
+}

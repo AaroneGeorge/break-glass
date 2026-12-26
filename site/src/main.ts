@@ -11,7 +11,7 @@ import { Keypair, StrKey } from "@stellar/stellar-sdk";
 import { Chain, OUTCOME_TABLE, explainOutcome, toJson, units, type OwnPair, type Pair, type PairState, type StealPrep } from "./chain";
 import { DEFAULT_RPC, loadDeployment } from "./config";
 import { pairTaken } from "./pairs";
-import { RACES } from "./races";
+import { RACES, baselineDrain, raceSummary } from "./races";
 import { recordedRun, type RecordedRun } from "./recorded";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -150,7 +150,72 @@ function cardCopy(lossBps: number, before?: number, after?: number) {
   if (after !== undefined) $("right-sub").textContent = `throwaway copy: ${fmt(before ?? 1000, 0)} → ${fmt(after)} TUSDC, then erased`;
   const el = $("right-copy");
   el.hidden = false;
-  el.textContent = `The erased copy lost ${(lossBps / 100).toFixed(2)}%, so the finder was paid.`;
+  // The two percentages side by side: the share of one token taken, and the fall in what a pool share is worth
+  // (the number the reward is sized on), so 1,000 → 885.44 and 2.41% do not read as a contradiction.
+  const took = after !== undefined ? ((1 - after / (before ?? 1000)) * 100).toFixed(1) : undefined;
+  el.textContent = took
+    ? `${took}% of the USDC = a ${(lossBps / 100).toFixed(2)}% loss in pool value.`
+    : `The erased copy lost ${(lossBps / 100).toFixed(2)}%, so the finder was paid.`;
+}
+
+// ---------- the event order, the race line and the big moments ----------
+type Ledgers = { freeze?: number; paid?: number; refused?: number };
+type TxLinks = { freeze?: string; paid?: string; refused?: string };
+
+/**
+ * The strip above the cards: frozen (attack still secret) → proven and paid → thief refused, with the ledger of
+ * each where known (each linked to its transaction). `lit`: how many steps are done (3 for a finished run).
+ */
+function setTimeline(ledgers: Ledgers, lit: number, txs: TxLinks = {}, explorer = EXPLORER) {
+  const steps = ["freeze", "paid", "refused"] as const;
+  steps.forEach((k, i) => {
+    const li = document.querySelector<HTMLElement>(`#timeline li[data-step="${k}"]`)!;
+    li.dataset.s = i < lit ? "done" : "";
+    const el = $(`tl-${k}`);
+    const n = ledgers[k];
+    // The first step carries the word "Ledger"; the later ones only the number (the strip stays one line).
+    const label = n === undefined ? "" : `${i === 0 ? "Ledger " : ""}${n}`;
+    el.replaceChildren();
+    if (!label) return;
+    const tx = txs[k];
+    el.append(tx ? link(`${explorer}/tx/${tx}`, label) : label, ": ");
+  });
+}
+
+const recordedLedgers = (r: RecordedRun): Ledgers => ({ freeze: r.claim.armLedger, paid: r.claim.ledger, refused: r.steal?.ledger });
+const recordedTxs = (r: RecordedRun): TxLinks => ({ freeze: r.claim.armTx, paid: r.claim.tx, refused: r.steal?.tx });
+
+/** Under the unprotected card: the recorded races in one line, with one baseline run where the thief drained the pool. */
+function initRaceLine() {
+  const s = raceSummary();
+  const el = $("race-line");
+  el.replaceChildren(`Without freeze-first, the thief won ${s.baselineThief} of ${s.baselineTotal}; with it, ${s.freezeThief} of ${s.freezeTotal}.`);
+  const drain = baselineDrain();
+  if (drain) el.append(" ", link(`${EXPLORER}/tx/${drain}`, "A baseline run where the thief drained the pool"));
+  el.append(" (recorded on testnet, 26 Dec 2026; ", link("#race", "the races"), ").");
+}
+
+let stampTimer: ReturnType<typeof setTimeout> | undefined;
+/** A large stamp over the protected card for a moment: the freeze, the payout, the thief's refusal. */
+function stamp(kind: "freeze" | "paid" | "refused", text: string, ms = 1600) {
+  const el = $("right-stamp");
+  clearTimeout(stampTimer);
+  el.dataset.kind = kind;
+  el.classList.remove("out");
+  el.firstElementChild!.textContent = text;
+  el.hidden = false;
+  // Restart the entry animation when one stamp follows another.
+  void el.offsetWidth;
+  el.classList.add("in");
+  stampTimer = setTimeout(() => {
+    el.classList.remove("in");
+    el.classList.add("out");
+    stampTimer = setTimeout(() => (el.hidden = true), 400);
+  }, ms);
+}
+function clearStamp() {
+  clearTimeout(stampTimer);
+  $("right-stamp").hidden = true;
 }
 
 function renderSteal(explorer: string, tx: string | undefined, error: string | undefined) {
@@ -180,6 +245,7 @@ function showRecorded(r: RecordedRun) {
   const simAfter = r.simulated?.after ?? (r.code !== "final" ? r.twin.after : undefined);
   cardCopy(r.claim.lossBps, r.simulated?.before ?? r.twin.before, simAfter);
   setProgress("all");
+  setTimeline(recordedLedgers(r), 3, recordedTxs(r), r.explorer);
   $("timer").textContent = r.waits?.freezeToResultMs ? `Recorded: "Freeze and claim" to result in ${(r.waits.freezeToResultMs / 1000).toFixed(1)} s.` : "";
   renderResult({
     title: `Result (recorded run, ${r.date}, ${r.code === "final" ? "final code" : "spike code"})`,
@@ -215,7 +281,7 @@ async function checkHealth() {
   }
   el.dataset.state = "checking";
   $("health-text").textContent = "Checking Stellar testnet…";
-  $("health-source").textContent = `Contracts deployed ${deployment.date.slice(0, 10)}${deployment.commit ? ` from commit ${deployment.commit.slice(0, 7)}` : ""} · ${deployment.pairs.length} pool pairs made in advance`;
+  $("foot-deploy").textContent = `Contracts deployed ${deployment.date.slice(0, 10)}${deployment.commit ? ` from commit ${deployment.commit.slice(0, 7)}` : ""} · ${deployment.pairs.length} pool pairs made in advance`;
   try {
     const h = await chain.health();
     el.dataset.state = h.state;
@@ -237,7 +303,7 @@ async function checkHealth() {
 }
 
 // ---------- live ----------
-type Live = { finder: Keypair; thief: Keypair; pair: Pair; state: PairState; wasm: Uint8Array; own?: OwnPair; prep?: StealPrep; prepPromise?: Promise<StealPrep>; twinDone?: boolean; claimed?: boolean; armed?: boolean; stolen?: boolean };
+type Live = { ledgers?: Ledgers; txs?: TxLinks; finder: Keypair; thief: Keypair; pair: Pair; state: PairState; wasm: Uint8Array; own?: OwnPair; prep?: StealPrep; prepPromise?: Promise<StealPrep>; twinDone?: boolean; claimed?: boolean; armed?: boolean; stolen?: boolean };
 /** XLM a pasted key needs: the thief's account and the bond, plus (for an own pair) the protocol key's 100 XLM. */
 const NEED_SPARE_XLM = 80;
 const NEED_OWN_XLM = 200;
@@ -307,6 +373,8 @@ function showLivePair(l: Live) {
   $("right-thief").hidden = true;
   $("right-copy").hidden = true;
   setProgress("none");
+  setTimeline({}, 0);
+  clearStamp();
   $("timer").textContent = "";
   $("k-pair").textContent = `no protection ${short(l.pair.twin)} · protected ${short(l.pair.protected)}`;
   $("who-deployed").textContent = l.pair.kit
@@ -475,7 +543,7 @@ async function switchToOwn(reason = ""): Promise<boolean> {
 async function withBusy(btn: string, f: () => Promise<void>) {
   if (busy) return;
   busy = true;
-  followStage = ["btn-attack", "btn-freeze", "btn-steal"].includes(btn);
+  followStage = ["btn-attack", "btn-freeze", "btn-steal", "btn-replay"].includes(btn);
   $(btn).setAttribute("aria-busy", "true");
   setButtons();
   try {
@@ -541,6 +609,8 @@ async function onFreeze() {
       probe.timings.armMs = Math.round(arm.ms);
       $("pool-right").dataset.state = "frozen";
       $("right-sub").textContent = "frozen: trading stopped, withdrawals still work";
+      stamp("freeze", "FROZEN");
+      setTimeline({ freeze: arm.ledger }, 1, { freeze: arm.hash }, c.explorer);
       setProgress("wait");
       const armBond = bondOf(arm.armed?.bond);
       liveLine(`Pool frozen${armBond ? `; the finder's ${fmt(xlm(armBond), 0)} XLM deposit is held` : ""}. Waiting one block before the attack is revealed…`, "busy");
@@ -579,6 +649,10 @@ async function onFreeze() {
       }
       if (prep.ok) cardCopy(o.lossBps, units(prep.simulatedBefore), units(prep.simulatedAfter));
       else cardCopy(o.lossBps);
+      stamp("paid", `PAID ${fmt(xlm(o.amount))} XLM`, 2200);
+      setTimeline({ freeze: arm.ledger, paid: claim.ledger }, 2, { freeze: arm.hash, paid: claim.hash }, c.explorer);
+      l.ledgers = { freeze: arm.ledger, paid: claim.ledger };
+      l.txs = { freeze: arm.hash, paid: claim.hash };
       renderResult({
         title: "Result (live, just now)",
         simBefore: prep.ok ? units(prep.simulatedBefore) : undefined,
@@ -623,6 +697,8 @@ async function onSteal() {
     const err = /Error\(\w+, #?\w+\)/.exec(r.error ?? "")?.[0] ?? r.error;
     renderSteal(c.explorer, r.hash, err);
     cardThief(refusal(err ?? "no reason returned"), "refused", r.hash && c.explorerTx(r.hash));
+    stamp("refused", "THIEF REFUSED", 2200);
+    setTimeline({ ...l.ledgers, refused: r.ledger }, 3, { ...l.txs, refused: r.hash }, c.explorer);
     const s = await c.readPair(l.pair);
     $("right-num").textContent = fmt(units(s.protA));
     liveLine(`Refused. The protected pool still holds ${fmt(units(s.protA))} TUSDC.`, "good");
@@ -644,11 +720,16 @@ async function onReplay() {
     const t0 = performance.now();
     probe.replay = { phase: "running" };
     const tick = setInterval(() => ($("timer").textContent = `Replay: ${((performance.now() - t0) / 1000).toFixed(1)} s`), 100);
+    // The narration sits right under the cards; it is scrolled into view (as far as needed, no further) so it is
+    // read during the replay on a 1366x768 laptop too.
     const say = (text: string, tone: "busy" | "good" = "busy") => {
       const el = $("stage-line");
       el.textContent = text;
       el.dataset.tone = tone;
+      if (followStage) reveal(el);
     };
+    const led = recordedLedgers(r);
+    const txs = recordedTxs(r);
     try {
       const m = $("mode-line");
       m.dataset.mode = "recorded";
@@ -666,6 +747,8 @@ async function onReplay() {
       $("result").hidden = true;
       $("steal").hidden = true;
       setProgress("none");
+      setTimeline(led, 0, txs, r.explorer);
+      clearStamp();
       say("Replay: the thief runs the August attack on the unprotected pool, for real…");
       await sleep(1500);
       $("pool-left").dataset.state = "drained";
@@ -677,8 +760,10 @@ async function onReplay() {
       await sleep(1500);
       $("pool-right").dataset.state = "frozen";
       $("right-sub").textContent = "frozen: trading stopped, withdrawals still work";
+      stamp("freeze", "FROZEN", 1800);
+      setTimeline(led, 1, txs, r.explorer);
       setProgress("wait");
-      say("Replay: waiting one block before the attack is revealed…");
+      say(`Replay: frozen${led.freeze ? ` in ledger ${led.freeze}` : ""}, and the attack is still secret. Waiting one block before it is revealed…`);
       await sleep(2500);
       setProgress("copy");
       say("Replay: the attack is revealed and runs on a throwaway copy of the live pool, which is then erased…");
@@ -686,12 +771,16 @@ async function onReplay() {
       setProgress("result");
       $("right-note").textContent = `Recorded: ${fmt(xlm(r.claim.paid))} XLM paid to the finder.`;
       cardCopy(r.claim.lossBps, r.simulated?.before ?? r.twin.before, r.simulated?.after ?? (r.code !== "final" ? r.twin.after : undefined));
-      say(`Replay: paid ${fmt(xlm(r.claim.paid))} XLM for a ${(r.claim.lossBps / 100).toFixed(2)}% loss; the pool kept every token and stays frozen.`);
-      await sleep(2000);
+      stamp("paid", `PAID ${fmt(xlm(r.claim.paid))} XLM`, 1800);
+      setTimeline(led, 2, txs, r.explorer);
+      say(`Replay: proven and paid${led.paid ? ` in ledger ${led.paid}` : ""}: ${fmt(xlm(r.claim.paid))} XLM for a ${(r.claim.lossBps / 100).toFixed(2)}% loss; the pool kept every token and stays frozen.`);
+      await sleep(2200);
       cardThief("The thief is sending the same attack…", "busy");
       say("Replay: the thief sends the same attack, signed before the freeze, to the frozen pool…");
       await sleep(1500);
       showRecorded(r);
+      stamp("refused", "THIEF REFUSED", 1500);
+      await sleep(1600);
       say("Replay done: the thief was refused on the frozen pool. This is the recorded run; nothing was sent.", "good");
       probe.replay = { phase: "done", ms: Math.round(performance.now() - t0) };
     } finally {
@@ -805,6 +894,7 @@ function initRaces() {
 }
 
 showRecorded(rec);
+initRaceLine();
 initOutcomeTable();
 initRaces();
 initSettings();

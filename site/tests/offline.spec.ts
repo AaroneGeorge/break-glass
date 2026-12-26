@@ -11,6 +11,7 @@ const role = JSON.parse(readFileSync(new URL("../../deployments/evidence/oz-role
 // recording labelled "spike code".
 const canonicalUrl = new URL("../../deployments/canonical.json", import.meta.url);
 const canonical = existsSync(canonicalUrl) ? JSON.parse(readFileSync(canonicalUrl, "utf8")) : undefined;
+const race = JSON.parse(readFileSync(new URL("../../deployments/evidence/race-2026-12-26.json", import.meta.url), "utf8"));
 
 /** "The deposit went back to the finder." for a record without a `disarmed` event (the E0 recording), or "The 5 XLM
  * deposit ..." when the build bundles a record that has one (deployments/canonical.json). */
@@ -59,8 +60,26 @@ test("recorded run renders at 0 s with all network calls blocked", async ({ page
   await expect(page.locator("#right-thief a")).toHaveAttribute("href", /\/tx\/[0-9a-f]{64}$/);
   // The protected card says what the claim erased, and why that paid.
   await expect(page.locator("#right-sub")).toHaveText("throwaway copy: 1,000 → 885.44 TUSDC, then erased");
-  await expect(page.locator("#right-copy")).toHaveText("The erased copy lost 2.41%, so the finder was paid.");
-  for (const sel of [".brand", "h1", ".hero .lede", "#btn-replay", "#stakes", "#pool-right .pool-tag", "#left-num", "#left-sub", "#right-num", "#right-sub", "#right-copy", "#btn-attack", "#btn-freeze", "#btn-steal", "#right-thief"])
+  // The two percentages side by side, so they do not read as a contradiction.
+  await expect(page.locator("#right-copy")).toHaveText("11.5% of the USDC = a 2.41% loss in pool value.");
+  // The event order with the canonical run's ledgers, each linked to its transaction.
+  if (canonical) {
+    await expect(page.locator('#timeline li[data-step="freeze"]')).toHaveText(`Ledger ${canonical.claim.armLedger}: pool frozen, attack still secret`);
+    await expect(page.locator('#timeline li[data-step="paid"]')).toHaveText(`${canonical.claim.ledger}: proven and paid`);
+    await expect(page.locator('#timeline li[data-step="refused"]')).toHaveText(`${canonical.steal.ledger}: thief refused`);
+    for (const [step, hash] of [["freeze", canonical.claim.armTx], ["paid", canonical.claim.tx], ["refused", canonical.steal.tx]])
+      await expect(page.locator(`#tl-${step} a`)).toHaveAttribute("href", `https://stellar.expert/explorer/testnet/tx/${hash}`);
+    expect(canonical.claim.armLedger).toBe(6446013);
+    expect(canonical.claim.ledger).toBe(6446015);
+  }
+  await expect(page.locator('#timeline li[data-s="done"]')).toHaveCount(3);
+  // The race comparison on the unprotected card, with one baseline run where the thief drained the pool: the first
+  // baseline trial the thief won in race-2026-12-26.json.
+  await expect(page.locator("#race-line")).toContainText("Without freeze-first, the thief won 8 of 16; with it, 0 of 16.");
+  const drained = race.baseline.trials.find((t: any) => t.winner === "THIEF");
+  expect(drained.thief.ok).toBe(true);
+  await expect(page.locator("#race-line a").first()).toHaveAttribute("href", `https://stellar.expert/explorer/testnet/tx/${drained.thief.hash}`);
+  for (const sel of [".brand", "h1", ".hero .lede", "#btn-replay", "#stakes", "#timeline", "#race-line", "#pool-right .pool-tag", "#left-num", "#left-sub", "#right-num", "#right-sub", "#right-copy", "#btn-attack", "#btn-freeze", "#btn-steal", "#right-thief"])
     await expect(page.locator(sel), `${sel} above the fold`).toBeInViewport({ ratio: 1 });
   await expect(page.locator("#loss-line")).toContainText("11.5% of one token's balance (TUSDC)");
   await expect(page.locator("#loss-line")).toContainText("2.41% loss");
@@ -136,7 +155,19 @@ test("recorded run renders at 0 s with all network calls blocked", async ({ page
   await expect(page.locator("#pool-right")).toHaveAttribute("data-state", "idle");
   await expect(page.locator("#btn-replay")).toBeDisabled();
   await expect(page.locator("#pool-right")).toHaveAttribute("data-state", "frozen", { timeout: 10_000 });
+  // The big moments and the narration: the freeze stamp over the card, the narration in view at 1366x768.
+  await expect(page.locator("#right-stamp")).toBeVisible();
+  await expect(page.locator("#right-stamp")).toHaveText("FROZEN");
+  await expect(page.locator("#stage-line")).toContainText("attack is still secret");
+  await expect(page.locator("#stage-line"), "narration in view during the replay").toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: "test-results/offline-replay-frozen.png" });
+  await expect(page.locator("#right-stamp")).toHaveText(/^PAID 12\.05 XLM$/, { timeout: 10_000 });
+  await expect(page.locator("#stage-line")).toContainText("proven and paid");
+  await expect(page.locator("#stage-line")).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#pool-right")).toBeInViewport({ ratio: 1 });
   await expect(page.locator("#right-thief")).toContainText("The thief is sending", { timeout: 15_000 });
+  await expect(page.locator("#stage-line")).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#right-stamp")).toHaveText("THIEF REFUSED", { timeout: 10_000 });
   await expect(page.locator("#stage-line")).toContainText("Replay done", { timeout: 10_000 });
   const replay = await page.evaluate(() => (window as any).__bg.replay);
   expect(replay.phase).toBe("done");
@@ -146,7 +177,7 @@ test("recorded run renders at 0 s with all network calls blocked", async ({ page
   await expect(page.locator("#left-num")).toHaveText("885.44");
   await expect(page.locator("#right-num")).toHaveText("1,000.00");
   await expect(page.locator("#right-sub")).toContainText("1,000 → 885.44");
-  await expect(page.locator("#right-copy")).toContainText("lost 2.41%");
+  await expect(page.locator("#right-copy")).toContainText("2.41% loss in pool value");
   await expect(page.locator("#right-thief")).toContainText("Recorded: thief refused: pool frozen (Comet #14)");
   await expect(page.locator("#btn-replay")).toBeEnabled();
   expect(blocked.length - before, "the replay makes no external request").toBe(0);
@@ -174,7 +205,10 @@ test("a canonical record renders on the first screen: payout, timing and the 1,0
   await expect(page.locator("#timer")).toHaveText('Recorded: "Freeze and claim" to result in 15.0 s.');
   await expect(page.locator("#right-thief")).toContainText("Recorded: thief refused: pool frozen (Comet #14)");
   await expect(page.locator("#right-sub")).toHaveText("throwaway copy: 1,000 → 885.44 TUSDC, then erased");
-  await expect(page.locator("#right-copy")).toHaveText("The erased copy lost 2.41%, so the finder was paid.");
+  await expect(page.locator("#right-copy")).toHaveText("11.5% of the USDC = a 2.41% loss in pool value.");
+  // The fixture's own ledgers in the event order.
+  await expect(page.locator("#timeline")).toContainText("Ledger 6438252: pool frozen, attack still secret");
+  await expect(page.locator("#timeline")).toContainText("6438254: proven and paid");
   for (const sel of ["#mode-line", "#left-num", "#right-num", "#right-note", "#right-copy", "#right-thief"]) await expect(page.locator(sel), `${sel} above the fold`).toBeInViewport({ ratio: 1 });
   // The explanation from `simulated`: what the attack would have done to the protected pool.
   await expect(page.locator("#result-title")).toHaveText("Result (recorded run, 2026-12-25, final code)");

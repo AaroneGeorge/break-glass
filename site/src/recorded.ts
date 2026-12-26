@@ -15,9 +15,10 @@ export type RecordedRun = {
   protected: { before: number; after: number; frozen: boolean };
   /** freezeBlocks: the freeze check (the same exploit run again against the frozen pool took nothing); absent on
    * records from before the check. bond: what the arm took and the claim gave back (stroops), from the claim's `disarmed` event. */
-  claim: { tx?: string; armTx?: string; lossBps: number; paid: string; code?: number; frozen?: boolean; event?: any; bond?: string; freezeBlocks?: boolean };
+  /** armLedger: the ledger the arm (bond and freeze) landed in; ledger: the claim's. Absent on the E0 recording. */
+  claim: { tx?: string; armTx?: string; armLedger?: number; ledger?: number; lossBps: number; paid: string; code?: number; frozen?: boolean; event?: any; bond?: string; freezeBlocks?: boolean };
   terms: { bountyXlm: number; bondXlm: number; fullAtBps: number };
-  steal?: { tx?: string; error?: string };
+  steal?: { tx?: string; error?: string; ledger?: number };
   waits?: { freezeToResultMs?: number };
 };
 
@@ -62,6 +63,8 @@ export function normalizeCanonical(raw: any): RecordedRun | undefined {
     claim: {
       tx: pick(raw, "claim.tx", "hashes.claim", "hashes.claimArmed"),
       armTx: pick(raw, "claim.armTx", "hashes.arm"),
+      armLedger: num(pick(raw, "claim.armLedger", "arm.ledger")),
+      ledger: num(pick(raw, "claim.ledger")),
       lossBps,
       paid: String(paid),
       code: num(pick(raw, "claim.code", "claimed.code")),
@@ -72,7 +75,7 @@ export function normalizeCanonical(raw: any): RecordedRun | undefined {
     },
     terms: { bountyXlm: num(pick(raw, "terms.bountyXlm")) ?? 50, bondXlm: num(pick(raw, "terms.bondXlm")) ?? 5, fullAtBps: num(pick(raw, "terms.fullAtBps", "terms.full_at_bps")) ?? 1000 },
     waits: raw.waits,
-    steal: { tx: pick(raw, "steal.tx", "hashes.thief", "hashes.steal"), error: pick(raw, "steal.error") ?? "Error(Contract, #14)" },
+    steal: { tx: pick(raw, "steal.tx", "hashes.thief", "hashes.steal"), error: pick(raw, "steal.error") ?? "Error(Contract, #14)", ledger: num(pick(raw, "steal.ledger")) },
   };
 }
 

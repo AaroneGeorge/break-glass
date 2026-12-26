@@ -38,7 +38,6 @@ b { font-weight: 600; }
 .health[data-state="OK"] .dot { background: var(--ok); }
 .health[data-state="EXPIRING"] .dot, .health[data-state="checking"] .dot { background: var(--amber); }
 .health[data-state="ARCHIVED"] .dot, .health[data-state="RESET"] .dot, .health[data-state="RPC_DOWN"] .dot { background: var(--red); }
-.health-source { margin-left: auto; color: var(--muted); }
 
 /* Hero */
 .hero { padding-top: 18px; }
@@ -56,7 +55,7 @@ b { font-weight: 600; }
 .cta { margin-left: auto; order: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .btn-cta { padding: 8px 18px; box-shadow: 0 0 0 3px var(--glass-soft); }
 .cta-or { font-size: 13px; color: var(--muted); }
-.stakes { margin: -4px 0 12px; font-size: 15px; color: var(--muted); }
+.stakes { margin: -4px 0 8px; font-size: 15px; color: var(--muted); }
 .stakes b { color: var(--text); }
 .mode { margin: 0; font-size: 14px; padding: 3px 10px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line); }
 .mode[data-mode="live"] { border-color: var(--ok); color: var(--ok); }
@@ -64,7 +63,7 @@ b { font-weight: 600; }
 .labels { font-size: 14px; color: var(--muted); margin: 8px 0 0; max-width: 860px; }
 .pools { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 @media (max-width: 720px) { .pools { grid-template-columns: 1fr; } .stage { padding: 18px; } }
-.pool { position: relative; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 22px; display: flex; flex-direction: column; gap: 6px; transition: border-color 0.3s, background 0.3s; }
+.pool { position: relative; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 22px; display: flex; flex-direction: column; gap: 5px; transition: border-color 0.3s, background 0.3s; }
 .pool-tag { font-family: var(--font-heading); font-size: 15px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .protected .pool-tag { color: var(--glass); padding-right: 84px; letter-spacing: 0.03em; }
 .pool-num { display: flex; align-items: baseline; gap: 10px; }
@@ -173,3 +172,32 @@ pre { background: #0a0c0f; border: 1px solid var(--line); border-radius: 10px; p
 .race-cell[data-w="thief"] { background: var(--red-soft); color: var(--red); border: 1px solid rgba(229, 72, 77, 0.55); }
 .race-note { font-size: 0.9rem; margin: 6px 0 0; }
 @media (max-width: 640px) { .race-run { min-width: 100%; } }
+
+/* The event order, above the cards: frozen (attack still secret) → proven and paid → thief refused */
+.timeline { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0; margin: 0 0 10px; font-size: 14px; }
+.timeline li { padding: 3px 11px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); transition: color 0.3s, border-color 0.3s, background 0.3s; }
+.timeline li { display: inline-flex; align-items: center; position: relative; }
+.timeline li + li { margin-left: 20px; }
+.timeline li + li::before { content: "→"; position: absolute; left: -19px; color: var(--muted); }
+.timeline li[data-s="done"] { color: var(--text); border-color: var(--glass); background: var(--glass-soft); }
+.timeline li[data-step="refused"][data-s="done"] { border-color: var(--red); background: var(--red-soft); }
+.timeline .tl-ledger { font-family: var(--font-mono); font-size: 13px; margin-right: 4px; white-space: pre; }
+.timeline .tl-ledger a { color: inherit; }
+
+/* The race comparison on the unprotected card */
+.pool-race { margin: 4px 0 0; padding: 8px 12px; border-radius: 10px; border: 1px dashed var(--line); font-size: 14px; color: var(--text); }
+.pool-race a { white-space: nowrap; }
+
+/* The big moments: a stamp over the protected card */
+.stamp { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; border-radius: var(--radius); pointer-events: none; }
+.stamp span { font: 800 clamp(30px, 4.2vw, 54px) var(--font-heading); letter-spacing: 0.08em; padding: 8px 24px; border: 4px solid currentColor; border-radius: 14px; background: rgba(13, 15, 18, 0.8); transform: rotate(-5deg); white-space: nowrap; }
+.stamp[data-kind="freeze"] { color: var(--glass); background: linear-gradient(180deg, rgba(94, 200, 229, 0.38), rgba(94, 200, 229, 0.1)); box-shadow: inset 0 0 0 3px var(--glass), 0 0 40px rgba(94, 200, 229, 0.35); }
+.stamp[data-kind="paid"] { color: var(--ok); background: rgba(61, 214, 140, 0.12); }
+.stamp[data-kind="refused"] { color: var(--red); background: rgba(229, 72, 77, 0.14); }
+.stamp.in span { animation: stamp-in 0.38s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.stamp.in { animation: stamp-bg 0.3s ease-out both; }
+.stamp.out { animation: stamp-out 0.4s ease-in both; }
+@keyframes stamp-in { from { transform: rotate(-5deg) scale(2.2); opacity: 0; } to { transform: rotate(-5deg) scale(1); opacity: 1; } }
+@keyframes stamp-bg { from { opacity: 0; } to { opacity: 1; } }
+@keyframes stamp-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .stamp.in span, .stamp.in, .stamp.out { animation: none; } }
