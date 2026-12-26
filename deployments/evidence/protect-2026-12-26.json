@@ -1,0 +1,542 @@
+{
+  "about": "bg protect on three contracts a throwaway key (K) deployed itself, outside the demo stack: an OzVault (shape pauser), an OzRoleVault (shape role) and a Comet pool (shape comet). Each run makes K's own kit through the deployment's KitFactory, then the verifier with its canary, the Guard, the role hand-over and register; no core contract is deployed. The CLI signed with --source env:VAR (K's secret in one environment variable, never printed or kept). --dry-run listed every step and sent nothing. On the pauser vault the first real run was given a bounty K could not pay: it stopped at register after the role had gone to the Guard, and the same command, with a bounty K could pay, resumed from its state file and sent only register. Every hash links to stellar.expert.",
+  "date": "2026-12-26T03:58:41.983Z",
+  "commit": "c230909e005a5b13e27e2b5b05f68983cd472f27",
+  "deployment": {
+    "file": "deployments/testnet.json",
+    "commit": "882d5268c7207d6daea7047cdb9437782aa22470",
+    "factory": "CBVCQ4AGELNQUGE2OW5LIIFSKH37UB3FEN54BWQ6BHO2G5DY2RCPJA3F",
+    "verifierWasm": {
+      "vault": "84a42bce50650a230c40e82a1e5c3cc7d52a6d86e557d911bcec9ba48d620370",
+      "comet": "3d9c49adb3fc702b13767cd95e79a1fde21b3f7210ec76196fdc29662451bb69"
+    }
+  },
+  "key": "GAWBTVWMOIP5SMHEHSUGXLCKFCRR2WEX24VL6VT55RM4H2IEU3KG26JK",
+  "terms": {
+    "bountyXlm": 50,
+    "bondXlm": 5,
+    "armWindow": 12,
+    "graceLedgers": 720,
+    "docSha256": "00b835df8889e594c377cb1849feef1c2885dec96f0ab91555ce84cf7757345e"
+  },
+  "order": "kit, canary, verifier, guard, role, register. The role goes to the Guard before register because Registry.register checks the Guard holds it now (NotPauser, #5); the run is resumable instead: the state file is written after every step and a rerun skips steps it finds done on chain.",
+  "buys": {
+    "tusdc": "c1805004167275e570a7241233580a53bd9785d7a7b3b0c4d0cfe179ba6249b1",
+    "tblnd": "bab4f28bb51f66af21edeb7ad85f5252e656f7bb2af1be98dda9efdba77d4443"
+  },
+  "shapes": {
+    "pauser": {
+      "target": "CAJAU57TMQLELXTBGBLQUI3LHZR2YTJNFJZPDGTBZVKHKT23WPSX2AXW",
+      "deployTx": "0e02a1172d8d979b715569973c99b63f67f92777577afcc4fb57c6f5f5a5c31b",
+      "seedTx": "428d6bbb2016633592e0ee4e91ef844be70266a329a13d4e8ca03e4ede0919bf",
+      "dryRun": [
+        {
+          "step": "kit",
+          "status": "planned",
+          "what": "factory.deploy_kit(you): your own Registry and Sandbox"
+        },
+        {
+          "step": "canary",
+          "status": "planned",
+          "what": "vault.deposit(1, receiver = the verifier's address CC2FYMNR7UCBKHMIBU7P3TCTW7AXLKIRD3QYUGQCP5VWISFNX334YZHK, from you)"
+        },
+        {
+          "step": "verifier",
+          "status": "planned",
+          "what": "deploy the vault assets-per-share verifier at CC2FYMNR7UCBKHMIBU7P3TCTW7AXLKIRD3QYUGQCP5VWISFNX334YZHK"
+        },
+        {
+          "step": "guard",
+          "status": "planned",
+          "what": "registry.new_guard(target, freeze [pause], unfreeze [unpause], getter pauser)"
+        },
+        {
+          "step": "role",
+          "status": "planned",
+          "what": "vault.set_pauser(guard) (hands the freeze role to the Guard; register needs it there)"
+        },
+        {
+          "step": "register",
+          "status": "planned",
+          "what": "registry.register(target, guard, verifier, bounty 50) (escrows the bounty from you)"
+        }
+      ],
+      "firstRun": {
+        "exit": 1,
+        "error": "protect: register: registry.register(target, guard, verifier, bounty 50000): Error(Contract, #10). The steps so far are saved: run the same command again to resume\n  state saved in .bg/protect/CAJAU57T.json: run the same command again to resume",
+        "steps": [
+          {
+            "step": "kit",
+            "status": "sent",
+            "what": "factory.deploy_kit(you): your own Registry and Sandbox",
+            "tx": "09f8144932c2abc75a34dcbefe9a363fd73d3ccee1d4695f766c7141e9e719b5"
+          },
+          {
+            "step": "canary",
+            "status": "sent",
+            "what": "vault.deposit(1, receiver = the verifier's address CB76RUDW4DQ2P7RPG3YZIRYKSFSGTPKFFJ6PSWO7ZHNOZTXTCBSGHJAA, from you)",
+            "tx": "b37b78ea45b24a7ccce0dc006052262a26237eefbf5f803fa803bbd2f0afbf26"
+          },
+          {
+            "step": "verifier",
+            "status": "sent",
+            "what": "deploy the vault assets-per-share verifier at CB76RUDW4DQ2P7RPG3YZIRYKSFSGTPKFFJ6PSWO7ZHNOZTXTCBSGHJAA",
+            "tx": "4e45cf5426dd0daaf7b8700a9173571542d6f02aa7f499e3871ae19b9780b99b"
+          },
+          {
+            "step": "guard",
+            "status": "sent",
+            "what": "registry.new_guard(target, freeze [pause], unfreeze [unpause], getter pauser)",
+            "tx": "300aad8d65a1384e8dba6d78ee8551ca37abc2699ddd6928d60357ed1ca838c1"
+          },
+          {
+            "step": "role",
+            "status": "sent",
+            "what": "vault.set_pauser(guard)",
+            "tx": "ecde8a587192ef4379646ed23824b303d9d2e0dd31512fa75f74a309781c50d8"
+          },
+          {
+            "step": "register",
+            "status": "failed",
+            "what": "registry.register(target, guard, verifier, bounty 50000)",
+            "error": "Error(Contract, #10)"
+          }
+        ]
+      },
+      "resumedRun": {
+        "resumed": [
+          "kit",
+          "canary",
+          "verifier",
+          "guard",
+          "role"
+        ],
+        "steps": [
+          {
+            "step": "kit",
+            "status": "skipped",
+            "what": "factory.deploy_kit(you): Registry CBPSC437CZLNYRUY37NRD576LA36E3J4NZDIY5AAQ7BKOFFN2WO4EQTD (done by an earlier run, checked on chain)"
+          },
+          {
+            "step": "canary",
+            "status": "skipped",
+            "what": "vault.deposit(1, receiver = the verifier's address CB76RUDW4DQ2P7RPG3YZIRYKSFSGTPKFFJ6PSWO7ZHNOZTXTCBSGHJAA, from you) (done by an earlier run, checked on chain)"
+          },
+          {
+            "step": "verifier",
+            "status": "skipped",
+            "what": "deploy the vault assets-per-share verifier at CB76RUDW4DQ2P7RPG3YZIRYKSFSGTPKFFJ6PSWO7ZHNOZTXTCBSGHJAA (done by an earlier run, checked on chain)"
+          },
+          {
+            "step": "guard",
+            "status": "skipped",
+            "what": "registry.new_guard(target, freeze [pause], unfreeze [unpause], getter pauser): Guard CC2VXE5BVL6CPPWGCEZ4VGJ6BAROTIOYXKK3XVJDVIC7C7E7A3JB5HCU (done by an earlier run, checked on chain)"
+          },
+          {
+            "step": "role",
+            "status": "skipped",
+            "what": "vault.set_pauser(guard): the Guard holds the role (done by an earlier run, checked on chain)"
+          },
+          {
+            "step": "register",
+            "status": "sent",
+            "what": "registry.register(target, guard, verifier, bounty 50)",
+            "tx": "fa541177062d5d9ba939d92df57a36fba1a2ffce918ade6c7449fc8daf8ae750"
+          }
+        ]
+      },
+      "ids": {
+        "registry": "CBPSC437CZLNYRUY37NRD576LA36E3J4NZDIY5AAQ7BKOFFN2WO4EQTD",
+        "sandbox": "CC7THKW73UMHISIY5OZVS6KRCBUJS37OYYGAZECZBGJR5RRMGPFFMRHC",
+        "guard": "CC2VXE5BVL6CPPWGCEZ4VGJ6BAROTIOYXKK3XVJDVIC7C7E7A3JB5HCU",
+        "verifier": "CB76RUDW4DQ2P7RPG3YZIRYKSFSGTPKFFJ6PSWO7ZHNOZTXTCBSGHJAA",
+        "canary": "1",
+        "protocol": "GAWBTVWMOIP5SMHEHSUGXLCKFCRR2WEX24VL6VT55RM4H2IEU3KG26JK",
+        "shape": "pauser"
+      },
+      "verify": {
+        "registered": true,
+        "guardHoldsRole": true
+      }
+    },
+    "role": {
+      "target": "CCUNO556LTU7OAP3MBJCCIEEOPQIHKOBDRNKKLKEZCBW5OMFPJDKNE6S",
+      "deployTx": "9ebac5353d1af0a18af04bbfecdd15333812af4afec330ff2c044bed07cf4310",
+      "seedTx": "0cdf2b23ab4ee010a1e88ba9f33b339871e5a4fea1c616d9550fe60ce07c2e12",
+      "dryRun": [
+        {
+          "step": "kit",
+          "status": "planned",
+          "what": "factory.deploy_kit(you): your own Registry and Sandbox"
+        },
+        {
+          "step": "canary",
+          "status": "planned",
+          "what": "vault.deposit(1, receiver = the verifier's address CDSWPY5U7HC4Y2OPUDLQ2IDNVTXF44PLFD6EK5ECDFRM5VRIYZ7OZWX5, from you)"
+        },
+        {
+          "step": "verifier",
+          "status": "planned",
+          "what": "deploy the vault assets-per-share verifier at CDSWPY5U7HC4Y2OPUDLQ2IDNVTXF44PLFD6EK5ECDFRM5VRIYZ7OZWX5"
+        },
+        {
+          "step": "guard",
+          "status": "planned",
+          "what": "registry.new_role_guard(target, freeze [pause], unfreeze [unpause], role pauser)"
+        },
+        {
+          "step": "role",
+          "status": "planned",
+          "what": "grant_role(guard, pauser, you) (OZ AccessControl) (hands the freeze role to the Guard; register needs it there)"
+        },
+        {
+          "step": "register",
+          "status": "planned",
+          "what": "registry.register(target, guard, verifier, bounty 50) (escrows the bounty from you)"
+        }
+      ],
+      "run": [
+        {
+          "step": "kit",
+          "status": "sent",
+          "what": "factory.deploy_kit(you): your own Registry and Sandbox",
+          "tx": "80bb20d6678c9043672ebcfeeb7cd75b111333befbbafe8eca6b1fd7e4b20fdd"
+        },
+        {
+          "step": "canary",
+          "status": "sent",
+          "what": "vault.deposit(1, receiver = the verifier's address CD4KDDKF5ACPVDB2NTS4MZ2CMCBINSWQCP63XJL6OSVGJXHXYRLNYDZ6, from you)",
+          "tx": "9186450f94ced65f8ad9cb89a376d2c3733df80feac09551249cce6510a3e0b8"
+        },
+        {
+          "step": "verifier",
+          "status": "sent",
+          "what": "deploy the vault assets-per-share verifier at CD4KDDKF5ACPVDB2NTS4MZ2CMCBINSWQCP63XJL6OSVGJXHXYRLNYDZ6",
+          "tx": "04c5aa87d1ca6daa3dcb874724522d2b7855e87839a4b029159b5f15481aae03"
+        },
+        {
+          "step": "guard",
+          "status": "sent",
+          "what": "registry.new_role_guard(target, freeze [pause], unfreeze [unpause], role pauser)",
+          "tx": "3a14b200ea784dc368e14650e0d089609055782889c5f0e3202ec39047dde18f"
+        },
+        {
+          "step": "role",
+          "status": "sent",
+          "what": "grant_role(guard, pauser, you) (OZ AccessControl)",
+          "tx": "883f35315b410d683be2c747cbb2c2ddf07e1ebac08dfe0978332477e99125c8"
+        },
+        {
+          "step": "register",
+          "status": "sent",
+          "what": "registry.register(target, guard, verifier, bounty 50)",
+          "tx": "e0dfeff94fe470b643f21aa2deb2b3f793c5b6fede28b042d9f2236e3ef4d2e0"
+        }
+      ],
+      "ids": {
+        "registry": "CDPBML2ZRKUJTGLXO6YUKULBG2RJ3CRMAQ6RV5WT4AAB7JJT4O3M37MQ",
+        "sandbox": "CCBNXGVEGOGIRN6GCFZG3KHVSKMHKQXXTHA44N4F2TUWOEJ4IHOJZG76",
+        "guard": "CAK22MAQ5S7MK6UVRCJRIFBDYH4NVRBM7FWHDZMGAPYJOKMILQON622Y",
+        "verifier": "CD4KDDKF5ACPVDB2NTS4MZ2CMCBINSWQCP63XJL6OSVGJXHXYRLNYDZ6",
+        "canary": "1",
+        "protocol": "GAWBTVWMOIP5SMHEHSUGXLCKFCRR2WEX24VL6VT55RM4H2IEU3KG26JK",
+        "shape": "role"
+      },
+      "verify": {
+        "registered": true,
+        "guardHoldsRole": true
+      }
+    },
+    "comet": {
+      "target": "CBXBVZ324TLRCUSK6DQENDFPNECOJPKOJ7MRHOYWHGRNSBXBX2SCSY6F",
+      "deployTx": "598f7b7cf379fa883c7b2966f026a1c0c06d9e8747bf424c6124ef3b9ab79545",
+      "initTx": "a28b79f42b73276d2bba3de0b4c98382fa92a4a2c458d8994135095f76c70d0f",
+      "dryRun": [
+        {
+          "step": "kit",
+          "status": "planned",
+          "what": "factory.deploy_kit(you): your own Registry and Sandbox"
+        },
+        {
+          "step": "canary",
+          "status": "planned",
+          "what": "send 0.1 LP shares (1/1000 of yours) to the verifier's address CA4Q3JRVX5JFNVV5W3XD5Q6NOP6ZARGQXYYR4EVGAWNF3NBYCMRM6Z2L"
+        },
+        {
+          "step": "verifier",
+          "status": "planned",
+          "what": "deploy the Comet value-per-share verifier at CA4Q3JRVX5JFNVV5W3XD5Q6NOP6ZARGQXYYR4EVGAWNF3NBYCMRM6Z2L"
+        },
+        {
+          "step": "guard",
+          "status": "planned",
+          "what": "registry.new_guard(target, freeze [set_freeze_status], unfreeze [set_freeze_status], getter get_controller)"
+        },
+        {
+          "step": "role",
+          "status": "planned",
+          "what": "pool.set_controller(guard) (Comet) (hands the freeze role to the Guard; register needs it there)"
+        },
+        {
+          "step": "register",
+          "status": "planned",
+          "what": "registry.register(target, guard, verifier, bounty 50) (escrows the bounty from you)"
+        }
+      ],
+      "run": [
+        {
+          "step": "kit",
+          "status": "sent",
+          "what": "factory.deploy_kit(you): your own Registry and Sandbox",
+          "tx": "d19b2240cc3ad4836a9163767b8571fef5cb19e6c2fb75c1e08d7d50862cec25"
+        },
+        {
+          "step": "canary",
+          "status": "sent",
+          "what": "send 0.1 LP shares (1/1000 of yours) to the verifier's address CD3UY5JFCSHMAA4V6ESGQEROZIKLFLEKGCDCMSMFWR7NVZNU3G4Z3BOR",
+          "tx": "481e2b2ef2d04701ba14e5ee9fb89c31a1c3f21e991cafb559e302ab68d96584"
+        },
+        {
+          "step": "verifier",
+          "status": "sent",
+          "what": "deploy the Comet value-per-share verifier at CD3UY5JFCSHMAA4V6ESGQEROZIKLFLEKGCDCMSMFWR7NVZNU3G4Z3BOR",
+          "tx": "0ec00dc53139c01bd07c0c225562177f5ebf0c54bca6fabb421eb4bdaac85052"
+        },
+        {
+          "step": "guard",
+          "status": "sent",
+          "what": "registry.new_guard(target, freeze [set_freeze_status], unfreeze [set_freeze_status], getter get_controller)",
+          "tx": "239972d46f5764912b1dedfe70bd718191b0ecda7e1522886e4d2309df95ca37"
+        },
+        {
+          "step": "role",
+          "status": "sent",
+          "what": "pool.set_controller(guard) (Comet)",
+          "tx": "5d43bcba70d3b879242c91e1ff01475b588bace3625df6f9abce2fdab2762083"
+        },
+        {
+          "step": "register",
+          "status": "sent",
+          "what": "registry.register(target, guard, verifier, bounty 50)",
+          "tx": "6a081c26a0079f922e4342f90cca699e1537d966228263bf2b093b49fcb3f367"
+        }
+      ],
+      "ids": {
+        "registry": "CDWNY2YSGBMLA2Y3O7OZ3FMPGOJ3YTGWMODKXA6A2HKF3CZEHJRWWTWQ",
+        "sandbox": "CBDUWYPVQ7PGDR2GXPXA4PHZQJLKSFWTTHA7YZUHGTUDJ4OF57T2IXEE",
+        "guard": "CCJPBWB4ZC75D63MB5TM2ECZMHMYJZVYJ5IXPM45C2M2SHODWHGV6AG6",
+        "verifier": "CD3UY5JFCSHMAA4V6ESGQEROZIKLFLEKGCDCMSMFWR7NVZNU3G4Z3BOR",
+        "canary": "0.1",
+        "protocol": "GAWBTVWMOIP5SMHEHSUGXLCKFCRR2WEX24VL6VT55RM4H2IEU3KG26JK",
+        "shape": "comet"
+      },
+      "verify": {
+        "registered": true,
+        "guardHoldsRole": true
+      },
+      "controller": "CCJPBWB4ZC75D63MB5TM2ECZMHMYJZVYJ5IXPM45C2M2SHODWHGV6AG6"
+    }
+  },
+  "checks": [
+    {
+      "section": "pauser",
+      "what": "--dry-run lists all six steps (role and register included) and sends nothing",
+      "pass": true,
+      "detail": "kit, canary, verifier, guard, role, register"
+    },
+    {
+      "section": "pauser",
+      "what": "a first run with a bounty K cannot pay stops at register, after the role went to the Guard; the state file says partial",
+      "pass": true,
+      "detail": "exit 1; failed at register: Error(Contract, #10)"
+    },
+    {
+      "section": "pauser",
+      "what": "the same command resumes: kit, canary, verifier, guard and role checked on chain and skipped; only register sent",
+      "pass": true,
+      "detail": "resumed [\"kit\",\"canary\",\"verifier\",\"guard\",\"role\"], sent [\"register\"]"
+    },
+    {
+      "section": "pauser",
+      "what": "registered in K's own kit, with the bounty escrowed",
+      "pass": true,
+      "detail": "guard CC2VXE5BVL6CPPWGCEZ4VGJ6BAROTIOYXKK3XVJDVIC7C7E7A3JB5HCU, verifier CB76RUDW4DQ2P7RPG3YZIRYKSFSGTPKFFJ6PSWO7ZHNOZTXTCBSGHJAA, bounty 50 XLM"
+    },
+    {
+      "section": "pauser",
+      "what": "the Guard holds the freeze role (Guard.pauser() names the kit's Registry)",
+      "pass": true,
+      "detail": "CBPSC437CZLNYRUY37NRD576LA36E3J4NZDIY5AAQ7BKOFFN2WO4EQTD"
+    },
+    {
+      "section": "pauser",
+      "what": "pins match and nothing is frozen",
+      "pass": true,
+      "detail": "pins_ok true, frozen_by Nobody"
+    },
+    {
+      "section": "pauser",
+      "what": "the kit answers a probe (a do-nothing Wasm: NotProven 1002)",
+      "pass": true,
+      "detail": "Error(Contract, #1002)"
+    },
+    {
+      "section": "role",
+      "what": "--dry-run: six planned steps, nothing sent; the shape read from the vault is role",
+      "pass": true,
+      "detail": "shape role"
+    },
+    {
+      "section": "role",
+      "what": "one run: kit, canary, verifier, new_role_guard, grant_role, register",
+      "pass": true,
+      "detail": "kit:sent, canary:sent, verifier:sent, guard:sent, role:sent, register:sent"
+    },
+    {
+      "section": "role",
+      "what": "registered in K's own kit, with the bounty escrowed",
+      "pass": true,
+      "detail": "guard CAK22MAQ5S7MK6UVRCJRIFBDYH4NVRBM7FWHDZMGAPYJOKMILQON622Y, verifier CD4KDDKF5ACPVDB2NTS4MZ2CMCBINSWQCP63XJL6OSVGJXHXYRLNYDZ6, bounty 50 XLM"
+    },
+    {
+      "section": "role",
+      "what": "the Guard holds the freeze role (Guard.pauser() names the kit's Registry)",
+      "pass": true,
+      "detail": "CDPBML2ZRKUJTGLXO6YUKULBG2RJ3CRMAQ6RV5WT4AAB7JJT4O3M37MQ"
+    },
+    {
+      "section": "role",
+      "what": "pins match and nothing is frozen",
+      "pass": true,
+      "detail": "pins_ok true, frozen_by Nobody"
+    },
+    {
+      "section": "role",
+      "what": "the kit answers a probe (a do-nothing Wasm: NotProven 1002)",
+      "pass": true,
+      "detail": "Error(Contract, #1002)"
+    },
+    {
+      "section": "comet",
+      "what": "--dry-run: six planned steps, nothing sent; the shape read from the pool is comet",
+      "pass": true,
+      "detail": "shape comet"
+    },
+    {
+      "section": "comet",
+      "what": "one run: kit, LP canary, verifier (weights read from the pool), new_guard, set_controller, register",
+      "pass": true,
+      "detail": "kit:sent, canary:sent, verifier:sent, guard:sent, role:sent, register:sent"
+    },
+    {
+      "section": "comet",
+      "what": "the pool's controller is now the Guard",
+      "pass": true,
+      "detail": "CCJPBWB4ZC75D63MB5TM2ECZMHMYJZVYJ5IXPM45C2M2SHODWHGV6AG6"
+    },
+    {
+      "section": "comet",
+      "what": "registered in K's own kit, with the bounty escrowed",
+      "pass": true,
+      "detail": "guard CCJPBWB4ZC75D63MB5TM2ECZMHMYJZVYJ5IXPM45C2M2SHODWHGV6AG6, verifier CD3UY5JFCSHMAA4V6ESGQEROZIKLFLEKGCDCMSMFWR7NVZNU3G4Z3BOR, bounty 50 XLM"
+    },
+    {
+      "section": "comet",
+      "what": "the Guard holds the freeze role (Guard.pauser() names the kit's Registry)",
+      "pass": true,
+      "detail": "CDWNY2YSGBMLA2Y3O7OZ3FMPGOJ3YTGWMODKXA6A2HKF3CZEHJRWWTWQ"
+    },
+    {
+      "section": "comet",
+      "what": "pins match and nothing is frozen",
+      "pass": true,
+      "detail": "pins_ok true, frozen_by Nobody"
+    },
+    {
+      "section": "comet",
+      "what": "the kit answers a probe (a do-nothing Wasm: NotProven 1002)",
+      "pass": true,
+      "detail": "Error(Contract, #1002)"
+    }
+  ],
+  "allPass": true,
+  "transactions": [
+    {
+      "step": "buy",
+      "actor": "K",
+      "what": "buy 5,000 TUSDC from the SDEX offer",
+      "ok": true,
+      "hash": "c1805004167275e570a7241233580a53bd9785d7a7b3b0c4d0cfe179ba6249b1",
+      "ms": 0
+    },
+    {
+      "step": "buy",
+      "actor": "K",
+      "what": "buy 20,000 TBLND from the SDEX offer",
+      "ok": true,
+      "hash": "bab4f28bb51f66af21edeb7ad85f5252e656f7bb2af1be98dda9efdba77d4443",
+      "ms": 0
+    },
+    {
+      "step": "deploy",
+      "actor": "owner",
+      "what": "deploy OzVault (K owner and pauser)",
+      "ok": true,
+      "hash": "0e02a1172d8d979b715569973c99b63f67f92777577afcc4fb57c6f5f5a5c31b",
+      "feeStroops": "221047",
+      "ms": 3721,
+      "ledger": 6446741
+    },
+    {
+      "step": "seed",
+      "actor": "K",
+      "what": "OzVault (K owner and pauser).deposit(1000 TUSDC)",
+      "ok": true,
+      "hash": "428d6bbb2016633592e0ee4e91ef844be70266a329a13d4e8ca03e4ede0919bf",
+      "feeStroops": "134324",
+      "ms": 5356,
+      "ledger": 6446742
+    },
+    {
+      "step": "deploy",
+      "actor": "owner",
+      "what": "deploy OzRoleVault (K admin)",
+      "ok": true,
+      "hash": "9ebac5353d1af0a18af04bbfecdd15333812af4afec330ff2c044bed07cf4310",
+      "feeStroops": "189172",
+      "ms": 4528,
+      "ledger": 6446752
+    },
+    {
+      "step": "seed",
+      "actor": "K",
+      "what": "OzRoleVault (K admin).deposit(1000 TUSDC)",
+      "ok": true,
+      "hash": "0cdf2b23ab4ee010a1e88ba9f33b339871e5a4fea1c616d9550fe60ce07c2e12",
+      "feeStroops": "134331",
+      "ms": 5348,
+      "ledger": 6446753
+    },
+    {
+      "step": "deploy",
+      "actor": "owner",
+      "what": "deploy Comet ef4cbfad pool (bare)",
+      "ok": true,
+      "hash": "598f7b7cf379fa883c7b2966f026a1c0c06d9e8747bf424c6124ef3b9ab79545",
+      "feeStroops": "14840",
+      "ms": 5333,
+      "ledger": 6446762
+    },
+    {
+      "step": "init",
+      "actor": "K",
+      "what": "comet.init(K, [TUSDC, TBLND], 20/80, [100, 10,000], fee 0.3%)",
+      "ok": true,
+      "hash": "a28b79f42b73276d2bba3de0b4c98382fa92a4a2c458d8994135095f76c70d0f",
+      "feeStroops": "930744",
+      "ms": 4574,
+      "ledger": 6446763
+    }
+  ],
+  "explorer": "https://stellar.expert/explorer/testnet"
+}
