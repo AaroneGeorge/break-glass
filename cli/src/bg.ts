@@ -82,7 +82,10 @@ Finder:
                                          sealed claim (commit, wait one ledger, claim; with --salt of a commitment
                                          already made, no new one). Under someone else's arm a sealed claim goes
                                          ahead only with a commitment no newer than the arm (if paid, that arm
-                                         ends Superseded, bond back); --exploit claims by address
+                                         ends Superseded, bond back); --exploit claims by address. The claim is
+                                         simulated first and NOT sent when it would neither pay nor return the
+                                         bond (1002, 1004, 1005, ...; sealed: when it would pay nothing): the
+                                         simulated outcome and the reason are printed (exit 3). --force sends it
   probe/claim say whether the freeze blocks the attack: a paid claim runs the exploit once more with the pool
   frozen, and a "no" means the pool's freeze does not stop it. A bond whose recipient cannot receive it (no
   trustline, say) is kept in the pool's escrow
@@ -166,6 +169,8 @@ const { values: o, positionals } = parseArgs({
     "doc-url": { type: "string" },
     "allow-pin-change": { type: "boolean", default: false },
     "no-probe": { type: "boolean", default: false },
+    force: { type: "boolean", default: false },
+    "dry-run": { type: "boolean", default: false },
     "expiring-below": { type: "string" },
     restore: { type: "boolean", default: false },
     ttl: { type: "string" },
@@ -596,11 +601,12 @@ async function main() {
       const cf = o["claim-file"] || !file || file.finder === submitter.publicKey() ? found : undefined;
       const saved = cf ? file : undefined;
       const payee = o.payee ?? saved?.payee ?? submitter.publicKey();
-      const allow = { allowPinChange: o["allow-pin-change"] };
+      const allow = { allowPinChange: o["allow-pin-change"], force: o.force };
       let r: ClaimResult | undefined;
       let commitTx: string | undefined;
       if (o.exploit) {
         const s = await guarded(() => bg.sealedClaimAt(submitter, { pool, payee, exploit: o.exploit!, salt: o.salt ? hexToBytes(o.salt) : undefined }, allow));
+        refusedStop(s.refused, s.commit.ok ? s.commit.hash : undefined);
         check(s.commit, "commit");
         commitTx = s.commit.hash;
         r = s.claim;
@@ -620,12 +626,14 @@ async function main() {
           if (mine) r = await guarded(() => bg.claimSealed(submitter, { pool, payee, wasm: w.bytes, salt: salt! }, allow));
           else {
             const s = await guarded(() => bg.sealedClaim(submitter, { pool, payee, wasm: w.bytes, salt }, allow));
+            refusedStop(s.refused, s.commit.ok ? s.commit.hash : undefined);
             check(s.commit, "commit");
             commitTx = s.commit.hash;
             r = s.claim;
           }
         }
       }
+      refusedStop(r!.refused, commitTx);
       check(r!, "claim");
       const oc = r!.outcome!;
       return out(
@@ -832,6 +840,27 @@ async function main() {
     default:
       fail(`unknown command ${cmd}\n\n${HELP}`, 2);
   }
+}
+
+/**
+ * A claim the SDK did not send because its simulation would neither pay nor return the bond (`claimVerdict`): print
+ * the simulated outcome and why, and exit 3. `commitTx`: a commitment that was already recorded (kept; reusable with
+ * --salt).
+ */
+function refusedStop(v: ClaimResult["refused"], commitTx?: string): void {
+  if (!v) return;
+  const what = v.kind === "armed" ? "the armed reveal" : "the sealed claim";
+  const msg = [
+    `claim NOT sent: ${what} was simulated and ${v.outcome.paid ? "pays" : `would settle NotPaid(${v.outcome.code}) ${v.outcome.info.name}`}`,
+    `  simulated: ${explainOutcome(v.outcome)}`,
+    v.kind === "armed" ? `  an armed claim with this code: ${v.outcome.paid ? "-" : v.outcome.info.armed}` : `  a sealed claim with this code: ${v.outcome.paid ? "-" : v.outcome.info.sealed}`,
+    `  why: ${v.reason}`,
+    ...(commitTx ? [`  the commitment was recorded (tx ${commitTx}); it stays usable with the same --salt`] : []),
+    `  check: ${BIN} probe ${arg} --wasm <file>, ${BIN} status ${arg}; to send anyway: the same command with --force`,
+  ].join("\n");
+  if (o.json) console.log(toJson({ ok: false, refused: true, kind: v.kind, outcome: v.outcome, reason: v.reason, commitTx }, 2));
+  else console.error(msg);
+  process.exit(3);
 }
 
 async function guarded<T>(f: () => Promise<T>): Promise<T> {
