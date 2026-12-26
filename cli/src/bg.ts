@@ -42,7 +42,7 @@ import {
   type Deployment,
   type TxResult,
 } from "../../sdk/src/index.js";
-import { buyWithXlm, deploymentKeys, deploymentPath, detectShape, fetchPrebuilt, hasTool, identity, loadDeployment, protect, repoRoot, sacAsset, sha256Hex, wasmSource, type Shape } from "../../sdk/src/node/index.js";
+import { buyWithXlm, deploymentKeys, deploymentPath, detectShape, fetchPrebuilt, hasTool, identity, loadDeployment, protect, repoRoot, sacAsset, sha256Hex, unsupportedReason, wasmSource, type ProtectState, type Shape, type Step } from "../../sdk/src/node/index.js";
 
 const ROOT = repoRoot();
 /** In the repo (cli/bg), or installed from the package (repoRoot falls back to the working directory). */
@@ -102,15 +102,20 @@ Protocol:
            [--notice 720] [--bond 5] [--window 12] [--grace 720] [--doc file] [--doc-url url]
                                          a bond, when set, is at least 1% of the bounty, and window + grace + 1 is
                                          at most 4,320 ledgers (checked before anything is sent)
-  protect <vault|pool> --source <owner> --bounty 50 [--bond 5] [terms as for register] [--shape pauser|role|comet]
-          [--role pauser] [--setter set_pauser] [--weights 1,4] [--registry C...] [--out file]
+  protect <vault|pool> --source <owner identity | env:VAR> --bounty 50 [--bond 5] [terms as for register]
+          [--shape pauser|role|comet] [--role pauser] [--setter set_pauser] [--weights 1,4] [--registry C...]
+          [--out file] [--dry-run]
                                          put Break Glass in front of a vault or pool you deployed and control, in
                                          one run: your own kit (factory.deploy_kit), the verifier with its canary,
                                          the Guard (new_guard for an OZ pauser() or Comet get_controller getter,
                                          new_role_guard for OZ AccessControl has_role), the role handed to the Guard
                                          (set_pauser, grant_role, set_controller) and register. The shape is read
-                                         from the target unless --shape; prints each tx and writes the ids to
-                                         --out (default .bg/protect/<target>.json)
+                                         from the target unless --shape (a stock OZ Pausable gated by its Owner
+                                         is refused, with why); prints each tx and writes the ids to --out
+                                         (default .bg/protect/<target>.json) after every step. The role goes to
+                                         the Guard before register (register checks it): if a step fails, the
+                                         same command resumes from --out, skipping steps done on chain.
+                                         --dry-run lists every step and sends nothing
   hold <pool>                            freeze through the Guard and hold it: no arm starts, no arm's end lifts it
   release <pool>                         lift any freeze through the Guard (the owner's only way after a payout)
   watch <pool> | --all [--webhook URL] [--from <ledger>] [--interval <s>] [--once] [--json]
@@ -778,40 +783,59 @@ async function main() {
       const target = need(arg, "<vault|pool>");
       if (!isContractId(target)) fail(`protect: ${target} is not a contract id (C...)`);
       // Never a default identity here: protect signs as the target's owner, and every step moves a role or funds.
-      if (!(o.source ?? o.as)) fail("protect signs as the owner (or admin, or controller) of the target: pass --source <identity> or --source env:VAR");
+      if (!(o.source ?? o.as)) fail("protect signs as the owner (or admin, or controller) of the target: pass --source <identity> or --source env:VAR (a secret key in that variable)");
       const terms = checkTerms(termsFromFlags());
       const owner = key();
       const bg = client();
       const d = dep();
+      const dry = o["dry-run"];
       const shapes = ["pauser", "role", "comet"];
       if (o.shape && !shapes.includes(o.shape)) fail(`protect: --shape is one of ${shapes.join(", ")}`);
       const shape = (o.shape as Shape | undefined) ?? (await detectShape(bg, target, owner.publicKey(), o.role ?? "pauser"));
-      if (!shape) return fail(`protect: ${target} answers none of get_controller (Comet), pauser() (OZ example vault) or has_role (OZ AccessControl); pass --shape if it has another getter`);
+      if (!shape) return fail(`protect: ${await unsupportedReason(bg, target, owner.publicKey())}`);
       const vw = d.wasmSha256.verifier_vault, cw = d.wasmSha256.verifier_comet;
       if (!vw || !cw) fail("protect: the deployment file records no verifier_vault / verifier_comet Wasm hash");
       const weights = o.weights ? o.weights.split(",").map(Number) : undefined;
       if (weights?.some((w) => !(Number.isInteger(w) && w > 0))) fail(`protect: --weights ${o.weights} is not a list of positive integers`);
-      if (!o.json) console.log(`protect ${target} (${shape === "comet" ? "Comet, getter get_controller" : shape === "role" ? `OZ AccessControl, role ${o.role ?? "pauser"}` : "OZ pauser() getter"}) as ${owner.publicKey()}${o.registry ? `, on your kit ${o.registry}` : ""}`);
+      // The state file: written after every step (status "partial"), so a run that stops (a failed register after
+      // the role went to the Guard, an RPC timeout) is finished by the same command, which reads it and skips the
+      // steps that are done on chain.
+      const file = resolve(o.out ?? join(process.cwd(), ".bg/protect", `${target.slice(0, 8)}.json`));
+      const saved = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as ProtectState) : undefined;
+      const resume = saved && saved.target === target && saved.status !== "dry-run" ? saved : undefined;
+      if (resume && resume.protocol !== owner.publicKey()) fail(`protect: ${file} was made by ${resume.protocol}; sign with that key to resume, or pass another --out`);
+      if (!o.json) {
+        console.log(`protect ${target} (${shape === "comet" ? "Comet, getter get_controller" : shape === "role" ? `OZ AccessControl, role ${o.role ?? "pauser"}` : "OZ pauser() getter"}) as ${owner.publicKey()}${o.registry ? `, on your kit ${o.registry}` : ""}${dry ? ": DRY RUN, nothing is sent" : ""}`);
+        if (resume) console.log(`  resuming from ${file} (status ${resume.status}): finished steps are checked on chain and skipped`);
+        console.log("  order: kit, canary, verifier, guard, role (the freeze role goes to the Guard), register. The role comes before register because register checks the Guard holds it; if a step fails, run the same command again to finish");
+      }
+      const mark = (st: Step) => (st.status === "skipped" ? "done" : st.status === "planned" ? "plan" : st.ok ? "ok" : "FAILED");
+      const write = (x: object) => {
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, toJson({ ...x, network: d.network, updatedAt: new Date().toISOString() }, 2) + "\n");
+      };
       const p = await protect(bg, {
         target,
         shape,
         owner,
         factory: d.contracts.factory,
         verifierWasm: { vault: vw, comet: cw },
-        registry: o.registry,
+        registry: o.registry ?? resume?.registry,
         bountyToken: token(bg, o.token ?? "xlm"),
         terms,
         role: o.role,
         setter: o.setter,
         weights,
-        log: (st) => !o.json && console.log(`  ${st.ok ? "ok" : "FAILED"} ${st.step.padEnd(8)} ${st.what}\n           ${st.hash ? tx(bg, { hash: st.hash } as TxResult) : "-"}${st.error ? `\n           ${st.error}` : ""}`),
-      }).catch((e) => fail(`protect: ${e?.message ?? e}`));
-      const file = resolve(o.out ?? join(process.cwd(), ".bg/protect", `${target.slice(0, 8)}.json`));
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, toJson({ ...p, network: d.network, createdAt: new Date().toISOString() }, 2) + "\n");
+        dryRun: dry,
+        resume,
+        save: write,
+        log: (st) => !o.json && console.log(`  ${mark(st).padEnd(6)} ${st.step.padEnd(8)} ${st.what}${st.hash ? `\n           ${tx(bg, { hash: st.hash } as TxResult)}` : ""}${st.error ? `\n           ${st.error}` : ""}`),
+      }).catch((e) => fail(`protect: ${e?.message ?? e}${dry ? "" : `\n  state saved in ${file}: run the same command again to resume`}`));
+      if (dry) return out([`dry run: ${p.steps.length} steps listed, nothing sent`, `  run it without --dry-run to send them`].join("\n"), { ok: true, ...p });
+      write(p);
       return out(
         [
-          `protected ${target}: registered with a bounty of ${p.terms.bounty}, bond ${p.terms.bond}, window ${p.terms.armWindow}`,
+          `protected ${target}: registered with a bounty of ${p.terms.bounty}, bond ${p.terms.bond}, window ${p.terms.armWindow}${p.resumed.length ? ` (resumed: ${p.resumed.join(", ")} done before)` : ""}`,
           `  registry ${p.registry} (your kit; sandbox ${p.sandbox ?? "?"})`,
           `  guard    ${p.guard}`,
           `  verifier ${p.verifier} (canary ${p.canary})`,
