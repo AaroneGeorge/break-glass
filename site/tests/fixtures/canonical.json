@@ -77,7 +77,8 @@
     "paidXlm": "12.05",
     "code": 100241,
     "frozen": true,
-    "text": "Paid 12.05 XLM for a 2.41% loss; the pool is frozen.",
+    "freezeBlocks": true,
+    "text": "Paid 12.05 XLM for a 2.41% loss; the pool is frozen. The same attack run against the frozen pool took nothing: the freeze blocks it.",
     "writeBytes": {
       "simWriteBytes": 1884,
       "pad": 3348,
@@ -101,9 +102,11 @@
         "lossBps": 241,
         "paid": true,
         "frozen": true,
-        "armed": "stays frozen, bond back to the finder",
+        "sealed": "paid by the size of the loss; the pool is frozen and held (Proven) until the owner lifts it",
+        "armed": "paid by the size of the loss; the pool stays frozen and held (Proven) until the owner lifts it; bond back to the finder",
         "text": "Proven: the attack would have cut the pool's value by 2.41%. The pool was frozen and the reward paid."
-      }
+      },
+      "freezeBlocks": true
     }
   },
   "steal": {
@@ -131,9 +134,11 @@
         "lossBps": 241,
         "paid": true,
         "frozen": true,
-        "armed": "stays frozen, bond back to the finder",
+        "sealed": "paid by the size of the loss; the pool is frozen and held (Proven) until the owner lifts it",
+        "armed": "paid by the size of the loss; the pool stays frozen and held (Proven) until the owner lifts it; bond back to the finder",
         "text": "Proven: the attack would have cut the pool's value by 2.41%. The pool was frozen and the reward paid."
-      }
+      },
+      "freezeBlocks": true
     },
     "disarmed": {
       "name": "disarmed",
@@ -207,6 +212,7 @@
     "payeeReceived": true,
     "protectedUnchanged": true,
     "thiefRefusedWithCometError": true,
-    "stillFrozen": true
+    "stillFrozen": true,
+    "freezeBlocks": true
   }
 }
