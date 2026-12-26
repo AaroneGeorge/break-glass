@@ -18,9 +18,9 @@ exploit a ledger later; the thaw happens only inside the rolled-back frame.
 | Asset | Owner | What must hold |
 |---|---|---|
 | The escrowed bounty | the protocol, until a payout | Paid only for a proven loss, at most once per registration, at most the bounty, by the published formula; otherwise it stays until a withdraw after the full notice (rows 1, 7, 8; state machine) |
-| The finder's bond | the finder | Back to the finder on a proven claim (paid, or under the floor: 1006, 1007), on found-broken, on a pin change, when the protocol takes the Guard's role away, and when an older sealed claim is paid under the arm (`Superseded`); to the protocol only when the finder fails to prove or never reveals (rows 19, 20, 26, 32) |
+| The finder's bond | the finder | Back to the finder on a proven claim (paid, or under the floor: 1006, 1007), on found-broken, on a pin change, when the protocol takes the Guard's role away, and when an older sealed claim is paid under the arm (`Superseded`); to the protocol only when the reveal proves nothing or never comes (rows 19, 20, 26, 32). "Proves nothing" includes a reveal that would have proved at arm time but no longer does because someone changed the pool's reserves after the arm (see [Changes between arm and reveal](#changes-between-arm-and-reveal)) |
 | The protected pool's funds | the pool's users | A claim never moves them: the exploit runs only in the erased frame (rows 2, 3, 4) |
-| The pool's liveness | the pool's users | It is frozen only by a payout, a found-broken report, the owner, or an arm (which costs a bond of at least 1% of the bounty that doubles after each slashed or expired arm; anyone can lift an arm's freeze with one call `arm_window + grace_ledgers + 1` ledgers after the arm, and arms may hold a pool for at most 4,320 ledgers a day), never by a sealed scrap loss (rows 9, 18, 19, 27, 30, 34) |
+| The pool's liveness | the pool's users | It is frozen only by a payout, a found-broken report, the owner, or an arm (which costs a bond of at least 1% of the bounty that doubles after each slashed or expired arm; anyone can lift an arm's freeze with one call `arm_window + grace_ledgers + 1` ledgers after the arm, and arms may hold a pool for at most 4,320 ledgers a day), never by a sealed scrap loss (rows 9, 18, 19, 27, 30, 34). One exception has no deadline: an armed reveal that proves a loss but is not paid (1006, 1007) leaves a hold only the owner lifts ([below](#an-unpaid-proof-under-an-arm-an-open-ended-hold)) |
 | Who holds a freeze | whoever made it | An arm starts only on an open pool and its end lifts only its own freeze; every other freeze (the owner's, found-broken, a proven loss, a pin change) is a hold only the owner lifts (row 23, invariant 7) |
 | The terms and pins | the protocol and the finders | The code a claim runs against (pool, verifier, Guard) is the code that was registered; a change pays nothing and starts a full notice before the escrow can leave (row 6) |
 | The commitment | the finder | Binds payee, pool, exploit and salt; nobody can redirect, replay or delete it, and an arm made after it cannot block it: the first to commit is paid (rows 4, 14, 32) |
@@ -128,7 +128,10 @@ exploit a ledger later; the thaw happens only inside the rolled-back frame.
 Properties over whole lifecycles (the state machine in `attack/src/sm.rs`, with swap, donate and gulp steps): never
 pays above the bounty; never pays when not proven; the pool is frozen after any paid claim; the bond is conserved;
 the escrow is conserved; (liveness, added with F7) a real exploit on a pool that reads healthy in the claim's
-frame is paid, frozen or not, and an armed finder is never slashed for it; and (added with F8) no step but the
+frame is paid, frozen or not, and an armed finder is never slashed for it, **provided the pool's reserves do not
+change between the arm and the reveal**: the state machine checks this only while the exploit's capital still covers
+the reserve it attacks (`attack/src/sm.rs`, `pre`) and caps each donation at 10% of a reserve, so the larger change
+described in [Changes between arm and reveal](#changes-between-arm-and-reveal) is outside it; and (added with F8) no step but the
 owner's lifts a freeze its caller did not make, no arm starts on a frozen pool, and the Guard's record always
 matches the pool; and (added with F17) a copier who arms with the Wasm of a pending sealed reveal never gets it
 refused, and gets back exactly his bond.
@@ -184,6 +187,12 @@ quarter of the day, whatever the griefer spends. A team that wants arms to cost 
 one that wants fewer frozen hours per arm lowers G or releases grace holds it judges harmless. The first line needs
 everyone to leave the pool alone; anyone who wants it open can end it for a fee.
 
+**What it costs on the demo terms, and how to opt out.** About 25 XLM a day (five arms at the 5 XLM base bond)
+buys about 5.1 hours of freeze a day (3,665 ledgers), every day, unless the team releases each grace hold. On the
+OZ vaults that is 5.1 hours of blocked withdrawals. A team that does not accept that sets `bond = 0` at `register`:
+arming is then off (`ArmingDisabled` for every arm), only sealed claims settle, and no one can freeze the pool
+before a proof.
+
 Network fees come on top and are small: one `arm` was charged 0.016 XLM on 25 December
 ([tx dc6cb594...](https://stellar.expert/explorer/testnet/tx/dc6cb5944628e92014d643dac84c64e5831f32c4c7d7e2495fb3a74357cfb854)).
 A bond is paid to the protocol only when `expire` (or a reveal that proves nothing) ends the arm. While an arm is open,
@@ -205,6 +214,52 @@ one committed after it waits for the arm to end.
 - Read `freeze_blocks` on every paid claim (`claimed` event): false means the freeze did not stop that attack, so
   the pool needs more than a pause.
 
+### An unpaid proof under an arm: an open-ended hold
+
+The table above prices arms that end slashed or expired. An armed reveal that proves a loss but is not paid ends
+differently (row 26, finding F11): under the floor (1007) or with the verifier reading broken after the run (1006),
+the bond goes back, no strike is added, and the pool stays frozen under a `Proven` hold that **only the owner
+lifts, with no time limit**: neither `expire` nor `end_grace` applies, because the exploit is public by then.
+
+- **Price.** Network fees only (0.031 XLM for the arm and the claim of the canonical run). The bond comes back, and the next arm
+  costs B again.
+- **What it needs.** A real loss the verifier measures but the terms do not pay: for example a rounding leak of
+  2 to 9 bps against the demo's 10 bp floor, repeated with the same Wasm.
+- **How often.** Again after every release, within the arm budget: each arm still reserves
+  `arm_window + grace_ledgers + 1` ledgers (733 on the demo terms), so up to five a period. Each one holds the
+  pool until the team acts, so the budget limits how often it happens, not how long the pool stays frozen.
+- **What a team can do.** Fix the leak, since the reveal has published it. Set the floor (`min_loss_bps`) to the
+  smallest loss it would rather pay than be frozen for, or set `bond = 0` to turn arming off.
+- **What would change it** (a contract change, not made: the core contracts are frozen for this submission). Keep
+  the bond or add a strike on 1007, or give that hold an expiry.
+
+### Changes between arm and reveal
+
+An arm fixes the exploit (its hash commits the Wasm), but it does not fix the pool. Comet's freeze blocks swaps and
+joins. It does not block token transfers to the pool or `gulp`, and LP exits stay open. So anyone can change the
+reserves after the arm, and the same exploit, sized for the reserves at arm time, can then prove nothing.
+
+- **The demo case.** On the 1,000 TUSDC pool, a donation of 3,000 TUSDC between arm and reveal turns the shipped
+  exploit (2,000 TUSDC of capital) into `NotPaid(1002)`: the finder loses the bond, the protocol receives it, and the
+  arm's freeze becomes a grace hold (on terms with a grace period). A donation of 1,000 TUSDC still pays. Pinned by the contract test
+  `flows::a_donation_between_arm_and_reveal_can_slash_an_armed_finder`. A review on 26 Dec found the same from
+  3,000 up to 20,000 TUSDC, and LP exits of 50%, 90% and 99% still paid.
+- **What it costs whoever does it.** A stranger gives the donation away to the pool's LPs: somewhere between one
+  and three times the reserve the exploit drains on the demo (1,000 TUSDC still paid, 3,000 slashed), so on a pool
+  holding $1M of USDC, $1M to $3M. An LP who holds nearly all the shares (the
+  team itself, often) gets it back. It releases the hold and exits, losing about the canary's share (CometKit gives the
+  verifier 1/1000 of the LP shares): in the review's repro it got 3,996 of 4,000 TUSDC back and also received the
+  bond.
+- **What the finder can do.** Probe again right before revealing (`cli/bg probe`). A finder who sees the change can
+  add capital at the exploit's address before revealing (the review topped up and was paid), but that capital is
+  locked for good, and the donor can raise the amount again. If the reveal would not pay, the clients do not send it.
+  The SDK (`claimVerdict`), `cli/bg claim` and the site simulate the reveal first and refuse to send a claim that
+  would neither pay nor return the bond (1002, 1004, 1005; `--force` overrides). Not sending still loses the bond when
+  the arm expires, but the exploit stays private.
+- **Future contract change** (not made: the core contracts are frozen for this submission). Record the verifier's
+  reading, or the pool's reserves, at `arm`. Return the bond on 1002 when they changed since the arm, as is already
+  done for a pin change or a role taken back.
+
 ## What a finder must still trust (finding F10)
 
 - **The protocol can stop paying by taking its role back** (`set_controller`, `set_pauser`). Under an arm the reveal
@@ -221,6 +276,11 @@ one committed after it waits for the arm to end.
 - **Under an arm, 1002 is the finder's**: a reveal that proves nothing is slashed, and the arm's own freeze is kept
   for the grace and then lifted. The arm made that freeze, so lifting it frees nothing the finder did not lock;
   returning the bond would make arm spam free.
+- **The pool's state between arm and reveal is not fixed.** A donation (a transfer to the pool, or `gulp`) or
+  another change of reserves after the arm can turn a proof into 1002 and cost the bond
+  ([Changes between arm and reveal](#changes-between-arm-and-reveal)). Probe right before revealing; the clients
+  refuse to send a reveal whose simulation would be slashed, which keeps the exploit private but not the bond. The
+  same holds for 1004: the verifier is the protocol's code, and a reading that traps slashes the finder.
 - **A sealed reveal waits one ledger at most** (F17). A copier who sees a pending sealed reveal can no longer block
   it by arming, and his own commitment would be too young. But a reveal that waits in the queue for more than a
   ledger lets him commit and reveal first, the window any commit-reveal has. Send the reveal with a fee that lands it
