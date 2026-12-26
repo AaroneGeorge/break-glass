@@ -1,4 +1,4 @@
-//! Rows 23 to 27: findings F8 to F13, found in review (code quality R1 to R5, innovation, market fit).
+//! Rows 23 to 27: findings F8 to F13, found in review.
 //!
 //! - Row 23 (F8): a stranger can never lift a freeze he did not create. Before the fix `arm` never asked whether the
 //!   pool was already frozen, and a slashed or expired arm called `Guard.unpause`, so for one bond anyone could

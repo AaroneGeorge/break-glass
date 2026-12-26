@@ -1,4 +1,4 @@
-//! Rows 28 to 31: findings F14 to F16, found in review (market fit, code quality, SDF standards).
+//! Rows 28 to 31: findings F14 to F16, found in review.
 //!
 //! - Row 28 (F14): a vault that deploys capital. Its `total_assets` counts assets held elsewhere; the vault
 //!   verifier counted `min(balance, total_assets)`, so an ordinary redemption paid out of the idle balance read as a

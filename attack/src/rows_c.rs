@@ -1,4 +1,4 @@
-//! Rows 14 to 20: the objections of the code-quality review (commit spam, ratchet drift, the hostile caller of
+//! Rows 14 to 20: the cases raised in our own review (commit spam, ratchet drift, the hostile caller of
 //! `run_armed`, forged role getters, found-broken misuse, arm-window and bond logic, the thaw-failed path).
 use crate::common::*;
 use bg_testkit::*;

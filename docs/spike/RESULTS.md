@@ -157,7 +157,7 @@ Earlier full run with the same outcome: `out/run-2026-12-18T12-16-17-788Z.md`. L
 
 ## Round 2 evidence (2026-12-18)
 
-Goal: turn the round-1 scorers' "unproven / to build" objections into testnet evidence. Everything below comes from
+Goal: turn round 1's open "unproven / to build" questions into testnet evidence. Everything below comes from
 one full `./run.sh` (build, 46/46 unit and property tests, round 1 30/30, round 2 40/40):
 `out/run2-2026-12-18T13-36-08-097Z.md` (all steps, resources, hashes) and `out/run-all-2026-12-18T13-27.log`. Earlier partial
 round-2 runs with the same outcomes are kept in `out/run2-*.md`. Explorer links:
@@ -333,7 +333,7 @@ Changes to the card's design:
 
 ## Round 3 evidence (2026-12-20)
 
-Goal: the three round-3 questions from `research/bg/competition-r3.md` (D1 a real exploit against real protocol code,
+Goal: the three round-3 questions (D1 a real exploit against real protocol code,
 D2 freeze first, D3 a per-protocol kit with code pins) and the attack-suite table. Everything below comes from one
 full `./run.sh` (Comet fetch and build, contract build, 76/76 unit, property and attack tests, round 1 30/30,
 round 2 40/40, round 3 39/39, attack table all PASS): `out/run-all-2026-12-20T00-08.log` and

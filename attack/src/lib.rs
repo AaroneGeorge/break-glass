@@ -6,7 +6,7 @@
 //!
 //! - Rows 1 to 13: the attack table of the plan (spoofed verdict, re-entry, budget burn, copiers, squatting,
 //!   verifier swap, notice abuse, overflow, griefing, auth replay, write bytes, archival, hostile tokens).
-//! - Rows 14 to 20: from the code-quality review: commit spam, ratchet and rounding drift, a hostile caller of
+//! - Rows 14 to 20: from our own review: commit spam, ratchet and rounding drift, a hostile caller of
 //!   `Sandbox.run_armed`, a squatter's Guard with a forged role getter, found-broken (1003) misuse, arm-window
 //!   expiry and bond logic, the thaw-failed path.
 //! - Row 21: finding F7, found in review: the loss is measured in the claim's frame, so fees, donations

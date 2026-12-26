@@ -83,10 +83,10 @@ claim, so it adds no power to change a reading that did not exist before.
 8. **Say which pools you support, and fail closed outside them** (finding F14). The vault verifier counts the
    vault's idle balance, so it supports only vaults whose `total_assets` is that balance. On a vault that deploys
    capital, a holder's ordinary redemption at the vault's NAV lowers the idle balance per share and read as a loss
-   (paid 12.57% in the round-6 repro). It now refuses such a vault at construction (`NotIdle`) and reads one that
+   (paid 12.57% in the repro of finding F14). It now refuses such a vault at construction (`NotIdle`) and reads one that
    starts deploying later as broken (`ok` false: 1003, nothing paid, no finder slashed). Its value follows
-   `total_assets`, never the balance alone, so capital moved out inside a claim's frame (an open `earn`, found by the
-   round-6 critic pass: paid 49.96% before) reads no fall (1006). Failing closed still freezes such a vault on
+   `total_assets`, never the balance alone, so capital moved out inside a claim's frame (an open `earn`, found in
+   review of the F14 fix: paid 49.96% before) reads no fall (1006). Failing closed still freezes such a vault on
    anyone's claim, so do not register one: a protocol with a strategy vault needs a verifier that reads its
    strategy's assets.
 
@@ -128,7 +128,7 @@ counts at once and is already in `v0`. The asset must be a SAC. It passes the sa
 `vault_verifier_reads_a_stock_oz_fungible_vault`, and the property `oz_vault_normal_use_never_lowers_assets_per_share`
 over deposits, withdrawals, redemptions and donations), attack row 22 replays row 21 on it (donations before and
 under an arm), row 24 checks the empty-vault and supply-restart cases, row 28 a vault that deploys capital, and row
-29 the canary (`crates/tests/src/canary.rs` has the round-6 regression tests).
+29 the canary (`crates/tests/src/canary.rs` has the F14 and F15 regression tests).
 Row 21 of the attack suite (`attack/src/rows_d.rs`) checks the in-frame measurement on the template: a real
 exploit after donations booked with `gulp`, after a `ratchet` and after fees from 244 normal swaps is still paid at
 its measured loss, and normal swaps inside the frame read 1002. A verifier for another pool should pass the same

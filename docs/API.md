@@ -71,7 +71,7 @@ evening (finding F7) the Sandbox paid only when `ok` turned false, and `ok` comp
 verifier was deployed. Value that accrued since (swap fees, or anyone's donation booked with Comet's open `gulp`,
 which works while the pool is frozen) then hid a real loss: a reveal under an arm read 1002, the finder was
 slashed and the pool unfrozen with the exploit public. Regression tests: `crates/tests/src/flows.rs` (`f7_*`, the
-scorer's repro) and `attack/src/rows_d.rs` (row 21).
+repro of finding F7) and `attack/src/rows_d.rs` (row 21).
 
 "Slashed" below: the bond goes to the protocol, a strike doubles the next arm's bond, and the Guard lifts the
 freeze only if it is still the arm's own (an owner's hold made during the arm stays). "Hold": the pool stays
