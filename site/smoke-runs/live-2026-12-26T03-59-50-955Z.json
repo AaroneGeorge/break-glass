@@ -1,0 +1,85 @@
+{
+  "clicks": [
+    "attack",
+    "freeze",
+    "steal"
+  ],
+  "phase": "ready",
+  "timings": {
+    "pickMs": 969,
+    "friendbotMs": 2376,
+    "createThiefMs": 5235,
+    "setupMs": 7644,
+    "twinMs": 5638,
+    "armMs": 6402,
+    "ledgerWaitMs": 5635,
+    "claimMs": 4648,
+    "freezeToResultMs": 18557,
+    "stealMs": 2838
+  },
+  "errors": [],
+  "health": {
+    "state": "OK",
+    "minTtlDays": 180
+  },
+  "pair": "pair-28",
+  "pairKind": "spare",
+  "twin": {
+    "hash": "9159a03da8c4bfd853d193169373481a11a4709d776321a45747a59ef46b3a4d",
+    "after": 885.443047
+  },
+  "claim": {
+    "hash": "4301fa2d134eae567687e8ae29d69c07330ef9a44074cfa89718fec0a7660842",
+    "armHash": "f1974641401b013b06c9825b9cf2b8f9a0d631aa561fe67bab90f7bbc4b37ee0",
+    "outcome": {
+      "paid": true,
+      "amount": "120500000",
+      "lossBps": 241,
+      "frozen": true,
+      "code": 100241,
+      "freezeBlocks": true
+    },
+    "event": {
+      "name": "claimed",
+      "contract": "CDIAT6Q2C6JIN3CJSKOWIXQWJSN5BZAQR7E653WMQBTCVARAXNDCLDW5",
+      "pool": "CASG4W5VUAZAVG3GFU2M2QBJGFRD4INDZVXMFBRHCOFJ4K5KULA2DVFH",
+      "payee": "GBQMHQLBUSZ4RIHEH3R6BHAFB6ZIM2P3YDW3LGSIV5QKXMOL2ZBSTMUN",
+      "kind": "Armed",
+      "code": 100241,
+      "lossBps": 241,
+      "paid": "120500000",
+      "frozen": true,
+      "info": {
+        "code": 100241,
+        "name": "Proven",
+        "lossBps": 241,
+        "paid": true,
+        "frozen": true,
+        "sealed": "paid by the size of the loss; the pool is frozen and held (Proven) until the owner lifts it",
+        "armed": "paid by the size of the loss; the pool stays frozen and held (Proven) until the owner lifts it; bond back to the finder",
+        "text": "Proven: the attack would have cut the pool's value by 2.41%. The pool was frozen and the reward paid."
+      },
+      "freezeBlocks": true
+    },
+    "frozen": true,
+    "protA": 1000,
+    "pad": {
+      "simWriteBytes": 2688,
+      "pad": 4148,
+      "writeBytes": 6836,
+      "resourceFee": "95951"
+    },
+    "bond": {
+      "armed": "50000000",
+      "returned": "50000000",
+      "to": "GBQMHQLBUSZ4RIHEH3R6BHAFB6ZIM2P3YDW3LGSIV5QKXMOL2ZBSTMUN",
+      "reason": "Proven"
+    }
+  },
+  "steal": {
+    "ok": false,
+    "hash": "787ce8e695170ec87164c52515a644cffbf913c052dcd67620cfd607f69f8fde",
+    "error": "failed on-chain (txFailed: trapped): Error(Contract, #14)",
+    "errorCode": 14
+  }
+}
