@@ -101,7 +101,7 @@ test("protect resumes after a failed register: finished steps are checked on cha
   const saved: ProtectState[] = [];
   const p = await protect(b, { ...base, shape: "pauser", registry: REGISTRY, resume, save: (s) => saved.push(structuredClone(s)) });
   assert.deepEqual(sent, ["register"]);
-  assert.deepEqual(p.resumed, ["canary", "verifier", "guard", "role"]);
+  assert.deepEqual(p.resumed, ["kit", "canary", "verifier", "guard", "role"]);
   assert.equal(p.status, "protected");
   assert.equal(p.verifier, at);
   assert.equal(p.guard, GUARD);

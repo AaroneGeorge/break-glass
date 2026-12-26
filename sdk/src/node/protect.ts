@@ -184,9 +184,11 @@ export async function protect(bg: BreakGlass, a: ProtectInput): Promise<Protecte
   const role = a.role ?? "pauser";
 
   // ---- kit
-  if (!st.registry && a.registry) st.registry = a.registry;
-  if (st.registry && !a.registry && r0?.registry && (await exists(r0.registry))) skip("kit", `factory.deploy_kit(you): Registry ${st.registry}`);
-  else if (!st.registry) {
+  if (r0?.registry && (await exists(r0.registry))) {
+    st.registry = r0.registry;
+    skip("kit", `factory.deploy_kit(you): Registry ${st.registry}`);
+  } else if (a.registry) st.registry = a.registry;
+  else {
     if (dry) plan("kit", "factory.deploy_kit(you): your own Registry and Sandbox");
     else {
       const k = rec("kit", "factory.deploy_kit(you): your own Registry and Sandbox", await bg.invoke(a.owner, bg.kitFactoryClient(a.factory), "deploy_kit", { protocol: me, salt: randomBytes(32) }));
