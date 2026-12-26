@@ -28,7 +28,8 @@ export type CanonicalInputs = {
   simulated?: { before: bigint; after: bigint; source: "simulation" | "twin" };
   probe: { raw: number | string; lossBps: number };
   protected: { before: bigint; after: bigint; afterThief: bigint; tblndBefore: bigint; tblndAfter: bigint; frozen: boolean };
-  claim: { armTx: string; armLedger?: number; tx: string; ledger?: number; lossBps: number; paid: bigint; code?: number; frozen: boolean; text: string; writeBytes?: unknown; fees: bigint; event?: unknown };
+  /** `freezeBlocks`: the claim's freeze check (the same attack against the frozen pool took nothing). */
+  claim: { armTx: string; armLedger?: number; tx: string; ledger?: number; lossBps: number; paid: bigint; code?: number; frozen: boolean; freezeBlocks?: boolean; text: string; writeBytes?: unknown; fees: bigint; event?: unknown };
   /** The thief's held run as sent; `resigned`: its time bound had passed, so the same run was signed again. */
   steal: { tx?: string; ledger?: number; error?: string; detail?: string; resigned?: boolean };
   events?: unknown;
@@ -88,6 +89,7 @@ export function canonicalRecord(i: CanonicalInputs) {
       paidXlm: units(i.claim.paid),
       code: i.claim.code,
       frozen: i.claim.frozen,
+      freezeBlocks: i.claim.freezeBlocks,
       text: i.claim.text,
       writeBytes: i.claim.writeBytes,
       feeXlm: units(i.claim.fees),

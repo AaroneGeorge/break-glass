@@ -149,7 +149,7 @@ export type OzStoryResult = {
   twin: { pool: string; before: string; after: string; thiefGain: string; tx?: string };
   probe: { raw: string; lossBps: number; normalRaw: string; normalCode: number };
   protected: { pool: string; before: string; after: string; afterThief: string; paused: boolean };
-  claim: { armTx?: string; armLedger?: number; tx?: string; ledger?: number; lossBps: number; paid: string; code?: number; frozen: boolean; text: string; feesXlm: string };
+  claim: { armTx?: string; armLedger?: number; tx?: string; ledger?: number; lossBps: number; paid: string; code?: number; frozen: boolean; freezeBlocks?: boolean; text: string; feesXlm: string };
   steal: { tx?: string; ledger?: number; error?: string; simulation?: string };
   timings: { freezeToResult: number };
 };
@@ -212,6 +212,7 @@ export async function ozStory(
   check(sec, "paid by loss: Paid(bounty x min(loss, full_at) / full_at), frozen", o.paid && o.frozen && o.lossBps === 10_000 && paid === payoutFor(terms.bounty, o.lossBps, terms.fullAtBps), explainOutcome(o));
   const ev = claim.claimed;
   check(sec, "claimed event: kind Armed, code 110000, frozen", !!ev && ev.kind === "Armed" && ev.code === 110_000 && ev.paid === paid && ev.frozen, ev ? `code ${ev.code}, paid ${n(ev.paid)}, frozen ${ev.frozen}` : "missing");
+  check(sec, "freeze check: the same attack against the paused vault took nothing (freeze_blocks true)", o.paid && o.freezeBlocks === true && ev?.freezeBlocks === true && pr.outcome.paid && pr.outcome.freezeBlocks === true, `outcome ${o.paid ? o.freezeBlocks : "-"}, event ${ev?.freezeBlocks}, probe ${pr.outcome.paid ? pr.outcome.freezeBlocks : "-"}`);
   const w1 = await bg.xlmBalance(whitehat.publicKey());
   check(sec, "the payee received exactly the payout", w1 - w0 === paid, `+${n(w1 - w0)} XLM`);
   const f1 = await bg.xlmBalance(finder.publicKey());
@@ -232,7 +233,7 @@ export async function ozStory(
     twin: { pool: pair.twin, before: n(t0), after: n(t1), thiefGain: n(gain - CAP), tx: twinRun.hash },
     probe: { raw: pr.raw, lossBps: pr.outcome.paid ? pr.outcome.lossBps : 0, normalRaw: pn.raw, normalCode: pn.code },
     protected: { pool: P, before: n(p0), after: n(p1), afterThief: n(p2), paused: true },
-    claim: { armTx: armed.hash, armLedger: armed.ledger, tx: claim.hash, ledger: claim.ledger, lossBps: o.paid ? o.lossBps : 0, paid: n(paid), code: ev?.code, frozen: o.paid && o.frozen, text: explainOutcome(o), feesXlm: n(fees) },
+    claim: { armTx: armed.hash, armLedger: armed.ledger, tx: claim.hash, ledger: claim.ledger, lossBps: o.paid ? o.lossBps : 0, paid: n(paid), code: ev?.code, frozen: o.paid && o.frozen, freezeBlocks: o.paid ? o.freezeBlocks : undefined, text: explainOutcome(o), feesXlm: n(fees) },
     steal: { tx: steal.hash, ledger: steal.ledger, error: steal.error, simulation: sim.error },
     timings: { freezeToResult },
   };

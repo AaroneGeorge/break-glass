@@ -166,6 +166,7 @@ async function main() {
   check("protect", "the claim proves the same loss the probe simulated", o.paid && probe.outcome.paid && bps1 === probe.outcome.lossBps, `${bps1} bps`);
   const ev = claim.claimed;
   check("protect", "claimed event: kind Armed, code 100000 + loss, paid, frozen", !!ev && ev.kind === "Armed" && ev.code === 100_000 + bps1 && ev.paid === paid1 && ev.frozen, ev ? `code ${ev.code}, paid ${n(ev.paid)}, frozen ${ev.frozen}` : "missing");
+  check("protect", "freeze check: the same attack against the frozen pool took nothing (freeze_blocks true)", o.paid && o.freezeBlocks === true && ev?.freezeBlocks === true && probe.outcome.paid && probe.outcome.freezeBlocks === true, `outcome ${o.paid ? o.freezeBlocks : "-"}, event ${ev?.freezeBlocks}, probe ${probe.outcome.paid ? probe.outcome.freezeBlocks : "-"} (freeze check code ${probe.freezeCode})`);
   check("protect", "disarmed event: Proven, bond back to the finder", !!claim.disarmed && claim.disarmed.reason === "Proven" && claim.disarmed.bondTo === finder.publicKey(), claim.disarmed ? `${claim.disarmed.reason}, ${n(claim.disarmed.bond)} XLM to finder` : "missing");
   const w1 = await bg.xlmBalance(whitehat.publicKey());
   check("protect", "the payee received exactly the payout", w1 - w0 === paid1, `+${n(w1 - w0)} XLM`);
@@ -339,7 +340,7 @@ async function main() {
     pair,
     twin: { before: n(ta0), after: n(ta1), thiefProfit: n(thiefA - CAPITAL), tx: twinRun.hash },
     protected: { pool: P, before: n(pa0), after: n(pa1), frozen: true },
-    claim: { armTx: armed.hash, tx: claim.hash, lossBps: bps1, paid: n(paid1), code: claim.claimed?.code, frozen: o.frozen, pad: claim.pad },
+    claim: { armTx: armed.hash, tx: claim.hash, lossBps: bps1, paid: n(paid1), code: claim.claimed?.code, frozen: o.frozen, freezeBlocks: o.paid ? o.freezeBlocks : undefined, pad: claim.pad },
     oneRound: { pool: q.pool, armTx: armed2.hash, tx: claim2.hash, lossBps: o2.paid ? o2.lossBps : 0, paid: o2.paid ? n(o2.amount) : "0" },
     steal: { tx: steal.hash, error: stealSim.error },
     race,

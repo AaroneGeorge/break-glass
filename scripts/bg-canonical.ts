@@ -287,7 +287,7 @@ async function main() {
     stopAfter("claim");
   } else console.log(`   revealed before: tx ${S.claim.tx}`);
   const cl = S.claim;
-  const oc = cl.outcome as any as { paid: boolean; frozen: boolean; lossBps: number; amount?: bigint | string; code?: number };
+  const oc = cl.outcome as any as { paid: boolean; frozen: boolean; freezeBlocks?: boolean; lossBps: number; amount?: bigint | string; code?: number };
   const paidAmount = oc.paid ? B(oc.amount as any) : 0n;
   const [pa1, pb1] = await bg.sacBalances([{ token: A, holder: P }, { token: Bt, holder: P }]);
   const w1 = await bg.xlmBalance(whitehat.publicKey());
@@ -338,6 +338,9 @@ async function main() {
     protectedUnchanged: pa1 === B(ar.pa0) && pb1 === B(ar.pb0) && pa2 === B(ar.pa0),
     thiefRefusedWithCometError: !steal.ok && se?.kind === "Contract" && se.code === COMET_FROZEN_ERROR,
     stillFrozen: frozenAtEnd,
+    // The claim's freeze check: the same attack, run again against the frozen pool in a rolled-back frame, took
+    // nothing (Comet's set_freeze_status covers swaps).
+    freezeBlocks: oc.paid && oc.freezeBlocks === true && (cl.claimed as any)?.freezeBlocks === true,
   };
   const out = canonicalRecord({
     date: new Date(Date.parse(S.startedAt)),
@@ -362,6 +365,7 @@ async function main() {
       paid: paidAmount,
       code: (cl.claimed as any)?.code,
       frozen: oc.frozen,
+      freezeBlocks: oc.freezeBlocks,
       text: explainOutcome({ ...(oc as any), ...(oc.paid ? { amount: paidAmount } : {}) }),
       writeBytes: cl.pad,
       fees: B(ar.fee) + B(cl.fee),
