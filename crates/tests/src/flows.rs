@@ -517,6 +517,35 @@ fn f7_armed_donate_and_gulp_then_the_real_exploit_is_paid_and_stays_frozen() {
 }
 
 #[test]
+fn a_donation_between_arm_and_reveal_can_slash_an_armed_finder() {
+    // A known limit (docs/threat-model.md, "Changes between arm and reveal"): Comet's freeze blocks swaps and joins,
+    // not token transfers or `gulp`, and the arm hash fixes the exploit, so anyone can change the reserves after
+    // the arm. A donation of 3,000 TUSDC to the 1,000 TUSDC demo pool leaves the fixed exploit (2,000 TUSDC of
+    // capital) unable to cause a loss: NotPaid(1002), the bond goes to the protocol. 1,000 TUSDC still pays. The
+    // clients simulate the reveal first and refuse to send a 1002 (sdk claimVerdict), which keeps the exploit
+    // private but cannot save the bond.
+    for (donation, paid) in [(1_000 * U, true), (3_000 * U, false)] {
+        let mut w = W::new();
+        let sp = w.spawn(w.terms(BOND));
+        w.fund_inline(EXPLOIT_COMET);
+        let (f0, o0) = (w.bal(&w.xlm, &w.finder), w.bal(&w.xlm, &w.owner));
+        let s = w.armed(&sp.pool, EXPLOIT_COMET, 9);
+        w.donate(&w.a, &sp.pool, donation);
+        w.advance(1);
+        let out = w.claim_armed(&sp.pool, EXPLOIT_COMET, &s);
+        println!("donation of {} TUSDC between arm and reveal: {out:?}", donation / U);
+        if paid {
+            assert!(matches!(out, Outcome::Paid(_, _, true, _)), "{out:?}");
+            assert_eq!(w.bal(&w.xlm, &w.finder), f0, "bond back");
+        } else {
+            assert_eq!(out, Outcome::NotPaid(1002));
+            assert_eq!(w.bal(&w.xlm, &w.finder), f0 - BOND, "the finder lost the bond");
+            assert_eq!(w.bal(&w.xlm, &w.owner), o0 + BOND, "to the protocol");
+        }
+    }
+}
+
+#[test]
 fn f7_sealed_donate_and_gulp_then_the_real_exploit_pays_the_real_loss() {
     // The same repro without an arm: the same lift, then a sealed claim. On de6d3e5: NotPaid(1002) while the real
     // run takes pool A from 1,000 to 885.44. Now the claim pays exactly the loss the real run causes on a twin.
