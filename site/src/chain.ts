@@ -337,7 +337,8 @@ export class Chain {
   /**
    * Reveal (padded by the SDK). Call after the ledger following the arm. The SDK's pin check ran at the arm a few
    * seconds earlier, so it is skipped here to save two simulations; if a pin did change in between, the Registry
-   * itself returns NotPaid(1009) and the bond to the finder, and the page shows that outcome.
+   * itself returns NotPaid(1009) and the bond to the finder, and the page shows that outcome. A reveal whose
+   * simulation would neither pay nor return the deposit (1002, 1004, 1005) is not sent: the result has `refused`.
    */
   claimArmed(finder: Keypair, pair: Pair, wasm: Uint8Array, salt: Uint8Array, armedAtLedger?: number): Promise<ClaimResult> {
     return this.bgFor(pair).claimArmed(finder, { pool: pair.protected, payee: finder.publicKey(), wasm, salt }, { armedAtLedger, allowPinChange: true });

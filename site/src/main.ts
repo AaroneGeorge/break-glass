@@ -551,6 +551,14 @@ async function onFreeze() {
       liveLine("Running the attack on a throwaway copy of the live pool…", "busy");
       const claim = await c.claimArmed(l.finder, l.pair, l.wasm, arm.salt, arm.ledger);
       probe.timings.claimMs = Math.round(claim.ms);
+      if (claim.refused) {
+        // The SDK simulated the reveal and it would neither pay nor return the deposit: nothing was sent, and the
+        // attack stays private. Say what the simulation showed and why the page stopped.
+        probe.claim = { refused: true, outcome: claim.refused.outcome, reason: claim.refused.reason, armHash: arm.hash };
+        $("right-note").textContent = `Not sent. Simulated: ${explainOutcome(claim.refused.outcome)}`;
+        liveLine(`Claim not sent: ${claim.refused.reason}`, "bad");
+        return;
+      }
       if (!claim.ok || !claim.outcome) throw new Error(`the claim did not go through: ${claim.error}`);
       const total = performance.now() - t0;
       probe.timings.freezeToResultMs = Math.round(total);
