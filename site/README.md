@@ -40,9 +40,10 @@ fails the test. Live results are saved to `smoke-runs/`. E0 (history, spike cont
   throwaway keys (`makeOwnPair`), and the thief's attempt, prepared before the freeze and sent after it.
 - `src/config.ts`: bundles `../deployments/testnet.json` (written by `deploy.sh`) at build time. Without that file
   the page shows only the recorded run.
-- `src/recorded.ts`: bundles `../deployments/canonical.json` (the final code's canonical run) if it exists and
-  can be read. Otherwise it uses `src/data/recorded-e0.json`, an E0 browser run labelled "spike code". The swap
-  needs only a rebuild.
+- `src/recorded.ts`: bundles `../deployments/canonical.json` (the final code's canonical run: 26 Dec 2026 02:55
+  UTC, commit `b731b492`) if it exists and can be read. Without it, it falls back to `src/data/recorded-e0.json`, the
+  E0 browser run of 25 Dec on the spike's contracts, labelled "spike code" (kept as history). The swap needs only a
+  rebuild.
 - Each spare pair needs:
   - `protected` and `twin`, two Comet pools with the same balances;
   - `twinSalt`, a Runner salt whose deploy address holds 2,000 TUSDC for the real attack;

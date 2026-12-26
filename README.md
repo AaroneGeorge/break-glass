@@ -17,7 +17,7 @@ The same attack, our copy of the August one, on two test pools with the same bal
 
 ![The site's first screen: the same attack on two pools. The unprotected pool falls from 1,000 to 885.44 test USDC; the protected pool keeps 1,000, is frozen, and the thief is refused.](docs/img/first-screen.png)
 
-*The web page's recorded run, on test tokens (screenshot taken with the network blocked).*
+*The web page's recorded run, the [canonical run](#canonical-run) of 26 Dec 2026 on test tokens (screenshot taken with the network blocked).*
 
 ## See it in 2 minutes
 
@@ -123,11 +123,26 @@ and the thief met OpenZeppelin's `EnforcedPause` ([oz-1](deployments/evidence/oz
 
 ### Canonical run
 
-> **PLACEHOLDER. Not recorded yet.** The final recorded run, `deployments/canonical.json`, will be added when the
-> code is frozen: every transaction of one run of the final code, including the arm. Until then, the hashes above
-> are from test runs.
->
-> TODO: table of arm, claim, twin and thief transactions from `deployments/canonical.json`.
+The dated record of one run of the final code, every transaction included, in
+[`deployments/canonical.json`](deployments/canonical.json) (written by `scripts/bg-canonical.ts` only when all 9 of its
+checks pass; this run passed 9 of 9).
+
+| | |
+|---|---|
+| Date | 2026-12-26 02:55 UTC (2026-12-26T02:55:03.169Z) |
+| Commit | `b731b492d466c1d19f4849236362abe0b57ba903` (deployment from `882d526`, Registry [CDIAT6Q2...](https://stellar.expert/explorer/testnet/contract/CDIAT6Q2C6JIN3CJSKOWIXQWJSN5BZAQR7E653WMQBTCVARAXNDCLDW5)) |
+| Protected pool | [CBOEOCWT...](https://stellar.expert/explorer/testnet/contract/CBOEOCWTOMXDAW3FPP6DDL4JBXJV2PBN3AH7ORNYT44WLG5UPP4ZEORP) (the deployment's canonical pair; Guard [CCRLS7MO...](https://stellar.expert/explorer/testnet/contract/CCRLS7MOGSHJRPQXGLITTHR5FLT2PS2HU2E3GQJLKPNLRJVMUMQVRBW5)) |
+| Unprotected twin | [CCWKMU5T...](https://stellar.expert/explorer/testnet/contract/CCWKMU5TTSYUTSNLZNTZELXTBPH5FT7VHJA725QKU5H2V4UYR3QFILAI) |
+| Paid | 12.05 XLM of the 50 XLM reward, for a 241 bps loss (2.41%); the 5 XLM bond back to the finder |
+| `freeze_blocks` | `true`: the same attack, run again against the frozen pool in the same claim, took nothing |
+| Freeze to result | 18.4 s from sending the arm to the claim's result (arm in ledger 6446013, claim in ledger 6446015) |
+
+| Step | On testnet |
+|---|---|
+| The attack run for real on the unprotected twin: 1,000 -> 885.44 TUSDC (thief +114.56) | [tx aaf36932...](https://stellar.expert/explorer/testnet/tx/aaf3693288f9b3c121e33cb75ede5db08eda0454c381b81eea5e29a5e03fa300) |
+| The arm on the protected pool: 5 XLM bond, frozen at once | [tx abb00c55...](https://stellar.expert/explorer/testnet/tx/abb00c5541bbb8538afa15f666c9bc4bf73a2b7da946ee50b6dd52e4b6817368) |
+| The claim: paid 12.05 XLM for 241 bps, frozen, `freeze_blocks` true; the pool still holds 1,000 TUSDC | [tx 5f70bc6b...](https://stellar.expert/explorer/testnet/tx/5f70bc6b3ae4d2f981ba53ad11bac45c4ae25f16d2c3b40042987af80592c240) |
+| The thief's run, signed before the freeze and sent after: Comet's own `Error(Contract, #14)` | [tx a221f5e4...](https://stellar.expert/explorer/testnet/tx/a221f5e49379546fa03b8a78be2074fd68207dd1903296205a6cd87a0017524f) |
 
 ## Run it
 
