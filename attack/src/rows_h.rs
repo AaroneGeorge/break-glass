@@ -246,7 +246,7 @@ fn row32_an_older_sealed_claim_that_proves_nothing_leaves_the_arm_alone() {
 #[test]
 fn row32_a_copier_who_cannot_take_his_bond_back_cannot_block_the_sealed_claim() {
     // The repro of finding F20, found in review of the F17 fix: the copier arms first, then makes his account unable
-    // to receive (merged, a trustline removed; here the issuer deauthorizes it). Ending his arm returns his bond, and
+    // to receive (a trustline removed, an account merged; here the issuer deauthorizes it). Ending his arm returns his bond, and
     // a refund that failed made the whole sealed claim fail, with its Wasm now public. The bond joins the pool's
     // escrow instead.
     let mut w = W::new();

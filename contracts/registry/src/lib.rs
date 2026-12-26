@@ -473,8 +473,8 @@ fn pay(env: &Env, tok: &Address, to: &Address, amount: i128) {
     }
 }
 
-/// Return or slash an arm's bond. If `to` cannot receive it (an account merged since it armed, a trustline
-/// removed, a balance deauthorized), the bond joins the pool's escrow instead, so the account an arm pays can never
+/// Return or slash an arm's bond. If `to` cannot receive it (a trustline removed or a balance deauthorized; for XLM,
+/// an account merged since, when the bond is too small to create it again), the bond joins the pool's escrow instead, so the account an arm pays can never
 /// make the step that ends the arm fail: not a sealed claim that settles under it (F20), not `expire`. Where the
 /// bond went: `to`, or the Registry itself.
 fn pay_bond(env: &Env, r: &mut Registration, to: &Address, amount: i128) -> Address {
