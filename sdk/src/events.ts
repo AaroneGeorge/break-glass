@@ -86,10 +86,10 @@ export function firstDiagnosticError(r: any): string | undefined {
 
 export type ClaimKind = "Inline" | "ByAddress" | "Armed";
 /** RoleLost: the protocol took the Guard's role back while armed; the bond goes back to the finder. */
-export type DisarmReason = "Proven" | "FoundBroken" | "PinChanged" | "Slashed" | "Expired" | "RoleLost" | "Unpaid";
+export type DisarmReason = "Proven" | "FoundBroken" | "PinChanged" | "Slashed" | "Expired" | "RoleLost" | "Unpaid" | "Superseded";
 
 export type RegistryEvent =
-  | { name: "claimed"; contract: string; pool: string; payee: string; kind: ClaimKind; code: number; lossBps: number; paid: bigint; frozen: boolean; info: CodeInfo }
+  | { name: "claimed"; contract: string; pool: string; payee: string; kind: ClaimKind; code: number; lossBps: number; paid: bigint; frozen: boolean; freezeBlocks?: boolean; info: CodeInfo }
   | { name: "armed"; contract: string; pool: string; finder: string; hash: Uint8Array; until: number; bond: bigint }
   | { name: "disarmed"; contract: string; pool: string; reason: DisarmReason; bondTo: string; bond: bigint; unfrozen: boolean }
   | { name: "registered"; contract: string; pool: string; guard: string; verifier: string; token: string; terms: any; pins: any }
@@ -107,7 +107,10 @@ export function parseRegistryEvent(e: DecodedEvent, registry?: string): Registry
   switch (e.name) {
     case "claimed": {
       const code = Number(d.code);
-      return { name: "claimed", contract: c, pool: e.topics[0], payee: e.topics[1], kind: variant(d.kind) as ClaimKind, code, lossBps: Number(d.loss_bps), paid: BigInt(d.paid), frozen: Boolean(d.frozen), info: describeCode(code) };
+      const ev: Extract<RegistryEvent, { name: "claimed" }> = { name: "claimed", contract: c, pool: e.topics[0], payee: e.topics[1], kind: variant(d.kind) as ClaimKind, code, lossBps: Number(d.loss_bps), paid: BigInt(d.paid), frozen: Boolean(d.frozen), info: describeCode(code) };
+      // freeze_blocks: the freeze check, meaningful with loss_bps > 0; absent on events from before the check.
+      if ("freeze_blocks" in d) ev.freezeBlocks = Boolean(d.freeze_blocks);
+      return ev;
     }
     case "armed":
       return { name: "armed", contract: c, pool: e.topics[0], finder: e.topics[1], hash: d.hash, until: Number(d.until), bond: BigInt(d.bond) };

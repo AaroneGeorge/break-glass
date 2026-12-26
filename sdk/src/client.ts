@@ -26,7 +26,7 @@ import { Client as CometKitClient } from "./bindings/cometkit.js";
 import { Client as KitFactoryClient } from "./bindings/kit-factory.js";
 import { Client as LauncherClient } from "./bindings/launcher.js";
 import { Client as VerifierClient } from "./bindings/verifier-comet.js";
-import { COMET_FROZEN_ERROR, OZ_ENFORCED_PAUSE, decodeOutcome, errorText, parseError, type Outcome } from "./codes.js";
+import { CODE, COMET_FROZEN_ERROR, OZ_ENFORCED_PAUSE, decodeLoss, decodeOutcome, errorText, parseError, type Outcome } from "./codes.js";
 import { decodeEvents, firstDiagnosticError, registryEvents, type DecodedEvent, type RegistryEvent } from "./events.js";
 import { padWriteBytes, type PadResult } from "./pad.js";
 import { TESTNET, type Deployment } from "./deployment.js";
@@ -480,7 +480,8 @@ export class BreakGlass {
   /**
    * Freeze first: arm `pool` with the commitment of (payee, wasm, salt). The bond (`armBond(pool)`, it doubles after
    * each slashed or expired arm) moves from the finder and the pool is frozen in this transaction. Refused with
-   * `Frozen` (29) when the pool is already frozen by anyone. Keep `salt`: the reveal needs it.
+   * `Frozen` (29) when the pool is already frozen by anyone, and with `ArmBudget` (33) when the pool's arm budget
+   * for the period is spent (`armBudget(pool)`). Keep `salt`: the reveal needs it.
    */
   async arm(finder: Keypair, c: Omit<ClaimInput, "salt"> & { salt?: Uint8Array }, opts: { allowPinChange?: boolean } = {}) {
     const salt = c.salt ?? randomBytes(32);
@@ -498,7 +499,11 @@ export class BreakGlass {
     return this.claimResult(await this.invoke(submitter, this.registryClient(), "claim_armed", { payee: c.payee, pool: c.pool, wasm: c.wasm, salt: c.salt }, { pad: true }));
   }
 
-  /** A plain sealed claim whose commitment is already recorded (at least one ledger ago). */
+  /**
+   * A plain sealed claim whose commitment is already recorded (at least one ledger ago). It also settles while the
+   * pool is armed if the commitment is no newer than the arm (the open arm then ends `Superseded`, bond back); a
+   * commitment made after the arm is refused with `Armed` (21).
+   */
   async claimSealed(submitter: Keypair, c: ClaimInput, opts: { allowPinChange?: boolean } = {}): Promise<ClaimResult> {
     await this.guardPins(c.pool, opts.allowPinChange);
     return this.claimResult(await this.invoke(submitter, this.registryClient(), "claim_sealed", { payee: c.payee, pool: c.pool, wasm: c.wasm, salt: c.salt }, { pad: true }));
@@ -563,16 +568,25 @@ export class BreakGlass {
   /**
    * Probe, nothing sent: simulate `Sandbox.run_inline(pool, verifier, guard, wasm)` and read the code. It answers
    * "would this claim pay, and how much loss would it prove", against the live pool, for free, also on a frozen pool
-   * (the Sandbox lifts the freeze inside its own rolled-back frame).
+   * (the Sandbox lifts the freeze inside its own rolled-back frame). After a proven loss it also simulates the freeze
+   * check the claim runs (`Sandbox.run_frozen`: the same exploit against the pool frozen) and reports it as
+   * `outcome.freezeBlocks` and `freezeCode`.
    */
   async probe(pool: string, wasm: Uint8Array, source = this.viewSource) {
     const reg = await this.registration(pool);
     if (!reg) throw new Error(`pool ${pool} is not registered in ${this.registryId}`);
     const sandbox: string = await this.view(this.registryClient(), "sandbox");
-    const sim = await this.simulate(source, this.op(this.sandboxClient(sandbox), "run_inline", { pool, verifier: reg.verifier, guard: reg.guard, wasm }));
-    const err = rpc.Api.isSimulationError(sim) ? parseError(sim.error) : undefined;
-    const code = err?.kind === "Contract" ? err.code : 0;
-    const outcome = decodeOutcome(code >= 100_001 && code <= 110_000 ? ["Paid", payoutOf(reg.terms, code - 100_000), code - 100_000, true] : ["NotPaid", code]);
+    const args = { pool, verifier: reg.verifier, guard: reg.guard, wasm };
+    const codeOf = (sim: rpc.Api.SimulateTransactionResponse) => {
+      const err = rpc.Api.isSimulationError(sim) ? parseError(sim.error) : undefined;
+      return err?.kind === "Contract" ? err.code : 0;
+    };
+    const sim = await this.simulate(source, this.op(this.sandboxClient(sandbox), "run_inline", args));
+    const code = codeOf(sim);
+    const proven = decodeLoss(code) !== undefined;
+    const freezeCode = proven ? codeOf(await this.simulate(source, this.op(this.sandboxClient(sandbox), "run_frozen", args))) : undefined;
+    const freezeBlocks = freezeCode === CODE.NOT_PROVEN || freezeCode === CODE.PROVEN_NO_LOSS;
+    const outcome = decodeOutcome(proven ? ["Paid", payoutOf(reg.terms, code - 100_000), code - 100_000, true, freezeBlocks] : ["NotPaid", code]);
     const terms = reg.terms;
     const underFloor = outcome.paid && outcome.lossBps < Number(terms.min_loss_bps);
     return {
@@ -582,6 +596,8 @@ export class BreakGlass {
       outcome: underFloor ? decodeOutcome(["NotPaid", 1007]) : outcome,
       paid: reg.paid as boolean,
       exploitAddress: await this.exploitAddress(wasm),
+      /** The freeze check's own code (1002/1006: blocked; a loss code: not blocked; 1010: could not freeze). */
+      freezeCode,
     };
   }
 
@@ -651,6 +667,17 @@ export class BreakGlass {
   /** What the next arm on `pool` costs now (stroops): `terms.bond * 2^strikes`. */
   async armBond(pool: string): Promise<bigint> {
     return BigInt(await this.view(this.registryClient(), "arm_bond", { pool }));
+  }
+
+  /**
+   * The pool's arm budget now: ledgers of arm-held freeze still free in the current period (`left`) and the ledger a
+   * new period starts with the whole budget (`resetsAt`). An arm reserves `arm_window + grace_ledgers`; one that does
+   * not fit is refused with `ArmBudget` (33). Arms may hold a pool for at most ARM_BUDGET_LEDGERS (4,320, about six
+   * hours) in each ARM_BUDGET_PERIOD (17,280 ledgers, about a day). A sealed claim needs no budget.
+   */
+  async armBudget(pool: string): Promise<{ left: number; resetsAt: number }> {
+    const b = await this.view<any>(this.registryClient(), "arm_budget", { pool });
+    return { left: Number(b.left), resetsAt: Number(b.resets_at) };
   }
 
   /**
@@ -889,7 +916,11 @@ export type TermsInput = {
   noticeLedgers: number;
   bond: bigint;
   armWindow: number;
-  /** Ledgers the pool stays frozen after a slashed or expired arm (0..=17,280; default 0: lifted at once). */
+  /**
+   * Ledgers the pool stays frozen after a slashed or expired arm (0..=17,280; default 0: lifted at once), counted
+   * from the reveal for a slash and from the window's end for an expiry. With a bond, armWindow + graceLedgers must
+   * be at most 4,320 (one arm must fit the arm budget).
+   */
   graceLedgers?: number;
   docHash?: Uint8Array;
   docUrl?: string;

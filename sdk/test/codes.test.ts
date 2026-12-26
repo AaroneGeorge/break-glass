@@ -107,12 +107,23 @@ test("decodeOutcome reads every native form", () => {
   assert.equal(np.frozen, true);
   assert.equal(decodeOutcome(np), np);
   assert.throws(() => decodeOutcome({ tag: "Other", values: [] }));
+  // With the freeze check (four values): freezeBlocks as given.
+  const checked = decodeOutcome({ tag: "Paid", values: [120_500_000n, 241, true, true] });
+  assert.deepEqual(checked, { paid: true, amount: 120_500_000n, lossBps: 241, frozen: true, freezeBlocks: true, code: 100_241 });
+  assert.deepEqual(decodeOutcome(["Paid", 1n, 10_000, true, false]), { paid: true, amount: 1n, lossBps: 10_000, frozen: true, freezeBlocks: false, code: 110_000 });
 });
 
 test("explainOutcome: one sentence", () => {
   assert.equal(explainOutcome(decodeOutcome(["Paid", 120_500_000n, 241, true])), "Paid 12.05 XLM for a 2.41% loss; the pool is frozen.");
   assert.match(explainOutcome(decodeOutcome(["Paid", 120_500_000n, 241, false])), /NOT frozen/);
   assert.match(explainOutcome(decodeOutcome(["NotPaid", 1002])), /^Not proven/);
+  assert.equal(
+    explainOutcome(decodeOutcome(["Paid", 120_500_000n, 241, true, true])),
+    "Paid 12.05 XLM for a 2.41% loss; the pool is frozen. The same attack run against the frozen pool took nothing: the freeze blocks it.",
+  );
+  assert.match(explainOutcome(decodeOutcome(["Paid", 500_000_000n, 10_000, true, false])), /still took value from the frozen pool .*does not block it\.$/);
+  assert.equal(REGISTRY_ERRORS[33], "ArmBudget");
+  assert.equal(CODE.FREEZE_FAILED, 1010);
   assert.equal(fmtBps(1000), "10%");
 });
 

@@ -45,6 +45,14 @@ test("typed events from decoded fields", () => {
   const armed = parseRegistryEvent({ contract: REG, name: "armed", topics: [POOL, PAYEE], data: { hash: new Uint8Array(32), until: 100, bond: 50_000_000n } });
   assert.equal(armed?.name, "armed");
   assert.equal(parseRegistryEvent({ contract: REG, name: "something_else", topics: [], data: {} }), undefined);
+  // The freeze check in `claimed`: present on new events, absent (undefined) on events from before it.
+  const claimedData = { kind: ["Inline"], code: 110_000, loss_bps: 10_000, paid: 500_000_000n, frozen: true };
+  const checked = parseRegistryEvent({ contract: REG, name: "claimed", topics: [POOL, PAYEE], data: { ...claimedData, freeze_blocks: false } });
+  assert.ok(checked?.name === "claimed" && checked.freezeBlocks === false);
+  const old = parseRegistryEvent({ contract: REG, name: "claimed", topics: [POOL, PAYEE], data: claimedData });
+  assert.ok(old?.name === "claimed" && old.freezeBlocks === undefined);
+  const superseded = parseRegistryEvent({ contract: REG, name: "disarmed", topics: [POOL], data: { reason: ["Superseded"], bond_to: PAYEE, bond: 50_000_000n, unfrozen: false } });
+  assert.ok(superseded?.name === "disarmed" && superseded.reason === "Superseded");
   assert.deepEqual(parseTransfer({ contract: "C", name: "transfer", topics: ["A", "B", "native"], data: 5n }), { token: "C", from: "A", to: "B", amount: 5n });
 });
 

@@ -1,6 +1,7 @@
 // The code table, the Outcome decoder and the plain-language outcome table (docs/API.md, "The code table").
-// The Sandbox fails with exactly one u32 code; the Registry returns `NotPaid(code)` or `Paid(amount, loss, frozen)`
-// and publishes the code in its `claimed` event. This file is the SDK's only parser of those codes.
+// The Sandbox fails with exactly one u32 code; the Registry returns `NotPaid(code)` or
+// `Paid(amount, loss, frozen, freeze_blocks)` and publishes the code in its `claimed` event. This file is the SDK's
+// only parser of those codes.
 
 export const LOSS_BASE = 100_000;
 export const MAX_BPS = 10_000;
@@ -14,6 +15,8 @@ export const CODE = {
   UNDER_FLOOR: 1007,
   UNFREEZE_FAILED: 1008,
   PIN_CHANGED: 1009,
+  /** The freeze check only (Sandbox `run_frozen`): the Guard could not freeze the pool in its frame. Never a claim's code. */
+  FREEZE_FAILED: 1010,
 } as const;
 
 /** Loss in bps for a "proven" code (100_001..=110_000), else undefined. Mirrors `bg_iface::decode_loss`. */
@@ -181,15 +184,19 @@ export function payoutFor(bounty: bigint, lossBps: number, fullAtBps: number): b
 
 // ---------- Outcome ----------
 
-/** The Registry's `Outcome`, decoded. */
+/**
+ * The Registry's `Outcome`, decoded. `freezeBlocks` is the freeze check of a paid claim: the same exploit, run again
+ * against the pool frozen, took nothing (true), or still took value / the pool could not be frozen (false). It is
+ * undefined for an Outcome recorded before the Registry had the check (three values).
+ */
 export type Outcome =
-  | { paid: true; amount: bigint; lossBps: number; frozen: boolean; code: number }
+  | { paid: true; amount: bigint; lossBps: number; frozen: boolean; freezeBlocks?: boolean; code: number }
   | { paid: false; code: number; frozen: boolean; info: CodeInfo };
 
 /**
  * Decode an `Outcome` from any of its native forms: the bindings' `{tag, values}`, `scValToNative`'s
- * `["Paid", amount, bps, frozen]`, or an already decoded Outcome. `frozen` on NotPaid is what the code table says
- * for a sealed claim (1003 freezes); the `claimed` event carries the exact value.
+ * `["Paid", amount, bps, frozen, freeze_blocks]`, or an already decoded Outcome. `frozen` on NotPaid is what the
+ * code table says for a sealed claim (1003 freezes); the `claimed` event carries the exact value.
  */
 export function decodeOutcome(v: any): Outcome {
   if (v && typeof v === "object" && "paid" in v && "code" in v) return v as Outcome;
@@ -202,7 +209,9 @@ export function decodeOutcome(v: any): Outcome {
   }
   if (tag === "Paid") {
     const lossBps = Number(vals[1]);
-    return { paid: true, amount: BigInt(vals[0]), lossBps, frozen: Boolean(vals[2]), code: LOSS_BASE + lossBps };
+    const o: Outcome = { paid: true, amount: BigInt(vals[0]), lossBps, frozen: Boolean(vals[2]), code: LOSS_BASE + lossBps };
+    if (vals.length > 3) o.freezeBlocks = Boolean(vals[3]);
+    return o;
   }
   if (tag === "NotPaid") {
     const code = Number(vals[0]);
@@ -212,12 +221,25 @@ export function decodeOutcome(v: any): Outcome {
   throw new Error(`not an Outcome: ${JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? x.toString() : x))}`);
 }
 
-/** One sentence for an Outcome, e.g. "Paid 12.05 XLM for a 2.41% loss; the pool is frozen." */
+/** What the freeze check says, as a sentence (empty for an Outcome recorded without it). */
+export function freezeCheckText(freezeBlocks: boolean | undefined): string {
+  if (freezeBlocks === undefined) return "";
+  return freezeBlocks
+    ? "The same attack run against the frozen pool took nothing: the freeze blocks it."
+    : "The same attack still took value from the frozen pool (or the pool could not be frozen): the freeze does not block it.";
+}
+
+/**
+ * One sentence for an Outcome, e.g. "Paid 12.05 XLM for a 2.41% loss; the pool is frozen.", and for a paid claim
+ * with the freeze check a second one (`freezeCheckText`).
+ */
 export function explainOutcome(o: Outcome, opts: { symbol?: string; decimals?: number } = {}): string {
   const sym = opts.symbol ?? "XLM";
   if (o.paid) {
     const amt = Number(o.amount) / 10 ** (opts.decimals ?? 7);
-    return `Paid ${amt.toFixed(2).replace(/\.?0+$/, "")} ${sym} for a ${fmtBps(o.lossBps)} loss; the pool is ${o.frozen ? "frozen" : "NOT frozen (the protocol had taken its emergency role back)"}.`;
+    const first = `Paid ${amt.toFixed(2).replace(/\.?0+$/, "")} ${sym} for a ${fmtBps(o.lossBps)} loss; the pool is ${o.frozen ? "frozen" : "NOT frozen (the protocol had taken its emergency role back)"}.`;
+    const check = freezeCheckText(o.freezeBlocks);
+    return check ? `${first} ${check}` : first;
   }
   return o.info.text;
 }
@@ -258,6 +280,7 @@ export const REGISTRY_ERRORS: Record<number, string> = {
   30: "BadGrace",
   31: "NotInGrace",
   32: "GraceNotOver",
+  33: "ArmBudget",
 };
 
 export const COMETKIT_ERRORS: Record<number, string> = { 1: "NotAnAttack", 2: "NoRunsLeft", 3: "BadSpec" };
