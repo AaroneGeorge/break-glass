@@ -23,7 +23,12 @@ Without the Stellar CLI, give the key as `--source env:VAR`. `arm` probes first 
 would be slashed (`--no-probe` skips that). It is refused on a pool that is already frozen (Frozen, 29) and when the
 pool's arm budget for the period is spent (ArmBudget, 33; `status` shows when it resets). `claim` under someone else's
 arm goes ahead as a sealed claim only with a commitment no newer than the arm; if it is paid, that arm ends Superseded
-and its bond goes back. A paid `probe` or `claim` says whether the freeze blocks the attack. `fund-exploit` without
+and its bond goes back. `claim` simulates the reveal first and does not send it when the simulated outcome would
+neither pay nor return the bond (under an arm: 1002, 1004, 1005 and unknown codes; sealed: anything but a payout or
+1003). It prints the simulated outcome and why, and exits 3; nothing is sent, so the attack stays private. `--force`
+sends it anyway. This matters when the pool changed after the arm, for example a donation
+([threat model](threat-model.md#changes-between-arm-and-reveal)). A paid `probe` or `claim` says whether the freeze
+blocks the attack. `fund-exploit` without
 `--source` buys the capital from a throwaway Friendbot key; with your key, `--buy` does. The capital is locked at the
 in-claim address for good. The full finder's walkthrough, from changing the demo attack to the claim, is
 [try-your-own-exploit.md](try-your-own-exploit.md).
@@ -31,7 +36,7 @@ in-claim address for good. The full finder's walkthrough, from changing the demo
 ## Protocol
 
 ```sh
-cli/bg protect <vault|pool> --source <owner> --bounty 50 --bond 5   # kit, verifier with canary, Guard, role, register
+cli/bg protect <vault|pool> --source <identity|env:VAR> --bounty 50 --bond 5 [--dry-run]   # kit, canary, verifier, Guard, role, register
 cli/bg hold <pool>             # freeze through the Guard and hold it
 cli/bg release <pool>          # lift any freeze (the only way after a payout; ends a grace early)
 cli/bg register ... --grace <ledgers>   # the grace after a slashed or expired arm (0 to 17,280)
@@ -42,7 +47,12 @@ cli/bg expire <pool>           # after the arm window: bond to the protocol, the
 `protect` reads the target's shape (an OZ `pauser()` getter, OZ `AccessControl`, or a Comet controller) and does the
 whole set-up in one run: the team's own kit, the verifier with its canary, the Guard, the role handed to the Guard and
 `register`. A bond, when set, must be at least 1% of the bounty, and `window + grace + 1` at most 4,320 ledgers; both
-are checked before anything is sent.
+are checked before anything is sent. `--dry-run` lists every step, the role hand-over and `register` included, and
+sends nothing. The role goes to the Guard before `register`, because `register` checks that the Guard holds it; so
+the run is resumable: the ids are saved after each step (`--out`, default `.bg/protect/<target>.json`), and if a step
+fails, the same command run again checks the finished steps on chain, skips them and sends the rest. A stock OZ
+`Pausable` vault whose `pause` is gated by its Owner is refused with the supported shapes named. Details and a
+recorded testnet run: [integration guide](integration-guide.md#the-one-command-protect).
 
 ## Watching a pool
 
