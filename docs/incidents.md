@@ -30,11 +30,16 @@ not running for any of these pools, and we make no claim about what would have h
   pool and repaid it in the same transaction. **Unverified:** that every other round was also a single transaction.
 - A fix, "reject same-token swaps", was opened on 26 August at 03:39 UTC and merged on 2 September
   ([pull request #12](https://github.com/CometDEX/comet-contracts-v1/pull/12)).
-- **Unverified:** whether any of the money came back. The two sources below disagree.
-- Sources: [a curated note on Lumen Loop](https://lumenloop.com/knowledge/token-swap-bug-let-attacker-drain-usdc-comet-blnd-usdc-pool-AaIuJWZIf125HxuiaoMoGg);
-  [Olympix's write-up](https://olympix.security/exploits/cometdexs-718k-loss-and-how-olympix-would-have-prevented-it).
-  The second link returned "not found" when fetched on 25 December; the exact amount, the call count and the times
-  come from the copy still held by a search index.
+- Community white hats used the same method to secure roughly 190,022 USDC and 23,169,807 BLND that were still in the
+  pool, for return (Lumen Loop's summary of Script3's post-mortem). **Unverified:** whether any of the 717,518.92 USDC
+  taken came back; the sources do not say, and an earlier source disagreed.
+- Sources: [Lumen Loop's summary of Script3's post-mortem](https://lumenloop.com/news/comet-blnd-usdc-lp-incident-post-mortem)
+  (28 August; it gives 717,518.92 USDC and links the post-mortem on x.com, which we did not open);
+  [a curated note on Lumen Loop](https://lumenloop.com/knowledge/token-swap-bug-let-attacker-drain-usdc-comet-blnd-usdc-pool-AaIuJWZIf125HxuiaoMoGg)
+  ("about 718,000 USDC" in its text, 717,518.92 in its entry for the post-mortem); both pages were live on 26
+  December. [Olympix's write-up](https://olympix.security/exploits/cometdexs-718k-loss-and-how-olympix-would-have-prevented-it)
+  returned "not found" when fetched on 25 and 26 December; the call count and the times come from the copy of it
+  still held by a search index, and no live source we found repeats them.
 - What we replay: Comet built from its own repository at the commit that was exploited (`ef4cbfad`). The pool, its
   size, its test tokens and the attack contract are ours. See [API.md](API.md) and the
   [README](../README.md#proof-on-testnet).
