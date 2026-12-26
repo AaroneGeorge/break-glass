@@ -267,7 +267,7 @@ async function wasmArg(bg: BreakGlass, v = o.wasm): Promise<{ bytes: Uint8Array;
       console.error(`bg: note: ${local} is not the deployment's ${short} (sha256 ${sha256Hex(bytes).slice(0, 12)}..., recorded ${recorded.slice(0, 12)}...): its in-claim address is not the one the deployment funded`);
     return { bytes, path: resolve(local) };
   }
-  if (!recorded) return fail(`no Wasm at ${name} (build with \`stellar contract build\`, or give a path${demo ? `; the deployment records no Wasm called ${short}` : ""})`);
+  if (!recorded) return fail(`no Wasm at ${name} (build with \`stellar contract build\`, or give a path${demo && !name.endsWith(".wasm") ? `; the deployment records no demo Wasm called ${short}` : ""})`);
   const src = await fetchPrebuilt(bg, { [short]: recorded }, CACHE, (m) => console.error(`bg: ${m} from testnet by the deployment's sha256`)).catch((e) => fail(`no Wasm at ${name} here, and fetching it from testnet failed: ${e?.message ?? e}`));
   const p = join(src.dir, `bg_${short}.wasm`);
   return { bytes: new Uint8Array(readFileSync(p)), path: p };
