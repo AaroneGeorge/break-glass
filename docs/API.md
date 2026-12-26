@@ -1,4 +1,4 @@
-# Break Glass contract API (frozen 2026-12-25; amended the same day: `RoleLost`, commitments never deleted by others, verifier records cap and SAC-only tokens, `bump` records pin changes; amended 2026-12-25 evening: the loss is measured in the claim's frame, verifier `prepare`; amended 2026-12-26: the Guard records who holds a freeze and an arm lifts only its own (`Frozen`, holds), every claim thaws in its frame, `Unpaid`, a rising arm bond, the vault verifier on OpenZeppelin `FungibleVault`; amended 2026-12-26 night: the grace hold (`grace_ledgers`, `FrozenBy::Grace`, `end_grace`, errors 30 to 32, event `grace_held`), the `has_role` Guard (`new_role_guard`), the verifiers' canary (`NoCanary`) and the vault verifier's `NotIdle`)
+# Break Glass contract API (frozen 2026-12-25; amended the same day: `RoleLost`, commitments never deleted by others, verifier records cap and SAC-only tokens, `bump` records pin changes; amended 2026-12-25 evening: the loss is measured in the claim's frame, verifier `prepare`; amended 2026-12-26: the Guard records who holds a freeze and an arm lifts only its own (`Frozen`, holds), every claim thaws in its frame, `Unpaid`, a rising arm bond, the vault verifier on OpenZeppelin `FungibleVault`; amended 2026-12-26 night: the grace hold (`grace_ledgers`, `FrozenBy::Grace`, `end_grace`, errors 30 to 32, event `grace_held`), the `has_role` Guard (`new_role_guard`), the verifiers' canary (`NoCanary`) and the vault verifier's `NotIdle`; amended again 2026-12-26: a sealed claim committed no later than an open arm settles under it (`Superseded`), the freeze check (`freeze_blocks` in `Paid` and `claimed`, `Sandbox.run_frozen`, code 1010), the arm budget (`ArmBudget` 33, `arm_budget`, `Budget`), a minimum bond of 1% of the bounty, and an expiry's grace counted from the window's end)
 
 This is the interface of the contracts in `contracts/`. The SDK (`sdk/`), CLI (`cli/`), site and attack suite are
 written against it. Generated TypeScript bindings for every contract are in `bindings/` (see the end of this page).
@@ -36,19 +36,24 @@ struct Terms {
     full_at_bps: u32,      // loss at which the whole bounty is paid; 1..=10_000
     min_loss_bps: u32,     // smallest loss that pays; 10..=full_at_bps
     notice_ledgers: u32,   // request_withdraw -> withdraw delay; 2..=535_680
-    bond: i128,            // bond to arm (freeze first); 0 disables arming; 0..=MAX_BOUNTY
+    bond: i128,            // bond to arm (freeze first); 0 disables arming; 0..=MAX_BOUNTY, and if > 0 at least
+                           // 1% of the bounty (MIN_BOND_BPS = 100)
     arm_window: u32,       // ledgers a reveal is accepted after arm; 1..=17_280 when bond > 0. The freeze lasts
                            // until the reveal or an `expire` call after the window: it never ends on its own
-    grace_ledgers: u32,    // after a slashed reveal or an expiry the arm's freeze is kept this long as a grace hold
-                           // (FrozenBy::Grace); 0..=17_280 (MAX_GRACE_LEDGERS); 0 lifts it at once
+    grace_ledgers: u32,    // after a slashed reveal (from the reveal) or an expiry (from the window's end) the arm's
+                           // freeze is kept this long as a grace hold (FrozenBy::Grace); 0..=17_280; 0 lifts it at
+                           // once. With bond > 0: arm_window + grace_ledgers + 1 <= 4_320 (one arm fits the budget)
     doc_hash: BytesN<32>,  // sha256 of the bounty terms document
     doc_url: String,       // where it is published; at most 256 bytes
 }
 struct Reading { ok: bool, value: i128 }               // what a verifier returns; `value` must never fall in normal use
 // A verifier: `reading(pool) -> Reading`, and optionally `prepare(pool)` (book what anyone could book, e.g. gulp)
-enum Outcome { Paid(i128 amount, u32 loss_bps, bool frozen), NotPaid(u32 code) }
+enum Outcome { Paid(i128 amount, u32 loss_bps, bool frozen, bool freeze_blocks), NotPaid(u32 code) }
 struct Call { func: Symbol, args: Vec<Val> }            // one Guard call; the symbol `__self` in args = the Guard
 ```
+
+`freeze_blocks` is the freeze check (below, "The freeze check"): true if the same exploit, run again against the
+pool frozen, proved no loss. It never changes the payout.
 
 Loss is measured in the verifier's unit. For Comet that is basis points of **LP value per share**: an 11.5% drain
 of one side of a 20/80 pool reads as about 241 bps. Payout = `bounty * min(loss, full_at_bps) / full_at_bps`.
@@ -82,10 +87,25 @@ frozen and only the owner lifts it (`Guard.release`).
 | 1007 | Registry only: proven, but under `min_loss_bps`. Nothing used up | no | no (armed: **a hold, bond back**, `Unpaid`: the exploit is public now) |
 | 1008 | Armed claim only: the Guard could not lift the freeze inside the frame (the protocol took its role back) | no | no (armed: bond back to the finder, `RoleLost`; the freeze is the protocol's) |
 | 1009 | Registry only: a pinned code hash changed since `register` | no | no (armed: a hold, bond back) |
+| 1010 | Freeze check only (`run_frozen`, `run_frozen_at`): the Guard could not freeze the pool in the frame. Never a claim's code; it reads as `freeze_blocks = false` | - | - |
 | 100_001..=110_000 | Proven, loss = code - 100_000 bps | **yes** | **yes, a hold** (armed: bond back; `frozen` is false if the Guard no longer holds the role) |
 | anything else (incl. 0) | Unknown, Ok, or a non-contract error | no | no (armed: slashed) |
 
 `NotPaid(code)` returns this code. `Claimed` events carry it.
+
+### The freeze check (finding F18)
+
+After a claim proves a loss (a code 100_001..=110_000), the Registry calls the Sandbox a second time, from the
+same state: `run_frozen(pool, verifier, guard, wasm)` (`run_frozen_at` for a claim by address) freezes the pool in
+its own frame (`Guard.refreeze`), reads `v0`, runs the same exploit, measures and fails with the code, so nothing of
+it stays. `freeze_blocks` = that code is 1002 or 1006 (no loss while frozen). A loss code means the freeze does not
+stop this attack (for example a vault whose pause leaves withdrawals open: `test-fixtures/oz-exit-vault`); 1010
+means the pool could not be frozen. Both read `false`, and the bounty is paid all the same. A finder writes the
+exploit, so `true` says only that this exploit took nothing while frozen; `false` is a proof that the freeze leaves
+the exploited path open. It runs only after a proven loss: a claim that proves nothing costs one frame, and its
+`claimed` event has `freeze_blocks = false`. Measured on the Soroban test host: a Comet sealed claim with the check
+used 71.9M instructions and 17.0 MB of memory, an armed one 73.3M, an OZ vault sealed claim 35.9M; a claim that
+proves nothing 17.5M (limits: 400M instructions, 40 MB per transaction).
 
 ### Why a reveal that proves nothing slashes the bond
 
@@ -141,6 +161,30 @@ the Guard of its last registration still records a hold is refused with `Frozen`
 through the new Guard (`hold`; then `register`, and `release` once the pool is safe) or releases it through the old
 Guard while that one still has the role: a new Guard starts at `Nobody`.
 
+### Sealed claims under an open arm (finding F17)
+
+`arm` needs no earlier commitment, so anyone who reads the Wasm of a pending sealed reveal could arm with it first.
+A sealed claim (`claim_sealed`, `claim_sealed_at`) therefore settles while an arm is open if its commitment is no
+newer than the arm (`CommitState.at <= ArmState.at`): the commitment was fixed before anything of the arm's exploit
+was public. If it is paid, the open arm ends with `DisarmReason::Superseded`: the bond back to its finder, no
+strike, no grace, the pool locked `Proven` by the payout. If it is not paid, the arm stays open with its freeze. A
+sealed claim committed after the arm is refused with `Armed` (21) while the arm is open. What remains is the window
+any commit-reveal has: a reveal that waits in the queue for more than a ledger lets someone who saw it commit (or
+arm) and reveal first. Send the reveal with a fee that gets it into the next ledger. A claim by address publishes
+its Wasm when the exploit is deployed, so commit before deploying it.
+
+### The arm budget (finding F19)
+
+Arming is permissionless, so the freeze arms can make is bounded per pool: at most `ARM_BUDGET_LEDGERS` (4,320,
+about six hours) in each budget period of `ARM_BUDGET_PERIOD` (17,280 ledgers, about a day), which starts at the
+first arm after the last period ended (or after `register`). Each arm reserves the most it can hold the pool,
+`arm_window + grace_ledgers + 1` (its own ledger, the window, the grace and the ledger after), when it starts; one that does not fit is refused with `ArmBudget` (33) until the period ends. Nothing is given back when an
+arm ends early. The budget refills on its own: no owner action, no reset function. An expiry's grace counts from
+the arm window's last ledger, so an `expire` sent later adds no hold of its own and, once `arm_window +
+grace_ledgers` have passed since the arm, lifts the freeze at once; a slashed reveal's grace starts at the reveal,
+which is within the window. So anyone can lift every arm-made freeze with one call at most
+`arm_window + grace_ledgers + 1` ledgers after the arm. Sealed claims need no budget. Costs: `docs/threat-model.md`.
+
 ### The arm bond rises (finding F12)
 
 `arm_bond(pool)` = `terms.bond * 2^strikes`. A slashed or expired arm adds a strike (at most `MAX_STRIKES` = 6, a
@@ -169,11 +213,11 @@ It reads `sandbox.launcher()` and stores it.
 | Function | Auth | Returns | What it does |
 |---|---|---|---|
 | `commit(by, pool, hash: BytesN<32>)` | `by` | ledger first recorded | Records a commitment on a registered, unpaid pool (temporary storage, `MAX_COMMIT_AGE` = 17,280 ledgers; `by` pays its fee and rent). Nothing removes a commitment except the claim that uses it, so a copier who front-runs the same hash cannot delete it. Re-committing the same hash does not refresh its age. |
-| `claim_sealed(payee, pool, wasm: Bytes, salt: BytesN<32>)` | none | `Outcome` | Inline sealed claim on an unarmed pool. Needs a commitment `commitment(payee, pool, wasm, salt)` at least one ledger old (12, 13, 14). Runs `Sandbox.run_inline(pool, verifier, guard, wasm)`, which lifts the freeze in its frame if the pool is frozen. Pays `payee`; a proven loss or 1003 leaves a hold. |
-| `claim_sealed_at(payee, pool, exploit: Address, salt: BytesN<32>)` | none | `Outcome` | Sealed claim with an already-deployed exploit (for attacks that need setup state). Commitment `commitment_at(payee, pool, exploit, salt)`. Runs `Sandbox.run(pool, verifier, guard, exploit)`. |
-| `arm(finder, pool, hash: BytesN<32>)` | `finder` | last ledger of the window | Freeze first. Needs `bond > 0` (20), no open arm (21), the cooldown passed (23), pins intact (26), and an open pool (29 `Frozen`: refused if any freeze is recorded or the target reports itself paused). Moves `arm_bond(pool)` from `finder`, freezes the pool through the Guard (a plain call: if the freeze fails, the whole arm fails) and records `Arm`. `hash` is the **inline** commitment. Event `armed`. |
-| `claim_armed(payee, pool, wasm, salt)` | none | `Outcome` | Reveal. `commitment(payee, pool, wasm, salt)` must equal the arm's hash (12); at least one ledger after the arm (13) and within the window (24). Runs `Sandbox.run_armed`. Proven: paid, bond back to the finder, the pool is locked (`Proven`, frozen again in case the owner lifted it). 1003, 1006, 1007 or a pin change: bond back, locked (`FoundBroken`, `Proven`, `PinChanged`). 1008 (the protocol took the Guard's role back, so the thaw failed): bond back (`RoleLost`), the freeze is the protocol's. Anything else (1002, 1004, 1005): slashed (bond to the protocol, a strike; the arm's own freeze becomes a grace hold for `terms.grace_ledgers`, or is lifted at once when that is 0). Events `claimed`, `disarmed` (and `grace_held`). |
-| `expire(pool)` | none | the bond | After the window (25 before): bond to the protocol and a strike, the arm's own freeze kept as a grace hold for `terms.grace_ledgers` (lifted at once when that is 0; an owner's hold stays), reason `Expired`, event `grace_held` when held. If the Guard no longer holds the role, the bond goes back to the finder instead (`RoleLost`); if a pinned hash changed, the bond goes back and the pool is locked (`PinChanged`). Event `disarmed`. |
+| `claim_sealed(payee, pool, wasm: Bytes, salt: BytesN<32>)` | none | `Outcome` | Inline sealed claim. Needs a commitment `commitment(payee, pool, wasm, salt)` at least one ledger old (12, 13, 14). Under an open arm only with a commitment no newer than the arm (else 21); a paid one ends the arm `Superseded`. Runs `Sandbox.run_inline(pool, verifier, guard, wasm)`, which lifts the freeze in its frame if the pool is frozen, and after a proven loss the freeze check (`run_frozen`). Pays `payee`; a proven loss or 1003 leaves a hold. |
+| `claim_sealed_at(payee, pool, exploit: Address, salt: BytesN<32>)` | none | `Outcome` | Sealed claim with an already-deployed exploit (for attacks that need setup state). Commitment `commitment_at(payee, pool, exploit, salt)`. Under an open arm as `claim_sealed`. Runs `Sandbox.run(pool, verifier, guard, exploit)`, then `run_frozen_at` after a proven loss. |
+| `arm(finder, pool, hash: BytesN<32>)` | `finder` | last ledger of the window | Freeze first. Needs `bond > 0` (20), no open arm (21), the cooldown passed (23), pins intact (26), an open pool (29 `Frozen`: refused if any freeze is recorded or the target reports itself paused), and room in the pool's arm budget for `arm_window + grace_ledgers + 1` (33 `ArmBudget`). Moves `arm_bond(pool)` from `finder`, freezes the pool through the Guard (a plain call: if the freeze fails, the whole arm fails) and records `Arm`. `hash` is the **inline** commitment. Event `armed`. |
+| `claim_armed(payee, pool, wasm, salt)` | none | `Outcome` | Reveal. `commitment(payee, pool, wasm, salt)` must equal the arm's hash (12); at least one ledger after the arm (13) and within the window (24). Runs `Sandbox.run_armed`, then after a proven loss the freeze check (`run_frozen`). Proven: paid, bond back to the finder, the pool is locked (`Proven`, frozen again in case the owner lifted it). 1003, 1006, 1007 or a pin change: bond back, locked (`FoundBroken`, `Proven`, `PinChanged`). 1008 (the protocol took the Guard's role back, so the thaw failed): bond back (`RoleLost`), the freeze is the protocol's. Anything else (1002, 1004, 1005): slashed (bond to the protocol, a strike; the arm's own freeze becomes a grace hold for `terms.grace_ledgers`, or is lifted at once when that is 0). Events `claimed`, `disarmed` (and `grace_held`). |
+| `expire(pool)` | none | the bond | After the window (25 before): bond to the protocol and a strike, the arm's own freeze kept as a grace hold until `terms.grace_ledgers` after the window's last ledger (lifted at once when that is 0 or that ledger is reached; an owner's hold stays), reason `Expired`, event `grace_held` when held. If the Guard no longer holds the role, the bond goes back to the finder instead (`RoleLost`); if a pinned hash changed, the bond goes back and the pool is locked (`PinChanged`). Event `disarmed`. |
 | `end_grace(pool)` | none | `bool` (true if the Guard lifted the freeze) | Lifts the grace hold a slashed or expired arm left, once its last ledger has passed: `NotInGrace` (31) if the Guard records no grace hold, `GraceNotOver` (32) on or before `Guard.grace_until()`. If the owner took the role back meanwhile, nothing runs and the freeze is the owner's. The owner may lift a grace hold earlier with `Guard.release`. |
 | `bump(pool)` | none | - | Keep-alive: extends this Registry, the registration and every contract a claim on `pool` runs. If a pinned hash changed and nothing recorded it yet, records it instead (event `pins_changed`), which starts the withdraw notice. |
 
@@ -194,6 +238,7 @@ when the Registry's own freeze call succeeded in that transaction; it is never a
 | `registration(pool)` | `Option<Registration>` (kept after a payout, removed by `withdraw`) |
 | `arm_of(pool)` | `Option<ArmState>` |
 | `arm_bond(pool)` | `i128`: what the next arm costs now, `terms.bond * 2^strikes` |
+| `arm_budget(pool)` | `Budget { left, resets_at }`: ledgers of arm-held freeze still free in the current period, and the ledger a new period starts with all 4,320 |
 | `commit_of(pool, hash)` | `Option<CommitState>` |
 | `pins_ok(pool)` | `bool`: every pinned hash still matches (panics `NotRegistered` if none) |
 | `pools(start, limit)` | `Vec<Address>`: every pool ever registered, in order, at most 50 per page |
@@ -213,13 +258,17 @@ struct Registration {
     next_arm_at: u32,         // cooldown: the next arm is allowed from this ledger
     strikes: u32,             // slashed or expired arms counted in arm_bond, as of strike_at (one decays per 720 ledgers)
     strike_at: u32,
+    budget_from: u32,         // the arm budget: first ledger of the current period
+    budget_used: u32,         // ledgers its arms reserved
 }
+struct Budget { left: u32, resets_at: u32 }
 struct Pins { verifier: BytesN<32>, pool: BytesN<32>, guard: BytesN<32> }
 struct ArmState { finder: Address, hash: BytesN<32>, at: u32, until: u32, bond: i128 }
 struct CommitState { by: Address, at: u32 }
 enum ClaimKind { Inline, ByAddress, Armed }
-enum DisarmReason { Proven, FoundBroken, PinChanged, Slashed, Expired, RoleLost, Unpaid }  // bond to the finder except Slashed, Expired
+enum DisarmReason { Proven, FoundBroken, PinChanged, Slashed, Expired, RoleLost, Unpaid, Superseded }  // bond to the finder except Slashed, Expired
 // Unpaid: a loss shown but not paid under an arm (1006, 1007): bond back, the pool locked (Proven)
+// Superseded: a sealed claim committed no later than the arm was paid while it was open: bond back, no strike
 ```
 
 ### Registry errors (`RegistryError`, contract error codes)
@@ -240,12 +289,15 @@ enum DisarmReason { Proven, FoundBroken, PinChanged, Slashed, Expired, RoleLost,
 | 12 | NoCommitment | 26 | PinChanged |
 | 13 | CommitTooYoung | 27 | ChangeNoticeNotOver |
 | 14 | CommitTooOld | 28 | BadDocUrl |
-| 30 | BadGrace (`grace_ledgers` above 17,280) | 29 | Frozen (`arm` on a pool frozen by anyone) |
+| 30 | BadGrace (`grace_ledgers` above 17,280, or with a bond `arm_window + grace_ledgers + 1` above 4,320) | 29 | Frozen (`arm` on a pool frozen by anyone) |
 | 31 | NotInGrace (`end_grace` with no grace hold) | 32 | GraceNotOver (`end_grace` too early) |
+| 33 | ArmBudget (`arm` that does not fit the pool's arm budget for the period) | | |
+
+`BadBond` (19) also covers a bond under 1% of the bounty.
 
 Constants: `MIN_NOTICE_LEDGERS` 2, `MAX_NOTICE_LEDGERS` 535,680, `MIN_BOUNTY` 10,000,000, `MIN_LOSS_FLOOR_BPS` 10,
 `MAX_COMMIT_AGE` 17,280, `MAX_ARM_WINDOW` 17,280, `MAX_GRACE_LEDGERS` 17,280, `ARM_COOLDOWN` 2, `MAX_STRIKES` 6, `STRIKE_DECAY_LEDGERS` 720,
-`MAX_DOC_URL` 256, `MAX_PAGE` 50.
+`ARM_BUDGET_LEDGERS` 4,320, `ARM_BUDGET_PERIOD` 17,280, `MIN_BOND_BPS` 100, `MAX_DOC_URL` 256, `MAX_PAGE` 50.
 
 ### Registry events
 
@@ -257,7 +309,7 @@ field name.
 | `guard_deployed` | target | guard, owner |
 | `registered` | pool | guard, verifier, token, terms, pins |
 | `armed` | pool, finder | hash, until, bond |
-| `claimed` | pool, payee | kind: ClaimKind, code: u32, loss_bps: u32, paid: i128, frozen: bool |
+| `claimed` | pool, payee | kind: ClaimKind, code: u32, loss_bps: u32, paid: i128, frozen: bool, freeze_blocks: bool (the freeze check; false when nothing was proven, so read it with loss_bps > 0) |
 | `disarmed` | pool | reason: DisarmReason, bond_to, bond, unfrozen: bool (true only if this arm's own freeze was lifted) |
 | `grace_held` | pool | until: u32 (the grace hold's last ledger; `end_grace` is accepted after it) |
 | `pins_changed` | pool | at_ledger |
@@ -278,6 +330,8 @@ Open to anyone, which is safe because the frame always fails (see the contract d
 | `run(pool, verifier, guard, exploit: Address)` | `Err(code)` always: `verifier.prepare`, before-reading, `guard.thaw()` (a `try_` call; the run goes on without it), exploit, after-reading |
 | `run_inline(pool, verifier, guard, wasm: Bytes)` | `Err(code)` always: `verifier.prepare`, before-reading, `guard.thaw()` (as above), deploy, exploit, after-reading |
 | `run_armed(pool, verifier, guard, wasm)` | `Err(code)` always: `verifier.prepare`, before-reading, `guard.thaw()`, deploy, exploit, after-reading, `guard.refreeze()` |
+| `run_frozen(pool, verifier, guard, wasm)` | `Err(code)` always: the freeze check. `guard.refreeze()` (1010 if it fails), `verifier.prepare`, before-reading, deploy, exploit, after-reading |
+| `run_frozen_at(pool, verifier, guard, exploit: Address)` | `Err(code)` always: the same with a deployed exploit |
 | `launcher()` | the Launcher |
 | `exploit_address(wasm_hash)` | `launcher.address_for(sandbox, wasm_hash)` |
 
@@ -448,12 +502,13 @@ pool, any finder) reuses it. For `claim_sealed_at`, fund the deployed exploit (w
 2. `arm(finder, pool, hash)`: signed by the finder; the bond moves; the pool is frozen now.
 3. Wait at least one ledger (and at most `arm_window`).
 4. `claim_armed(payee, pool, wasm, salt)`: no signature needed; anyone may submit it. **Pad write bytes** (below).
-5. Result: `Paid(amount, loss_bps, true)` and the bond back, or `NotPaid(code)`.
+5. Result: `Paid(amount, loss_bps, true, freeze_blocks)` and the bond back, or `NotPaid(code)`.
 6. If nobody reveals within the window, anyone calls `expire(pool)`.
 
 **Plain sealed (where the Guard cannot unfreeze, e.g. a halt-only role):**
 1. `commit(by, pool, commitment(payee, pool, wasm, salt))`, signed by `by`.
-2. Wait one ledger. 3. `claim_sealed(payee, pool, wasm, salt)`, padded. Frozen and paid in one transaction.
+2. Wait one ledger. 3. `claim_sealed(payee, pool, wasm, salt)`, padded. Frozen and paid in one transaction. If
+someone arms the pool between your commit and your reveal, the reveal still settles (your commitment is older).
 
 **By address:** as plain sealed, with `commitment_at(payee, pool, exploit, salt)` and `claim_sealed_at`.
 
@@ -461,7 +516,8 @@ pool, any finder) reuses it. For `claim_sealed_at`, fund the deployed exploit (w
 `claimed.frozen = true`.
 
 **Probe (nothing sent):** simulate `Sandbox.run_inline(pool, verifier, guard, wasm)` (or the claim itself) and read
-the code with the table above. It also answers on a frozen pool (the thaw happens in the simulated frame).
+the code with the table above. It also answers on a frozen pool (the thaw happens in the simulated frame). The SDK's
+probe also simulates `run_frozen` after a proven loss, which gives the claim's `freeze_blocks` in advance.
 
 ## Client rules found on testnet
 

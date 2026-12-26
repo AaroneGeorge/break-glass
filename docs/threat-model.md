@@ -18,12 +18,12 @@ exploit a ledger later; the thaw happens only inside the rolled-back frame.
 | Asset | Owner | What must hold |
 |---|---|---|
 | The escrowed bounty | the protocol, until a payout | Paid only for a proven loss, at most once per registration, at most the bounty, by the published formula; otherwise it stays until a withdraw after the full notice (rows 1, 7, 8; state machine) |
-| The finder's bond | the finder | Back to the finder on a proven claim (paid, or under the floor: 1006, 1007), on found-broken, on a pin change and when the protocol takes the Guard's role away; to the protocol only when the finder fails to prove or never reveals (rows 19, 20, 26) |
+| The finder's bond | the finder | Back to the finder on a proven claim (paid, or under the floor: 1006, 1007), on found-broken, on a pin change, when the protocol takes the Guard's role away, and when an older sealed claim is paid under the arm (`Superseded`); to the protocol only when the finder fails to prove or never reveals (rows 19, 20, 26, 32) |
 | The protected pool's funds | the pool's users | A claim never moves them: the exploit runs only in the erased frame (rows 2, 3, 4) |
-| The pool's liveness | the pool's users | It is frozen only by a payout, a found-broken report, the owner, or an arm (which costs a bond that doubles after each slashed or expired arm; the freeze lasts until the reveal or an `expire` call, and after a slash or an expiry for the grace, `terms.grace_ledgers`, unless the owner releases it), never by a sealed scrap loss (rows 9, 18, 19, 27, 30) |
+| The pool's liveness | the pool's users | It is frozen only by a payout, a found-broken report, the owner, or an arm (which costs a bond of at least 1% of the bounty that doubles after each slashed or expired arm; anyone can lift an arm's freeze with one call `arm_window + grace_ledgers + 1` ledgers after the arm, and arms may hold a pool for at most 4,320 ledgers a day), never by a sealed scrap loss (rows 9, 18, 19, 27, 30, 34) |
 | Who holds a freeze | whoever made it | An arm starts only on an open pool and its end lifts only its own freeze; every other freeze (the owner's, found-broken, a proven loss, a pin change) is a hold only the owner lifts (row 23, invariant 7) |
 | The terms and pins | the protocol and the finders | The code a claim runs against (pool, verifier, Guard) is the code that was registered; a change pays nothing and starts a full notice before the escrow can leave (row 6) |
-| The commitment | the finder | Binds payee, pool, exploit and salt; nobody can redirect, replay or delete it (rows 4, 14) |
+| The commitment | the finder | Binds payee, pool, exploit and salt; nobody can redirect, replay or delete it, and an arm made after it cannot block it: the first to commit is paid (rows 4, 14, 32) |
 
 ## Actors
 
@@ -95,12 +95,15 @@ exploit a ledger later; the thaw happens only inside the rolled-back frame.
 | Spoofed verdict (a paying code from anything but the Sandbox's measurement) | one parser of the Sandbox's own code; the exploit's and the verifier's failures are not verdicts | 1 |
 | Re-entry from inside the frame | the frame is always rolled back; settlement happens after it | 2 |
 | Budget or resource burn | the claim fails whole; only the sender pays fees | 3 |
-| Copier redirects, replays or races a claim | the commitment binds the payee and salt; freeze first stops a thief who sees the arm (16 of 16 on testnet; the same thief against a plain sealed claim with no arm drained the pool 11 of 16, `deployments/evidence/race-2026-12-25.json`) | 4, 14 |
+| Copier redirects, replays or races a claim | the commitment binds the payee and salt; freeze first stops a thief who sees the arm (16 of 16 on testnet). Without an arm, a thief whose run was signed in advance and sent in the same moment as the reveal drained the pool 11 of 16 (`deployments/evidence/race-2026-12-25.json`): two ready transactions in the same ledger, an upper bound for a copier who must react | 4, 14 |
+| A copier reads the Wasm of a pending sealed reveal and arms with it first, with his own payee: the reveal was refused (`Armed`) and his own reveal a ledger later took the bounty (F17, found in review; the copier tests had used no bond) | a sealed claim whose commitment is no newer than the open arm settles under it and pays its payee; the arm ends `Superseded` (bond back, nothing gained). A commitment made after an arm is refused while the arm is open, so an honest arm keeps its priority | 32 |
+| A freeze that does not stop the attack: the pause leaves the exploited path open (a vault whose exits stay open during a pause), and the bounty pays for a freeze that protects nothing (F18) | the freeze check: after the proof the claim runs the same exploit against the frozen pool and publishes `freeze_blocks`; false on such a pool, true on Comet and the OZ vault. The payout is unchanged either way | 33 |
+| An unbounded permissionless freeze: a griefer re-arms after every grace and keeps a pool frozen almost all day (about 6,000 XLM a day on the demo terms), and an `expire` sent late started a full grace of its own (F19) | the arm budget (4,320 ledgers of arm-held freeze per 17,280-ledger period, `ArmBudget`), the expiry's grace counted from the window's end, and a bond of at least 1% of the bounty | 34 |
 | Squatting a pool or a Guard | the target's own role getter, the owner's signature, call-list caps | 5, 17 |
 | Verifier, pool or Guard code swapped | code-hash pins; a full notice after a change before the escrow can leave | 6 |
 | Leaving early (withdraw before paying) | a notice period during which claims still pay | 7 |
 | Overflow in terms or payout | bounds on every term; `MAX_BOUNTY` so `bounty × 10000` fits; overflow checks trap | 8 |
-| Scrap losses and freeze spam | a loss floor (at least 10 bp) with no freeze under it; an arm costs a bond and a cooldown | 9, 19 |
+| Scrap losses and freeze spam | a loss floor (at least 10 bp) with no freeze under it; an arm costs a bond and a cooldown, and the arm budget caps the time arms can freeze a pool | 9, 19, 34 |
 | Signature replay | claims carry no signature; every signed call binds its arguments | 10 |
 | Archival and testnet reset | `bump` keep-alive, the health check, restore before use | 12 |
 | Hostile tokens | SAC-only bounty and pool tokens | 13 |
@@ -126,52 +129,65 @@ pays above the bounty; never pays when not proven; the pool is frozen after any 
 the escrow is conserved; (liveness, added with F7) a real exploit on a pool that reads healthy in the claim's
 frame is paid, frozen or not, and an armed finder is never slashed for it; and (added with F8) no step but the
 owner's lifts a freeze its caller did not make, no arm starts on a frozen pool, and the Guard's record always
-matches the pool.
+matches the pool; and (added with F17) a copier who arms with the Wasm of a pending sealed reveal never gets it
+refused, and gets back exactly his bond.
 
 ## Griefing: what a false freeze costs
 
 Anyone who posts the arm bond can freeze a registered pool that is not frozen already. The freeze lasts until the
-reveal, or until someone calls `expire`; it never ends on its own. After a reveal that proves nothing or an expiry,
-the arm's freeze is kept as a **grace hold** for `terms.grace_ledgers` (G; finding F16), because a slashed reveal
-has just made its Wasm public: the owner may release it at any time (`cli/bg release <pool>`), and anyone may end it
-after its last ledger (`cli/bg end-grace <pool>`). No arm starts while it holds. The team can lift any freeze through
-its Guard at any time (`cli/bg release <pool>`, or `forward("set_freeze_status", [false])` on Comet). An arm cannot
-start on a pool the team (or a claim) froze, and its end never lifts such a freeze (row 23).
+reveal, or until someone calls `expire`; it never ends on its own. After a reveal that proves nothing the arm's
+freeze is kept as a **grace hold** for `terms.grace_ledgers` (G; finding F16), because the slashed reveal has just
+made its Wasm public; after an expiry, until G ledgers after the window's last ledger, so an `expire` sent late adds
+no hold of its own (F19). The owner may release a grace hold at any time (`cli/bg release <pool>`), and anyone may end
+it after its last ledger (`cli/bg end-grace <pool>`). No arm starts while it holds. The team can lift any freeze
+through its Guard at any time (`cli/bg release <pool>`, or `forward("set_freeze_status", [false])` on Comet). An arm
+cannot start on a pool the team (or a claim) froze, and its end never lifts such a freeze (row 23).
 
-**The bond rises** (finding F12). The next arm costs `arm_bond(pool)` = B x 2^strikes, where B is the registered
-bond: each slashed or expired arm adds a strike, at most 6 (64 B), and one strike decays every 720 ledgers (about an
-hour) after the last; with a grace the decay starts at the grace's last ledger (even if the team released it earlier). An arm that ends with the bond returned (a
-proof, found broken, a pin change, the role taken back, a loss under the floor) adds none, and a new registration
-starts at B.
+**Every arm-made freeze has a public deadline** (F19). From `arm_window + grace_ledgers + 1` ledgers after the arm
+(733 on the demo terms, about an hour), anyone can lift it with one call: `expire` on the open arm (it lifts at once
+by then), or `end_grace` on its grace hold. The pool stays frozen past that only if nobody at all sends that call,
+not the team, not a watcher, not a finder who wants to arm. A team's watcher can send it (`cli/bg watch <pool>` shows
+the deadline in the `armed` event's `until`, and `cli/bg expire` / `cli/bg end-grace` send the call).
 
-The numbers below use `arm_window` = 12 ledgers, B = 5 XLM and G = 720 ledgers from
+**The arm budget** (F19). Arms may hold one pool frozen for at most 4,320 ledgers (about six hours) in each period
+of 17,280 ledgers (about a day). Each arm reserves `arm_window + grace_ledgers + 1` when it starts (733 on the demo
+terms, so five arms a period); one that does not fit is refused (`ArmBudget`, 33) until the period ends. The budget
+refills on its own: an absent team cannot leave freeze first switched off, and a present one has nothing to reset.
+While it is spent, finders still have sealed claims, which need no budget. `cli/bg status` and the `arm_budget(pool)`
+view show what is left.
+
+**The bond rises** (finding F12), and has a floor. The next arm costs `arm_bond(pool)` = B x 2^strikes, where B is
+the registered bond, at least 1% of the bounty (`BadBond` below that): each slashed or expired arm adds a strike, at
+most 6 (64 B), and one strike decays every 720 ledgers (about an hour) after the last arm's grace hold's last ledger
+(even if the team released it earlier). An arm that ends with the bond returned (a proof, found broken, a pin
+change, the role taken back, a loss under the floor, a superseded arm) adds none, and a new registration starts at B.
+
+The numbers below use `arm_window` = 12 ledgers, B = 5 XLM (10% of the 50 XLM bounty) and G = 720 ledgers from
 [deployments/testnet.json](../deployments/testnet.json), the cooldown of 2 ledgers fixed in the Registry, and 5-second
 ledgers (testnet's average over 100 ledgers on 25 December 2026). `expire` is accepted from the 13th ledger after the
-arm. Without a grace (G = 0, or a team that releases each grace hold at once) the next arm comes 2 ledgers later, so
-one arm buys 13 ledgers of freeze in every 15: 48 arms an hour. With the grace the pool stays frozen for G more
-ledgers, `end_grace` is accepted on the ledger after, and the next arm can follow in that ledger: one arm buys about
-734 ledgers (61 minutes) of freeze, and the strike has not decayed, so every arm doubles until the cap. Each arm costs
-B, 2B, 4B, 8B, 16B, 32B, then 64B.
+arm; with the grace the pool stays frozen until ledger 732 after the arm and `end_grace` is accepted on the next, in
+which the next arm can follow. So one arm buys at most 733 ledgers (61 minutes) of freeze, and five fit a period.
+Attack row 34 replays the "as fast as allowed" line: five arms for 31 B, then `ArmBudget`.
 
-| What the griefer does | Pool frozen | Bonds in 1 hour | 1 day | B = 5 XLM (hour / day) | B = 500 XLM (hour / day) |
-|---|---|---|---|---|---|
-| Arms once and nobody calls `expire` | all the time | 1 B | 1 B | 5 / 5 XLM | 500 / 500 XLM |
-| Arms again after every grace (the team lifts nothing; G = 720) | about 733 ledgers of 734 | 64 B once at the cap (the first hours: 1, 2, 4 ... B) | about 1,200 B (23 to 24 arms: 63 B for the first six, then 64 B each) | 320 / about 6,000 XLM | 32,000 / about 600,000 XLM |
-| Arms again after every `expire`, and the team releases each grace at once (or G = 0) | 13 ledgers of 15 | 2,751 B | 73,407 B | 13,755 / 367,035 XLM | 1,375,500 / 36,703,500 XLM |
-| Arms only at the base bond, waiting for the strike to decay | 13 + G ledgers of 735 + G | 1 B | about 12 B (G = 720) | 5 / 60 XLM | 500 / 6,000 XLM |
+| What the griefer does (demo terms unless noted) | Pool frozen in a day | Bonds a day | B = 5 XLM | B = 500 XLM |
+|---|---|---|---|---|
+| Arms once, and nobody ever sends `expire` | until someone sends it (anyone may, from ledger 733 after the arm, and it lifts at once) | 1 B | 5 XLM | 500 XLM |
+| Arms five times as fast as allowed, ending each grace himself | 5 x 733 = 3,665 ledgers (5.1 hours) | 31 B (1, 2, 4, 8, 16) | 155 XLM | 15,500 XLM |
+| Arms five times at the base bond, waiting 720 ledgers for each strike to decay (cheapest) | 3,665 ledgers (5.1 hours) | 5 B | 25 XLM | 2,500 XLM |
+| Either, and the team releases each grace hold at once | about 5 x 14 = 70 ledgers (6 minutes) | 5 to 31 B | 25 to 155 XLM | 2,500 to 15,500 XLM |
+| Terms with G = 0: 332 arms of 13 ledgers fit, one every 15 ledgers | 4,316 ledgers (6 hours) over 6.9 hours | about 20,900 B (63 B for the first six, then 64 B each) | about 104,600 XLM | about 10.5 million XLM |
 
-The grace makes the absent team's case cheaper for a griefer than in round 5 (64 B an hour at the cap, against
-2,751 B, for a freeze that is now almost continuous); that is the price of not reopening a pool whose exploit a slash
-just published. A team that watches its pools gets the round-5 costs back by releasing each grace hold at once,
-and chooses G at `register` (0 to 17,280 ledgers, `BadGrace` above). The first row needs a team that never calls
-`expire` (anyone can, for a fee) and never lifts the freeze through its Guard. Lifting the freeze during an arm costs
-the griefer nothing more, but it ends the downtime: while an arm is open nobody else can arm the pool, and its end
-does not freeze it again.
+Before the budget (57032af), the second line ran all day: 23 to 24 arms kept the pool frozen for about 733 ledgers
+of every 734, for about 1,200 B (about 6,000 XLM) a day. The budget trades a lower daily cost for a bound: at most a
+quarter of the day, whatever the griefer spends. A team that wants arms to cost more raises B (fixed at `register`);
+one that wants fewer frozen hours per arm lowers G or releases grace holds it judges harmless. The first line needs
+everyone to leave the pool alone; anyone who wants it open can end it for a fee.
 
 Network fees come on top and are small: one `arm` was charged 0.016 XLM on 25 December
 ([tx dc6cb594...](https://stellar.expert/explorer/testnet/tx/dc6cb5944628e92014d643dac84c64e5831f32c4c7d7e2495fb3a74357cfb854)).
 A bond is paid to the protocol only when `expire` (or a reveal that proves nothing) ends the arm. While an arm is open,
-even with the freeze lifted, nobody else can arm or make a sealed claim on that pool.
+even with the freeze lifted, nobody else can arm the pool; a sealed claim committed before the arm still settles,
+one committed after it waits for the arm to end.
 
 **What a team should do.**
 
@@ -179,12 +195,14 @@ even with the freeze lifted, nobody else can arm or make a sealed claim on that 
   `disarmed` and `grace_held` event as it lands, and `docs/monitor/` has an OpenZeppelin Monitor configuration for
   the same events. Call `expire` when an arm's window ends (`cli/bg expire <pool>`), and release a grace hold you
   judge harmless (`cli/bg release <pool>`).
-- Set B at set-up (it is fixed at `register`) to at least what the pool loses in the time your team takes to notice and
-  lift a freeze. An honest finder gets the bond back on a proven claim.
+- Set B at set-up (it is fixed at `register`; at least 1% of the bounty) to at least what the pool loses in the time
+  your team takes to notice and lift a freeze. An honest finder gets the bond back on a proven claim.
 - Choose G for your team's reaction time: long enough to patch or check the revealed Wasm, short enough that an
-  absent team is not frozen for long by one bond.
-- Keep `arm_window` short: with a window of W ledgers each cycle is W + 3 ledgers without a grace, so a longer
-  window gives a griefer more frozen time per bond. It still has to leave the finder room to send the reveal.
+  absent team is not frozen for long by one bond. With a bond, `arm_window + G + 1` must fit the budget (4,320).
+- Keep `arm_window` short: each arm reserves W + G + 1 ledgers, so a longer window gives a griefer more frozen time
+  per bond. It still has to leave the finder room to send the reveal.
+- Read `freeze_blocks` on every paid claim (`claimed` event): false means the freeze did not stop that attack, so
+  the pool needs more than a pause.
 
 ## What a finder must still trust (finding F10)
 
@@ -199,9 +217,15 @@ even with the freeze lifted, nobody else can arm or make a sealed claim on that 
   claim lifts it inside its frame (row 25).
 - **The verifier, the pool code and the Guard** are the protocol's; the pins make a change pay nothing and return the
   bond, and the notice period keeps the escrow in place meanwhile.
-- **Under an arm, 1002 is the finder's**: a reveal that proves nothing is slashed and the arm's own freeze lifted, as
-  before. The arm made that freeze, so lifting it frees nothing the finder did not lock; returning the bond would make
-  arm spam free. A sealed claim under the floor (1007) still freezes nothing (row 9): the floor is the protocol's own
+- **Under an arm, 1002 is the finder's**: a reveal that proves nothing is slashed, and the arm's own freeze is kept
+  for the grace and then lifted. The arm made that freeze, so lifting it frees nothing the finder did not lock;
+  returning the bond would make arm spam free.
+- **A sealed reveal waits one ledger at most** (F17). A copier who sees a pending sealed reveal can no longer block
+  it by arming, and his own commitment would be too young. But a reveal that waits in the queue for more than a
+  ledger lets him commit and reveal first, the window any commit-reveal has. Send the reveal with a fee that lands it
+  in the next ledger; for a claim by address, commit before deploying the exploit.
+- **`freeze_blocks` is about the exploit sent** (F18). The finder writes the exploit, so a `true` says only that
+  this exploit took nothing while the pool was frozen; a `false` proves the freeze leaves the exploited path open. A sealed claim under the floor (1007) still freezes nothing (row 9): the floor is the protocol's own
   line for scraps, and nothing was locked.
 
 ## Limits: what Break Glass can never pay or stop
