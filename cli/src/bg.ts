@@ -588,8 +588,13 @@ async function main() {
       const bg = clientFor(pool);
       const submitter = key();
       const openArm = o["claim-file"] ? undefined : await bg.armOf(pool);
-      const cf = o["claim-file"] ?? claimFileFor(pool, openArm ? bytesToHex(openArm.hash) : undefined);
-      const saved = cf ? JSON.parse(readFileSync(cf, "utf8")) : undefined;
+      const found = o["claim-file"] ?? claimFileFor(pool, openArm ? bytesToHex(openArm.hash) : undefined);
+      const file = found ? JSON.parse(readFileSync(found, "utf8")) : undefined;
+      // A claim file found on its own (no --claim-file) is used only when it is the submitter's: another key's arm
+      // file in the same folder would otherwise lend its payee and salt to this claim (a sealed claim under that
+      // arm then computes the wrong commitment).
+      const cf = o["claim-file"] || !file || file.finder === submitter.publicKey() ? found : undefined;
+      const saved = cf ? file : undefined;
       const payee = o.payee ?? saved?.payee ?? submitter.publicKey();
       const allow = { allowPinChange: o["allow-pin-change"] };
       let r: ClaimResult | undefined;
