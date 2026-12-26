@@ -42,7 +42,7 @@ import {
   type Deployment,
   type TxResult,
 } from "../../sdk/src/index.js";
-import { buyWithXlm, deploymentKeys, deploymentPath, fetchPrebuilt, hasTool, identity, loadDeployment, repoRoot, sacAsset, sha256Hex, wasmSource } from "../../sdk/src/node/index.js";
+import { buyWithXlm, deploymentKeys, deploymentPath, detectShape, fetchPrebuilt, hasTool, identity, loadDeployment, protect, repoRoot, sacAsset, sha256Hex, wasmSource, type Shape } from "../../sdk/src/node/index.js";
 
 const ROOT = repoRoot();
 /** In the repo (cli/bg), or installed from the package (repoRoot falls back to the working directory). */
@@ -89,6 +89,15 @@ Finder:
 Protocol:
   register --pool C --guard C --verifier C [--token xlm] --bounty 50 [--full-at 1000] [--min-loss 10]
            [--notice 720] [--bond 5] [--window 12] [--grace 720] [--doc file] [--doc-url url]
+  protect <vault|pool> --source <owner> --bounty 50 [--bond 5] [terms as for register] [--shape pauser|role|comet]
+          [--role pauser] [--setter set_pauser] [--weights 1,4] [--registry C...] [--out file]
+                                         put Break Glass in front of a vault or pool you deployed and control, in
+                                         one run: your own kit (factory.deploy_kit), the verifier with its canary,
+                                         the Guard (new_guard for an OZ pauser() or Comet get_controller getter,
+                                         new_role_guard for OZ AccessControl has_role), the role handed to the Guard
+                                         (set_pauser, grant_role, set_controller) and register. The shape is read
+                                         from the target unless --shape; prints each tx and writes the ids to
+                                         --out (default .bg/protect/<target>.json)
   hold <pool>                            freeze through the Guard and hold it: no arm starts, no arm's end lifts it
   release <pool>                         lift any freeze through the Guard (the owner's only way after a payout)
   watch <pool> | --all [--webhook URL] [--from <ledger>] [--interval <s>] [--once] [--json]
@@ -158,6 +167,11 @@ const { values: o, positionals } = parseArgs({
     buy: { type: "boolean", default: false },
     horizon: { type: "string" },
     "max-xlm": { type: "string" },
+    shape: { type: "string" },
+    role: { type: "string" },
+    setter: { type: "string" },
+    weights: { type: "string" },
+    out: { type: "string" },
     help: { type: "boolean", short: "h", default: false },
   },
 });
@@ -202,6 +216,12 @@ function kindOf(pool: string | undefined): { kind: PoolKind; registry: string } 
   if (pool && d.oz?.pairs.some((p) => p.protected === pool || p.twin === pool)) return { kind: "vault", registry: d.oz.registry };
   if (pool && d.defindex?.vault === pool) return { kind: "defindex", registry: d.defindex.registry };
   return { kind: "comet", registry: d.contracts.registry };
+}
+/** Whether `pool` is one of the deployment file's pools (a pair, the canonical pair, an OZ pair, the DeFindex vault). */
+function inDeployment(pool: string): boolean {
+  const d = dep();
+  const ps = [...d.pairs, ...(d.canonical ? [d.canonical] : []), ...(d.oz?.pairs ?? []), ...(d.oz?.rolePairs ?? [])];
+  return ps.some((p) => p.protected === pool || p.twin === pool) || d.defindex?.vault === pool;
 }
 /** A client on the Registry of the kit `pool` belongs to. */
 const clientFor = (pool: string | undefined) => client(kindOf(pool).registry);
@@ -285,6 +305,22 @@ function check(r: TxResult, what: string, registry = what !== "fund-exploit") {
   return fail(`${what}: ${r.error}${name}${r.hash ? ` (tx ${r.hash})` : ""}`);
 }
 
+/** Terms from the register/protect flags (amounts in display units of the bounty token). */
+function termsFromFlags() {
+  const doc = o.doc ? new Uint8Array(readFileSync(o.doc)) : undefined;
+  return {
+    bounty: parseUnits(need(o.bounty, "--bounty")),
+    fullAtBps: Number(o["full-at"] ?? 1000),
+    minLossBps: Number(o["min-loss"] ?? 10),
+    noticeLedgers: Number(o.notice ?? 720),
+    bond: parseUnits(o.bond ?? "0"),
+    armWindow: Number(o.window ?? (o.bond && o.bond !== "0" ? 12 : 0)),
+    graceLedgers: Number(o.grace ?? (o.bond && o.bond !== "0" ? 720 : 0)),
+    docHash: doc ? sha256(doc) : undefined,
+    docUrl: o["doc-url"] ?? "",
+  };
+}
+
 const CLAIMS = () => join(process.cwd(), ".bg/claims");
 
 async function main() {
@@ -349,13 +385,29 @@ async function main() {
 
     case "status": {
       const pool = need(arg, "<pool>");
-      const { kind } = kindOf(pool);
+      let { kind } = kindOf(pool);
       const bg = clientFor(pool);
       const reg = await bg.registration(pool);
       if (!reg) return out(`${pool} is not registered in ${bg.registryId}`, { pool, kind, registered: false });
       const d = dep();
-      const frozenOf = async () => (kind === "vault" ? { frozen: (await bg.vaultPaused(pool)) === true } : bg.cometFrozen(pool, d.contracts.tusdc, d.contracts.tblnd));
-      const [arm, pins, frozen, bals, book, bondNow, by] = await Promise.all([bg.armOf(pool), bg.pinsOk(pool), frozenOf(), bg.sacBalances([{ token: d.contracts.tusdc, holder: pool }, { token: d.contracts.tblnd, holder: pool }]), kind === "vault" ? bg.vaultBook(pool) : Promise.resolve(undefined), bg.armBond(pool).catch(() => undefined), bg.frozenBy(reg.guard).catch(() => undefined)]);
+      // A pool from outside the deployment file (one of `protect`): its shape and tokens are read from it.
+      let toks = [d.contracts.tusdc, d.contracts.tblnd];
+      let names = ["TUSDC", "TBLND"];
+      if (!inDeployment(pool)) {
+        const shape = await detectShape(bg, pool, bg.viewSource).catch(() => undefined);
+        kind = shape === "comet" ? "comet" : "vault";
+        const ask = async (fn: string) => {
+          const sim = await bg.simulate(bg.viewSource, new Contract(pool).call(fn));
+          return rpc.Api.isSimulationError(sim) ? undefined : scValToNative(sim.result!.retval);
+        };
+        const own: string[] | undefined = kind === "comet" ? await ask("get_tokens") : [await ask("query_asset")].filter(Boolean);
+        if (own?.length) {
+          toks = [...own, d.contracts.tblnd].slice(0, 2);
+          names = await Promise.all(toks.map((t) => sacAsset(bg, t).then((x) => x.getCode()).catch(() => t.slice(0, 6))));
+        }
+      }
+      const frozenOf = async () => (kind === "vault" ? { frozen: (await bg.vaultPaused(pool)) === true } : bg.cometFrozen(pool, toks[0], toks[1]));
+      const [arm, pins, frozen, bals, book, bondNow, by] = await Promise.all([bg.armOf(pool), bg.pinsOk(pool), frozenOf(), bg.sacBalances([{ token: toks[0], holder: pool }, { token: toks[1], holder: pool }]), kind === "vault" ? bg.vaultBook(pool) : Promise.resolve(undefined), bg.armBond(pool).catch(() => undefined), bg.frozenBy(reg.guard).catch(() => undefined)]);
       const latest = await bg.latestLedger();
       const s = { pool, kind, registry: bg.registryId, registered: true, paid: reg.paid, escrow: units(reg.escrow), terms: reg.terms, guard: reg.guard, verifier: reg.verifier, token: reg.token, pinsOk: pins, changedAt: reg.changed_at, withdrawAt: reg.withdraw_at, nextArmAt: reg.next_arm_at, armBond: bondNow === undefined ? undefined : units(bondNow), strikes: reg.strikes, armed: arm ?? null, frozen: frozen.frozen, frozenBy: by, balances: { tusdc: units(bals[0]), tblnd: units(bals[1]) }, ...(book ? { vault: { totalAssets: units(book.totalAssets), totalSupply: units(book.totalSupply) } } : {}), latestLedger: latest };
       const state = kind === "vault" ? (frozen.frozen ? "PAUSED (OZ Pausable)" : "open for deposits") : frozen.frozen ? "FROZEN" : "trading";
@@ -363,7 +415,7 @@ async function main() {
         [
           `pool ${pool} (${kind === "vault" ? "OZ vault" : kind}; registry ${bg.registryId})`,
           `  ${reg.paid ? "PAID" : "open"}; escrow ${units(reg.escrow)} of bounty ${units(reg.terms.bounty)}; full at ${reg.terms.full_at_bps} bps, floor ${reg.terms.min_loss_bps} bps; bond ${units(reg.terms.bond)}${bondNow !== undefined && bondNow !== reg.terms.bond ? ` (the next arm costs ${units(bondNow)}: ${reg.strikes} strikes)` : ""}, window ${reg.terms.arm_window}`,
-          `  pins ${pins ? "intact" : "CHANGED (claims pay nothing)"}; ${state}${by && by !== "Nobody" ? ` (held by ${by}${by === "Arm" ? "" : by === "Grace" ? ": a grace hold after a slashed or expired arm; the owner can release it, anyone can end it after the grace period (${BIN} end-grace)" : ": no arm starts, only the owner lifts it"})` : ""}; ${book ? `TUSDC ${units(bals[0])} (total_assets ${units(book.totalAssets)}, ${units(book.totalSupply)} shares)` : `TUSDC ${units(bals[0])}, TBLND ${units(bals[1])}`}`,
+          `  pins ${pins ? "intact" : "CHANGED (claims pay nothing)"}; ${state}${by && by !== "Nobody" ? ` (held by ${by}${by === "Arm" ? "" : by === "Grace" ? ": a grace hold after a slashed or expired arm; the owner can release it, anyone can end it after the grace period (${BIN} end-grace)" : ": no arm starts, only the owner lifts it"})` : ""}; ${book ? `${names[0]} ${units(bals[0])} (total_assets ${units(book.totalAssets)}, ${units(book.totalSupply)} shares)` : `${names[0]} ${units(bals[0])}, ${names[1]} ${units(bals[1])}`}`,
           `  ${arm ? `ARMED by ${arm.finder} at ${arm.at}, until ${arm.until} (now ${latest})` : "not armed"}`,
           `  guard ${reg.guard}, verifier ${reg.verifier}`,
         ].join("\n"),
@@ -625,26 +677,57 @@ async function main() {
     case "register": {
       const bg = clientFor(o.pool);
       const protocol = key("bg-owner");
-      const doc = o.doc ? new Uint8Array(readFileSync(o.doc)) : undefined;
-      const r = await bg.register(protocol, {
-        pool: need(o.pool, "--pool"),
-        guard: need(o.guard, "--guard"),
-        verifier: need(o.verifier, "--verifier"),
-        token: token(bg, o.token ?? "xlm"),
-        terms: {
-          bounty: parseUnits(need(o.bounty, "--bounty")),
-          fullAtBps: Number(o["full-at"] ?? 1000),
-          minLossBps: Number(o["min-loss"] ?? 10),
-          noticeLedgers: Number(o.notice ?? 720),
-          bond: parseUnits(o.bond ?? "0"),
-          armWindow: Number(o.window ?? (o.bond && o.bond !== "0" ? 12 : 0)),
-          graceLedgers: Number(o.grace ?? (o.bond && o.bond !== "0" ? 720 : 0)),
-          docHash: doc ? sha256(doc) : undefined,
-          docUrl: o["doc-url"] ?? "",
-        },
-      });
+      const r = await bg.register(protocol, { pool: need(o.pool, "--pool"), guard: need(o.guard, "--guard"), verifier: need(o.verifier, "--verifier"), token: token(bg, o.token ?? "xlm"), terms: termsFromFlags() });
       check(r, "register");
       return out(`registered ${o.pool}; tx ${tx(bg, r)}`, { ok: true, pool: o.pool, tx: r.hash });
+    }
+
+    case "protect": {
+      const target = need(arg, "<vault|pool>");
+      if (!isContractId(target)) fail(`protect: ${target} is not a contract id (C...)`);
+      // Never a default identity here: protect signs as the target's owner, and every step moves a role or funds.
+      if (!(o.source ?? o.as)) fail("protect signs as the owner (or admin, or controller) of the target: pass --source <identity> or --source env:VAR");
+      const owner = key();
+      const bg = client();
+      const d = dep();
+      const shapes = ["pauser", "role", "comet"];
+      if (o.shape && !shapes.includes(o.shape)) fail(`protect: --shape is one of ${shapes.join(", ")}`);
+      const shape = (o.shape as Shape | undefined) ?? (await detectShape(bg, target, owner.publicKey(), o.role ?? "pauser"));
+      if (!shape) return fail(`protect: ${target} answers none of get_controller (Comet), pauser() (OZ example vault) or has_role (OZ AccessControl); pass --shape if it has another getter`);
+      const vw = d.wasmSha256.verifier_vault, cw = d.wasmSha256.verifier_comet;
+      if (!vw || !cw) fail("protect: the deployment file records no verifier_vault / verifier_comet Wasm hash");
+      const terms = termsFromFlags();
+      const weights = o.weights ? o.weights.split(",").map(Number) : undefined;
+      if (weights?.some((w) => !(Number.isInteger(w) && w > 0))) fail(`protect: --weights ${o.weights} is not a list of positive integers`);
+      if (!o.json) console.log(`protect ${target} (${shape === "comet" ? "Comet, getter get_controller" : shape === "role" ? `OZ AccessControl, role ${o.role ?? "pauser"}` : "OZ pauser() getter"}) as ${owner.publicKey()}${o.registry ? `, on your kit ${o.registry}` : ""}`);
+      const p = await protect(bg, {
+        target,
+        shape,
+        owner,
+        factory: d.contracts.factory,
+        verifierWasm: { vault: vw, comet: cw },
+        registry: o.registry,
+        bountyToken: token(bg, o.token ?? "xlm"),
+        terms,
+        role: o.role,
+        setter: o.setter,
+        weights,
+        log: (st) => !o.json && console.log(`  ${st.ok ? "ok" : "FAILED"} ${st.step.padEnd(8)} ${st.what}\n           ${st.hash ? tx(bg, { hash: st.hash } as TxResult) : "-"}${st.error ? `\n           ${st.error}` : ""}`),
+      }).catch((e) => fail(`protect: ${e?.message ?? e}`));
+      const file = resolve(o.out ?? join(process.cwd(), ".bg/protect", `${target.slice(0, 8)}.json`));
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, toJson({ ...p, network: d.network, createdAt: new Date().toISOString() }, 2) + "\n");
+      return out(
+        [
+          `protected ${target}: registered with a bounty of ${p.terms.bounty}, bond ${p.terms.bond}, window ${p.terms.armWindow}`,
+          `  registry ${p.registry} (your kit; sandbox ${p.sandbox ?? "?"})`,
+          `  guard    ${p.guard}`,
+          `  verifier ${p.verifier} (canary ${p.canary})`,
+          `  ids in ${file}`,
+          `  check it: ${BIN} status ${target} --registry ${p.registry}`,
+        ].join("\n"),
+        { ok: true, ...p, file },
+      );
     }
 
     case "keepalive": {
