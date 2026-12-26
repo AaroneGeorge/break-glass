@@ -43,7 +43,7 @@ write("monitors/break_glass_registry.json", {
     functions: [],
     events: [
       { signature: "Armed(Address,Address,Bytes32,U32,I128)", expression: "bond >= 0" },
-      { signature: "Claimed(Address,Address,Vec<Symbol>,U32,U32,I128,Bool)", expression: "paid >= 0" },
+      { signature: "Claimed(Address,Address,Vec<Symbol>,U32,U32,I128,Bool,Bool)", expression: "paid >= 0" },
       { signature: "Disarmed(Address,Vec<Symbol>,Address,I128,Bool)", expression: "bond >= 0" },
       { signature: "GraceHeld(Address,U32)", expression: "until >= 0" },
     ],

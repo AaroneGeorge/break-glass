@@ -6,13 +6,13 @@
   ],
   "addresses": [
     {
-      "address": "CCHEIKB6OT5AKKQFMJFELCI7WV7JOOII53GA7BSTIH4GFQLPLCQSRETJ"
+      "address": "CDIAT6Q2C6JIN3CJSKOWIXQWJSN5BZAQR7E653WMQBTCVARAXNDCLDW5"
     },
     {
-      "address": "CDNKBKF2ZEFJ6EKAABYZ7QAZ3YVU5ESRNKWV6U2XNVYJRSXDMXP6UMDA"
+      "address": "CCN62V7DWMG57P47RHBN7UPKY7HRLEWHWHZP4UGO6JDDJWRADL64LGWF"
     },
     {
-      "address": "CCAEHVC5ARQ5HBLXYDEOCGOJFJPRDENULFTJLG4REWVBHV64JOG7KOPK"
+      "address": "CCVRFZKKDQYYKO6V72KKGO6ZOVDBNIZ26OC7QRYCLKBQXLOPAJJDEUTJ"
     }
   ],
   "match_conditions": {
@@ -23,7 +23,7 @@
         "expression": "bond >= 0"
       },
       {
-        "signature": "Claimed(Address,Address,Vec<Symbol>,U32,U32,I128,Bool)",
+        "signature": "Claimed(Address,Address,Vec<Symbol>,U32,U32,I128,Bool,Bool)",
         "expression": "paid >= 0"
       },
       {

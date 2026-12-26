@@ -21,14 +21,14 @@ testnet on 2026-12-26: all five signatures below matched a real ledger and the w
 |---|---|
 | `config/networks/stellar_testnet.json` | the network (testnet RPC, passphrase, a poll every minute) |
 | `config/monitors/break_glass_registry.json` | the 3 Registries; `Armed`, `Claimed`, `Disarmed`, `GraceHeld` |
-| `config/monitors/break_glass_guards.json` | the 36 Guards of the c9851d9 deployment (30 Comet pairs, the canonical pair, 3 OZ pairs, the `AccessControl` pair, DeFindex); `FreezeHeld` |
+| `config/monitors/break_glass_guards.json` | the 36 Guards of the 882d526 deployment (30 Comet pairs, the canonical pair, 3 OZ pairs, the `AccessControl` pair, DeFindex); `FreezeHeld` |
 | `config/triggers/break_glass_webhook.json` | two webhook triggers (POST, JSON `{title, body}`), one per monitor |
 | `gen-config.mjs` | writes `config/` from `deployments/testnet.json` |
 | `rpc-shim.mjs` | a local pass-through to Stellar RPC that adds back the one `getEvents` field v1.7.0 requires |
 | `webhook-receiver.mjs` | a local webhook receiver for testing: one JSON line per POST |
 | `sample-webhook.json` | the payloads OZ Monitor v1.7.0 POSTed for the test ledgers below |
 
-The contract ids are those of the deployment of 2026-12-25 (commit `c9851d9`, recorded in `abbf2c6`). **They change on every redeploy**:
+The contract ids are those of the deployment of 2026-12-26 (commit `882d526`, recorded in `f372827`). **They change on every redeploy**:
 run `node docs/monitor/gen-config.mjs [deployments/testnet.json] [webhook URL]` again after one. OZ Monitor reads the
 contract specs once at startup, so restart it after a new config.
 
@@ -68,14 +68,14 @@ events of other contracts in the same ledger; that is harmless.
 
 ### Test ledgers
 
-A `--block` run sends real webhook POSTs for that ledger's matches. **Deployment of 2026-12-25 (commit `c9851d9`)**,
+A `--block` run sends real webhook POSTs for that ledger's matches. **Deployment of 2026-12-26 (commit `882d526`)**,
 the one in `deployments/testnet.json` today; these ledgers are replaced after the next redeploy:
 
 | Ledger | Monitor | What happened | Matched |
 |---|---|---|---|
-| 6442602 | registry, guards | pair-28 armed (freeze first) | `Armed`; `FreezeHeld` (by `Arm`) |
-| 6442604 | registry | pair-28 claimed: paid 12.05 XLM for a 2.41% loss | `Disarmed` (Proven), `Claimed` |
-| 6442609 | registry, guards | pair-29 slashed (1002): the freeze became a grace hold | `GraceHeld`, `Disarmed` (Slashed), `Claimed`; `FreezeHeld` (by `Grace`) |
+| 6444802 | registry, guards | pair-5 armed (freeze first) | `Armed`; `FreezeHeld` (by `Arm`) |
+| 6444804 | registry, guards | pair-5 claimed: paid 12.05 XLM for a 2.41% loss, the freeze blocks it | `Disarmed` (Proven), `Claimed` (`freeze_blocks` true); `FreezeHeld` (by `Proven`) |
+| 6445028 | registry, guards | pair-23 slashed (1002): the freeze became a grace hold | `GraceHeld`, `Disarmed` (Slashed), `Claimed`; `FreezeHeld` (by `Grace`) |
 
 On any deployment, find such ledgers with `cli/bg watch --all --once --from <the deployment's ledger field>`: every
 `armed`, `claimed`, `disarmed` and `grace_held` line starts with its ledger.
@@ -100,7 +100,7 @@ symbol, so its type is `Vec<Symbol>`; `BytesN<32>` is `Bytes32`.
 | Event | Signature | Argument names |
 |---|---|---|
 | Registry `armed` | `Armed(Address,Address,Bytes32,U32,I128)` | pool, finder, hash, until, bond |
-| Registry `claimed` | `Claimed(Address,Address,Vec<Symbol>,U32,U32,I128,Bool)` | pool, payee, kind, code, loss_bps, paid, frozen |
+| Registry `claimed` | `Claimed(Address,Address,Vec<Symbol>,U32,U32,I128,Bool,Bool)` | pool, payee, kind, code, loss_bps, paid, frozen, freeze_blocks |
 | Registry `disarmed` | `Disarmed(Address,Vec<Symbol>,Address,I128,Bool)` | pool, reason, bond_to, bond, unfrozen |
 | Registry `grace_held` | `GraceHeld(Address,U32)` | pool, until |
 | Guard `freeze_held` | `FreezeHeld(Address,Vec<Symbol>)` | target, by |
