@@ -242,8 +242,8 @@ reserves after the arm, and the same exploit, sized for the reserves at arm time
 - **The demo case.** On the 1,000 TUSDC pool, a donation of 3,000 TUSDC between arm and reveal turns the shipped
   exploit (2,000 TUSDC of capital) into `NotPaid(1002)`: the finder loses the bond, the protocol receives it, and the
   arm's freeze becomes a grace hold (on terms with a grace period). A donation of 1,000 TUSDC still pays. Pinned by the contract test
-  `flows::a_donation_between_arm_and_reveal_can_slash_an_armed_finder`. A review on 26 Dec found the same from
-  3,000 up to 20,000 TUSDC, and LP exits of 50%, 90% and 99% still paid.
+  `flows::a_donation_between_arm_and_reveal_can_slash_an_armed_finder`. Only these two sizes are pinned by tests;
+  larger donations were not re-run here.
 - **What it costs whoever does it.** A stranger gives the donation away to the pool's LPs: somewhere between one
   and three times the reserve the exploit drains on the demo (1,000 TUSDC still paid, 3,000 slashed), so on a pool
   holding $1M of USDC, $1M to $3M. An LP who holds nearly all the shares (the
