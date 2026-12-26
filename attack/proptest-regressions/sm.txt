@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc 38cba43e8ce0a2747f73424761ac68bf7156a2c17bdd2335ee16d4ebd3d14f09 # shrinks to ops = [Commit { pool: 1, who: 0, ex: 0 }, Advance(1), Arm { pool: 1, who: 0, ex: 0 }, ClaimSealed { pool: 1, who: 0 }]
+cc d186b564bf6ff4348937ed5ffd1291e2f38c772573b8927fb0a7b33477dd67db # shrinks to ops = [Commit { pool: 1, who: 0, ex: 0 }, Arm { pool: 1, who: 0, ex: 0 }, Advance(1), CopierArm { pool: 1, who: 0 }]

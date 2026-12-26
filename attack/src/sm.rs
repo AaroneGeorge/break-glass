@@ -241,8 +241,14 @@ impl World {
         let w = &self.w;
         let sp = &self.pools[p];
         let capital = ex < 2 && w.bal(&w.a, &w.inline_addr(wasm(ex))) >= w.comet(&sp.pool).get_balance(&w.a);
+        // A paid sealed claim under the payee's own open arm (he committed, then armed) ends it Superseded and returns
+        // his bond as well: count it as his before the claim.
+        let own_bond = match w.reg().arm_of(&sp.pool) {
+            Some(a) if !armed && &a.finder == payee => a.bond,
+            _ => 0,
+        };
         Pre {
-            payee_before: w.bal(&w.xlm, payee),
+            payee_before: w.bal(&w.xlm, payee) + own_bond,
             healthy: self.healthy(p),
             live: capital && (armed || w.guard(&sp.guard).armed()),
         }
@@ -385,12 +391,7 @@ impl World {
                     return;
                 };
                 let payee = who(&self.w, wi);
-                let mut pre = self.pre(p, ex, &payee, false);
-                // A paid claim under the payee's own open arm (he committed, then armed) ends it Superseded and
-                // returns his bond as well: count it as his before the claim.
-                if let Some(a) = self.w.reg().arm_of(&self.pools[p].pool).filter(|a| a.finder == payee) {
-                    pre.payee_before += a.bond;
-                }
+                let pre = self.pre(p, ex, &payee, false);
                 self.w.unsigned();
                 let r =
                     self.w.reg().try_claim_sealed(&payee, &self.pools[p].pool, &Bytes::from_slice(&e, wasm(ex)), &s);
@@ -418,7 +419,8 @@ impl World {
                 if c.at >= now || self.w.reg().registration(&pl).map(|r| r.paid).unwrap_or(true) {
                     return;
                 }
-                let copier = self.w.thief.clone();
+                // The copier is never the reveal's own payee.
+                let copier = if payee == self.w.thief { self.w.finder.clone() } else { self.w.thief.clone() };
                 let cs = self.salt();
                 let ch = self.w.commitment(&copier, &pl, wasm(ex), &cs);
                 let bond = self.w.bond_of(&pl);
