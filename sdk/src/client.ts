@@ -671,7 +671,7 @@ export class BreakGlass {
 
   /**
    * The pool's arm budget now: ledgers of arm-held freeze still free in the current period (`left`) and the ledger a
-   * new period starts with the whole budget (`resetsAt`). An arm reserves `arm_window + grace_ledgers`; one that does
+   * new period starts with the whole budget (`resetsAt`). An arm reserves `arm_window + grace_ledgers + 1`; one that does
    * not fit is refused with `ArmBudget` (33). Arms may hold a pool for at most ARM_BUDGET_LEDGERS (4,320, about six
    * hours) in each ARM_BUDGET_PERIOD (17,280 ledgers, about a day). A sealed claim needs no budget.
    */

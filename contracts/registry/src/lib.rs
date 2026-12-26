@@ -26,12 +26,12 @@
 //! change under an arm lock the pool under a hold that only the owner lifts (`Guard.lock`); so does the owner's
 //! own freeze (`Guard.hold`, or a `forward` of a call in the freeze list).
 //!
-//! **Arm budget** (F19). Arming is permissionless, so the freeze it makes is bounded: each arm reserves
-//! `arm_window + grace_ledgers` of the pool's `ARM_BUDGET_LEDGERS` (4,320, about six hours) per
-//! `ARM_BUDGET_PERIOD` (17,280, about a day); an arm that does not fit is refused (`ArmBudget`, 33) until the
-//! period ends, with no owner action needed. A bond must be at least `MIN_BOND_BPS` (1%) of the bounty, so the
+//! **Arm budget** (F19). Arming is permissionless, so the freeze it makes is bounded: each arm reserves the most
+//! it can hold the pool, `arm_window + grace_ledgers + 1` ledgers (its own ledger through the first ledger anyone
+//! may lift it), of the pool's `ARM_BUDGET_LEDGERS` (4,320, about six hours) per `ARM_BUDGET_PERIOD` (17,280, about
+//! a day); an arm that does not fit is refused (`ArmBudget`, 33) until the period ends, with no owner action needed. A bond must be at least `MIN_BOND_BPS` (1%) of the bounty, so the
 //! budget always costs a griefer in proportion to the pool's bounty. An expiry's grace counts from the window's
-//! end, so once `arm_window + grace_ledgers` have passed since an arm, anyone can lift its freeze with one call
+//! end, so from `arm_window + grace_ledgers + 1` ledgers after an arm, anyone can lift its freeze with one call
 //! (`expire` on the open arm, `end_grace` on its grace hold). Sealed claims need no budget. `arm_budget(pool)`
 //! shows what is left.
 //!
@@ -98,7 +98,7 @@ pub const STRIKE_DECAY_LEDGERS: u32 = 720;
 /// Longest grace hold a registration may choose (about one day).
 pub const MAX_GRACE_LEDGERS: u32 = 17_280;
 /// The arm budget (F19): arms may keep one pool frozen for at most this many ledgers (about six hours) in any
-/// budget period. Each arm reserves `arm_window + grace_ledgers` of it when it starts; an arm that does not fit is
+/// budget period. Each arm reserves `arm_hold` of it when it starts; an arm that does not fit is
 /// refused (`ArmBudget`) until the period ends. A registration with a bond must fit one arm in it.
 pub const ARM_BUDGET_LEDGERS: u32 = 4_320;
 /// The budget period (about one day), starting at the first arm after the last period ended.
@@ -146,14 +146,14 @@ pub enum RegistryError {
     /// `arm` on a pool that is already frozen (by the owner, a found-broken claim, a proven loss, anyone); or
     /// `register` with a new Guard on a pool its last registration's Guard still holds (hold through the new one).
     Frozen = 29,
-    /// `terms.grace_ledgers` above `MAX_GRACE_LEDGERS`, or with a bond `arm_window + grace_ledgers` above
+    /// `terms.grace_ledgers` above `MAX_GRACE_LEDGERS`, or with a bond `arm_window + grace_ledgers + 1` above
     /// `ARM_BUDGET_LEDGERS` (one arm must fit in the arm budget).
     BadGrace = 30,
     /// `end_grace` on a pool whose Guard records no grace hold.
     NotInGrace = 31,
     /// `end_grace` before the grace hold's last ledger has passed.
     GraceNotOver = 32,
-    /// `arm` when the pool's arm budget for the period cannot fit this arm's `arm_window + grace_ledgers` (F19).
+    /// `arm` when the pool's arm budget for the period cannot fit this arm's `arm_window + grace_ledgers + 1` (F19).
     ArmBudget = 33,
 }
 
@@ -507,7 +507,7 @@ fn disarm(env: &Env, pool: &Address, r: &mut Registration, reason: DisarmReason)
     let g = GuardClient::new(env, &r.guard);
     // The grace hold's last ledger: from the reveal for a slash (its Wasm is public from then), from the end of the
     // window for an expiry (F19: a late `expire` adds no hold of its own, so an arm never holds the pool longer than
-    // `arm_window + grace_ledgers` before anyone may lift it; past that, `expire` lifts it at once).
+    // `arm_hold` ledgers before anyone may lift it; past that, `expire` lifts it at once).
     let until = match reason {
         DisarmReason::Slashed => now.saturating_add(r.terms.grace_ledgers),
         DisarmReason::Expired => arm.until.saturating_add(r.terms.grace_ledgers),
@@ -726,9 +726,15 @@ fn check_terms(env: &Env, t: &Terms) {
     if t.doc_url.len() > MAX_DOC_URL {
         panic_with_error!(env, RegistryError::BadDocUrl);
     }
-    if t.grace_ledgers > MAX_GRACE_LEDGERS || (t.bond > 0 && t.arm_window + t.grace_ledgers > ARM_BUDGET_LEDGERS) {
+    if t.grace_ledgers > MAX_GRACE_LEDGERS || (t.bond > 0 && arm_hold(t) > ARM_BUDGET_LEDGERS) {
         panic_with_error!(env, RegistryError::BadGrace);
     }
+}
+
+/// The most one arm can keep the pool frozen before anyone may lift it: its own ledger, the window, the grace, and
+/// the ledger after them (where `expire` or `end_grace` is first accepted). What an arm reserves of the budget.
+fn arm_hold(t: &Terms) -> u32 {
+    t.arm_window + t.grace_ledgers + 1
 }
 
 /// The arm budget as of `now`: (first ledger of the period, ledgers used). A period starts at the first arm after
@@ -1030,7 +1036,7 @@ impl Registry {
         }
         // F19: reserve the most this arm can keep the pool frozen before anyone may lift it (its window, then the
         // grace), within the pool's arm budget for the period.
-        let need = reg.terms.arm_window + reg.terms.grace_ledgers;
+        let need = arm_hold(&reg.terms);
         let (from, used) = budget_now(&env, &reg);
         if used + need > ARM_BUDGET_LEDGERS {
             panic_with_error!(&env, RegistryError::ArmBudget);
@@ -1177,7 +1183,7 @@ impl Registry {
     }
 
     /// What is left of `pool`'s arm budget now (F19): ledgers of arm-held freeze free in the current period, and
-    /// the ledger a new period (the whole `ARM_BUDGET_LEDGERS`) starts. An arm needs `arm_window + grace_ledgers`.
+    /// the ledger a new period (the whole `ARM_BUDGET_LEDGERS`) starts. An arm needs `arm_window + grace_ledgers + 1`.
     pub fn arm_budget(env: Env, pool: Address) -> Budget {
         let (from, used) = budget_now(&env, &load(&env, &pool));
         Budget { left: ARM_BUDGET_LEDGERS - used, resets_at: from.saturating_add(ARM_BUDGET_PERIOD) }

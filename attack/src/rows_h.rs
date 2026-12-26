@@ -399,7 +399,8 @@ fn junk_arm(w: &W, pool: &Address, n: u8) -> Result<i128, u32> {
 #[test]
 fn row34_arms_can_hold_a_pool_for_at_most_the_budget_in_a_day() {
     // A griefer arms junk on the demo terms and lets each arm expire, then ends the grace as soon as he may. Five
-    // arms fit the budget of 4,320 ledgers (5 x 732); the sixth is refused (ArmBudget, 33) until the period ends.
+    // arms fit the budget of 4,320 ledgers (5 x 733: window, grace and the ledger after); the sixth is refused
+    // (ArmBudget, 33) until the period ends.
     // On 57032af the sixth arm, and every one after, was taken: a near-permanent freeze for a doubling bond.
     let mut w = W::new();
     let sp = w.spawn(demo_terms(&w));
@@ -446,7 +447,7 @@ fn row34_the_budget_comes_back_when_the_period_ends_without_the_owner() {
     }
     assert_eq!(junk_arm(&w, &sp.pool, 90), Err(33), "ArmBudget");
     let b = w.reg().arm_budget(&sp.pool);
-    assert_eq!(b, Budget { left: 4_320 - 5 * 732, resets_at: t0 + 17_280 });
+    assert_eq!(b, Budget { left: 4_320 - 5 * 733, resets_at: t0 + 17_280 });
     w.advance(b.resets_at - w.env.ledger().sequence());
     let b = w.reg().arm_budget(&sp.pool);
     assert_eq!(b.left, 4_320, "a new period");
@@ -480,15 +481,16 @@ fn row34_an_expire_inside_the_grace_holds_only_to_the_window_end_plus_the_grace(
 
 #[test]
 fn row34_bonded_terms_whose_one_arm_does_not_fit_the_budget_or_bond_too_low_are_refused() {
-    // With a bond, arm_window + grace_ledgers must fit in the budget (4,320), and the bond must be at least 1% of
+    // With a bond, arm_window + grace_ledgers + 1 must fit in the budget (4,320), and the bond must be at least 1% of
     // the bounty. Without one, arming is off and a grace up to MAX_GRACE_LEDGERS is still taken.
     let mut w = W::new();
     let base = w.terms(BOND);
     let cases = [
-        (Terms { arm_window: 12, grace_ledgers: 4_309, ..base.clone() }, 30),
-        (Terms { arm_window: 4_321, grace_ledgers: 0, ..base.clone() }, 30),
+        (Terms { arm_window: 12, grace_ledgers: 4_308, ..base.clone() }, 30),
+        (Terms { arm_window: 4_320, grace_ledgers: 0, ..base.clone() }, 30),
         (Terms { arm_window: 720, grace_ledgers: 17_280, ..base.clone() }, 30),
-        (Terms { arm_window: 12, grace_ledgers: 4_308, ..base.clone() }, 0),
+        (Terms { arm_window: 12, grace_ledgers: 4_307, ..base.clone() }, 0),
+        (Terms { arm_window: 4_319, grace_ledgers: 0, ..base.clone() }, 0),
         (Terms { bond: 0, arm_window: 12, grace_ledgers: 17_280, ..base.clone() }, 0),
         // The bond is at least 1% of the bounty (MIN_BOND_BPS): 5 U on a 500 U bounty is taken, a stroop less is not.
         (Terms { bond: BOUNTY / 100, ..base.clone() }, 0),
