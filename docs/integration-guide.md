@@ -22,7 +22,77 @@ someone can still sign for and hand over. A role held by an account nobody can s
 Your pool, verifier and Guard must be Wasm contracts. Their code hashes are pinned at registration: if any of them
 changes, claims pay nothing and you register again.
 
-## Steps
+## The one command: `protect`
+
+`cli/bg protect` (the SDK package's `break-glass protect`) does steps 1 to 5 below on a vault or pool you deployed
+and control, in one run, and prints every transaction:
+
+| # | Step | What is sent |
+|---|---|---|
+| 1 | kit | `KitFactory.deploy_kit(you)`: your own Registry and Sandbox (skipped with `--registry` of a kit you have) |
+| 2 | canary | the verifier's canary, before the verifier exists: a deposit of 1 unit of the vault's asset to the verifier's precomputed address, or 1/1000 of your Comet LP shares |
+| 3 | verifier | the shipped verifier for the shape (vault assets per share, or Comet value per share with the pool's weights), at that address |
+| 4 | guard | `new_guard` (a `pauser()` or `get_controller` getter) or `new_role_guard` (`AccessControl`), with pause and unpause (Comet: `set_freeze_status`) |
+| 5 | role | the freeze role to the Guard: `set_pauser(guard)` (or `--setter`), `grant_role(guard, pauser, you)`, or Comet `set_controller(guard)` |
+| 6 | register | `register` with your terms; the bounty is escrowed from you |
+
+```sh
+cli/bg protect <vault|pool> --source <identity | env:VAR> --bounty 50 --bond 5 [--dry-run] [--shape pauser|role|comet]
+```
+
+- **Shapes.** Read from the target by simulation: `get_controller` (Comet), `pauser()` (an OZ vault with a narrow
+  pause role, as `contracts/examples/oz-vault`) or `has_role` (OZ `AccessControl`, as
+  `contracts/examples/oz-role-vault`). A stock OZ `Pausable` contract whose `pause` is gated by its Owner
+  (`#[only_owner]`; it answers `paused()` and `get_owner()`) is refused, with the reason: a Guard would have to
+  become the Owner (the whole admin, upgrades included), and OZ Ownable's two-step transfer needs the new owner to
+  accept. Give such a vault a narrow pause role first (an upgrade).
+- **Keys.** `--source` takes a Stellar CLI identity or `env:VAR` (a secret key in that environment variable), as
+  every other command. A secret on the command line is refused, and there is no default identity: protect signs as
+  the target's owner, admin or controller.
+- **`--dry-run`** lists all six steps, the role hand-over and `register` included, and sends nothing (the verifier address
+  it shows is an example: each run picks a fresh salt).
+- **Order, and resuming.** The role goes to the Guard (step 5) before `register` (step 6) because `register` checks
+  that the Guard holds the role at that moment (`NotPauser`, 5). The order cannot be swapped, so the run is
+  resumable instead. The ids are written to the state file (`--out`, default `.bg/protect/<target>.json`) after
+  every step. If a step fails, for example `register` after the role has gone to the Guard, run **the same
+  command again**: it reads the file, checks each finished step on chain, skips it, and sends the rest.
+- **Testnet only**, one key: no multisig or unsigned-XDR output yet.
+
+**Recorded on testnet, 26 Dec 2026** ([deployments/evidence/protect-2026-12-26.json](../deployments/evidence/protect-2026-12-26.json),
+20 of 20 checks). A throwaway key deployed three contracts of its own and protected each through the CLI with
+`--source env:VAR`. The dry run came first each time:
+
+| Shape | Target | Registry (its own kit) | Guard | register |
+|---|---|---|---|---|
+| pauser (OzVault) | [CAJAU57T...](https://stellar.expert/explorer/testnet/contract/CAJAU57TMQLELXTBGBLQUI3LHZR2YTJNFJZPDGTBZVKHKT23WPSX2AXW) | [CBPSC437...](https://stellar.expert/explorer/testnet/contract/CBPSC437CZLNYRUY37NRD576LA36E3J4NZDIY5AAQ7BKOFFN2WO4EQTD) | [CC2VXE5B...](https://stellar.expert/explorer/testnet/contract/CC2VXE5BVL6CPPWGCEZ4VGJ6BAROTIOYXKK3XVJDVIC7C7E7A3JB5HCU) | [fa541177...](https://stellar.expert/explorer/testnet/tx/fa541177062d5d9ba939d92df57a36fba1a2ffce918ade6c7449fc8daf8ae750) |
+| role (OzRoleVault) | [CCUNO556...](https://stellar.expert/explorer/testnet/contract/CCUNO556LTU7OAP3MBJCCIEEOPQIHKOBDRNKKLKEZCBW5OMFPJDKNE6S) | [CDPBML2Z...](https://stellar.expert/explorer/testnet/contract/CDPBML2ZRKUJTGLXO6YUKULBG2RJ3CRMAQ6RV5WT4AAB7JJT4O3M37MQ) | [CAK22MAQ...](https://stellar.expert/explorer/testnet/contract/CAK22MAQ5S7MK6UVRCJRIFBDYH4NVRBM7FWHDZMGAPYJOKMILQON622Y) | [e0dfeff9...](https://stellar.expert/explorer/testnet/tx/e0dfeff94fe470b643f21aa2deb2b3f793c5b6fede28b042d9f2236e3ef4d2e0) |
+| comet (Comet ef4cbfad) | [CBXBVZ32...](https://stellar.expert/explorer/testnet/contract/CBXBVZ324TLRCUSK6DQENDFPNECOJPKOJ7MRHOYWHGRNSBXBX2SCSY6F) | [CDWNY2YS...](https://stellar.expert/explorer/testnet/contract/CDWNY2YSGBMLA2Y3O7OZ3FMPGOJ3YTGWMODKXA6A2HKF3CZEHJRWWTWQ) | [CCJPBWB4...](https://stellar.expert/explorer/testnet/contract/CCJPBWB4ZC75D63MB5TM2ECZMHMYJZVYJ5IXPM45C2M2SHODWHGV6AG6) | [6a081c26...](https://stellar.expert/explorer/testnet/tx/6a081c26a0079f922e4342f90cca699e1537d966228263bf2b093b49fcb3f367) |
+
+On the pauser vault the first real run was given a bounty the key could not pay (50,000 XLM). It stopped at
+`register` (`Error(Contract, #10)`, the token's balance check) after the role had gone to the Guard. The same
+command with `--bounty 50` then resumed: kit, canary, verifier, guard and role were found done on chain and skipped,
+and only `register` was sent.
+
+### A walkthrough with a throwaway key
+
+```sh
+stellar keys generate bg-team --network testnet --fund         # a fresh testnet key; never reuse it elsewhere
+ME=$(stellar keys address bg-team)
+cli/bg faucet --token tusdc --amount 1100 --source bg-team     # test USDC from the deployment's SDEX offer
+# your own vault: the example OzVault, whose Wasm is on testnet; you are its owner and pauser
+VAULT=$(stellar contract deploy --network testnet --source bg-team --wasm-hash 78685dbe7a7739e7e903f8733612594303aa19b68fccb7faf53c1eb1f2bfc67e \
+  -- --owner $ME --asset CA7CIRFXARMNYA4ZVZQFMDH4PAK56GAD62SE6WIODHUUQOAJTCD7U5T5 --pauser $ME)
+stellar contract invoke --network testnet --source bg-team --id $VAULT \
+  -- deposit --assets 10000000000 --receiver $ME --from $ME --operator $ME   # 1,000 TUSDC of deposits
+cli/bg protect $VAULT --source bg-team --bounty 50 --bond 5 --dry-run   # the six steps, nothing sent
+cli/bg protect $VAULT --source bg-team --bounty 50 --bond 5             # sends them; ids in .bg/protect/
+cli/bg status $VAULT --registry <the registry it printed>
+```
+
+Without the Stellar CLI, put the key's secret in a variable and pass `--source env:BG_TEAM_SECRET`. To see a finder's
+side on the same vault, see [try-your-own-exploit.md](try-your-own-exploit.md).
+
+## The steps by hand
 
 | Step | Call | Signed by |
 |---|---|---|
@@ -34,8 +104,9 @@ changes, claims pay nothing and you register again.
 | 6. Keep it alive | `Registry.bump(pool)` | anyone |
 | 7. Watch it | `cli/bg watch <pool> --webhook URL`, or the OpenZeppelin Monitor config in [monitor/](monitor/) | you |
 
-The testnet KitFactory is in [../deployments/testnet.json](../deployments/testnet.json). `cli/bg register` does step
-5, the SDK has `newGuard` for step 3, and `contracts/cometkit` (`spawn`) does the whole sequence for a Comet pool.
+The testnet KitFactory is in [../deployments/testnet.json](../deployments/testnet.json). `cli/bg protect` does steps 1
+to 5 ([above](#the-one-command-protect)), `cli/bg register` does step 5 alone, the SDK has `newGuard` for step 3, and
+`contracts/cometkit` (`spawn`) does the whole sequence for a Comet pool of the demo.
 Full signatures: [API.md](API.md).
 
 **Terms you choose:** `bounty`, `full_at_bps` (the loss that earns the whole bounty), `min_loss_bps` (at least 10),
@@ -68,9 +139,12 @@ another, counted from the end of the last grace, and a new registration starts a
 
 **Watch your pools.** `cli/bg watch <pool>` (or `--all`) prints every `armed`, `claimed`, `disarmed`, `grace_held`,
 `pins_changed` and withdrawal event of your Registry, and your Guard's `freeze_held`, as it lands; `--webhook URL`
-POSTs each one as JSON. [monitor/](monitor/) has the same as an OpenZeppelin Monitor configuration (written from OZ
-Monitor's source; not yet run under the OZ Monitor binary). Call `expire` when an arm's window ends, and release a
-grace hold you judge harmless.
+POSTs each one as JSON. [monitor/](monitor/) has the same as an OpenZeppelin Monitor configuration, run on testnet on
+26 Dec 2026: the OZ Monitor v1.7.0 release binary (sha256 checked), one `--block` run per test ledger (6444802,
+6444804, 6445028) on the 882d526 deployment, reading testnet RPC through `rpc-shim.mjs`, a local pass-through that
+adds back the `getEvents` field `inSuccessfulContractCall` v1.7.0 still requires; all five event signatures matched
+and the webhook POSTs it sent are in `sample-webhook.json`. It has not been left running as a poller. Call `expire`
+when an arm's window ends, and release a grace hold you judge harmless.
 
 ## Role table per protocol
 
