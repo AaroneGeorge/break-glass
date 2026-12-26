@@ -22,3 +22,32 @@ console.log(describeCode(1003).text);
 
 The contract ids of the public testnet deployment are in the repository's `deployments/testnet.json`. The API is
 described in `docs/API.md`.
+
+## The command line (`break-glass`)
+
+The package ships the CLI (`cli/src/bg.ts`, run as `cli/bg` in the repository) as its `bin`. The command is
+`break-glass`, not `bg`: `bg` is a shell builtin, so `npx bg` would run the builtin instead.
+
+```sh
+cd sdk && npm pack                                   # the CLI and a copy of deployments/testnet.json go in the tarball
+mkdir try && cd try && npm init -y && npm install /path/to/break-glass-sdk-0.1.0.tgz
+npx break-glass --help
+npx break-glass health                               # the deployment's contracts are live
+npx break-glass list --pairs                         # spare pairs to try a claim on
+npx break-glass probe <pool> --wasm exploit_comet    # simulated, nothing sent
+```
+
+Outside the repository:
+
+- **Deployment.** It reads the copy of `deployments/testnet.json` bundled when the package was packed. After a
+  redeploy, pass the new file: `--deployment <file>` or `--deployment https://...` (fetched once and cached).
+- **Wasm.** A demo name (`exploit_comet`, `exploit_oz_vault`, ...) with no local build is fetched from testnet by the
+  sha256 the deployment file records, checked, and cached in `~/.cache/break-glass/` (`$XDG_CACHE_HOME`). Your own
+  exploit is a path.
+- **Keys.** Signing commands take `--source env:VAR` (a secret key in that variable) or a Stellar CLI identity name.
+  `probe`, `status`, `list`, `watch` and `health` need no key; `fund-exploit`, `faucet`, `keepalive` and `end-grace`
+  use a throwaway Friendbot key when none is given.
+- **Claim files** (the salts of open arms) and `protect`'s ids go in `.bg/` in the working directory.
+
+The finder's walkthrough is `docs/try-your-own-exploit.md`; `break-glass protect <vault|pool>` is the protocol side
+in one command (`--help` lists every command).
