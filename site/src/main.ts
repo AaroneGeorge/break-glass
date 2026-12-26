@@ -10,6 +10,7 @@ import "./style.css";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
 import { Chain, OUTCOME_TABLE, explainOutcome, toJson, units, type OwnPair, type Pair, type PairState, type StealPrep } from "./chain";
 import { DEFAULT_RPC, loadDeployment } from "./config";
+import { pairTaken } from "./pairs";
 import { RACES } from "./races";
 import { recordedRun, type RecordedRun } from "./recorded";
 
@@ -83,6 +84,8 @@ type ResultView = {
   /** The bond the arm actually took and the claim returned (stroops), from the chain's events; never the terms. */
   bondStroops?: string;
   frozen: boolean;
+  /** The freeze check of a paid claim; undefined for a record from before it. */
+  freezeBlocks?: boolean;
   explorer: string;
   claimTx?: string;
   armTx?: string;
@@ -117,6 +120,13 @@ function renderResult(v: ResultView) {
     $("r-formula").textContent = "";
     $("r-why").textContent = `One pool share lost ${pct}% of its value (${v.lossBps} basis points, measured on-chain). The reward is sized on that number.`;
   }
+  $("r-blocks-row").hidden = v.freezeBlocks === undefined;
+  $("r-blocks").textContent =
+    v.freezeBlocks === undefined
+      ? ""
+      : v.freezeBlocks
+        ? "The freeze blocks this attack: yes. The same attack, run again against the frozen pool in the same claim, took nothing."
+        : "The freeze blocks this attack: no. Run again against the frozen pool, the same attack still took value (or that run failed): this pool's freeze does not stop it.";
   const paid = xlm(v.paidStroops);
   $("r-paid").textContent = `${fmt(paid)} of ${fmt(v.bountyXlm, 0)} XLM: ${fmt(v.bountyXlm, 0)} × ${(v.lossBps / 100).toFixed(2)}% ÷ ${v.fullAtBps / 100}% (this pool pays the full reward at a ${v.fullAtBps / 100}% loss). ${bondBack(v.bondStroops)}`;
   setLinks([
@@ -182,6 +192,7 @@ function showRecorded(r: RecordedRun) {
     fullAtBps: r.terms.fullAtBps,
     bondStroops: r.claim.bond,
     frozen: r.protected.frozen,
+    freezeBlocks: r.claim.freezeBlocks,
     explorer: r.explorer,
     claimTx: r.claim.tx,
     armTx: r.claim.armTx,
@@ -431,8 +442,6 @@ function prepareStealSoon(l: Live) {
   l.prepPromise.catch(() => undefined);
 }
 
-/** Errors that mean someone else used this pair first. */
-const pairTaken = (r: { error?: string; errorCode?: number }) => [3, 21, 22, 23, 24].includes(r.errorCode ?? -1) || /#21\b|#3\b|#22\b|#23\b|ExistingValue|already exists/.test(r.error ?? "");
 
 async function switchPair(reason: string): Promise<boolean> {
   if (!live) return false;
@@ -573,6 +582,7 @@ async function onFreeze() {
         fullAtBps: d.terms.fullAtBps,
         bondStroops: bondOf(claim.disarmed?.bond ?? arm.armed?.bond),
         frozen,
+        freezeBlocks: o.paid ? o.freezeBlocks : undefined,
         explorer: c.explorer,
         claimTx: claim.hash,
         armTx: arm.hash,

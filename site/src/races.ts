@@ -3,10 +3,12 @@
 // with the finder's reveal, alternating which was sent first; each trial on a fresh protected pool, on the final
 // contracts. Sealed: a true race (nothing is frozen until the claim lands). Freeze first: the arm landed a ledger
 // before either was sent, so the thief always meets a frozen pool (by design, not luck).
-//   sealed  plain sealed claim with no arm (commit, wait a ledger, reveal): deployments/evidence/race-2026-12-25.json
-//           (baseline; ./run.sh --race on bf01d67, contracts of abbf2c6), quoted in docs/attack-report.md
-//   freeze  freeze first (arm, wait a ledger, claim_armed): docs/attack-report.md, row 4, attack run 6 on abbf2c6
-// History, not shown as trials: the prototype's plain sealed claim lost 8 of 16 (docs/spike/RESULTS.md, E5, 18 Dec).
+// Both sets: deployments/evidence/race-2026-12-26.json (./run.sh --race on d23c6ad, the contracts of the 882d526
+// deployment), quoted in docs/attack-report.md (race baseline).
+//   sealed  plain sealed claim with no arm (commit, wait a ledger, reveal): baseline, thief 8 of 16
+//   freeze  freeze first (arm, wait a ledger, claim_armed): freezeFirst, finder 16 of 16
+// History, not shown as trials: race-2026-12-25.json (bf01d67) had the baseline thief at 11 of 16; the prototype's
+// plain sealed claim lost 8 of 16 (docs/spike/RESULTS.md, E5, 18 Dec).
 
 export type Race = { first?: "claim" | "thief"; winner: "finder" | "thief"; claim?: string; thief?: string };
 export type RaceSet = { key: string; title: string; how: string; when: string; source: string; doc: string; anchor: string; runs: { label: string; races: Race[] }[]; note: string };
@@ -16,63 +18,63 @@ export const RACES: RaceSet[] = [
     key: "sealed",
     title: "Plain sealed claim, no freeze",
     how: "commit a hash, wait one ledger, reveal the attack",
-    when: "Testnet, 25 Dec 2026, final contracts (commit abbf2c6)",
+    when: "Testnet, 26 Dec 2026, final contracts (deployed from commit 882d526)",
     source: "docs/attack-report.md, race baseline",
     doc: "docs/attack-report.md",
-    anchor: "race-baseline-the-same-thief-without-an-arm",
+    anchor: "race-baseline-two-ready-transactions-in-the-same-ledger",
     runs: [
       {
         label: "baseline",
         races: [
-          { first: "claim", winner: "thief", claim: "abd97ee333348a612ae286f84f2541fad67baa018e8804dea852e053a55653a4", thief: "48377bdb02c29c867c94e33f86a161a4c69f49b3182b63dc4460c6536ed3f73e" },
-          { first: "thief", winner: "thief", claim: "d5a485e1a674a63e5127180d984ab3454181cec32a35bae70facefcec70b51a1", thief: "2d9588ecb4182a74385c0d7e159b060e447a6a3efe5fde9438c5ce44e1307362" },
-          { first: "claim", winner: "thief", claim: "bcd4744ea4b11716b10ce39d21a7ceeb593b0aa42c8778dc00d1e67b60caf6b6", thief: "fb38ca8366e87d9437e2477ca3a2333d3b88b12d68eb186a8292d0d478a8e85b" },
-          { first: "thief", winner: "thief", claim: "73e71ab8ebaa0b1d191befe2018f07512eebc4a24f4911cc463fc3ca8c62ea0b", thief: "8050a48860a77b9964e8fb45d1970b00ab353e7710b2ffff930d228bf6912c38" },
-          { first: "claim", winner: "finder", claim: "b145c84e803d68e0c6f2618dafe6c0c155083a9b48aa89be9ccaca36830402a0", thief: "c348044a8f881602cae0735e494d8158cf9a36dad73df06c06c454027abe1562" },
-          { first: "thief", winner: "thief", claim: "715a8d3097be9126c27e622c6f76e9f737cbbda447c2ec8dd5c45f2afba19d4d", thief: "9454a7741c81c0e48cd799f00db637db4b6fb8b066af6cb238e83cfac4e81624" },
-          { first: "claim", winner: "thief", claim: "7017eb38232780ef1863a6eadef7f873110d53afeceb05d565534cb1a64123ea", thief: "dcbad6d298fc38c53a1181e0f87e566c96f57f40b3e2cfa7755eb22774dc6aee" },
-          { first: "thief", winner: "finder", claim: "1e231eb58be6338fd4fae1398759d7e233b844890766b9169a7cd1c7174dad92", thief: "63c9bfe575c36ce6eff41f8df30450a552868ded9d57b0b7ffc5869c0fa90ca7" },
-          { first: "claim", winner: "finder", claim: "3644ba223662db31f1417ef1be97eebbe13d987b24675a3aef1087ff076f9681", thief: "e1cb05666c363ad773f9aa2e67617900229ea9babe280cacf9605dce4b0765ab" },
-          { first: "thief", winner: "thief", claim: "4833be498d1adb4bd5573a752b27a32e9a877f762e0f787f99441f601e6ceeda", thief: "3615c63d3db9bc1b8f3a7718c258445afcc8c006ee469cea818f2eaad2c5f110" },
-          { first: "claim", winner: "thief", claim: "2863e24bbebf961ab8c00d4d5a82f0b5d0de84c9ae077604d14162305c200c41", thief: "55bda73a73588b97a27023122a146c427ba3a9ffd7921521b74a80c52b6b6060" },
-          { first: "thief", winner: "thief", claim: "d9d759cc436eb87300b9502c25e4352458358cdb02c091e05c4f9ce1b0afc313", thief: "5406a1aa8dfc9dffe7aa22804e824b4aecf42253fdead09811c89ba812a9e74a" },
-          { first: "claim", winner: "thief", claim: "2c5011304725407160e3aa0e6f8b759cbee848d30d07bc3ef7c2de7c838c8a26", thief: "11a3d8e1452cf4dd67a5c3a10abcd2f76a1db19455c508b7e0b66802eb85eea5" },
-          { first: "thief", winner: "thief", claim: "c7ca710c8d0cec922602609cba2c03c80d0291442db56c06b0d400a712957ed9", thief: "a0d8955e0bccf44b324afc0f769b0076eac2fba6e3d529a97146a0e898ca4f63" },
-          { first: "claim", winner: "finder", claim: "f9937ed3c19373187baea3042032ef6b95c9b3cae048151d195979519566918f", thief: "086126a3ac12df4ef157ec5d03bda70addd7e6b6f09d78dc1f3b8ad9ea4efee7" },
-          { first: "thief", winner: "finder", claim: "89528a53e050920c4f932da67ddbdf78cc3b728462bf5f7cad97fd5c29a029f6", thief: "c7812ab3e78804e4d33a89467f6f23320fa3ca25f76474ec8ba8206cf68cdee9" },
+          { first: "claim", winner: "thief", claim: "8a4ae2e7d26367c13e4bb9e5942007f1c80b1f25edf9ce92e50334b35339607f", thief: "99ee49dc99d0661d0469db2846e2eeafc3276e8752fbb564d4e47c18232fd048" },
+          { first: "thief", winner: "finder", claim: "012db4e0c1cd5bd36b959d6c647acd6f244635b920c15a8c94c1879932409ee7", thief: "ac477203a1a8ecc82137204dbe36eb563f13694c02ed8679572f4311dafad4b7" },
+          { first: "claim", winner: "thief", claim: "1319bbc99a9d7f64d32b427244edd27cb2ca5fdfacab53aeeb5657426a73dfb1", thief: "fdb43bbffee9e84e057e940860edd047527083d78caab1ebc2e9301edbbebc98" },
+          { first: "thief", winner: "thief", claim: "0a7ffc0e0826ffd43a882effc37df62987cab0d7e92eb53a47264b1b6906b929", thief: "01e257d0faa20f1fd5b410d4a4a465df84dfd7f27c2e6ff21fe0c604d6f91df3" },
+          { first: "claim", winner: "thief", claim: "6b7d54467a19ae43a77b48112b6d6482193b17c71adec433ac0a484bce6e6f34", thief: "20fda70ac05ca2ca5be28c5a16c642001a63bdd0c24e2559e68b3092151f7682" },
+          { first: "thief", winner: "finder", claim: "6dff171b25c9ddfd5729fc24b0282e533d05a3499ce06bfd5a22bf45d32fa21a", thief: "ef9daccd311c7137400bab815ec0bcc470c0601abbd7a29b884104c6389d5268" },
+          { first: "claim", winner: "thief", claim: "ea44e8f00118105569af407de88923bbb5bc7474408bfbfd897c145374d0fe02", thief: "d25aea6156eb96e80182723d1047db869b7e505f533f7f4f35a7c24b658508a2" },
+          { first: "thief", winner: "finder", claim: "cb7f98d5e32c8104ca2ef94a85e7031a6b70ee1013d40db26c484862501ee135", thief: "c1569d148c344ce7913b2cdd550bc3f5436c5e1e0570d0edfbaa0905fd5255e2" },
+          { first: "claim", winner: "finder", claim: "a4c3785811e86d759f5dcc52de7e81243033d479ab30990c359371ba73597f48", thief: "15841946b1f4e3109a8303c20f0c97b3278a3cc49b87706f33d4b6480349de2b" },
+          { first: "thief", winner: "thief", claim: "03e6ab9d5fff92ad040b3d243e4095f5156c9edc3c34c0f9785a355bea5c2123", thief: "5f76b5badbac06d428b77e46b9dcf2f837390d6d63ce9f139be690dedb036e6b" },
+          { first: "claim", winner: "finder", claim: "b8613d522738a30f2b6bace8a4f5690f1559844e698057718e035605318227d1", thief: "9218755c3892cd5c4ef7508ace3b9a43e147e9293963ea6b5fb370c68d06d1cd" },
+          { first: "thief", winner: "finder", claim: "9c0f031f6de2eaff71e4fdef735b3b7b384a174ae78a87767d67965e16613ef3", thief: "a326903f5effce56ed66ed75f7ae781a90110d55649ec831070aab3d898a3c9e" },
+          { first: "claim", winner: "thief", claim: "7b75548acf353ae0dd615c41e4d64629447ded6c1fbb09b6e664dff70dde5920", thief: "b3fa11ed9ca2a6a90baceb4295c2f58d78fd14f7ea1d0256d1aabb7bf2f6aba1" },
+          { first: "thief", winner: "thief", claim: "b0bdeac0de8541b094df01871b516c07167de526b9f0d17157b7eee4ff8dd8b1", thief: "b4f5897fa87d654b69c33379f670018e39f1854a020674ee65e82c01d6cac0be" },
+          { first: "claim", winner: "finder", claim: "60ce4c3c9c83081df9fe5a1e216d887d2bfa6c18bf9daf80f1d939e1be879c62", thief: "837587fab16951a89981a9bad904036f772d509a5af7c6e212c2d8a88245d0d0" },
+          { first: "thief", winner: "finder", claim: "1b45e2de2898e12dc6df3dde2c21dcd3f3df7a5ec9b5dda020c0062b44fe3b0d", thief: "ca2ca43aa6419a78df9a894884f3e01d1161ae696c43103e1351dca05bfd2a61" },
         ],
       },
     ],
-    note: "Every pair landed in the same ledger, so the order the network applied them in decided. When the thief's run applied first, the pool was drained and the claim read 1003 (already broken: frozen, nothing paid). An earlier prototype (spike code, 18 Dec 2026) lost 8 of 16 the same way.",
+    note: "An upper bound for a copier who reacts with one transaction: this thief was signed in advance, and testnet has no public mempool, so a real copier would first have to see the reveal. Transactions in one ledger are ordered by hash, not by fee or arrival; 15 of 16 pairs landed in the same ledger. When the thief's run applied first, the pool was drained and the claim read 1003 (already broken: frozen, nothing paid). The run of 25 Dec 2026 (race-2026-12-25.json) had the thief at 11 of 16.",
   },
   {
     key: "freeze",
     title: "Freeze first (Break Glass)",
     how: "arm: deposit and freeze at once, wait one ledger, claim",
-    when: "Attack run 6 on testnet, 25 Dec 2026, commit abbf2c6",
-    source: "docs/attack-report.md, row 4",
+    when: "Testnet, 26 Dec 2026, final contracts (deployed from commit 882d526)",
+    source: "docs/attack-report.md, race baseline (both modes)",
     doc: "docs/attack-report.md",
-    anchor: "row-4-freeze-first-against-a-pre-signed-thief",
+    anchor: "race-baseline-two-ready-transactions-in-the-same-ledger",
     runs: [
       {
-        label: "attack run 6",
+        label: "freeze first",
         races: [
-          { first: "claim", winner: "finder", claim: "cb39298e6fe3d2fee717e3a9217f1d167c214ddbbc1b82e2c287ee82a336515f", thief: "48bde5c72a9f5e1e92e5aef7900b98c4b56c0fd148a15f040e41bfd70bbf4555" },
-          { first: "thief", winner: "finder", claim: "697ffc368e0ea0a90dd99231480fbeb9c6389f8f186f9197fe5c6eb6f4b27082", thief: "f4d30a025b78517ffb305836d8d963c83ac16033e78d61639bb92054f42558e4" },
-          { first: "claim", winner: "finder", claim: "4caec23cbdb4afc10513f4869bc9a95a00238dc9b57868a0d0d5c792352f8608", thief: "7be57a54f444a6690f7b414f83f297d39d322097dc8790cb3abd23a4aabe5133" },
-          { first: "thief", winner: "finder", claim: "9c2555fea39b435c27f97e33aa243fe890e01b4ceb307b84f5eee9453e52922f", thief: "2f3263267aae2c4be5d36a229748d2279e188827dd21b9072999b7544a95dae9" },
-          { first: "claim", winner: "finder", claim: "80d2526e5014f16f1e69d12a892ed773920cce6e8c1d6f92375ea2a5fdb55600", thief: "30f851e0082fe057f569e26feba9d25e56484aa2a20029ba0939f710e600b80b" },
-          { first: "thief", winner: "finder", claim: "673e9711b2731651eba6b6a289b30cf7e21bf8c8acd885cc4912706831404353", thief: "d32941471b2844fdf196f52dfe1d3fd2f16a2ce3ed803a86fe09fe00c9534b6b" },
-          { first: "claim", winner: "finder", claim: "86d7a7fe6fa20252a4a7d1beba7674dee9f61f6cdf1caeaf542b7a3c8e08ecb5", thief: "d166a4e8cafc343b4ee733ff3034bb5de60aa024b04c469cc55cbc3ae950bf42" },
-          { first: "thief", winner: "finder", claim: "f8d5ebee43a1447c4d0645191985c4c88826505d43f64708929438f2bc145e50", thief: "a10c157906d0c30e05865406e5e7139aef05aeb8a268084699348af56257bae2" },
-          { first: "claim", winner: "finder", claim: "14b853cada47eb8e38699d3f17da1e202070c9f0ad2bef58e7fddc759bb2dcb8", thief: "f9039cabffc27966ca01246a37ccfc715bb7a3effcca0fdc9f256bb6aaaf2c6f" },
-          { first: "thief", winner: "finder", claim: "63a7330069894767985ea946a1d27036d6f28fc08f116619a020017cbb278933", thief: "66f9006505db09434f8529bef6bd4e9404dd359bb816bf28ea01c98c600755bf" },
-          { first: "claim", winner: "finder", claim: "4f50f29f7e8e90f5e9a22e0f732812c65f7cd8086d8be34ace605ef273e5c0ec", thief: "91d66b8d165de9f4596f496f6fa1ac766d85dd17b9c818948c7866071e907237" },
-          { first: "thief", winner: "finder", claim: "4601550eda32711b088fcae5e919b4214c11f62277d9b74175e62b2c0e3114b0", thief: "906c69a10e442dbf8593fbf2354560a39711f2f98212b5e7d0e5296c300b47ba" },
-          { first: "claim", winner: "finder", claim: "1ecbf5d9222ff346029ec617cfab4ddb4dfd7cd49ab9bc339110c31b82795db7", thief: "253cf3a64e2d85ca4e83d9653e75ed3d11e056a130b109630c81c64ca66d3423" },
-          { first: "thief", winner: "finder", claim: "f892cdca2d8a927b11c535b51e13b0795ea72a6844c69dc7ffbefb7a52a9c287", thief: "fde0d096cb6819180e64745e3ca30fb5e877d59db69c9057040415054cc4b22b" },
-          { first: "claim", winner: "finder", claim: "7ff182225295838083ff00a5b0654e5467e3054afec013331e7d5451f13bb745", thief: "46b8b96ab03a9dcc240e178f81868b6b8d56035d399ed772e455b7640278be8f" },
-          { first: "thief", winner: "finder", claim: "517d8b97a46f51e8eb7a6a62672bbf31497589465b3ea17c122e018c568f9d28", thief: "5267bee7bc88fd5bc74b8529850c26e8517a9b45c5d851ce8f6b166525aeb780" },
+          { first: "claim", winner: "finder", claim: "8d08e1a2b3a2264626702e0fe796b00d9af89170de376f8f776f5e1365999d9d", thief: "8e8477694ee89be40f1900d2c5ed6d7794f3e64b216ee2a05d40f426c4a527cb" },
+          { first: "thief", winner: "finder", claim: "a42f8651ef69c9d7582f3c67138757d6749232b83b3d32f4eedda9682e775f88", thief: "11ec83b389945734cdd100b5832e6365dc101fb0114d8e06fe27043a37f6b8a5" },
+          { first: "claim", winner: "finder", claim: "bee6357fb9973c690794bf687ac0fe7fe5becc549be37c66f915e713efb49e18", thief: "59adeebfa21ebef4908f6bd2ba1c2ceebfc96df1d506eca4dd70df60be2015a9" },
+          { first: "thief", winner: "finder", claim: "3be3a8f0a76177f82650043c7cc4dac77df38318d9df61699669e6055b929d3c", thief: "27ad1c738852ef8671aeb538009f605320745a2c7d8563d6f90a6403abdc8c47" },
+          { first: "claim", winner: "finder", claim: "a4335b21f0a1b49602793e75a74d96ea368ce2a9596b38c33ef7afa3c5117d23", thief: "87001c7e4515c6867cee789cdbba786711ad996dd77744234a4de0f90eb9996f" },
+          { first: "thief", winner: "finder", claim: "14a794b330e3c49238b1c6ea5d75e2379dfabb58d617371422c9d9c1a2ceb891", thief: "f23faf996f504a81d0a8358c52703723af3db668972a2dc9aca40f7088378f51" },
+          { first: "claim", winner: "finder", claim: "fd3e02fb574e4cc2d1e2dc0fd83ecd1f1fcb33578766ae696f31714f2fe1c0a8", thief: "734839802851932cf810143a29f951219dec2f25b7faf2995cc97d2e7c87775a" },
+          { first: "thief", winner: "finder", claim: "5da95baddb4eca8ee305a12e1ac7fe806754069fde1c3c15ec80234c1c99a56e", thief: "df6fda425f5977cfe72b1b6821ea481dfd227706432d5a490f7898f78c32fe55" },
+          { first: "claim", winner: "finder", claim: "1a31501bc96aed9813582be9481a73e105a72136f9eb3731882770b58fb078bf", thief: "9a09206e281acb9343f769c4c219d9a6b34da3b70c22920ad17acd506708e97e" },
+          { first: "thief", winner: "finder", claim: "b50880180a992dd4c153a7f3308744a141c87ef2f9ca71045525bf3a13cb3f9b", thief: "cbcfe1f44d7a60b99940d8f095986cac7c411ee6f56c33b3d9329b75ee55081a" },
+          { first: "claim", winner: "finder", claim: "39befa397b6f57e5caee03b112955e06a418458b1a47fe3fce64233612a2f582", thief: "dbad8229a5fec3607c3bb12b2d36ab740ece9a60203eaa3cfd200a770af53300" },
+          { first: "thief", winner: "finder", claim: "58eca25a3f36fbe45c42d8d7f838af6708965298a271a91e67c52ed75b5355c4", thief: "f00dc635d57cc2e1d252366d2bb207442dde71834e9979ece6400e43880d7a85" },
+          { first: "claim", winner: "finder", claim: "4df090e781049f1d50eeb2bfeaf5808a81dc1dec40dcafa4e6afc9ca5cc55fac", thief: "afb41e9ca86e08742afc6ae5291b19d57b273914e692ba86f8e042e0e9a383b0" },
+          { first: "thief", winner: "finder", claim: "c2863a1c8663ec12ec35a042425bdfc6db053de5d597c5baa5b9511f476b0865", thief: "2108928afc223496955206518dc152487d9c3a7c3669968eb5ee1204c40820ae" },
+          { first: "claim", winner: "finder", claim: "fa3226fc4da272fd8e007c0cc486d8cd78c09673e3f548ba851cca86be21968d", thief: "8b62b09a4ab88a36da466c3c7077f918a6ad83f492c11366cb5edff18043260c" },
+          { first: "thief", winner: "finder", claim: "7e9dea1ec06dc8b860c7818755340ec28e14152ceb120b5035634efdd4b266ba", thief: "6a6f450d4d95b753a67dcea6ec3016893953fe9e41423597af8d96e6c02c3593" },
         ],
       },
     ],

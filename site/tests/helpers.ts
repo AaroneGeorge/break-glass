@@ -11,8 +11,8 @@ export function watchPage(page: Page) {
 }
 
 /**
- * The three clicks of the live path on whatever pair the page is using: the attack on the unprotected pool,
- * "Freeze and claim", the thief. Returns the page's probe (measured waits, hashes) after the last click.
+ * The three clicks of the live path on whatever pair the page is using: the attack on the unprotected pool
+ * ("Run live on testnet"), "Freeze and claim, live on testnet", the thief. Returns the page's probe (measured waits, hashes) after the last click.
  */
 export async function threeClicks(page: Page, clicks: string[]) {
   const { expect } = await import("@playwright/test");
@@ -38,6 +38,8 @@ export async function threeClicks(page: Page, clicks: string[]) {
   // On the card itself: what the claim erased, and why that paid.
   await expect(page.locator("#right-sub")).toContainText("throwaway copy: 1,000 → 885.44 TUSDC, then erased");
   await expect(page.locator("#right-copy")).toHaveText("The erased copy lost 2.41%, so the finder was paid.");
+  // The freeze check of the claim: the same attack, run again on the frozen pool, took nothing.
+  await expect(page.locator("#r-blocks")).toContainText("The freeze blocks this attack: yes");
   await expect(page.locator("#stage-line")).toBeInViewport({ ratio: 1 });
 
   // Click 3: the thief.

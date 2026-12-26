@@ -146,7 +146,9 @@ export class Chain {
     for (const p of shuffle(this.d.pairs.filter((p) => !skip.has(p.id))).slice(0, 12)) {
       try {
         const s = await this.readPair(p);
-        const ok = this.untouched(s);
+        // A pair frozen by anyone (an owner hold, or a grace hold after someone else's arm) is never picked: its
+        // arm would be refused with #29 Frozen.
+        const ok = this.untouched(s) && !(await this.isFrozen(p)).frozen;
         onTry?.(p, ok);
         if (ok) return { pair: p, state: s };
       } catch {

@@ -51,8 +51,11 @@ b { font-weight: 600; }
 
 /* Stage */
 .stage { margin-top: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 18px 26px 26px; }
-.stage-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin-bottom: 14px; }
+.stage-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 10px; }
 .stage-head h2 { margin: 0; font-size: 22px; }
+.cta { margin-left: auto; order: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.btn-cta { padding: 8px 18px; box-shadow: 0 0 0 3px var(--glass-soft); }
+.cta-or { font-size: 13px; color: var(--muted); }
 .stakes { margin: -4px 0 12px; font-size: 15px; color: var(--muted); }
 .stakes b { color: var(--text); }
 .mode { margin: 0; font-size: 14px; padding: 3px 10px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line); }
@@ -61,7 +64,7 @@ b { font-weight: 600; }
 .labels { font-size: 14px; color: var(--muted); margin: 8px 0 0; max-width: 860px; }
 .pools { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 @media (max-width: 720px) { .pools { grid-template-columns: 1fr; } .stage { padding: 18px; } }
-.pool { position: relative; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 22px; display: flex; flex-direction: column; gap: 8px; transition: border-color 0.3s, background 0.3s; }
+.pool { position: relative; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 22px; display: flex; flex-direction: column; gap: 6px; transition: border-color 0.3s, background 0.3s; }
 .pool-tag { font-family: var(--font-heading); font-size: 15px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .protected .pool-tag { color: var(--glass); padding-right: 84px; letter-spacing: 0.03em; }
 .pool-num { display: flex; align-items: baseline; gap: 10px; }
