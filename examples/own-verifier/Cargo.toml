@@ -1,0 +1,26 @@
+# A protocol's own verifier, checked with the Break Glass conformance crate, outside the Break Glass workspace.
+# The empty [workspace] table keeps the repository's root workspace from claiming this package: build and test it
+# from here (`cargo test`), the way a protocol would in its own repository.
+[package]
+name = "own-verifier-example"
+description = "A toy share pool, a verifier written from docs/verifier-template.md, and the conformance check run on it"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[lib]
+doctest = false
+
+[dependencies]
+soroban-sdk = "=30.0.0"
+bg-iface = { path = "../../crates/iface" }
+# From outside this repository, use the git form instead (the repository is public from the submission on):
+# bg-iface = { git = "https://github.com/AaroneGeorge/break-glass", rev = "<commit>" }
+
+[dev-dependencies]
+soroban-sdk = { version = "=30.0.0", features = ["testutils"] }
+bg-verifier-conformance = { path = "../../crates/verifier-conformance" }
+# bg-verifier-conformance = { git = "https://github.com/AaroneGeorge/break-glass", rev = "<commit>" }
+
+[workspace]

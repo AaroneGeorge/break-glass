@@ -68,3 +68,20 @@ jobs:
         run: ./scripts/gen-bindings.sh && git diff --exit-code bindings/ sdk/src/bindings/
       - name: attack fixtures are current (the committed Wasm equals a rebuild)
         run: CHECK=1 attack/fixtures/build.sh
+
+  own-verifier:
+    # examples/own-verifier: a standalone project outside the workspace (its own [workspace] and Cargo.lock) that
+    # runs the conformance crate on a verifier of its own, the way a protocol would from its own repository.
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: examples/own-verifier
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+          components: clippy, rustfmt
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
