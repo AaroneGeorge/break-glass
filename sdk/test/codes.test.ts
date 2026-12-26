@@ -121,7 +121,7 @@ test("explainOutcome: one sentence", () => {
     explainOutcome(decodeOutcome(["Paid", 120_500_000n, 241, true, true])),
     "Paid 12.05 XLM for a 2.41% loss; the pool is frozen. The same attack run against the frozen pool took nothing: the freeze blocks it.",
   );
-  assert.match(explainOutcome(decodeOutcome(["Paid", 500_000_000n, 10_000, true, false])), /still took value from the frozen pool .*does not block it\.$/);
+  assert.match(explainOutcome(decodeOutcome(["Paid", 500_000_000n, 10_000, true, false])), /still took value from the frozen pool .*not shown to block it\.$/);
   assert.equal(REGISTRY_ERRORS[33], "ArmBudget");
   assert.equal(CODE.FREEZE_FAILED, 1010);
   assert.equal(fmtBps(1000), "10%");

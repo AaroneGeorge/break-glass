@@ -186,7 +186,8 @@ export function payoutFor(bounty: bigint, lossBps: number, fullAtBps: number): b
 
 /**
  * The Registry's `Outcome`, decoded. `freezeBlocks` is the freeze check of a paid claim: the same exploit, run again
- * against the pool frozen, took nothing (true), or still took value / the pool could not be frozen (false). It is
+ * against the pool frozen, took nothing (true), or still took value / the pool could not be frozen / that run failed
+ * in another way (false). It is
  * undefined for an Outcome recorded before the Registry had the check (three values).
  */
 export type Outcome =
@@ -226,7 +227,7 @@ export function freezeCheckText(freezeBlocks: boolean | undefined): string {
   if (freezeBlocks === undefined) return "";
   return freezeBlocks
     ? "The same attack run against the frozen pool took nothing: the freeze blocks it."
-    : "The same attack still took value from the frozen pool (or the pool could not be frozen): the freeze does not block it.";
+    : "The same attack still took value from the frozen pool (or the pool could not be frozen, or that run failed): the freeze is not shown to block it.";
 }
 
 /**
