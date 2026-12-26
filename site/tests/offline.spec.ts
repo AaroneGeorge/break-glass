@@ -1,15 +1,19 @@
 // E3 (b): the recorded run works with every network call blocked. Only the page's own static files load; every
 // request to another host (RPC, Friendbot, explorer, fonts CDN if any) is aborted and counted.
 import { test, expect } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { watchPage } from "./helpers";
 import { PAIR_TAKEN_CODES, pairTaken } from "../src/pairs";
 
 const oz = JSON.parse(readFileSync(new URL("../../deployments/evidence/oz-vault-2026-12-26.json", import.meta.url), "utf8"));
 const role = JSON.parse(readFileSync(new URL("../../deployments/evidence/oz-role-2026-12-26.json", import.meta.url), "utf8"));
+// The main build bundles deployments/canonical.json (the final code's canonical run) when it exists, else the E0
+// recording labelled "spike code".
+const canonicalUrl = new URL("../../deployments/canonical.json", import.meta.url);
+const canonical = existsSync(canonicalUrl) ? JSON.parse(readFileSync(canonicalUrl, "utf8")) : undefined;
 
 /** "The deposit went back to the finder." for a record without a `disarmed` event (the E0 recording), or "The 5 XLM
- * deposit ..." when the build bundles a record that has one (deployments/canonical.json, once it exists). */
+ * deposit ..." when the build bundles a record that has one (deployments/canonical.json). */
 const BOND_BACK = /^.* The (\d+(\.\d+)? XLM )?deposit went back to the finder\.$/;
 
 test("recorded run renders at 0 s with all network calls blocked", async ({ page, baseURL }) => {
@@ -26,6 +30,10 @@ test("recorded run renders at 0 s with all network calls blocked", async ({ page
   await page.goto("./");
   // Recorded numbers are on screen without any network answer.
   await expect(page.locator("#mode-line")).toContainText("Recorded run");
+  // The first screen names the code it recorded: the canonical run's date and commit, or the spike recording.
+  if (canonical)
+    await expect(page.locator("#mode-line")).toHaveText(`Recorded run, ${canonical.date.slice(0, 10)} ${canonical.time}, final code, commit ${canonical.commit.slice(0, 8)}`);
+  else await expect(page.locator("#mode-line")).toContainText("spike code");
   await expect(page.locator("#left-num")).toHaveText("885.44");
   await expect(page.locator("#right-num")).toHaveText("1,000.00");
   await expect(page.locator("#pool-right")).toHaveAttribute("data-state", "frozen");
@@ -61,8 +69,10 @@ test("recorded run renders at 0 s with all network calls blocked", async ({ page
   await expect(page.locator("#r-paid")).toContainText("12.05 of 50 XLM");
   // The E0 recording has no `disarmed` event, so no bond amount is claimed for it; a bundled canonical record has one.
   await expect(page.locator("#r-paid")).toHaveText(BOND_BACK);
-  // The E0 recording predates the freeze check, so the card shows no freeze check line for it.
-  await expect(page.locator("#r-blocks-row")).toBeHidden();
+  // The canonical record carries the freeze check (claim.freezeBlocks); the E0 recording predates it, so the card
+  // shows no freeze check line for it.
+  if (canonical) await expect(page.locator("#r-blocks")).toHaveText("The freeze blocks this attack: yes. The same attack, run again against the frozen pool in the same claim, took nothing.");
+  else await expect(page.locator("#r-blocks-row")).toBeHidden();
   await expect(page.locator("#steal")).toBeVisible();
   await expect(page.locator("#steal-text")).toContainText("Error(Contract, #14)");
   // The health banner says the network is unreachable and points at the recorded run.
