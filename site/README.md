@@ -67,5 +67,6 @@ fails the test. Live results are saved to `smoke-runs/`. E0 (history, spike cont
 ## Hosting (Cloudflare Pages)
 
 `./deploy-pages.sh` installs, builds and runs the offline test, then stops. It publishes to
-`break-glass.pages.dev` only with `CONFIRM_PUBLIC=1`, and it needs `CLOUDFLARE_API_TOKEN` and
+`break-glass-soroban.pages.dev` (Pages project `break-glass-soroban`; `break-glass.pages.dev` is someone else's)
+only with `CONFIRM_PUBLIC=1`, and it needs `CLOUDFLARE_API_TOKEN` and
 `CLOUDFLARE_ACCOUNT_ID` in the environment. They are never written to a file.
