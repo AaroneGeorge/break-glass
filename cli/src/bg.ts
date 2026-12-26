@@ -83,8 +83,9 @@ Finder:
                                          already made, no new one). Under someone else's arm a sealed claim goes
                                          ahead only with a commitment no newer than the arm (if paid, that arm
                                          ends Superseded, bond back); --exploit claims by address
-  probe/claim print "freeze blocks this attack: yes/no": the claim runs the exploit once more with the pool
-  frozen, and a "no" means the pool's freeze does not stop it
+  probe/claim say whether the freeze blocks the attack: a paid claim runs the exploit once more with the pool
+  frozen, and a "no" means the pool's freeze does not stop it. A bond whose recipient cannot receive it (no
+  trustline, say) is kept in the pool's escrow
   expire <pool>                          after the arm window (the freeze never ends on its own): bond to the
                                          protocol; the arm's freeze becomes a grace hold for terms.grace_ledgers
                                          (lifted at once when the terms have no grace; an owner's hold stays), or
@@ -314,12 +315,17 @@ function check(r: TxResult, what: string, registry = what !== "fund-exploit") {
   return fail(`${what}: ${r.error}${name}${r.hash ? ` (tx ${r.hash})` : ""}`);
 }
 
-/** The freeze check's answer from Sandbox.run_frozen's code: 1002 or 1006 blocked, 1010 could not freeze, a loss not blocked. */
+/** What Sandbox.run_frozen returned: 1002 or 1006 blocked, 1010 could not freeze, a loss not blocked. */
 function freezeLine(code: number): string {
-  if (code === 1002 || code === 1006) return `yes (the frozen run proved nothing: ${code})`;
-  if (code === 1010) return "no (the pool could not be frozen in the frame: 1010)";
-  if (code > 100_000 && code <= 110_000) return `no (the frozen run still proved a ${((code - 100_000) / 100).toFixed(2)}% loss: ${code})`;
-  return `no (the frozen run gave ${code})`;
+  if (code === 1002 || code === 1006) return `the frozen run proved nothing (${code})`;
+  if (code === 1010) return "the pool could not be frozen in the frame (1010)";
+  if (code > 100_000 && code <= 110_000) return `the frozen run still proved a ${((code - 100_000) / 100).toFixed(2)}% loss (${code})`;
+  return `the frozen run gave ${code}`;
+}
+
+/** Where a disarmed arm's bond went: bond_to is the Registry itself when the recipient could not receive it. */
+function bondDest(bondTo: string, registry: string | undefined): string {
+  return bondTo === registry ? "kept in the pool's escrow (the recipient could not receive it)" : `to ${bondTo}`;
 }
 
 /** formatEvent, with a claimed event's freeze check as "freeze blocks it: yes/no" and the Superseded disarm named. */
@@ -330,7 +336,12 @@ function formatWatched(e: Parameters<typeof formatEvent>[0]): string {
     const line = formatEvent({ ...e, fields: rest });
     return Number(f.loss_bps ?? 0) > 0 ? line.replace(/ \(tx /, `, freeze blocks it: ${freeze_blocks === true || freeze_blocks === "true" ? "yes" : "no"} (tx `) : line;
   }
-  if (e.event === "disarmed" && f.reason === "Superseded") return formatEvent(e).replace(/ \(tx /, " (a sealed claim committed no later than the arm was paid; bond back, no strike) (tx ");
+  if (e.event === "disarmed") {
+    const kept = f.bond_to !== undefined && f.bond_to === e.contract;
+    let line = kept ? formatEvent(e).replace(`bond_to ${f.bond_to}`, "bond kept in the pool's escrow (the recipient could not receive it)") : formatEvent(e);
+    if (f.reason === "Superseded") line = line.replace(/ \(tx /, ` (a sealed claim committed no later than the arm was paid; ${kept ? "" : "bond back, "}no strike) (tx `);
+    return line;
+  }
   return formatEvent(e);
 }
 
@@ -370,7 +381,8 @@ async function main() {
       return out(
         OUTCOME_TABLE.map((r) => `${r.code.padEnd(16)} ${r.name.padEnd(15)} ${r.text}\n  sealed: ${r.sealed}\n  armed:  ${r.armed}`).join("\n") +
           `\n\nFreeze check (every paid claim): the same exploit runs again against the pool frozen. "freeze blocks it: yes" when it took nothing; "no" when it still took value, or the pool could not be frozen (1010): then the freeze does not stop this attack.` +
-          `\nSuperseded (an arm's end): a sealed claim committed no later than the open arm was paid; the bond goes back to the arm's finder and no strike is added.`,
+          `\nSuperseded (an arm's end): a sealed claim committed no later than the open arm was paid; the bond goes back to the arm's finder and no strike is added.` +
+          `\nA bond whose recipient cannot receive it (a missing or deauthorized trustline) is kept in the pool's escrow; the disarmed event's bond_to is then the Registry itself.`,
         OUTCOME_TABLE,
       );
 
@@ -474,7 +486,7 @@ async function main() {
       const p = await bg.probe(pool, w.bytes);
       const cap = await bg.balance(token(bg), p.exploitAddress).catch(() => 0n);
       return out(
-        `${basename(w.path)} on ${pool}: ${p.raw}\n  ${explainOutcome(p.outcome)}${p.freezeCode !== undefined ? `\n  freeze blocks this attack: ${freezeLine(p.freezeCode)}` : ""}${p.paid ? "\n  (this registration already paid out: a claim would be refused, AlreadyPaid)" : ""}\n  exploit runs at ${p.exploitAddress} (capital there: ${units(cap)})`,
+        `${basename(w.path)} on ${pool}: ${p.raw}\n  ${explainOutcome(p.outcome)}${p.freezeCode !== undefined ? `\n  freeze check: ${freezeLine(p.freezeCode)}` : ""}${p.paid ? "\n  (this registration already paid out: a claim would be refused, AlreadyPaid)" : ""}\n  exploit runs at ${p.exploitAddress} (capital there: ${units(cap)})`,
         { ...p, wasm: w.path, wasmSha256: bytesToHex(sha256(w.bytes)), capital: units(cap) },
       );
     }
@@ -612,7 +624,7 @@ async function main() {
       check(r!, "claim");
       const oc = r!.outcome!;
       return out(
-        `${explainOutcome(oc)}\n  ${r!.claimed ? `claimed event: kind ${r!.claimed.kind}, code ${r!.claimed.code} (${describeCode(r!.claimed.code).name}), paid ${units(r!.claimed.paid)}, frozen ${r!.claimed.frozen}${r!.claimed.lossBps > 0 && r!.claimed.freezeBlocks !== undefined ? `, freeze blocks it: ${r!.claimed.freezeBlocks ? "yes" : "no"}` : ""}` : "no claimed event"}${r!.disarmed ? `\n  disarmed: ${r!.disarmed.reason}${r!.disarmed.reason === "Superseded" ? " (this sealed claim was committed no later than the open arm and was paid; the arm ends, its bond goes back to its finder, no strike)" : ""}, bond ${units(r!.disarmed.bond)} to ${r!.disarmed.bondTo}${r!.disarmed.reason === "Slashed" && !r!.disarmed.unfrozen ? `; the pool stays frozen: a grace hold if the freeze was the arm's (the owner can release it; anyone can end it after the grace period: ${BIN} end-grace ${pool})` : ""}` : ""}\n  tx ${tx(bg, r!)}${r!.pad ? `\n  write bytes: simulated ${r!.pad.simWriteBytes} + pad ${r!.pad.pad}` : ""}`,
+        `${explainOutcome(oc)}\n  ${r!.claimed ? `claimed event: kind ${r!.claimed.kind}, code ${r!.claimed.code} (${describeCode(r!.claimed.code).name}), paid ${units(r!.claimed.paid)}, frozen ${r!.claimed.frozen}${r!.claimed.lossBps > 0 && r!.claimed.freezeBlocks !== undefined ? `, freeze blocks it: ${r!.claimed.freezeBlocks ? "yes" : "no"}` : ""}` : "no claimed event"}${r!.disarmed ? `\n  disarmed: ${r!.disarmed.reason}${r!.disarmed.reason === "Superseded" ? ` (this sealed claim was committed no later than the open arm and was paid; the arm ends${r!.disarmed.bondTo === bg.registryId ? "" : ", its bond goes back to its finder"}, no strike)` : ""}, bond ${units(r!.disarmed.bond)} ${bondDest(r!.disarmed.bondTo, bg.registryId)}${r!.disarmed.reason === "Slashed" && !r!.disarmed.unfrozen ? `; the pool stays frozen: a grace hold if the freeze was the arm's (the owner can release it; anyone can end it after the grace period: ${BIN} end-grace ${pool})` : ""}` : ""}\n  tx ${tx(bg, r!)}${r!.pad ? `\n  write bytes: simulated ${r!.pad.simWriteBytes} + pad ${r!.pad.pad}` : ""}`,
         { ok: true, outcome: oc, claimed: r!.claimed, disarmed: r!.disarmed, tx: r!.hash, commitTx, pad: r!.pad, feeCharged: r!.feeCharged },
       );
     }
@@ -622,7 +634,7 @@ async function main() {
       const r = await bg.expire(key(), need(arg, "<pool>"));
       check(r, "expire");
       const dz = r.disarmed;
-      const where = dz?.reason === "Expired" ? "to the protocol" : `back to the finder (${dz?.reason ?? "?"})`;
+      const where = dz && dz.bondTo === bg.registryId ? bondDest(dz.bondTo, bg.registryId) : dz?.reason === "Expired" ? "to the protocol" : `back to the finder (${dz?.reason ?? "?"})`;
       const by = dz?.unfrozen ? undefined : await bg.frozenBy((await bg.registration(arg!))?.guard ?? "").catch(() => undefined);
       const reg = by === "Grace" ? await bg.registration(arg!).catch(() => undefined) : undefined;
       const until = reg ? await bg.graceUntil(reg.guard).catch(() => undefined) : undefined;
