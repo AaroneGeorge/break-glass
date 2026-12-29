@@ -37,13 +37,13 @@ The same attack, our copy of the August one, on two test pools with the same bal
 
 On 20 July 2026 SDF published
 [Stellar DeFi Security Standards and Best Practices](https://stellar.org/blog/ecosystem/stellar-defi-security-standards-and-best-practices).
-Three of its items, in our words, next to what Break Glass does for a pool that adopts it:
+Three of its items, in its own words, next to what Break Glass does for a pool that adopts it:
 
 | SDF asks | Break Glass does, partly |
 |---|---|
-| A standing bug bounty | Partly: the reward sits in escrow and pays by a published formula. The team sets its size, and only bugs provable in one transaction count |
-| Circuit breakers and pauses: build them, test them, know who can pull the lever | Partly: the pool must have the pause. Anyone with the deposit can pull it; only the team reopens a pool after a payout |
-| Emergency powers, narrow and clearly scoped | Partly: narrow in what it can do (freeze, and lift only a freeze its own arm made); broad in who can start it |
+| A standing bug bounty program | Partly: the reward sits in escrow and pays by a published formula. The team sets its size, and only bugs provable in one transaction count |
+| For circuit breakers and emergency pauses: build them, test them, and know who can pull the lever | Partly: the pool must have the pause. Anyone with the deposit can pull it; only the team reopens a pool after a payout |
+| Clearly scoped emergency powers | Partly: narrow in what it can do (freeze, and lift only a freeze its own arm made); broad in who can start it |
 
 Most of SDF's list (audits, a disclosure policy, key custody, monitoring) is outside Break Glass. Every item:
 [docs/sdf-standards.md](docs/sdf-standards.md).
@@ -237,8 +237,9 @@ Pages (published 26 Dec 2026). Without it, the same page runs locally (`cd site 
 ## Attack suite
 
 We attacked the contracts ourselves: 34 rows of attacks, a state machine with 8 invariants, and fuzzers. Twenty bugs
-were found and fixed (F1 to F20): the suite found six during the build, and our own review found the rest, including
-the critical F7, F8 and F17. Each fix has a test that guards it. Attack run 8 (commit `b731b49`, 26 Dec 2026) passed 34
+in the contracts were found and fixed (F1 to F20): the suite found six during the build, and our own review found the
+rest, including the critical F7, F8 and F17. Two more, F21 and F22, were in the SDK and the CLI, found and fixed in
+run 9. Each fix has a test that guards it. Attack run 8 (commit `b731b49`, 26 Dec 2026) passed 34
 of 34 rows, 139 of 139 tests and 5 of 5 testnet rows: [docs/attack-report.md](docs/attack-report.md), which lists every
 finding and its fix. It is our own testing, not an audit. To report a bug, see [SECURITY.md](SECURITY.md).
 
