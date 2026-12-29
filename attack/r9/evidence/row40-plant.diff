@@ -1,0 +1,4 @@
+--- a/site/src/style.css
++++ b/site/src/style.css
+@@ -375,0 +376,1 @@
++.stage-status{margin-top:700px}
