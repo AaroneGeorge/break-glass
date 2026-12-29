@@ -925,7 +925,7 @@ export class BreakGlass {
         clearTimeout(timer);
       }
     } catch (e: any) {
-      return { state: "RPC_DOWN", message: `The testnet RPC (${this.rpcUrl}) did not answer: ${String(e?.message ?? e).slice(0, 120)}`, ...base };
+      return { state: "RPC_DOWN", message: `The testnet RPC (${this.rpcUrl}) did not answer: ${String(e?.message ?? e).slice(0, 120)}. Try again in a minute, or use another testnet RPC.`, ...base };
     }
     const recorded = `watch the recorded run of ${d.date.slice(0, 10)}, or run ./deploy.sh`;
     if (latest < d.ledger) return { state: "RESET", latestLedger: latest, message: `Testnet was reset (ledger ${latest} is below the deploy's ${d.ledger}); ${recorded}.`, ...base };

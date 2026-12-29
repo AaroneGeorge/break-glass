@@ -81,8 +81,10 @@ case_() {
   lines=$(grep -c . "$out" || true)
   last=$(grep . "$out" | tail -1 || true)
   # the tool's error line: the first of its own lines that names a problem, else its last own line
-  tool=$(grep -E '^(run\.sh|bg): ' "$out" | grep -iE 'unknown|missing|too old|does not|not |cannot|fail|error|refused' | head -1 || true)
-  [ -n "$tool" ] || tool=$(grep -E '^(run\.sh|bg): ' "$out" | tail -1 || true)
+  # (also `bg health`'s own STATE: lines, its documented output, docs/cli.md)
+  own='^(run\.sh|bg|RPC_DOWN|RESET|ARCHIVED|EXPIRING): '
+  tool=$(grep -E "$own" "$out" | grep -iE 'unknown|missing|too old|does not|not |cannot|fail|error|refused' | head -1 || true)
+  [ -n "$tool" ] || tool=$(grep -E "$own" "$out" | tail -1 || true)
   { echo "## $name: ${CASE_ENV:+$CASE_ENV }$*  (exit $rc, $secs ms, $lines lines)"; cat "$out"; echo; } >>"$log"
   if [ "$rc" = 124 ]; then why="still running after 60 s"
   elif [ "$secs" -gt 20000 ]; then why="took $(( secs / 1000 )) s"
