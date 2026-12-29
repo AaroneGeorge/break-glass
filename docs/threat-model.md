@@ -256,6 +256,9 @@ reserves after the arm, and the same exploit, sized for the reserves at arm time
   The SDK (`claimVerdict`), `cli/bg claim` and the site simulate the reveal first and refuse to send a claim that
   would neither pay nor return the bond (1002, 1004, 1005; `--force` overrides). Not sending still loses the bond when
   the arm expires, but the exploit stays private.
+  The check is made once, on the simulation: a change that lands between the simulation and the ledger that includes
+  the reveal is not caught, and the reveal is then sent and slashed. On testnet that gap was measured once at 3 ledgers
+  (about 15 seconds).
 - **Future contract change** (not made: the core contracts are frozen for this submission). Record the verifier's
   reading, or the pool's reserves, at `arm`. Return the bond on 1002 when they changed since the arm, as is already
   done for a pin change or a role taken back.
