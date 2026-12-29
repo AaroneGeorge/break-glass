@@ -181,9 +181,9 @@ export class Chain {
    *   accounts  one classic transaction: the finder creates a "protocol" key P and two helper accounts (plus
    *             `extra`, e.g. the thief); the finder and the helpers trust P's TUSDC and P pays each the capital
    *             for one attack run, so the funding below needs no signature from P
-   *   round 1   P issues its own TUSDC and TBLND (two Stellar Asset Contracts) and gets its own kit from the
+   *   batch 1   P issues its own TUSDC and TBLND (two Stellar Asset Contracts) and gets its own kit from the
    *             shared KitFactory (deploy_kit: a Registry and a Sandbox running the factory's pinned code)
-   *   round 2   CometKit.spawn_pair(owner P, P's Registry): a protected Comet pool (Guard, verifier, registered,
+   *   batch 2   CometKit.spawn_pair(owner P, P's Registry): a protected Comet pool (Guard, verifier, registered,
    *             50 XLM reward escrowed from P) and its unprotected twin, both funded by P; at the same time the
    *             finder and the helpers send their capital to the in-claim address of P's Sandbox and the Runner's
    *             two salt addresses
