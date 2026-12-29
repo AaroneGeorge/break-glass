@@ -135,6 +135,10 @@ FINDINGS = [
      "2e68e5e, 6841d15, 9e4f8fd: the arm budget (at most 4,320 ledgers of arm-held freeze per 17,280-ledger period, each arm reserving `arm_window + grace_ledgers + 1`; `ArmBudget`, 33; view `arm_budget`), an expiry's grace counted from the window's end and held through its last ledger (an off-by-one found in review of the fix), and a bond of at least 1% of the bounty", ["row34_arms_can_hold_a_pool_for_at_most_the_budget_in_a_day", "row34_an_expire_after_the_window_and_the_grace_lifts_the_freeze_at_once", "row34_an_expire_on_the_last_grace_ledger_still_holds_through_it", "row34_bonded_terms_whose_one_arm_does_not_fit_the_budget_or_bond_too_low_are_refused"]),
     ("F20", "High", "registry", "Found in review of the F17 fix: ending an arm returned its bond with a plain transfer. A copier who armed first and then made his account unable to receive (removed the bond token's trustline, or merged it when the bond was too small to create it again) made the honest sealed claim that ended his arm fail whole, with its Wasm public in the failed transaction; a finder who could not receive made `expire` fail for good on the `RoleLost` and `PinChanged` paths.",
      "9e4f8fd: a bond whose recipient cannot receive it joins the pool's escrow (`bond_to` is then the Registry), so the account an arm pays can never make the step that ends it fail", ["row32_a_copier_who_cannot_take_his_bond_back_cannot_block_the_sealed_claim", "row32_an_expire_whose_finder_cannot_receive_the_bond_still_ends_the_arm"]),
+    ("F21", "Medium", "SDK, CLI (`protect`)", "Found in run 9 (row 47): a resumed `protect` accepted a Registry or Guard id from its state file if any contract existed at that id. A state file that was edited, stale or another vault's could name a stranger's Guard, and the run then handed it the freeze role (`set_pauser`; on Comet `set_controller`). Confirmed on testnet with the code before the fix: tx `fcbab042e95c5d40465dd9cd88aad796eb8286e3bbac6f7a4241ff2f02671bd8` set a throwaway vault's pauser to a second key's Guard. No contract changed.",
+     "55aba03, c1a798f: before anything is saved or sent, a recorded Registry must be the caller's own kit from the deployment's KitFactory, a recorded Guard must run the Registry's Guard code with the caller as owner, this target and the expected getter and calls, and a recorded verifier must be the deployment's code on this target; the CLI reads the state file strictly (target, key, network, passphrase, types) and refuses an RPC on another network", ["r9:47"], "`attack/r9/sdk/protect_state.test.ts` (27 tests), `attack/r9/protect_state.ts` (testnet cases 3, 4, 9)"),
+    ("F22", "Low", "SDK (claim helpers)", "Found in run 9 (row 46): `force` and `allowPinChange` were read as truthy, so `force: \"false\"` (a string from a file, an environment variable or a JS caller) sent an armed reveal whose simulation said it would be slashed. Seen on testnet: tx `30d2647a6d104a7f525125883dce82bf96bb7831d405fab12c6fac7140b2c16e`, NotPaid(1002), bond slashed (a throwaway finder). `cli/bg claim` was not affected: it takes `--force` only as a flag.",
+     "340ec01: only the boolean `true` forces a claim or skips the pin check", ["r9:46"], "`attack/r9/sdk/refuse.test.ts` (force absent, false, undefined, 0, \"false\", \"true\", 1, {}; allowPinChange likewise)"),
 ]
 EARLIER = [
     ("R2-a", "registry (second spike)", "u32 overflow in `notice_ledgers`", "fixed in the spike's third iteration; bounds now 2..=535,680", "row08_terms_out_of_range_are_refused"),
@@ -243,9 +247,15 @@ def main():
     w("")
     w("| Id | Severity | Where | What | Fix | Guarded by | Now |")
     w("|---|---|---|---|---|---|---|")
-    for fid, sev, where, what, fix, guards in FINDINGS:
-        now = "PASS" if all(results.get(g) == "ok" for g in guards) else "FAIL"
-        w(f"| {fid} | {sev} | {where} | {what} | {fix} | {', '.join(f'`{g}`' for g in guards)} | {now} |")
+    r9_result = {row: r for row, _, r, _ in (r9 or [])}
+    for fid, sev, where, what, fix, guards, *shown in FINDINGS:
+        if all(g.startswith("r9:") for g in guards):
+            # a finding outside the contracts, held by judge-path rows (r9.json) rather than by Rust tests
+            now = ("PASS" if all(r9_result.get(int(g[3:])) == "PASS" for g in guards) else "FAIL") if r9 is not None \
+                else ("row " if len(guards) == 1 else "rows ") + ", ".join(g[3:] for g in guards) + " of run 9"
+        else:
+            now = "PASS" if all(results.get(g) == "ok" for g in guards) else "FAIL"
+        w(f"| {fid} | {sev} | {where} | {what} | {fix} | {shown[0] if shown else ', '.join(f'`{g}`' for g in guards)} | {now} |")
     for fid, where, what, fix, guard in EARLIER:
         now = "PASS" if results.get(guard) == "ok" else "FAIL"
         w(f"| {fid} | (spike) | {where} | {what} | {fix} | `{guard}` | {now} |")
