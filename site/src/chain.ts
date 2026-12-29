@@ -21,12 +21,14 @@ import {
   hexToBytes,
   sleep,
   termsArg,
+  withRetry,
   type ClaimResult,
   type DeployedPair,
   type Deployment,
   type HealthReport,
   type TxResult,
 } from "@break-glass/sdk";
+import { pickFirst, type Pick } from "./pairs";
 
 /**
  * A visitor's own kit: a Registry and Sandbox from the shared KitFactory (same pinned code as the demo kit), owned
@@ -64,18 +66,47 @@ export type StealPrep =
 
 const U = 10_000_000n;
 
+/**
+ * The page's RPC connection: each HTTP request is given up after RPC_REQUEST_MS (a stalled request is then retried
+ * by the SDK like any transient error, on a new request), and each call, the SDK's retries included, settles within
+ * RPC_DEADLINE_MS: a hung or failing RPC ends in one plain error, never in a wait with no end. The SDK alone retries
+ * for up to about 50 s, and gives a request no time limit.
+ */
+export const RPC_REQUEST_MS = 12_000;
+export const RPC_DEADLINE_MS = 55_000;
+export class RpcDeadline extends Error {}
+
+function bounded(bg: BreakGlass, ms = RPC_DEADLINE_MS): BreakGlass {
+  const inner = withRetry(new rpc.Server(bg.rpcUrl, { allowHttp: bg.rpcUrl.startsWith("http://"), timeout: RPC_REQUEST_MS }));
+  (bg as { server: rpc.Server }).server = new Proxy(inner, {
+    get(t, prop, recv) {
+      const v = Reflect.get(t, prop, recv);
+      if (typeof v !== "function" || typeof prop === "symbol") return v;
+      return (...a: any[]) =>
+        new Promise((res, rej) => {
+          const timer = setTimeout(() => rej(new RpcDeadline(`the testnet RPC did not answer within ${ms / 1000} s (${prop})`)), ms);
+          Promise.resolve(v.apply(t, a)).then(
+            (x) => (clearTimeout(timer), res(x)),
+            (e) => (clearTimeout(timer), rej(e)),
+          );
+        });
+    },
+  });
+  return bg;
+}
+
 export class Chain {
   readonly bg: BreakGlass;
   private kitClients = new Map<string, BreakGlass>();
   constructor(readonly d: Deployment, readonly rpcUrl?: string) {
-    this.bg = new BreakGlass({ deployment: d, rpcUrl });
+    this.bg = bounded(new BreakGlass({ deployment: d, rpcUrl }));
   }
 
   /** The SDK client for a pair's Registry: the demo kit's, or the visitor's own kit's. */
   bgFor(p: Pair): BreakGlass {
     if (!p.kit) return this.bg;
     let b = this.kitClients.get(p.kit.registry);
-    if (!b) this.kitClients.set(p.kit.registry, (b = new BreakGlass({ deployment: this.d, rpcUrl: this.rpcUrl, registry: p.kit.registry })));
+    if (!b) this.kitClients.set(p.kit.registry, (b = this.bg.forRegistry(p.kit.registry)));
     return b;
   }
   /** Token and Registry ids for a pair. */
@@ -90,6 +121,8 @@ export class Chain {
   explorerTx = (h: string) => this.bg.explorerTx(h);
   explorerContract = (id: string) => this.bg.explorerContract(id);
   health = () => this.bg.health();
+  /** The network passphrase the RPC serves (getNetwork), to catch an RPC of another network before any send. */
+  network = async () => (await this.bg.server.getNetwork()).passphrase;
   friendbot = (pub: string, onBusy?: (attempt: number, waitMs: number, why: string) => void) => this.bg.friendbot(pub, { onBusy });
   xlmBalance = (pub: string) => this.bg.xlmBalance(pub);
   waitForLedger = (seq: number) => this.bg.waitForLedger(seq);
@@ -143,20 +176,17 @@ export class Chain {
    * visitors can still pick the same pair within seconds; the page then retries on another pair (#21 Armed).
    */
   async pickPair(skip: Set<string> = new Set(), onTry?: (p: Pair, ok: boolean) => void): Promise<{ pair: Pair; state: PairState } | undefined> {
-    for (const p of shuffle(this.d.pairs.filter((p) => !skip.has(p.id))).slice(0, 12)) {
-      try {
-        const s = await this.readPair(p);
-        // A pair frozen by anyone (an owner hold, or a grace hold after someone else's arm) is never picked: its
-        // arm would be refused with #29 Frozen.
-        const ok = this.untouched(s) && !(await this.isFrozen(p)).frozen;
-        onTry?.(p, ok);
-        if (ok) return { pair: p, state: s };
-      } catch {
-        onTry?.(p, false);
-      }
-    }
-    return undefined;
+    const candidates = shuffle(this.d.pairs.filter((p) => !skip.has(p.id))).slice(0, 12);
+    // A pair frozen by anyone (an owner hold, or a grace hold after someone else's arm) is never picked: its arm
+    // would be refused with #29 Frozen.
+    this.lastPick = await pickFirst(candidates, async (p: Pair) => {
+      const state = await this.readPair(p);
+      return { ok: this.untouched(state) && !(await this.isFrozen(p)).frozen, state };
+    }, { onTry });
+    return this.lastPick.found;
   }
+  /** The last pickPair's counts: when every read threw, the RPC is down, not every pair used. */
+  lastPick?: Pick<Pair, PairState>;
 
   /** A classic transaction from `source` whose operations need several signers (ops with their own source). */
   private async sendSignedBy(source: Keypair, signers: Keypair[], ops: xdr.Operation[]): Promise<TxResult> {

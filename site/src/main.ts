@@ -10,7 +10,7 @@ import "./style.css";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
 import { Chain, OUTCOME_TABLE, explainOutcome, toJson, units, type OwnPair, type Pair, type PairState, type StealPrep } from "./chain";
 import { DEFAULT_RPC, loadDeployment } from "./config";
-import { pairTaken } from "./pairs";
+import { pairTaken, takenReason } from "./pairs";
 import { RACES, baselineDrain, raceSummary } from "./races";
 import { recordedRun, type RecordedRun } from "./recorded";
 
@@ -51,6 +51,11 @@ function setProgress(active: "freeze" | "wait" | "copy" | "result" | "none" | "a
   document.querySelectorAll<HTMLElement>("#progress li").forEach((li, i) => {
     li.dataset.s = at === -1 ? "" : i < at ? "done" : i === at ? (active === "result" ? "done" : "active") : "";
   });
+}
+
+/** After a run that stopped early: no step is left pulsing as if it were still running. */
+function stopProgress() {
+  document.querySelectorAll<HTMLElement>('#progress li[data-s="active"]').forEach((li) => (li.dataset.s = ""));
 }
 
 function link(href: string, text: string) {
@@ -272,18 +277,51 @@ function showRecorded(r: RecordedRun) {
 }
 
 // ---------- health ----------
+/** The health check's last state; the live buttons stay off until it is known, and while testnet cannot work. */
+let healthState = "checking";
+const HEALTH_BUDGET_MS = 40_000;
+const LIVE_OFF = ["checking", "RPC_DOWN", "RESET", "WRONG_NETWORK"];
+
+function setHealth(state: string, text: string) {
+  healthState = state;
+  $("health").dataset.state = state;
+  $("health-text").textContent = text;
+  setButtons();
+}
+
+/** The whole health check settles within HEALTH_BUDGET_MS, whatever the RPC does. */
+function withinBudget<T>(p: Promise<T>): Promise<T> {
+  return Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error(`no answer within ${HEALTH_BUDGET_MS / 1000} s`)), HEALTH_BUDGET_MS))]);
+}
+
 async function checkHealth() {
-  const el = $("health");
   if (!deployment || !chain) {
-    el.dataset.state = "RESET";
-    $("health-text").textContent = "This build has no testnet deployment file, so only the recorded run is shown.";
+    setHealth("RESET", "This build has no testnet deployment file, so only the recorded run is shown.");
     return;
   }
-  el.dataset.state = "checking";
-  $("health-text").textContent = "Checking Stellar testnet…";
+  const c = chain;
+  setHealth("checking", "Checking Stellar testnet…");
   $("foot-deploy").textContent = `Contracts deployed ${deployment.date.slice(0, 10)}${deployment.commit ? ` from commit ${deployment.commit.slice(0, 7)}` : ""} · ${deployment.pairs.length} pool pairs made in advance`;
   try {
-    const h = await chain.health();
+    const h = await withinBudget(
+      (async () => {
+        // An RPC of another network (a visitor's own RPC in Settings) is caught here, before anything is sent.
+        const passphrase = await c.network();
+        if (passphrase !== deployment.passphrase) return { wrongNetwork: passphrase };
+        return c.health();
+      })(),
+    );
+    if (c !== chain) return; // the RPC was changed in Settings while this check ran
+    if ("wrongNetwork" in h) {
+      setHealth(
+        "WRONG_NETWORK",
+        `The RPC in Settings (${rpcUrl}) serves another network ("${h.wrongNetwork.slice(0, 60)}"), not Stellar testnet, so the live run is off. Clear it in Settings; the recorded run below needs no network.`,
+      );
+      probe.health = { state: "WRONG_NETWORK" };
+      return;
+    }
+    const el = $("health");
+    healthState = h.state;
     el.dataset.state = h.state;
     const lead: Record<string, string> = {
       OK: "Testnet is up and the demo contracts are live.",
@@ -294,16 +332,19 @@ async function checkHealth() {
     };
     $("health-text").textContent = `${lead[h.state]} ${h.message}`;
     probe.health = { state: h.state, minTtlDays: h.minTtlDays };
+    setButtons();
     return h;
   } catch (e: any) {
-    el.dataset.state = "RPC_DOWN";
-    $("health-text").textContent = `Testnet is not reachable right now. The recorded run below needs no network. (${String(e?.message ?? e).slice(0, 80)})`;
+    if (c !== chain) return;
+    setHealth("RPC_DOWN", `Testnet is not reachable right now. The recorded run below needs no network. (${String(e?.message ?? e).slice(0, 80)})`);
     probe.health = { state: "RPC_DOWN" };
   }
 }
 
 // ---------- live ----------
-type Live = { ledgers?: Ledgers; txs?: TxLinks; finder: Keypair; thief: Keypair; pair: Pair; state: PairState; wasm: Uint8Array; own?: OwnPair; prep?: StealPrep; prepPromise?: Promise<StealPrep>; twinDone?: boolean; claimed?: boolean; armed?: boolean; stolen?: boolean };
+type Live = { ledgers?: Ledgers; txs?: TxLinks; finder: Keypair; thief: Keypair; pair: Pair; state: PairState; wasm: Uint8Array; own?: OwnPair; prep?: StealPrep; prepPromise?: Promise<StealPrep>; pendingArm?: Armed; twinDone?: boolean; claimed?: boolean; armed?: boolean; stolen?: boolean };
+/** An arm that landed; kept until its claim is sent, so a retry after an outage claims it instead of arming again. */
+type Armed = Awaited<ReturnType<Chain["arm"]>>;
 /** XLM a pasted key needs: the thief's account and the bond, plus (for an own pair) the protocol key's 100 XLM. */
 const NEED_SPARE_XLM = 80;
 const NEED_OWN_XLM = 200;
@@ -346,11 +387,13 @@ function liveLine(text: string, tone: "busy" | "bad" | "good" | "" = "") {
 
 function setButtons() {
   const ready = !busy;
-  $<HTMLButtonElement>("btn-attack").disabled = !ready || !!live?.twinDone;
-  $<HTMLButtonElement>("btn-freeze").disabled = !ready || !!live?.claimed;
+  // Live buttons are off until the health check has run, and while testnet is down, reset or another network.
+  const net = !LIVE_OFF.includes(healthState) || !!live;
+  $<HTMLButtonElement>("btn-attack").disabled = !ready || !net || !!live?.twinDone;
+  $<HTMLButtonElement>("btn-freeze").disabled = !ready || !net || !!live?.claimed;
   $<HTMLButtonElement>("btn-steal").disabled = !ready || !live?.claimed || !!live?.stolen;
-  $<HTMLButtonElement>("btn-live").disabled = !ready || !!live;
-  $<HTMLButtonElement>("btn-own").disabled = !ready || (!!live?.pair.kit && !live.claimed);
+  $<HTMLButtonElement>("btn-live").disabled = !ready || !net || !!live;
+  $<HTMLButtonElement>("btn-own").disabled = !ready || !net || (!!live?.pair.kit && !live.claimed);
   $<HTMLButtonElement>("btn-replay").disabled = !ready || !!live || !!setupPromise;
 }
 
@@ -385,13 +428,15 @@ function showLivePair(l: Live) {
 }
 
 /** Make a fresh pair from the visitor's own keys (no spare pair left, or "Make my own pair"). */
-async function makeOwn(finder: Keypair, wasm: Uint8Array, thief?: Keypair): Promise<OwnPair> {
+async function makeOwn(finder: Keypair, wasm: Uint8Array, thief?: Keypair, why = ""): Promise<OwnPair> {
   const c = chain!;
   const t0 = performance.now();
-  liveLine("Making your own pair of pools from your keys (15 to 30 s)…", "busy");
+  // `why` (no spare pair left, or a refused one) stays at the head of every step line, so it is read, not overwritten.
+  const say = (s: string) => liveLine(why ? `${why} ${s}` : s, "busy");
+  say("Making your own pair of pools from your keys (15 to 30 s)…");
   const own = await c.makeOwnPair(finder, wasm, {
     extra: thief ? [{ destination: thief.publicKey(), xlm: pastedSecret ? "40" : "100" }] : [],
-    onStep: (s) => liveLine(s, "busy"),
+    onStep: say,
   });
   probe.own = {
     ms: own.ms,
@@ -460,6 +505,9 @@ function ensureLive(o: { own?: boolean } = {}): Promise<Live | undefined> {
       liveLine("Picking a fresh pair of pools…", "busy");
       const picked = o.own ? undefined : await pairP;
       const wasm = await wasmP;
+      const lp = chain!.lastPick;
+      if (!picked && !o.own && !noSpares && lp && lp.tried > 0 && lp.failed === lp.tried)
+        throw new Error(`the testnet RPC did not answer when the page read the spare pairs (${(lp.lastError ?? "").slice(0, 80)})`);
       if (picked) {
         usedPairs.add(picked.pair.id);
         liveLine("Making the thief's account…", "busy");
@@ -472,8 +520,7 @@ function ensureLive(o: { own?: boolean } = {}): Promise<Live | undefined> {
         // created in the same transaction as the protocol key.
         if (pastedSecret && (probe.pastedBalance ?? 0) < NEED_OWN_XLM)
           throw new Error(`no spare pair is free, and making your own needs at least ${NEED_OWN_XLM} XLM on your key (it holds ${fmt(probe.pastedBalance ?? 0)}).`);
-        if (!o.own) liveLine("Every spare pair is in use. Making your own pair from your keys instead (15 to 30 s)…", "busy");
-        const own = await makeOwn(finder, wasm, thief);
+        const own = await makeOwn(finder, wasm, thief, o.own ? "" : "Every spare pair is in use.");
         live = { finder, thief, pair: own.pair, state: own.state, wasm, own };
       }
       probe.timings.setupMs = Math.round(performance.now() - t0);
@@ -488,7 +535,7 @@ function ensureLive(o: { own?: boolean } = {}): Promise<Live | undefined> {
       const msg = String(e?.message ?? e);
       probe.errors.push(msg);
       probe.phase = "setup-failed";
-      liveLine(/Friendbot/.test(msg) ? "Friendbot is busy. Paste a funded testnet key in Settings and try again, or watch the recorded run above." : `Could not start: ${msg}`, "bad");
+      liveLine(/Friendbot/.test(msg) ? "Friendbot is busy. Paste a funded testnet key in Settings and try again, or watch the recorded run above." : rpcTrouble(msg) ?? `Could not start: ${msg}`, "bad");
       setupPromise = undefined;
       return undefined;
     }
@@ -517,7 +564,7 @@ async function switchPair(reason: string): Promise<boolean> {
   const picked = await pickFreshPair();
   if (!picked) return switchToOwn(`${reason} Every spare pair is in use, so your keys make their own.`);
   usedPairs.add(picked.pair.id);
-  live = { ...live, pair: picked.pair, state: picked.state, own: undefined, prep: undefined, prepPromise: undefined, twinDone: false, claimed: false, armed: false, stolen: false };
+  live = { ...live, pair: picked.pair, state: picked.state, own: undefined, prep: undefined, prepPromise: undefined, pendingArm: undefined, twinDone: false, claimed: false, armed: false, stolen: false };
   probe.pair = picked.pair.id;
   probe.pairKind = "spare";
   showLivePair(live);
@@ -529,15 +576,20 @@ async function switchPair(reason: string): Promise<boolean> {
 /** Replace the current pair with one made from the visitor's own keys (keeps the finder and the thief). */
 async function switchToOwn(reason = ""): Promise<boolean> {
   if (!live) return false;
-  if (reason) liveLine(reason, "busy");
-  const own = await makeOwn(live.finder, live.wasm);
-  live = { ...live, pair: own.pair, state: own.state, own, prep: undefined, prepPromise: undefined, twinDone: false, claimed: false, armed: false, stolen: false };
+  const own = await makeOwn(live.finder, live.wasm, undefined, reason);
+  live = { ...live, pair: own.pair, state: own.state, own, prep: undefined, prepPromise: undefined, pendingArm: undefined, twinDone: false, claimed: false, armed: false, stolen: false };
   probe.pair = own.pair.id;
   probe.pairKind = "own";
   showLivePair(live);
   prepareStealSoon(live);
   liveLine(`Your own pair is ready (${(own.ms / 1000).toFixed(1)} s). Both pools hold ${fmt(units(own.state.twinA))} of your test TUSDC.`, "good");
   return true;
+}
+
+/** One plain line for a failure that is the RPC's, not the run's; undefined for any other failure. */
+function rpcTrouble(msg: string): string | undefined {
+  if (!/did not answer|Network Error|status code (429|5\d\d)|timeout|Failed to fetch|fetch failed|ECONN|ERR_NETWORK/i.test(msg)) return undefined;
+  return `Testnet stopped answering (${msg.slice(0, 90)}), so the page stopped here. The recorded run above needs no network; try again in a minute.`;
 }
 
 async function withBusy(btn: string, f: () => Promise<void>) {
@@ -551,7 +603,7 @@ async function withBusy(btn: string, f: () => Promise<void>) {
   } catch (e: any) {
     const msg = String(e?.message ?? e);
     probe.errors.push(msg);
-    liveLine(`Something failed: ${msg}`, "bad");
+    liveLine(rpcTrouble(msg) ?? `Something failed: ${msg}`, "bad");
   } finally {
     busy = false;
     followStage = false;
@@ -567,7 +619,8 @@ async function onAttack() {
     liveLine("The thief is running the August attack on the unprotected pool, for real…", "busy");
     const c = chain!;
     let r = await c.runTwinAttack(l.thief, l.pair, l.wasm);
-    if (!r.ok && pairTaken(r) && (await switchPair("Someone else just used that pool."))) r = await c.runTwinAttack(live!.thief, live!.pair, live!.wasm);
+    // A used pair moves the run to another one; up to three moves (the last fallback, an own pair, is always fresh).
+    for (let i = 0; !r.ok && pairTaken(r) && i < 3 && (await switchPair(takenReason(r))); i++) r = await c.runTwinAttack(live!.thief, live!.pair, live!.wasm);
     probe.timings.twinMs = Math.round(r.ms);
     if (!r.ok) throw new Error(`the attack did not go through: ${r.error}`);
     const s = await c.readPair(live!.pair);
@@ -595,14 +648,21 @@ async function onFreeze() {
       // thief's ready-made transaction for "Now try to steal it".
       const c = chain!;
       const d = deployment!;
-      let prep = (await live!.prepPromise) ?? (await c.prepareSteal(live!.thief, live!.pair, live!.wasm));
-      let arm = await c.arm(live!.finder, live!.pair, live!.wasm);
-      if (!arm.ok && pairTaken(arm) && (await switchPair("Someone else just froze that pool."))) {
-        setProgress("freeze");
-        prep = (await live!.prepPromise) ?? (await c.prepareSteal(live!.thief, live!.pair, live!.wasm));
+      let prep = live!.prep ?? (await live!.prepPromise) ?? (await c.prepareSteal(live!.thief, live!.pair, live!.wasm));
+      // An arm of this run that landed before an outage is claimed now; a new arm would be refused (#21) and the
+      // first arm's deposit lost when it expires.
+      let arm = live!.pendingArm;
+      if (arm) liveLine("Your freeze from before is still open. Revealing the attack for it now…", "busy");
+      else {
         arm = await c.arm(live!.finder, live!.pair, live!.wasm);
+        for (let i = 0; !arm.ok && pairTaken(arm) && i < 3 && (await switchPair(`The freeze was refused: ${takenReason(arm)}`)); i++) {
+          setProgress("freeze");
+          prep = (await live!.prepPromise) ?? (await c.prepareSteal(live!.thief, live!.pair, live!.wasm));
+          arm = await c.arm(live!.finder, live!.pair, live!.wasm);
+        }
+        if (!arm.ok) throw new Error(pairTaken(arm) ? `the freeze was refused: ${takenReason(arm)}` : `the freeze did not go through: ${arm.error}`);
+        live!.pendingArm = arm;
       }
-      if (!arm.ok) throw new Error(`the freeze did not go through: ${arm.error}`);
       const l = live!;
       l.prep = prep;
       l.armed = true;
@@ -674,6 +734,7 @@ async function onFreeze() {
       liveLine(`Paid ${fmt(xlm(o.amount))} XLM, and the pool kept every token. Now let the thief try.`, "good");
     } finally {
       clearInterval(tick);
+      if (!live?.claimed) stopProgress();
     }
   });
 }
