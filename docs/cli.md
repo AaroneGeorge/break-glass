@@ -71,7 +71,7 @@ against this deployment (test ledgers and captured webhooks in its README).
 Testnet is reset from time to time, and unused entries are archived. Then the ids stop resolving.
 
 ```sh
-cli/bg health                 # OK, EXPIRING, ARCHIVED, RESET or RPC_DOWN
+cli/bg health                 # OK, EXPIRING, ARCHIVED, RESET, RPC_DOWN or WRONG_NETWORK (the RPC serves another network)
 cli/bg keepalive --restore    # restore and extend archived entries
 ./deploy.sh                   # deploy a new public stack; rewrites deployments/testnet.json
 ```

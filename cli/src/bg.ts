@@ -129,7 +129,8 @@ Protocol:
                                          each event as JSON; --from defaults to the latest ledger minus 60 (about
                                          5 minutes); --interval defaults to 5; --once reads up to now and exits
 Operations:
-  health [--expiring-below <ledgers>]    deployment health: OK, EXPIRING, ARCHIVED, RESET (exit 0 only for OK)
+  health [--expiring-below <ledgers>]    deployment health: OK, EXPIRING, ARCHIVED, RESET, RPC_DOWN, WRONG_NETWORK
+                                         (the RPC serves another network) (exit 0 only for OK)
   keepalive [--restore] [--ttl <ledgers>]
                                          extend every entry of the deployment (default: the network maximum);
                                          permissionless: without --source it pays from a throwaway Friendbot key
@@ -292,6 +293,32 @@ async function keyOrThrowaway(bg: BreakGlass, what: string): Promise<Keypair> {
 const need = (v: string | undefined, what: string) => v ?? fail(`missing ${what}`);
 
 /**
+ * The RPC's network passphrase, asked once, with an answer due within `ms` (default 15 s). The SDK retries a busy or
+ * unreachable RPC for about 50 s; this deadline makes a dead RPC a quick, plain stop instead of a long hang.
+ */
+async function rpcNetwork(bg: BreakGlass, ms = 15_000): Promise<{ passphrase: string } | { error: string }> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, no) => {
+    timer = setTimeout(() => no(new Error(`no answer within ${ms / 1000} s`)), ms);
+  });
+  try {
+    return { passphrase: (await Promise.race([bg.server.getNetwork(), deadline])).passphrase };
+  } catch (e: any) {
+    return { error: String(e?.message ?? e).replace(/\s+/g, " ").slice(0, 120) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+/** Before a command signs: the RPC answers and serves the deployment's network. Otherwise one line, exit 1, nothing sent. */
+async function sameNetwork(bg: BreakGlass, what = cmd): Promise<void> {
+  const n = await rpcNetwork(bg);
+  if ("error" in n) fail(`${what}: the RPC ${bg.rpcUrl} did not answer (${n.error}); nothing was sent. Check that it is up, or pass --rpc <a testnet RPC URL>`);
+  else if (n.passphrase !== bg.passphrase) fail(`${what}: the RPC ${bg.rpcUrl} serves "${n.passphrase}", not this deployment's network "${bg.passphrase}"; nothing was sent. Pass --rpc <an RPC on the deployment's network>, or --deployment <the file for the RPC's network>`);
+}
+/** The commands that sign and send. Each asks the RPC's network first (protect does so after reading its state file). */
+const SIGNS = new Set(["fund-exploit", "faucet", "arm", "claim", "expire", "hold", "release", "report", "end-grace", "register", "keepalive"]);
+
+/**
  * A Wasm path, or a demo name (exploit_comet, ...) resolved from the build or prebuilt output. A demo name with no
  * local file is fetched from testnet by the sha256 the deployment file records for it, checked, and cached
  * (fetchPrebuilt: target/prebuilt in the repo, ~/.cache/break-glass/target/prebuilt outside it), so probe, arm,
@@ -389,6 +416,7 @@ const CLAIMS = () => join(process.cwd(), ".bg/claims");
 async function main() {
   if (o.help || !cmd) return console.log(HELP);
   if (o.deployment && /^https?:\/\//.test(o.deployment)) await fetchDeployment(o.deployment);
+  if (SIGNS.has(cmd)) await sameNetwork(client());
   switch (cmd) {
     case "outcomes":
       // Sealed and armed claims settle differently (registry `settle`, `claim_armed`, `disarm`): one line each.
@@ -402,6 +430,19 @@ async function main() {
 
     case "health": {
       const bg = client();
+      // The RPC's network first: an RPC of another network would answer about other entries (or none) under the
+      // same ids, so its answer says nothing about this deployment.
+      const n = await rpcNetwork(bg);
+      if ("error" in n) {
+        const message = `The testnet RPC (${bg.rpcUrl}) did not answer: ${n.error}. Try again in a minute, or use another testnet RPC (--rpc <url>).`;
+        out(`RPC_DOWN: ${message}`, { state: "RPC_DOWN", message });
+        process.exit(13);
+      }
+      if (n.passphrase !== bg.passphrase) {
+        const message = `The RPC (${bg.rpcUrl}) serves "${n.passphrase}", not this deployment's network "${bg.passphrase}". Pass --rpc <an RPC on the deployment's network>, or --deployment <the file for the RPC's network>.`;
+        out(`WRONG_NETWORK: ${message}`, { state: "WRONG_NETWORK", message, rpcPassphrase: n.passphrase, passphrase: bg.passphrase });
+        process.exit(14);
+      }
       const h = await bg.health(dep(), { expiringBelow: o["expiring-below"] ? Number(o["expiring-below"]) : undefined });
       out(`${h.state}: ${h.message}`, h);
       process.exit({ OK: 0, EXPIRING: 10, ARCHIVED: 11, RESET: 12, RPC_DOWN: 13 }[h.state]);
@@ -816,8 +857,7 @@ async function main() {
       } catch (e: any) {
         return fail(`protect: ${e?.message ?? e}`);
       }
-      const net = await bg.server.getNetwork().catch(() => undefined);
-      if (net && net.passphrase !== bg.passphrase) fail(`protect: the RPC ${bg.rpcUrl} serves "${net.passphrase}", not this deployment's network "${bg.passphrase}"; nothing was sent`);
+      await sameNetwork(bg, "protect");
       const shapes = ["pauser", "role", "comet"];
       if (o.shape && !shapes.includes(o.shape)) fail(`protect: --shape is one of ${shapes.join(", ")}`);
       const shape = (o.shape as Shape | undefined) ?? (await detectShape(bg, target, owner.publicKey(), o.role ?? "pauser"));
