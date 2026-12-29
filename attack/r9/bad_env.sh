@@ -92,7 +92,7 @@ case_() {
   elif [ "$expect" = nonzero ] && [ -z "$tool" ]; then why="no line of the tool's own (run.sh: or bg:); last: $(echo "$last" | cut -c1-120)"
   elif [ "$expect" = nonzero ] && ! echo "$tool" | grep -qE "$ACTION" && ! grep -q '^Usage' "$out"; then why="the line does not say what to do: $(echo "$tool" | cut -c1-120)"
   fi
-  [ "$expect" = nonzero ] && last=$tool
+  [ "$expect" = nonzero ] && [ -n "$tool" ] && last=$tool
   if [ -n "$why" ]; then echo "FAIL|$why (exit $rc, $secs ms, $lines line$([ "$lines" = 1 ] || echo s))${last:+; last: $(echo "$last" | cut -c1-140)}"
   else echo "PASS|exit $rc in $(awk "BEGIN { printf \"%.1f\", $secs / 1000 }") s, $lines line$([ "$lines" = 1 ] || echo s), no stack trace; $([ "$expect" = nonzero ] && echo "line" || echo "last"): $(echo "$last" | cut -c1-140)"
   fi
