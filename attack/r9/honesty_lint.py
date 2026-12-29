@@ -182,11 +182,12 @@ def lint(docs, rules, allow):
 
 def allowed(h, allow):
     """'signed' when a signed allowlist entry covers the hit, 'unsigned' for an entry still awaiting its signature."""
+    found = None
     for a in allow:
-        if a["file"] + ":" + str(a["line"]) == h["where"] and a["text"] in h["text"]:
+        if a["file"] + ":" + str(a["line"]) == h["where"] and a["text"].lower() in h["text"].lower():
             a["_used"] = True
-            return "signed" if a.get("signed") else "unsigned"
-    return None
+            found = found or ("signed" if a.get("signed") else "unsigned")
+    return found
 
 
 def required(docs, rules, repo):

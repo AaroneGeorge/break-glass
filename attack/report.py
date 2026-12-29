@@ -51,6 +51,47 @@ ROWS = [
     (33, "Freeze check (F18)", "After a proven loss the same exploit runs against the frozen pool: `freeze_blocks` true on Comet (inline, by address, armed) and on the OZ vault (share price and canary theft), false on a vault whose pause leaves withdraw open (paid all the same, and a thief's real run still works there) and when the Guard lost the role; no check when nothing is proven; costs measured"),
     (34, "Arm budget and minimum bond (F19)", "Five arms a period on the demo terms, then ArmBudget; the budget comes back when the period ends with no owner action; an expire after window and grace lifts at once, one inside the grace (or on its last ledger) holds only through the window's end plus the grace; bonded terms whose one arm does not fit the budget, or whose bond is under 1% of the bounty, are refused"),
 ]
+# Judge-path rows (run 9 and later): what a judge reads or clicks first. Read from r9.json (attack/r9/run.sh) when
+# the run directory has one; without it this report is unchanged.
+R9_ROWS = {
+    35: "Claims audit", 36: "Honesty lint", 37: "Links resolve", 38: "Tested = shipped = deployed", 39: "First screen",
+    40: "Replay button and narration", 41: "Live demo griefing: pair states", 42: "RPC outage and wrong network",
+    43: "CSP and headers", 44: "Injection through shown strings", 45: "No secret in the bundle or the repo",
+    46: "Doomed reveal guard", 47: "protect state file misuse", 48: "Fresh clone, empty HOME, --prebuilt",
+    49: "Deployed site smoke, spare-pair count", 50: "Missing tools and bad environment", 51: "Images match the site",
+    52: "Small screens and keyboard",
+}
+
+
+def r9_rows(run):
+    """[(row, must, result, lines)] from r9.json: a row is FAIL if a check failed, INCONCLUSIVE if one was, or if
+    no red control is on record (a row that cannot fail is not evidence), SKIP if every check was skipped."""
+    p = os.path.join(run, "r9.json")
+    if not os.path.isfile(p):
+        return None
+    by = {}
+    for l in open(p):
+        if l.strip():
+            x = json.loads(l)
+            by.setdefault(x["row"], []).append(x)
+    out = []
+    for row in sorted(by):
+        ls = by[row]
+        checks = [x for x in ls if x["sub"] != "red-control"]
+        reds = [x for x in ls if x["sub"] == "red-control"]
+        res = [x["result"] for x in checks if x["must"]] or [x["result"] for x in checks]
+        if "FAIL" in res:
+            r = "FAIL"
+        elif res and all(x == "SKIP" for x in res):
+            r = "SKIP"
+        elif "INCONCLUSIVE" in res or not reds or any(x["result"] != "PASS" for x in reds):
+            r = "INCONCLUSIVE"
+        else:
+            r = "PASS"
+        out.append((row, any(x["must"] for x in ls), r, ls))
+    return out
+
+
 TOOL = {3: "unit + testnet", 4: "unit + testnet", 6: "unit + testnet", 11: "unit + testnet", 12: "unit + testnet"}
 
 FINDINGS = [
@@ -157,6 +198,12 @@ def main():
         table.append(f"| {n} | {name} | {what} | {TOOL.get(n, 'unit')} | {status} ({unit}{tnet}) | {commit} | {date[:10]} |")
     w(f"**Result: {len(ROWS) - rows_fail} of {len(ROWS)} rows PASS; {passed} of {total} tests pass"
       + (f"; testnet {sum(r['pass'] for r in tn['rows'])} of {len(tn['rows'])} rows pass" if tn else "; testnet rows not run in this pass") + ".**")
+    r9 = r9_rows(run)
+    if r9 is not None:
+        must = [x for x in r9 if x[1]]
+        w("")
+        w(f"**Judge-path rows (run 9): {sum(x[2] == 'PASS' for x in must)} of {len(must)} must-pass rows PASS"
+          + f"; {sum(x[2] == 'PASS' for x in r9 if not x[1])} of {sum(1 for x in r9 if not x[1])} nice-to-have rows PASS.**")
     if failed:
         w("")
         w("Failing tests: " + ", ".join(f"`{t}`" for t in sorted(failed)))
@@ -397,6 +444,21 @@ def main():
             w(l)
     w("```")
     w("")
+    if r9 is not None:
+        w("## Judge-path rows (run 9)")
+        w("")
+        w("What a judge reads or clicks first: the public texts, the site, the SDK and CLI guards, a fresh clone. Run by")
+        w("`attack/r9/run.sh` on the same commit; one line per check in `r9.json` of the run directory. A row passes only")
+        w("if each of its checks passed and its red control (one planted violation) failed as it should.")
+        w("")
+        w("| Row | Check | Must | Result | Checks | Red control | Not passed |")
+        w("|---|---|---|---|---|---|---|")
+        for row, must, r, ls in r9:
+            checks = [x for x in ls if x["sub"] != "red-control"]
+            reds = "/".join(x["result"] for x in ls if x["sub"] == "red-control") or "none on record"
+            bad = "; ".join(f"{x['sub']}: {x['result']}" + (f" ({x['note'][:120]})" if x["note"] else "") for x in checks if x["result"] != "PASS")
+            w(f"| {row} | {R9_ROWS.get(row, '?')} | {'yes' if must else 'no'} | {r} | {sum(x['result'] == 'PASS' for x in checks)} of {len(checks)} | {reds} | {bad.replace('|', '/') or '-'} |")
+        w("")
     w("## How to run it")
     w("")
     w("```")

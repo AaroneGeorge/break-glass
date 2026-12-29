@@ -91,10 +91,18 @@ if [ ! -s "$evid/r38-contracts.txt" ]; then
 else
   # test-only: test crates, test modules, test snapshots
   nontest=$(grep -vE '^crates/(tests|testkit)/|/tests?/|/test[^/]*\.rs$|_test\.rs$|test_snapshots/' "$evid/r38-contracts.txt" || true)
+  # a file whose every changed line is a // comment does not change the Wasm (Gate 0 compares the Wasm hashes too)
+  code=""
+  for f in $nontest; do
+    if G diff -U0 "$dep" "$F" -- "$f" | grep -E '^[+-]' | grep -vE '^(\+\+\+|---) ' | grep -qvE '^[+-]\s*//'; then code+="$f "; fi
+  done
+  comments=$(for f in $nontest; do case " $code " in *" $f "*) ;; *) echo "$f" ;; esac; done | paste -sd' ')
   if [ -z "$nontest" ]; then
     emit deployed-code PASS "$evid/r38-contracts.txt" "differs from the deployment's commit ${dep:0:7} only in tests: $(paste -sd' ' "$evid/r38-contracts.txt" | cut -c1-200)"
+  elif [ -z "$code" ]; then
+    emit deployed-code PASS "$evid/r38-contracts.txt" "differs from ${dep:0:7} in tests and in comments only ($comments): every other changed line is a // comment"
   else
-    emit deployed-code FAIL "$evid/r38-contracts.txt" "differs from ${dep:0:7} outside tests: $(echo "$nontest" | head -6 | paste -sd' ')"
+    emit deployed-code FAIL "$evid/r38-contracts.txt" "differs from ${dep:0:7} in code outside tests: $code"
   fi
 fi
 

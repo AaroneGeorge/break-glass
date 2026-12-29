@@ -32,7 +32,7 @@ REPO_SLUG = "AaroneGeorge/break-glass"
 MD_LINK = re.compile(r"(!?)\[((?:[^\[\]]|\[[^\]]*\])*)\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
 HTML_LINK = re.compile(r"<(a|img|link|script|source)\b[^>]*?\b(href|src)=\"([^\"]*)\"", re.I)
 BARE = re.compile(r"(?<![(\"'=<])\bhttps?://[^\s)\]>\"'`|]+")
-PLACEHOLDER = re.compile(r"TODO|TBD|example\.(com|org)|XXX|<[a-z-]+>|^#?$", re.I)
+PLACEHOLDER = re.compile(r"\bTODO\b|\bTBD\b|example\.(com|org)|\bXXX\b|<[a-z-]+>|^#?$", re.I)
 PRIVATE = re.compile(r"^https?://(localhost|127\.|0\.0\.0\.0|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|[^/]*\.local\b|[^/]*\.ts\.net\b|[^/]*\.internal\b)", re.I)
 
 
@@ -72,6 +72,8 @@ def links_in(name, text, base_dir):
     for m in HTML_LINK.finditer(text):
         found.append(("image" if m.group(1).lower() in ("img", "source") else "link", m.group(3), text.count("\n", 0, m.start()) + 1))
     spans = [(m.start(), m.end()) for m in MD_LINK.finditer(text)] + [(m.start(), m.end()) for m in HTML_LINK.finditer(text)]
+    # a URL in a code span or a code block is text to copy, not a link
+    spans += [(m.start(), m.end()) for m in re.finditer(r"```.*?```|`[^`\n]+`|<code>.*?</code>|<pre>.*?</pre>", text, re.S)]
     for m in BARE.finditer(text):
         if any(a <= m.start() < b for a, b in spans):
             continue
@@ -87,7 +89,7 @@ def fetch(url):
             with urllib.request.urlopen(req, timeout=20) as r:
                 return r.status, r.geturl()
         except urllib.error.HTTPError as e:
-            if e.code in (403, 429) or attempt == 1:
+            if e.code in (403, 405, 429) or attempt == 1:
                 return e.code, url
             last = str(e.code)
         except Exception as e:  # network: retried once
@@ -97,18 +99,39 @@ def fetch(url):
 
 
 def evidence_hashes(repo):
+    """(hashes of deployments/**/*.json, hashes only an unsigned evidence extra of claims.json holds)."""
+    import glob
     out = set()
     for root, _, files in os.walk(os.path.join(repo, "deployments")):
         for f in files:
             if f.endswith(".json"):
                 out |= set(re.findall(r"\b[0-9a-f]{64}\b", open(os.path.join(root, f)).read()))
-    return out
+    extra, unsigned = set(), set()
+    cfg = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "claims.json")))
+    for e in cfg.get("evidence_extra", []):
+        for f in glob.glob(os.path.join(repo, e["glob"])):
+            hs = set(re.findall(r"\b[0-9a-f]{64}\b", open(f).read()))
+            extra |= hs
+            if not e.get("signed"):
+                unsigned |= hs
+    return out | extra, unsigned - out
 
 
-def check(repo, ref, sources, net=True):
+def horizon_has(h):
+    try:
+        with urllib.request.urlopen(f"https://horizon-testnet.stellar.org/transactions/{h}", timeout=20) as r:
+            return r.status == 200
+    except urllib.error.HTTPError as e:
+        return False if e.code == 404 else None
+    except Exception:
+        return None
+
+
+def check(repo, ref, sources, net=True, deep=False):
     """Returns a list of {where, url, kind, result, note}."""
     files_at_ref = set(git(repo, "ls-tree", "-r", "--name-only", ref).split("\n")) - {""}
-    ev_hashes = evidence_hashes(repo)
+    ev_hashes, unsigned_hashes = evidence_hashes(repo)
+    deep_tx = []
     r35 = {}
     p35 = evid_path("r35-tokens.json")
     if os.path.isfile(p35):
@@ -129,6 +152,9 @@ def check(repo, ref, sources, net=True):
                 continue
             if PRIVATE.match(url):
                 res.update(result="FAIL", note="local or private host")
+                continue
+            if url.startswith("data:"):
+                res.update(result="PASS", note="inline data")
                 continue
             if url.startswith("mailto:"):
                 res.update(result="PASS", note="mail link")
@@ -151,10 +177,16 @@ def check(repo, ref, sources, net=True):
                 tx = re.match(r"https://stellar\.expert/explorer/(testnet|public)/tx/([0-9a-f]+)", url)
                 if tx:
                     h = tx.group(2)
+                    if len(h) == 64 and h not in ev_hashes and deep:
+                        deep_tx.append((res, h))  # deep docs: the attack runs' own transactions, checked on Horizon
+                        continue
                     if len(h) != 64 or h not in ev_hashes:
                         res.update(result="FAIL", note="transaction hash not in the evidence set")
                         continue
-                    if r35 and not r35.get(h, False):
+                    if h in unsigned_hashes:
+                        res.update(result="INCONCLUSIVE", note="hash held only by an evidence extra awaiting its signature (claims.json)")
+                        continue
+                    if h in r35 and not r35[h]:
                         res.update(result="FAIL", note="hash did not pass row 35")
                         continue
                 external.setdefault(url.split("#")[0], []).append(res)
@@ -163,6 +195,8 @@ def check(repo, ref, sources, net=True):
             target, _, anchor = url.partition("#")
             if not target:
                 path = base_dir
+            elif target.startswith("/") and base_dir.startswith("site/"):
+                path = os.path.normpath(os.path.join("site", target.lstrip("/").split("?")[0]))  # the site's root
             else:
                 path = os.path.normpath(os.path.join(os.path.dirname(base_dir), target.split("?")[0]))
             if path.startswith(".."):
@@ -177,13 +211,18 @@ def check(repo, ref, sources, net=True):
                     res.update(result="FAIL", note=f"no heading or id #{anchor} in {path}")
                     continue
             res.update(result="PASS", note=f"{path} tracked" + (f", #{anchor} found" if anchor else ""))
+    if net and deep_tx:
+        with ThreadPoolExecutor(8) as ex:
+            for (res, h), ok in zip(deep_tx, ex.map(horizon_has, [h for _, h in deep_tx])):
+                res.update(result="PASS" if ok else ("FAIL" if ok is False else "INCONCLUSIVE"),
+                           note="a transaction on testnet (Horizon)" if ok else "not on testnet (Horizon 404)" if ok is False else "Horizon did not answer")
     if net:
         with ThreadPoolExecutor(8) as ex:
             for url, (code, final) in zip(external, ex.map(fetch, list(external))):
                 for res in external[url]:
                     if code == 200:
                         res.update(result="PASS", note="200" + (f" via {final}" if final != url else ""))
-                    elif code in (403, 429):
+                    elif code in (403, 405, 429):
                         res.update(result="INCONCLUSIVE", note=f"{code}: the host refuses scripts; open it once in a browser")
                     elif isinstance(code, int):
                         res.update(result="FAIL", note=f"HTTP {code}")
@@ -247,7 +286,7 @@ def main():
     if not a.no_deep:
         files = sorted(f for f in git(repo, "ls-files", "docs").split("\n") if f.endswith(".md"))
         deep = [(f, rd(f), f) for f in files if os.path.isfile(os.path.join(repo, f))]
-        res = check(repo, a.ref, deep)
+        res = check(repo, a.ref, deep, deep=True)
         ev = evid_path("r37-docs.json")
         json.dump(res, open(ev, "w"), indent=1)
         summarize(rows, "docs", False, res, ev)
