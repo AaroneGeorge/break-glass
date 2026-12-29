@@ -47,7 +47,8 @@
       "unless_match": "^(detectShape|un\\w+)$",
       "unless_sentence": "(?i)\\b(does not|doesn't|do not|no|not|never|cannot|can't|nothing)\\b",
       "note": "a negated word (undetected) counts as negated; a match inside a URL is a link target, not a sentence",
-      "skip_in_url": true
+      "skip_in_url": true,
+      "signed": "2026-12-29"
     },
     {
       "id": "monitors",
@@ -66,7 +67,8 @@
       "id": "agent-words",
       "re": "(?<!user-)\\b(sub)?agents?\\b|\\bprompts?\\b|generated with|co-authored-by",
       "flags": "i",
-      "note": "user-agent is the HTTP header name in the bundled Stellar SDK"
+      "note": "user-agent is the HTTP header name in the bundled Stellar SDK",
+      "signed": "2026-12-29"
     },
     {
       "id": "process-words",
@@ -90,329 +92,329 @@
       "line": 3,
       "text": "Round 2",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 6,
       "text": "round 1",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 6,
       "text": "round 2",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 143,
       "text": "round 1",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 143,
       "text": "round 2",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 145,
       "text": "round 2",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 150,
       "text": "Round 2",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 151,
       "text": "round 1",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 151,
       "text": "round 2",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 158,
       "text": "Round 2",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 160,
       "text": "round 1",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 161,
       "text": "round 1",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 161,
       "text": "round 2",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 262,
       "text": "round 2",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 303,
       "text": "round 1",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 304,
       "text": "round 1",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 307,
       "text": "round 2",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 312,
       "text": "round 1",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 319,
       "text": "round 1",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 320,
       "text": "round 1",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 334,
       "text": "Round 3",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 338,
       "text": "round 1",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 339,
       "text": "round 2",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 339,
       "text": "round 3",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 341,
       "text": "round 3",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 342,
       "text": "round 3",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 362,
       "text": "round 2",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 408,
       "text": "Round 2",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 451,
       "text": "round 3",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 454,
       "text": "round 2",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 479,
       "text": "round 2",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 483,
       "text": "round 3",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 496,
       "text": "Round 3",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 498,
       "text": "round 3",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 502,
       "text": "round 3",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 503,
       "text": "round 3",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/RESULTS.md",
       "line": 508,
       "text": "round 2",
       "reason": "the spike's own test stages, named as its run.sh names them (ROUNDS=1..3); not a review process",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/out/run2-2026-12-18T13-08-18-409Z.md",
       "line": 1,
       "text": "round 2",
       "reason": "the spike's own test stages (its run.sh takes ROUNDS=1..3); a recorded run file, not edited",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/out/run2-2026-12-18T13-13-42-072Z.md",
       "line": 1,
       "text": "round 2",
       "reason": "the spike's own test stages (its run.sh takes ROUNDS=1..3); a recorded run file, not edited",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/out/run2-2026-12-18T13-21-38-031Z.md",
       "line": 1,
       "text": "round 2",
       "reason": "the spike's own test stages (its run.sh takes ROUNDS=1..3); a recorded run file, not edited",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/out/run2-2026-12-18T13-36-08-097Z.md",
       "line": 1,
       "text": "round 2",
       "reason": "the spike's own test stages (its run.sh takes ROUNDS=1..3); a recorded run file, not edited",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/out/run2-2026-12-18T13-57-52-005Z.md",
       "line": 1,
       "text": "round 2",
       "reason": "the spike's own test stages (its run.sh takes ROUNDS=1..3); a recorded run file, not edited",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/out/run2-2026-12-20T00-24-28-713Z.md",
       "line": 1,
       "text": "round 2",
       "reason": "the spike's own test stages (its run.sh takes ROUNDS=1..3); a recorded run file, not edited",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/out/run3-2026-12-19T23-43-48-605Z.md",
       "line": 1,
       "text": "round 3",
       "reason": "the spike's own test stages (its run.sh takes ROUNDS=1..3); a recorded run file, not edited",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/out/run3-2026-12-19T23-56-23-756Z.md",
       "line": 1,
       "text": "round 3",
       "reason": "the spike's own test stages (its run.sh takes ROUNDS=1..3); a recorded run file, not edited",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/out/run3-2026-12-20T00-37-28-925Z.md",
       "line": 1,
       "text": "round 3",
       "reason": "the spike's own test stages (its run.sh takes ROUNDS=1..3); a recorded run file, not edited",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "file": "docs/spike/out/run3-2026-12-20T00-46-53-484Z.md",
       "line": 1,
       "text": "round 3",
       "reason": "the spike's own test stages (its run.sh takes ROUNDS=1..3); a recorded run file, not edited",
-      "signed": null
+      "signed": "2026-12-29"
     }
   ],
   "required": [
