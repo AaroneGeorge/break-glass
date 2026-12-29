@@ -93,8 +93,15 @@ test("health RESET: nothing left, ledgers restarted, or an id running other code
   assert.equal(w.wrongCode[0].name, "registry");
 });
 
-test("health RPC_DOWN when the RPC does not answer", async () => {
+test("health RPC_DOWN when the RPC does not answer, within its deadline even while the retries are still going", async () => {
   assert.equal((await stub(0, {}, true).health(dep())).state, "RPC_DOWN");
+  const b = stub(0, {});
+  (b as any).server.getLatestLedger = () => new Promise(() => {}); // an RPC whose retries never end
+  const t0 = Date.now();
+  const h = await b.health(dep(), { answerWithinMs: 200 });
+  assert.equal(h.state, "RPC_DOWN");
+  assert.match(h.message, /no answer within 0.2 s/);
+  assert.ok(Date.now() - t0 < 2000);
 });
 
 test("the browser-safe core imports no Node API", () => {

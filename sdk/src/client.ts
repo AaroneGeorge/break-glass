@@ -906,13 +906,24 @@ export class BreakGlass {
    * ARCHIVED (some entries gone or past their TTL); RESET (none left, a ledger number below the deploy's, or an id
    * running other code); RPC_DOWN (the RPC did not answer).
    */
-  async health(d: Deployment | undefined = this.deployment, opts: { expiringBelow?: number } = {}): Promise<HealthReport> {
+  async health(d: Deployment | undefined = this.deployment, opts: { expiringBelow?: number; answerWithinMs?: number } = {}): Promise<HealthReport> {
     if (!d) throw new Error("health needs a deployment (deployments/testnet.json)");
     const below = opts.expiringBelow ?? 120_960;
     const base = { checked: 0, missing: [] as string[], wrongCode: [] as HealthReport["wrongCode"], expiring: [] as HealthReport["expiring"] };
     let latest: number;
     try {
-      latest = await this.latestLedger();
+      // At most about 15 s: the retries ride out a busy RPC, but an RPC that is not there answers RPC_DOWN at once
+      // rather than after the full 50 s of retries.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const deadline = new Promise<never>((_, no) => {
+        const ms = opts.answerWithinMs ?? 15_000;
+        timer = setTimeout(() => no(new Error(`no answer within ${ms / 1000} s`)), ms);
+      });
+      try {
+        latest = await Promise.race([this.latestLedger(), deadline]);
+      } finally {
+        clearTimeout(timer);
+      }
     } catch (e: any) {
       return { state: "RPC_DOWN", message: `The testnet RPC (${this.rpcUrl}) did not answer: ${String(e?.message ?? e).slice(0, 120)}`, ...base };
     }
