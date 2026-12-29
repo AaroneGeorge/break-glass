@@ -1,5 +1,5 @@
 {
-  "about": "Values read from the deployed Registry's own views on testnet (track A deployment of 2026-12-25), for offline tests.",
+  "about": "Values read from the deployed Registry's own views on testnet (the deployment of 2026-12-25), for offline tests.",
   "registry": "CDS3GR2O5GE2EMBZRYQXCXBSU3R7VEVU6U4BMCFWKV754SKDJPUEZP6G",
   "launcher": "CDPXMGZS6U2CLA6B5PM7DY4GK3AYIVQUK5IIIC7IXMDIVSZPAJQORMQB",
   "sandbox": "CAF6DEIOW7NALJYKDJHMWTBFA3CBYOQMC2EOMGLKX3DILRUMLB4FAITM",

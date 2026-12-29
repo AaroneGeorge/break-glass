@@ -21,7 +21,7 @@ const canonicalDir = process.env.BG_CANONICAL_DIR ? resolve(process.env.BG_CANON
 // ../deployments/testnet.json and canonical.json are bundled at build time when present.
 export default defineConfig({
   base: "./",
-  // The browser-safe SDK (track C) and the generated bindings it imports, from source; one copy of the Stellar SDK.
+  // The browser-safe SDK and the generated bindings it imports, from source; one copy of the Stellar SDK.
   resolve: {
     alias: { "@break-glass/sdk": resolve(import.meta.dirname, "../sdk/src/index.ts"), "@bg-canonical": canonicalDir },
     dedupe: ["@stellar/stellar-sdk", "buffer"],

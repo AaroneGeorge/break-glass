@@ -85,7 +85,7 @@ log was printed to the console and not saved to a file.
   needs RPC history for the recorded run.
 - **TTL (side finding):** the spike's Runner and Launcher code entries were about 1,140 ledgers (about 1.6 h) from
   archival when E0 started. One `extendFootprintTtl` on 17 entries (instances and code) to 200,000 ledgers cost
-  about 4.2 XLM in resource fee (`c2bfff45…`). Track D2's `deploy.sh` must extend everything the site touches,
+  about 4.2 XLM in resource fee (`c2bfff45…`). `deploy.sh` must extend everything the site touches,
   including the Launcher and Runner code.
 
 ## What E0 did not cover

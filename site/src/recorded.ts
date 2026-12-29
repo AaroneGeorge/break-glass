@@ -1,5 +1,5 @@
 // The recorded run shown at 0 s. It is bundled into the page at build time, so it needs no network call.
-// Source, in order: the repo's deployments/canonical.json (track D3: the final code's dated canonical run), else
+// Source, in order: the repo's deployments/canonical.json (the final code's dated canonical run), else
 // src/data/recorded-e0.json (an E0 browser run on the spike's contracts, labelled as spike code).
 import e0Recorded from "./data/recorded-e0.json";
 
@@ -35,7 +35,7 @@ const amount = (v: any) => {
 };
 
 /**
- * Map track D3's canonical.json onto the page's shape. Its field names are not frozen yet; anything this cannot
+ * Map deployments/canonical.json onto the page's shape. Its field names are not frozen yet; anything this cannot
  * read makes it fall back to the E0 recording rather than show a half-filled panel.
  */
 export function normalizeCanonical(raw: any): RecordedRun | undefined {

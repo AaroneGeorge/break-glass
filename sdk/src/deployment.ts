@@ -1,6 +1,6 @@
 // The shape of deployments/testnet.json (written by deploy.sh) and the network defaults. The site, the CLI,
 // run.sh and the README read only this file for contract ids. Field names follow the first deployment file
-// (track A's minimal deploy); everything after `deployTxs` was added by deploy.sh.
+// (the first minimal deploy); everything after `deployTxs` was added by deploy.sh.
 import { Networks } from "@stellar/stellar-sdk";
 
 export const TESTNET = {
