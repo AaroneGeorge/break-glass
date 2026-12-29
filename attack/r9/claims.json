@@ -1,0 +1,270 @@
+{
+  "about": "Row 35 ledger. evidence_extra: more files read as evidence (each needs a signature). ledger: {token, where (a source name: README.md, site/index.html, submission, rendered, or *), kind (derived | doc | external | not-a-claim), source, reason}. derived: an expression over {file:json.path}; doc: file:line plus the test that pins it; external: a URL that holds the number; not-a-claim: versions, sizes, section numbers, round time estimates, with a reason.",
+  "evidence_extra": [
+    {
+      "glob": "site/smoke-runs/*.json",
+      "reason": "recorded live runs of the web page on the deployment (tracked, written by site/tools); every hash is also checked on Horizon",
+      "signed": null
+    },
+    {
+      "glob": "site/src/data/recorded-e0.json",
+      "reason": "the page's fallback recording (an E0 browser run on the spike's contracts, 20 Dec, labelled spike code); bundled, shown only when deployments/canonical.json cannot be read; every hash is also checked on Horizon",
+      "signed": null
+    }
+  ],
+  "ledger": [
+    {
+      "token": "$717,518.92 USDC",
+      "where": "*",
+      "kind": "external",
+      "source": "https://lumenloop.com/news/comet-blnd-usdc-lp-incident-post-mortem",
+      "find": "717,518.92"
+    },
+    {
+      "token": "20 July 2026",
+      "where": "*",
+      "kind": "external",
+      "source": "https://stellar.org/blog/ecosystem/stellar-defi-security-standards-and-best-practices",
+      "find": "2026-07-20"
+    },
+    {
+      "token": "20 Jul 2026",
+      "where": "*",
+      "kind": "external",
+      "source": "https://stellar.org/blog/ecosystem/stellar-defi-security-standards-and-best-practices",
+      "find": "2026-07-20"
+    },
+    {
+      "token": "2 May 2024",
+      "where": "README.md",
+      "kind": "external",
+      "source": "https://api.github.com/repos/CometDEX/comet-contracts-v1/commits/ef4cbfad0a35202ad267c14d163d2f362995a8d3",
+      "find": "2024-05-02"
+    },
+    {
+      "token": "ef4cbfad",
+      "where": "*",
+      "kind": "external",
+      "source": "https://api.github.com/repos/CometDEX/comet-contracts-v1/commits/ef4cbfad0a35202ad267c14d163d2f362995a8d3",
+      "find": "ef4cbfad0a35202ad267c14d163d2f362995a8d3"
+    },
+    {
+      "token": "ef4cbfad0a35202ad267c14d163d2f362995a8d3",
+      "where": "*",
+      "kind": "external",
+      "source": "https://api.github.com/repos/CometDEX/comet-contracts-v1/commits/ef4cbfad0a35202ad267c14d163d2f362995a8d3",
+      "find": "ef4cbfad0a35202ad267c14d163d2f362995a8d3"
+    },
+    {
+      "token": "bb10b0a",
+      "where": "*",
+      "kind": "external",
+      "source": "https://api.github.com/repos/OpenZeppelin/stellar-contracts/commits/bb10b0a51dd331e6cacb6adf7bf87b706e413a12",
+      "find": "bb10b0a51dd331e6cacb6adf7bf87b706e413a12"
+    },
+    {
+      "token": "CCL3WITW...",
+      "where": "README.md",
+      "kind": "external",
+      "source": "https://mainnet.sorobanrpc.com",
+      "rpc": true,
+      "network": "mainnet",
+      "full": "CCL3WITWFFXIHV2I52ECV5DPIEOFSTU3PBPR53ILPLF2IP5KHECXRUTY"
+    },
+    {
+      "token": "CC6TRAPQ...",
+      "where": "README.md",
+      "kind": "external",
+      "source": "https://mainnet.sorobanrpc.com",
+      "rpc": true,
+      "network": "mainnet",
+      "full": "CC6TRAPQD3NK7THUKWPV5SL2JHKQGNXZVB6S6MVYFSLRWAKEFUWZKZ7J"
+    },
+    {
+      "token": "25 XLM",
+      "where": "README.md",
+      "kind": "derived",
+      "source": "{deployments/testnet.json:terms.bondXlm} * (4320 // ({deployments/testnet.json:terms.armWindow} + {deployments/testnet.json:terms.graceLedgers} + 1))"
+    },
+    {
+      "token": "155 XLM",
+      "where": "*",
+      "kind": "derived",
+      "source": "{deployments/testnet.json:terms.bondXlm} * (2 ** (4320 // ({deployments/testnet.json:terms.armWindow} + {deployments/testnet.json:terms.graceLedgers} + 1)) - 1)"
+    },
+    {
+      "token": "320 XLM",
+      "where": "site/index.html",
+      "kind": "derived",
+      "source": "{deployments/testnet.json:terms.bondXlm} * 64"
+    },
+    {
+      "token": "5.1 hours",
+      "where": "*",
+      "kind": "derived",
+      "source": "(4320 // ({deployments/testnet.json:terms.armWindow} + {deployments/testnet.json:terms.graceLedgers} + 1)) * ({deployments/testnet.json:terms.armWindow} + {deployments/testnet.json:terms.graceLedgers} + 1) * 5 / 3600",
+      "note": "5 s a ledger"
+    },
+    {
+      "token": "6 minutes",
+      "where": "site/index.html",
+      "kind": "derived",
+      "source": "(4320 // ({deployments/testnet.json:terms.armWindow} + {deployments/testnet.json:terms.graceLedgers} + 1)) * ({deployments/testnet.json:terms.armWindow} + 2) * 5 / 60",
+      "note": "docs/threat-model.md: about 5 x 14 = 70 ledgers"
+    },
+    {
+      "token": "4,320 ledgers",
+      "where": "*",
+      "kind": "doc",
+      "source": "docs/threat-model.md:156",
+      "test": "rows_h::row34_arms_can_hold_a_pool_for_at_most_the_budget_in_a_day"
+    },
+    {
+      "token": "3,000 TUSDC",
+      "where": "README.md",
+      "kind": "doc",
+      "source": "docs/threat-model.md:242",
+      "test": "flows::a_donation_between_arm_and_reveal_can_slash_an_armed_finder"
+    },
+    {
+      "token": "11.5%",
+      "where": "*",
+      "kind": "derived",
+      "source": "(1 - {deployments/canonical.json:twin.display.after} / {deployments/canonical.json:twin.display.before}) * 100"
+    },
+    {
+      "token": "20%",
+      "where": "README.md",
+      "kind": "derived",
+      "source": "{deployments/testnet.json:terms.weightA} * 100"
+    },
+    {
+      "token": "24.1%",
+      "where": "site/index.html",
+      "kind": "derived",
+      "source": "{deployments/canonical.json:claim.lossBps} / {deployments/canonical.json:terms.fullAtBps} * 100"
+    },
+    {
+      "token": "97 contract",
+      "where": "README.md",
+      "kind": "derived",
+      "source": "{counts:workspace} - {gate0:tests}"
+    },
+    {
+      "token": "8 of 16 times",
+      "where": "*",
+      "kind": "derived",
+      "source": "({deployments/evidence/race-2026-12-26.json:baseline.tally.thief}, {deployments/evidence/race-2026-12-26.json:baseline.tally.trials})"
+    },
+    {
+      "token": "11 of 16",
+      "where": "README.md",
+      "kind": "derived",
+      "source": "({deployments/evidence/race-2026-12-25.json:baseline.tally.thief}, {deployments/evidence/race-2026-12-25.json:baseline.tally.trials})"
+    },
+    {
+      "token": "16 of 16 times",
+      "where": "site/index.html",
+      "kind": "derived",
+      "source": "({deployments/evidence/race-2026-12-26.json:freezeFirst.tally.finder}, {deployments/evidence/race-2026-12-26.json:freezeFirst.tally.trials})"
+    },
+    {
+      "token": "16 of 16 holds",
+      "where": "site/index.html",
+      "kind": "derived",
+      "source": "({deployments/evidence/race-2026-12-26.json:freezeFirst.tally.finder}, {deployments/evidence/race-2026-12-26.json:freezeFirst.tally.trials})"
+    },
+    {
+      "token": "0 of 16",
+      "where": "submission",
+      "kind": "derived",
+      "source": "({deployments/evidence/race-2026-12-26.json:freezeFirst.tally.thief}, {deployments/evidence/race-2026-12-26.json:freezeFirst.tally.trials})"
+    },
+    {
+      "token": "8 of 16",
+      "where": "submission",
+      "kind": "derived",
+      "source": "({deployments/evidence/race-2026-12-26.json:baseline.tally.thief}, {deployments/evidence/race-2026-12-26.json:baseline.tally.trials})"
+    },
+    {
+      "token": "30 of 30",
+      "where": "README.md",
+      "kind": "derived",
+      "source": "({deployments/evidence/oz-vault-2026-12-26.json:checks#ok} + {deployments/evidence/oz-role-2026-12-26.json:checks#ok}, {deployments/evidence/oz-vault-2026-12-26.json:checks} + {deployments/evidence/oz-role-2026-12-26.json:checks})"
+    },
+    {
+      "token": "54 of 54",
+      "where": "README.md",
+      "kind": "derived",
+      "source": "({deployments/evidence/story-2026-12-26.json:checks#ok} + {deployments/evidence/defindex-2026-12-26.json:checks#ok} + {deployments/evidence/oz-vault-2026-12-26.json:checks#ok} + {deployments/evidence/oz-role-2026-12-26.json:checks#ok}, {deployments/evidence/story-2026-12-26.json:checks} + {deployments/evidence/defindex-2026-12-26.json:checks} + {deployments/evidence/oz-vault-2026-12-26.json:checks} + {deployments/evidence/oz-role-2026-12-26.json:checks})"
+    },
+    {
+      "token": "30 checks",
+      "where": "submission",
+      "kind": "derived",
+      "source": "{deployments/evidence/oz-vault-2026-12-26.json:checks} + {deployments/evidence/oz-role-2026-12-26.json:checks}"
+    },
+    {
+      "token": "54 checks",
+      "where": "submission",
+      "kind": "derived",
+      "source": "{deployments/evidence/story-2026-12-26.json:checks} + {deployments/evidence/defindex-2026-12-26.json:checks} + {deployments/evidence/oz-vault-2026-12-26.json:checks} + {deployments/evidence/oz-role-2026-12-26.json:checks}"
+    },
+    {
+      "token": "15 s",
+      "where": "*",
+      "kind": "doc",
+      "source": "site/src/main.ts:774",
+      "test": "r9:row40"
+    },
+    {
+      "token": "2 minutes",
+      "where": "README.md",
+      "kind": "not-a-claim",
+      "source": "",
+      "reason": "the heading 'See it in 2 minutes': a reading-time estimate"
+    },
+    {
+      "token": "30 seconds",
+      "where": "site/index.html",
+      "kind": "not-a-claim",
+      "source": "",
+      "reason": "'15 to 30 seconds' to make an own pair: a round time estimate (row 41b times it)"
+    },
+    {
+      "token": "2 min",
+      "where": "README.md",
+      "kind": "not-a-claim",
+      "source": "",
+      "reason": "a round time estimate of one ./run.sh mode ('about', in the run table)"
+    },
+    {
+      "token": "2.5 min",
+      "where": "README.md",
+      "kind": "not-a-claim",
+      "source": "",
+      "reason": "a round time estimate of one ./run.sh mode ('about', in the run table)"
+    },
+    {
+      "token": "4 min",
+      "where": "README.md",
+      "kind": "not-a-claim",
+      "source": "",
+      "reason": "a round time estimate of one ./run.sh mode ('about', in the run table)"
+    },
+    {
+      "token": "7 min",
+      "where": "README.md",
+      "kind": "not-a-claim",
+      "source": "",
+      "reason": "a round time estimate of one ./run.sh mode ('about', in the run table)"
+    },
+    {
+      "token": "16 min",
+      "where": "README.md",
+      "kind": "not-a-claim",
+      "source": "",
+      "reason": "a round time estimate of one ./run.sh mode ('about', in the run table)"
+    }
+  ]
+}
