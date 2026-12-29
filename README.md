@@ -1,9 +1,11 @@
 # Break Glass
 
-Freeze-first bug bounties for Soroban pools, on Stellar testnet.
+In case of exploit, break glass: freeze first, prove the bug, get paid.
+
+Found a bug that can drain a pool? Today you send a message and hope.
 
 On 25 August 2026 an attack on Comet's BLND-USDC pool on Stellar took **$717,518.92 USDC**
-([sources](docs/incidents.md)). A person who finds such a bug today sends a message and hopes. With Break Glass, a
+([sources](docs/incidents.md)). Break Glass is a freeze-first bug bounty for Soroban pools, on Stellar testnet: a
 whitehat posts a small deposit and the pool freezes at once; then they prove the exploit in one transaction and are
 paid; a thief who copies it finds the pool frozen.
 
@@ -31,10 +33,40 @@ The same attack, our copy of the August one, on two test pools with the same bal
 - **The whole story on testnet:** `./run.sh` builds, deploys a fresh stack and plays it (19 checks, about two
   minutes). It needs no key or funds from you: Friendbot funds the test accounts.
 
-## Who can adopt it today
+## SDF asks, Break Glass does, partly
 
-**No live Stellar vault or pool we checked qualifies today.** The target is new deployments built with one narrow
-freeze role. What we checked:
+On 20 July 2026 SDF published
+[Stellar DeFi Security Standards and Best Practices](https://stellar.org/blog/ecosystem/stellar-defi-security-standards-and-best-practices).
+Three of its items, in our words, next to what Break Glass does for a pool that adopts it:
+
+| SDF asks | Break Glass does, partly |
+|---|---|
+| A standing bug bounty | Partly: the reward sits in escrow and pays by a published formula. The team sets its size, and only bugs provable in one transaction count |
+| Circuit breakers and pauses: build them, test them, know who can pull the lever | Partly: the pool must have the pause. Anyone with the deposit can pull it; only the team reopens a pool after a payout |
+| Emergency powers, narrow and clearly scoped | Partly: narrow in what it can do (freeze, and lift only a freeze its own arm made); broad in who can start it |
+
+Most of SDF's list (audits, a disclosure policy, key custody, monitoring) is outside Break Glass. Every item:
+[docs/sdf-standards.md](docs/sdf-standards.md).
+
+## Who it is for
+
+A team sets it up in one command: `break-glass protect <vault|pool> --source <identity|env:VAR> --bounty 50 --bond 5`
+(`--dry-run` lists the steps and sends nothing; a failed run resumes when run again). Recorded on testnet on three
+contracts a throwaway key deployed itself, an OzVault, an OzRoleVault and a Comet pool
+([evidence](deployments/evidence/protect-2026-12-26.json); [integration guide](docs/integration-guide.md#the-one-command-protect)).
+
+**Built for vaults launching with a narrow pause role; the live pools we checked (Comet, Blend, Aquarius, Upshift)
+cannot adopt it as they are, and we say why.** The team sets the reward; the demo's 50 XLM is a token amount.
+
+What fits, on testnet, with our own deployments:
+
+- **Vaults on OpenZeppelin `Pausable`** with a `pauser()` getter or an OZ `AccessControl` role, if the vault counts
+  exactly its own balance (OpenZeppelin's default). Both shapes are shown with OZ's own `FungibleVault`. **While
+  frozen, withdrawals are blocked.** A stock `Pausable` vault whose pause is gated by its Owner is refused.
+- **Comet-style pools whose controller can still sign.**
+- **Finders**, paid automatically by a published formula ([try your own exploit](docs/try-your-own-exploit.md)).
+
+Why the live ones cannot adopt it as they are:
 
 - **Upshift's OpenZeppelin-based vaults** (Gami Earn USDC `CCL3WITW...` and Gami Earn XLM `CC6TRAPQ...`, read on
   mainnet by simulation, 26 Dec 2026) deploy their capital: `total_assets` about 37.2M and 39.9M against own balances
@@ -45,25 +77,10 @@ freeze role. What we checked:
 - **DeFindex**: a vault manager is one address that can be handed over, shown in a drill on a real DeFindex vault,
   but its rescue leaves withdrawals open (no freeze first; `freeze_blocks` false).
 
-What fits, on testnet, with our own deployments:
-
-- **Vaults on OpenZeppelin `Pausable`** with a `pauser()` getter or an OZ `AccessControl` role, if the vault counts
-  exactly its own balance (OpenZeppelin's default). Both shapes are shown with OZ's own `FungibleVault`. **While
-  frozen, withdrawals are blocked.** A stock `Pausable` vault whose pause is gated by its Owner is refused.
-- **Comet-style pools whose controller can still sign.**
-- **Finders**, paid automatically by a published formula ([try your own exploit](docs/try-your-own-exploit.md)).
-
-A team sets it up in one command: `break-glass protect <vault|pool> --source <identity|env:VAR> --bounty 50 --bond 5`
-(`--dry-run` lists the steps and sends nothing; a failed run resumes when run again). Recorded on testnet on three
-contracts a throwaway key deployed itself, an OzVault, an OzRoleVault and a Comet pool
-([evidence](deployments/evidence/protect-2026-12-26.json); [integration guide](docs/integration-guide.md#the-one-command-protect)).
-
 **What a false freeze costs, on the demo terms:** about 25 XLM a day (five arms at the 5 XLM bond) buys about 5.1 hours
 of freeze a day, every day, unless the team releases each grace hold; on the OZ vaults that is 5.1 hours of blocked
 withdrawals. `bond = 0` at registration turns arming off: only sealed claims, no freeze before a proof
 ([cost table](docs/threat-model.md#griefing-what-a-false-freeze-costs)).
-
-**No protocol team has been contacted.** Nobody has asked for this or agreed to use it.
 
 ## How it works
 
@@ -227,6 +244,9 @@ finding and its fix. It is our own testing, not an audit. To report a bug, see [
 
 ## Limits
 
+- **No live Stellar vault or pool we checked qualifies today.** The target is new deployments built with one narrow
+  freeze role ([who it is for](#who-it-is-for)).
+- **No protocol team has been contacted.** Nobody has asked for this or agreed to use it: no team uses it yet.
 - **One transaction only.** A claim proves what fits in one transaction from the pool's current state, with capital
   the finder brings. Attacks that move an oracle price over several ledgers, as at YieldBlox, can never be paid or
   stopped by it.
