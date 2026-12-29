@@ -1,0 +1,297 @@
+{
+  "about": "Row 47 testnet: bg protect resumed from tampered state files on a vault a throwaway key deployed (cases 3, 4, 9), with the CLI from before the fix as the red control.",
+  "date": "2026-12-29T11:07:18.176Z",
+  "commit": "c1a798fc9867f1a3c62e74b27f6005ef2917ca9c",
+  "redCli": "the CLI built from 95eb4c21b7ab8f4442116090e621fe941ae8630e",
+  "cases": {
+    "case3-testnet-stranger-guard": {
+      "cli": "fixed",
+      "exit": 1,
+      "message": "bg: protect: the saved state's Guard CDL6KZUURVQ4LJDRM4BVOQUT5TMKP6EKB2I5XRJQ5RYFKISTCUCMAGJT is not the Guard protect deploys for CBVPWJVCG2IVW4YYVHXJV72EMDYTZXZGDPQ2WIGJRLA753AIJYDRCROO: your Registry CDQX2V62OVODV5QRZMGZHXUEYXFMJ5UAYDMI4HHJMXD6SG5EV5BHFR7N did not deploy it (is_guard is not true). The freeze role was not handed to it and nothing was sent. Move the state file away or pass another --out to start again",
+      "seqBefore": "27933419321163783",
+      "seqAfter": "27933419321163783",
+      "vaultPauser": "CAT2HHUCGCKCSFAEPINMZJUUOMX6FPJHJHKFURIBZH4QUCQVTQKRPYJM",
+      "fileUnchanged": true
+    },
+    "case4-testnet-stranger-kit": {
+      "cli": "fixed",
+      "exit": 1,
+      "message": "bg: protect: the saved state's Registry CBDTYZMUOCOOUR3MDBYQLHDMSAETRGUWI7MAHFDKZGJR3UQ33TCZK3O5 is not your Break Glass kit: its kit belongs to GCLJH5U7ZAVB4YOPC37KG7772JONWVTTJXN4R4W2QXME5W446CY5TPYO, not to you (GC7XFCIIZBG73KH6IY6R3UV2FMFKQGD3C2IZIWHMOTT2F7RARNU7ZA7V). Nothing was sent. If the state file is stale (a network reset), edited or for another vault, move it away or pass another --out to start again",
+      "seqBefore": "27933419321163783",
+      "seqAfter": "27933419321163783",
+      "vaultPauser": "CAT2HHUCGCKCSFAEPINMZJUUOMX6FPJHJHKFURIBZH4QUCQVTQKRPYJM",
+      "fileUnchanged": true
+    },
+    "case4-testnet-not-a-kit": {
+      "cli": "fixed",
+      "exit": 1,
+      "message": "bg: protect: the saved state's Registry CA7CIRFXARMNYA4ZVZQFMDH4PAK56GAD62SE6WIODHUUQOAJTCD7U5T5 is not your Break Glass kit: the deployment's KitFactory CBVCQ4AGELNQUGE2OW5LIIFSKH37UB3FEN54BWQ6BHO2G5DY2RCPJA3F did not deploy it. Nothing was sent. If the state file is stale (a network reset), edited or for another vault, move it away or pass another --out to start again",
+      "seqBefore": "27933419321163783",
+      "seqAfter": "27933419321163783",
+      "vaultPauser": "CAT2HHUCGCKCSFAEPINMZJUUOMX6FPJHJHKFURIBZH4QUCQVTQKRPYJM",
+      "fileUnchanged": true
+    },
+    "case9-testnet-mainnet-rpc": {
+      "cli": "fixed",
+      "exit": 1,
+      "message": "bg: protect: the RPC https://mainnet.sorobanrpc.com serves \"Public Global Stellar Network ; September 2015\", not this deployment's network \"Test SDF Network ; September 2015\"; nothing was sent",
+      "seqBefore": "27933419321163783",
+      "seqAfter": "27933419321163783",
+      "vaultPauser": "CAT2HHUCGCKCSFAEPINMZJUUOMX6FPJHJHKFURIBZH4QUCQVTQKRPYJM",
+      "fileUnchanged": true
+    },
+    "case9-testnet-other-passphrase": {
+      "cli": "fixed",
+      "exit": 1,
+      "message": "bg: protect: case9.json: it was made on the network \"Public Global Stellar Network ; September 2015\", not \"Test SDF Network ; September 2015\". The file was left as it is and nothing was sent",
+      "seqBefore": "27933419321163783",
+      "seqAfter": "27933419321163783",
+      "vaultPauser": "CAT2HHUCGCKCSFAEPINMZJUUOMX6FPJHJHKFURIBZH4QUCQVTQKRPYJM",
+      "fileUnchanged": true
+    },
+    "case12-testnet-recover": {
+      "exit": 0,
+      "resumed": [
+        "kit",
+        "canary",
+        "verifier",
+        "guard"
+      ],
+      "sent": [
+        "role",
+        "register"
+      ],
+      "steps": [
+        {
+          "step": "kit",
+          "what": "factory.deploy_kit(you): Registry CDQX2V62OVODV5QRZMGZHXUEYXFMJ5UAYDMI4HHJMXD6SG5EV5BHFR7N (done by an earlier run, checked on chain)",
+          "ok": true,
+          "status": "skipped"
+        },
+        {
+          "step": "canary",
+          "what": "vault.deposit(1, receiver = the verifier's address CCHXNZB5PBL4F6ODMB6QF2526BCDYYMNSNMEZVCXC5EBI4YGDNGL7AP3, from you) (done by an earlier run, checked on chain)",
+          "ok": true,
+          "status": "skipped"
+        },
+        {
+          "step": "verifier",
+          "what": "deploy the vault assets-per-share verifier at CCHXNZB5PBL4F6ODMB6QF2526BCDYYMNSNMEZVCXC5EBI4YGDNGL7AP3 (done by an earlier run, checked on chain)",
+          "ok": true,
+          "status": "skipped"
+        },
+        {
+          "step": "guard",
+          "what": "registry.new_guard(target, freeze [pause], unfreeze [unpause], getter pauser): Guard CAT2HHUCGCKCSFAEPINMZJUUOMX6FPJHJHKFURIBZH4QUCQVTQKRPYJM (done by an earlier run, checked on chain)",
+          "ok": true,
+          "status": "skipped"
+        },
+        {
+          "step": "role",
+          "what": "vault.set_pauser(guard)",
+          "hash": "94e22c96679ffed457c2633d74f9bde1e3e810ef98ff967c796c04f38b40c9ea",
+          "ok": true,
+          "status": "sent"
+        },
+        {
+          "step": "register",
+          "what": "registry.register(target, guard, verifier, bounty 50)",
+          "hash": "1877a1dcb8ccc7bfa9f0cdd59068d0d2ba57e6a109cd968adb91d51ee7b46ef0",
+          "ok": true,
+          "status": "sent"
+        }
+      ],
+      "seqBefore": "27933419321163784",
+      "vaultPauser": "CAT2HHUCGCKCSFAEPINMZJUUOMX6FPJHJHKFURIBZH4QUCQVTQKRPYJM"
+    },
+    "case3-testnet-red-control": {
+      "cli": "before the fix",
+      "exit": 1,
+      "roleStep": {
+        "step": "role",
+        "what": "vault.set_pauser(guard)",
+        "hash": "fcbab042e95c5d40465dd9cd88aad796eb8286e3bbac6f7a4241ff2f02671bd8",
+        "ok": true,
+        "status": "sent"
+      },
+      "seqBefore": "27933419321163783",
+      "seqAfter": "27933419321163784",
+      "vaultPauser": "CDL6KZUURVQ4LJDRM4BVOQUT5TMKP6EKB2I5XRJQ5RYFKISTCUCMAGJT",
+      "out": "{\n  \"ok\": false,\n  \"error\": \"protect: register: registry.register(target, guard, verifier, bounty 50): Error(Contract, #6). The steps so far are saved: run the same command again to resume\\n  state saved in case3-red.json: run the same command again to resume\"\n}\n"
+    }
+  },
+  "keys": {
+    "K": "GC7XFCIIZBG73KH6IY6R3UV2FMFKQGD3C2IZIWHMOTT2F7RARNU7ZA7V",
+    "S": "GCLJH5U7ZAVB4YOPC37KG7772JONWVTTJXN4R4W2QXME5W446CY5TPYO"
+  },
+  "vault": "CBVPWJVCG2IVW4YYVHXJV72EMDYTZXZGDPQ2WIGJRLA753AIJYDRCROO",
+  "honest": {
+    "exit": 1,
+    "state": {
+      "status": "partial",
+      "shape": "pauser",
+      "target": "CBVPWJVCG2IVW4YYVHXJV72EMDYTZXZGDPQ2WIGJRLA753AIJYDRCROO",
+      "protocol": "GC7XFCIIZBG73KH6IY6R3UV2FMFKQGD3C2IZIWHMOTT2F7RARNU7ZA7V",
+      "bountyToken": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+      "steps": [
+        {
+          "step": "kit",
+          "what": "factory.deploy_kit(you): your own Registry and Sandbox",
+          "hash": "50e3fbac1c08f2be83a7165af5a593ac95ae33a799face86742f0a41b10a3bc1",
+          "ok": true,
+          "status": "sent"
+        },
+        {
+          "step": "canary",
+          "what": "vault.deposit(1, receiver = the verifier's address CCHXNZB5PBL4F6ODMB6QF2526BCDYYMNSNMEZVCXC5EBI4YGDNGL7AP3, from you)",
+          "hash": "d403855641dbfc4c9fd5b8b2c9e779123cac136213e87b5e93830357a3f5408f",
+          "ok": true,
+          "status": "sent"
+        },
+        {
+          "step": "verifier",
+          "what": "deploy the vault assets-per-share verifier at CCHXNZB5PBL4F6ODMB6QF2526BCDYYMNSNMEZVCXC5EBI4YGDNGL7AP3",
+          "hash": "1f8d44d237550b218d3336e757b8ab7f37efefb807430c7a4021e2c25f4ad301",
+          "ok": true,
+          "status": "sent"
+        },
+        {
+          "step": "guard",
+          "what": "registry.new_guard(target, freeze [pause], unfreeze [unpause], getter pauser)",
+          "hash": "c6e4e12d011f85d81c7d1571d6be09f5f810aee10a34bf633d9568f7df7eae97",
+          "ok": true,
+          "status": "sent"
+        },
+        {
+          "step": "role",
+          "what": "vault.set_pauser(guard)",
+          "hash": "6808d670b43a34e6c7d9d708ce1a1387d7f6d93f6c8d7b1c839fc0a94967c010",
+          "ok": true,
+          "status": "sent"
+        },
+        {
+          "step": "register",
+          "what": "registry.register(target, guard, verifier, bounty 50000)",
+          "ok": false,
+          "error": "Error(Contract, #10)",
+          "status": "failed"
+        }
+      ],
+      "registry": "CDQX2V62OVODV5QRZMGZHXUEYXFMJ5UAYDMI4HHJMXD6SG5EV5BHFR7N",
+      "sandbox": "CBZZ5HVSVN5FBYM36RLBASKPLQKYP6ZCICTBUS3BJQKPJI2ITD57DQUQ",
+      "verifierSalt": "617629904010a953105442c50ea4f25c234646cad2c44b28599eebab7b8d6802",
+      "canary": "1",
+      "verifier": "CCHXNZB5PBL4F6ODMB6QF2526BCDYYMNSNMEZVCXC5EBI4YGDNGL7AP3",
+      "guard": "CAT2HHUCGCKCSFAEPINMZJUUOMX6FPJHJHKFURIBZH4QUCQVTQKRPYJM",
+      "network": "testnet",
+      "passphrase": "Test SDF Network ; September 2015",
+      "updatedAt": "2026-12-29T11:08:03.130Z"
+    }
+  },
+  "pauserAfterSetup": "CAT2HHUCGCKCSFAEPINMZJUUOMX6FPJHJHKFURIBZH4QUCQVTQKRPYJM",
+  "stranger": {
+    "registry": "CBDTYZMUOCOOUR3MDBYQLHDMSAETRGUWI7MAHFDKZGJR3UQ33TCZK3O5",
+    "guard": "CDL6KZUURVQ4LJDRM4BVOQUT5TMKP6EKB2I5XRJQ5RYFKISTCUCMAGJT",
+    "guardWasm": "99c85e89a3b626d512e145db99423cc80fad823a654ab745b18c2f5a0049ff95",
+    "kGuardWasm": "99c85e89a3b626d512e145db99423cc80fad823a654ab745b18c2f5a0049ff95"
+  },
+  "lines": [
+    {
+      "row": 47,
+      "sub": "case3-testnet-stranger-guard",
+      "must": true,
+      "result": "PASS",
+      "evidence": "attack/r9/evidence/row47-testnet-2026-12-29.json",
+      "note": "exit 1; K seq 27933419321163783 -> 27933419321163783; vault pauser still K's Guard; bg: protect: the saved state's Guard CDL6KZUURVQ4LJDRM4BVOQUT5TMKP6EKB2I5XRJQ5RYFKISTCUCMAGJT is not the Guard protect deploys for CBVPWJVCG2IVW4YYVHXJV72EMDYTZ"
+    },
+    {
+      "row": 47,
+      "sub": "case4-testnet-stranger-kit",
+      "must": true,
+      "result": "PASS",
+      "evidence": "attack/r9/evidence/row47-testnet-2026-12-29.json",
+      "note": "exit 1; K seq 27933419321163783 -> 27933419321163783; vault pauser still K's Guard; bg: protect: the saved state's Registry CBDTYZMUOCOOUR3MDBYQLHDMSAETRGUWI7MAHFDKZGJR3UQ33TCZK3O5 is not your Break Glass kit: its kit belongs to GCLJH5U7ZAVB4YO"
+    },
+    {
+      "row": 47,
+      "sub": "case4-testnet-not-a-kit",
+      "must": true,
+      "result": "PASS",
+      "evidence": "attack/r9/evidence/row47-testnet-2026-12-29.json",
+      "note": "exit 1; K seq 27933419321163783 -> 27933419321163783; vault pauser still K's Guard; bg: protect: the saved state's Registry CA7CIRFXARMNYA4ZVZQFMDH4PAK56GAD62SE6WIODHUUQOAJTCD7U5T5 is not your Break Glass kit: the deployment's KitFactory CBVCQ4"
+    },
+    {
+      "row": 47,
+      "sub": "case9-testnet-mainnet-rpc",
+      "must": true,
+      "result": "PASS",
+      "evidence": "attack/r9/evidence/row47-testnet-2026-12-29.json",
+      "note": "exit 1; K seq 27933419321163783 -> 27933419321163783; vault pauser still K's Guard; bg: protect: the RPC https://mainnet.sorobanrpc.com serves \"Public Global Stellar Network ; September 2015\", not this deployment's network \"Test SDF Network ; S"
+    },
+    {
+      "row": 47,
+      "sub": "case9-testnet-other-passphrase",
+      "must": true,
+      "result": "PASS",
+      "evidence": "attack/r9/evidence/row47-testnet-2026-12-29.json",
+      "note": "exit 1; K seq 27933419321163783 -> 27933419321163783; vault pauser still K's Guard; bg: protect: case9.json: it was made on the network \"Public Global Stellar Network ; September 2015\", not \"Test SDF Network ; September 2015\". The file was left"
+    },
+    {
+      "row": 47,
+      "sub": "case3-testnet-red-control",
+      "must": false,
+      "result": "FAIL",
+      "evidence": "attack/r9/evidence/row47-testnet-2026-12-29.json",
+      "note": "red control (CLI before the fix): role step sent tx fcbab042e95c5d40465dd9cd88aad796eb8286e3bbac6f7a4241ff2f02671bd8; K seq 27933419321163783 -> 27933419321163784; vault pauser S's Guard (handed to the stranger)"
+    },
+    {
+      "row": 47,
+      "sub": "case12-testnet-recover",
+      "must": false,
+      "result": "PASS",
+      "evidence": "attack/r9/evidence/row47-testnet-2026-12-29.json",
+      "note": "fixed CLI on K's honest file after the red run: sent [\"role\",\"register\"], resumed [\"kit\",\"canary\",\"verifier\",\"guard\"]; vault pauser K's Guard again"
+    }
+  ],
+  "transactions": [
+    {
+      "step": "buy",
+      "actor": "K",
+      "what": "buy 20 TUSDC from the SDEX offer",
+      "ok": true,
+      "hash": "f53e9c8a29eecd0246db49d2f04759ebe6fa01175ea4ea103d81ec2fbb7a09cf",
+      "ms": 0
+    },
+    {
+      "step": "deploy",
+      "actor": "owner",
+      "what": "deploy OzVault (K owner and pauser)",
+      "ok": true,
+      "hash": "0260a829aa7d675610f540362f7f5009bf8b950e4d8b9a4fb9e88a6bd7ec45b9",
+      "feeStroops": "303607",
+      "ms": 4496,
+      "ledger": 6503759
+    },
+    {
+      "step": "kit",
+      "actor": "S",
+      "what": "factory.deploy_kit(S)",
+      "ok": true,
+      "hash": "41a821417c95825eb0b84a1bdc5bab799dc637e4bbc88dcad1d328b16cccc6bd",
+      "feeStroops": "699493",
+      "ms": 3645,
+      "ledger": 6503765
+    },
+    {
+      "step": "guard",
+      "actor": "S",
+      "what": "S's registry.new_guard(K's vault)",
+      "ok": true,
+      "hash": "9beb9385b34c1431e970c1a99e7980a2f77dcc0761f4c0af5ccaf571b609d79c",
+      "feeStroops": "543434",
+      "ms": 5248,
+      "ledger": 6503766
+    }
+  ],
+  "explorer": "https://stellar.expert/explorer/testnet"
+}
