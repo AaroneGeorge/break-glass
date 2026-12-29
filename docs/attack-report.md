@@ -355,17 +355,17 @@ run again on a later commit names that commit beside its result.
 
 | Row | Check | Must | Result | Checks | Red control | Not passed |
 |---|---|---|---|---|---|---|
-| 35 | Claims audit | yes | PASS (on `aef379f`) | 15 of 15 | PASS | - |
-| 36 | Honesty lint | yes | PASS (on `aef379f`) | 3 of 3 | PASS | - |
-| 37 | Links resolve | yes | INCONCLUSIVE (on `aef379f`) | 0 of 2 | PASS | judge-facing: INCONCLUSIVE (134 links, 0 broken, 1 inconclusive: `https://dorahacks.io/buidl/46240` (405: the host refuses scripts; open it once in a browser)); docs: FAIL (1545 links, 66 broken, 2 inconclusive: docs/attack-report.md:359 `https://coinfabrik.github.io/scout-audit/d` (HTTP 404); docs/attack-report.md:370 `https://github.com/AaroneGeorge/br` (HTTP 404); docs/scout/comet-value-per-share.md:87 ...) |
+| 35 | Claims audit | yes | PASS (on `9417a16`) | 15 of 15 | PASS | - |
+| 36 | Honesty lint | yes | PASS (on `9417a16`) | 3 of 3 | PASS | - |
+| 37 | Links resolve | yes | INCONCLUSIVE (on `9417a16`) | 0 of 2 | PASS | judge-facing: INCONCLUSIVE (134 links, 0 broken, 1 inconclusive: `https://dorahacks.io/buidl/46240` (405: the host refuses scripts; open it once in a browser)); docs: FAIL (1542 links, 64 broken, 1 inconclusive: docs/scout/comet-value-per-share.md:87 `https://coinfabrik.github.io/scout-audit/docs/detectors/soroban/dynamic-storage` (HTTP 404); docs/scout/cometkit.md:168 ...) |
 | 38 | Tested = shipped = deployed | yes | FAIL | 5 of 7 | PASS | pushed: FAIL (the remote's default branch is 4a95b5f, FINAL is e836c67 (not pushed yet)); served: FAIL (29 files differ: index.html: built 81110abe1fc7a818932e1adbdce221ad576af46f39ab151c70e0aeaa9c7861d7, served;assets/jetbrains-mono-cyrillic-500-normal-DJqRU3vO.woff: built d408a664dc721f614e6346e09f3;assets/jetbrains-mono-cyrillic-500-normal-DmUKJPL_.woff2 ...) |
 | 39 | First screen | yes | PASS | 6 of 6 | recorded 39 | - |
-| 40 | Replay button and narration | yes | PASS (on `aef379f`) | 2 of 2 | recorded 40 | - |
+| 40 | Replay button and narration | yes | PASS (on `9417a16`) | 2 of 2 | recorded 40 | - |
 | 41 | Live demo griefing: pair states | yes | PASS | 4 of 4 | recorded 41a, 41c | - |
 | 42 | RPC outage and wrong network | yes | PASS | 15 of 15 | PASS; recorded site | - |
 | 43 | CSP and headers | yes | PASS | 10 of 11 | PASS/PASS | live-bundle: INCONCLUSIVE (the live host serves assets/main-DgYOcubV.js, assets/main-OuU8Apps.css; this build makes assets/main-DdNg3Jav.css, assets/main-f9lcGrAy.js: the live site is an older build (row 38 decides; row 43's live result holds for those bytes only, re-run after the ...) |
 | 44 | Injection through shown strings | yes | PASS | 7 of 7 | PASS/PASS | - |
-| 45 | No secret in the bundle or the repo | yes | PASS (on `aef379f`) | 6 of 6 | PASS | - |
+| 45 | No secret in the bundle or the repo | yes | PASS (on `9417a16`) | 6 of 6 | PASS | - |
 | 46 | Doomed reveal guard | yes | PASS | 49 of 49 | recorded testnet | - |
 | 47 | protect state file misuse | yes | PASS | 33 of 34 | recorded testnet | case3-testnet-red-control: FAIL (red control (CLI before the fix): role step sent tx 936107311397c98fa6bc5720d973ac74a265424c0cf187f6563b84a7eb3be456; K seq 27941992075886599 -> 27941992075886600; vault pauser S's Guard (handed to the stranger)) |
 | 48 | Fresh clone, empty HOME, --prebuilt | yes | FAIL | 5 of 7 | PASS | head-is-final: FAIL (clone HEAD 4a95b5f is not --final e836c67 (e836c6782254584674716baa6fe2d3ba54af2f54): `https://github.com/AaroneGeorge/break-glass` does not serve the final commit yet (push it, then run again)); writes-default-tmp: FAIL (with TMPDIR unset, npm itself writes /tmp/node-compile-cache (Node's compile cache, npm's doing, not the repo's); the runs above use TMPDIR=HOME/tmp) |
