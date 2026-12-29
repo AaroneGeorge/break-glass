@@ -1,5 +1,5 @@
 {
-  "about": "Red controls of rows 41 and 42 run before their specs were in a run directory: a plant in the code (or a build from before the fix) that the spec must fail on. attack/r9/run.sh and attack/report.py count an entry as the row's red control only while `git rev-parse <commit>:<spec>` equals its spec_blob; if the spec changed, the row is INCONCLUSIVE until the red is run again and the entry updated. The logs are not committed (they hold local paths); each is named by its sha256.",
+  "about": "Red controls of rows 41 and 42 run before their specs were in a run directory: a plant in the code (or a build from before the fix) that the spec must fail on. attack/r9/run.sh and attack/report.py count an entry as the row's red control only while `git rev-parse <commit>:<spec>` equals its spec_blob; if the spec changed, the row is INCONCLUSIVE until the red is run again and the entry updated. The logs are not committed (they hold local paths); each is named by its sha256. Rows 46 and 47, testnet halves: the control ran inside the run itself (run 9 on e836c67) and is written here because its line in r9.json carries its own name, not the name red-control.",
   "controls": [
     {
       "row": 41,
@@ -77,6 +77,30 @@
       "date": "2026-12-29T18:00+05:30",
       "seen": "52-a11y FAIL (replay button rgb(90, 90, 90) on rgb(17, 17, 17) below 4.5:1); 52-390x844 and 52-keyboard pass, as they should",
       "log_sha256": "270a45f221e6b1006cd676c4c8f3cf10e6233b1907b0b51cef1c5f310b3fa836"
+    },
+    {
+      "row": 46,
+      "sub": "testnet",
+      "kind": "control",
+      "control": "the same doomed reveal sent with --force by the fixed CLI: what every other attempt is checked for (nothing sent, the arm open, the bond not slashed) is seen to change when a reveal does go out",
+      "spec": "attack/r9/doomed_reveal.ts",
+      "spec_blob": "e5eae93621ced6ebcaa5a541a5c011e1c2394c5a",
+      "commit": "e836c67",
+      "date": "2026-12-29T19:43+05:30",
+      "seen": "testnet-control-force: --force sent tx c4d8088c299b120004f18ae364cfa896fdf6c1ad6c7d737e3d1eaebbda6859ba (testnet ledger 6505989): NotPaid(1002), the arm Slashed, the bond of 20000000 stroops taken. On the SDK before 340ec01, force \"false\" sent the reveal and it was slashed: tx 30d2647a6d104a7f525125883dce82bf96bb7831d405fab12c6fac7140b2c16e (row46-testnet-2026-12-29-run1-55aba03.json)",
+      "log_sha256": "6b3ddce5b72511e4f4e3fc545552f74aa24a6c183e857ae0e6aba20483536b62"
+    },
+    {
+      "row": 47,
+      "sub": "testnet",
+      "kind": "unfixed-build",
+      "base": "95eb4c2 (the CLI before the fix 55aba03), resumed from the same tampered state file as case 3",
+      "spec": "attack/r9/protect_state.ts",
+      "spec_blob": "80534e086df9dfe6ad334108eef039c99556f66f",
+      "commit": "e836c67",
+      "date": "2026-12-29T19:25+05:30",
+      "seen": "case3-testnet-red-control: the role step was sent, tx 936107311397c98fa6bc5720d973ac74a265424c0cf187f6563b84a7eb3be456 (testnet ledger 6505768); the caller's sequence number moved by one and the vault's pauser became the stranger's Guard. The fixed CLI then took the role back (case12-testnet-recover)",
+      "log_sha256": "bbd7a8f6918ec4e3317bea582754cb6c62190930ddff8fc13f3a64cfcab618e4"
     }
   ]
 }

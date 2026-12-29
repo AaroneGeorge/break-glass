@@ -1,0 +1,15 @@
+{
+  "about": "Notes printed under the judge-path table of docs/attack-report.md (attack/report.py): why a row that is not PASS in the table stands as it does. A note changes no result. Each is dated; evidence that is not committed is named by its sha256.",
+  "notes": [
+    {
+      "row": 37,
+      "date": "2026-12-29",
+      "note": "The one judge-facing link the script could not read is `https://dorahacks.io/buidl/46240` (Veil, under Prior art in the README). The host answers 405 with a human check to scripts and to a headless browser. Opened in a desktop Chrome on 29 Dec 2026 at 14:43 UTC it answered 200 at `https://dorahacks.io/build/46240`, title \"Veil | Buidls | DoraHacks\", heading \"Veil\" (screenshot sha256 61bfaf6e8c2e08150f74a0892de2d0e9e851e2c844539994410267d451908378). The link is kept; the row stays INCONCLUSIVE because no script can repeat that check."
+    },
+    {
+      "row": 38,
+      "date": "2026-12-29",
+      "note": "Rows 38 (`pushed`, `served`) and 48 (`head-is-final`) compare the commit with the public repository and the live site, and row 49 runs on the deployed site. They can pass only once the commit that holds this file is pushed and the site redeployed, so they are run after this file is written and their later results are not in it."
+    }
+  ]
+}

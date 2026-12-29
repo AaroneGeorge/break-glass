@@ -69,12 +69,17 @@ def redact(s):
 RED_CONTROLS = "attack/r9/evidence/red-controls.json"
 
 
-def red_controls(repo, commit):
-    """{row: [(entry, spec_unchanged)]} from attack/r9/evidence/red-controls.json at `commit`: red controls run
-    before their spec was in a run directory. An entry stands only while `git rev-parse <commit>:<spec>` is its
-    spec_blob."""
-    p = subprocess.run(["git", "-C", repo, "show", f"{commit}:{RED_CONTROLS}"], capture_output=True, text=True)
-    if p.returncode != 0:
+def red_controls(repo, commit, record=None):
+    """{row: [(entry, spec_unchanged)]} from attack/r9/evidence/red-controls.json: red controls that are on record
+    there and not as a red-control line of the run. An entry stands only while `git rev-parse <commit>:<spec>` is
+    its spec_blob, `commit` being the commit the row ran on. The file is read at `record` when given (the report
+    passes HEAD, so a control written down after the run counts for it), else at `commit`."""
+    p = None
+    for rev in ([record] if record else []) + [commit]:
+        p = subprocess.run(["git", "-C", repo, "show", f"{rev}:{RED_CONTROLS}"], capture_output=True, text=True)
+        if p.returncode == 0:
+            break
+    if p is None or p.returncode != 0:
         return {}
     out = {}
     for e in json.loads(p.stdout).get("controls", []):

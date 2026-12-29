@@ -266,6 +266,86 @@
       "kind": "not-a-claim",
       "source": "",
       "reason": "a round time estimate of one ./run.sh mode ('about', in the run table)"
+    },
+    {
+      "token": "320 XLM",
+      "where": "rendered",
+      "kind": "derived",
+      "source": "{deployments/testnet.json:terms.bondXlm} * 64",
+      "note": "the page's text as shown in a browser (rendered) holds this sentence too; the same expression as the site/index.html entry",
+      "signed": "2026-12-29"
+    },
+    {
+      "token": "24.1%",
+      "where": "rendered",
+      "kind": "derived",
+      "source": "{deployments/canonical.json:claim.lossBps} / {deployments/canonical.json:terms.fullAtBps} * 100",
+      "note": "the page's text as shown in a browser (rendered) holds this sentence too; the same expression as the site/index.html entry",
+      "signed": "2026-12-29"
+    },
+    {
+      "token": "6 minutes",
+      "where": "rendered",
+      "kind": "derived",
+      "source": "(4320 // ({deployments/testnet.json:terms.armWindow} + {deployments/testnet.json:terms.graceLedgers} + 1)) * ({deployments/testnet.json:terms.armWindow} + 2) * 5 / 60",
+      "note": "the page's text as shown in a browser (rendered) holds this sentence too; the same expression as the site/index.html entry (docs/threat-model.md: about 5 x 14 = 70 ledgers)",
+      "signed": "2026-12-29"
+    },
+    {
+      "token": "30 seconds",
+      "where": "rendered",
+      "kind": "not-a-claim",
+      "source": "",
+      "reason": "'15 to 30 seconds' to make an own pair, the same sentence as in site/index.html: a round time estimate (row 41b times it)",
+      "signed": "2026-12-29"
+    },
+    {
+      "token": "16 of 16 times",
+      "where": "rendered",
+      "kind": "derived",
+      "source": "({deployments/evidence/race-2026-12-26.json:freezeFirst.tally.finder}, {deployments/evidence/race-2026-12-26.json:freezeFirst.tally.trials})",
+      "note": "the page's text as shown in a browser (rendered) holds this sentence too; the same expression as the site/index.html entry",
+      "signed": "2026-12-29"
+    },
+    {
+      "token": "16 of 16 holds",
+      "where": "rendered",
+      "kind": "derived",
+      "source": "({deployments/evidence/race-2026-12-26.json:freezeFirst.tally.finder}, {deployments/evidence/race-2026-12-26.json:freezeFirst.tally.trials})",
+      "note": "the page's text as shown in a browser (rendered) holds this sentence too; the same expression as the site/index.html entry",
+      "signed": "2026-12-29"
+    },
+    {
+      "token": "16 of 16",
+      "where": "rendered",
+      "kind": "derived",
+      "source": "({deployments/evidence/race-2026-12-26.json:freezeFirst.tally.finder}, {deployments/evidence/race-2026-12-26.json:freezeFirst.tally.trials})",
+      "note": "written by site/src/races.ts: 'the thief's run failed on the frozen pool 16 of 16' (freeze first, 26 Dec)",
+      "signed": "2026-12-29"
+    },
+    {
+      "token": "8 of 16",
+      "where": "rendered",
+      "kind": "derived",
+      "source": "({deployments/evidence/race-2026-12-26.json:baseline.tally.thief}, {deployments/evidence/race-2026-12-26.json:baseline.tally.trials})",
+      "note": "written by site/src/races.ts: 'thief drained the pool 8 of 16' (plain sealed claim, 26 Dec)",
+      "signed": "2026-12-29"
+    },
+    {
+      "token": "11 of 16",
+      "where": "rendered",
+      "kind": "derived",
+      "source": "({deployments/evidence/race-2026-12-25.json:baseline.tally.thief}, {deployments/evidence/race-2026-12-25.json:baseline.tally.trials})",
+      "note": "written by site/src/races.ts: 'The run of 25 Dec 2026 had the thief at 11 of 16'",
+      "signed": "2026-12-29"
+    },
+    {
+      "token": "15 of 16 pairs",
+      "where": "rendered",
+      "kind": "derived",
+      "source": "(({deployments/evidence/race-2026-12-26.json:baseline.trials[0].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[0].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[1].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[1].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[2].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[2].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[3].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[3].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[4].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[4].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[5].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[5].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[6].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[6].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[7].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[7].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[8].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[8].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[9].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[9].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[10].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[10].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[11].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[11].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[12].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[12].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[13].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[13].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[14].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[14].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[15].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[15].thief.ledger}), {deployments/evidence/race-2026-12-26.json:baseline.trials})",
+      "note": "written by site/src/races.ts: '15 of 16 pairs landed in the same ledger' (plain sealed claim, 26 Dec): the trials whose claim and thief transactions carry the same ledger number, counted trial by trial, over the number of trials; all 32 ledger numbers equal Horizon's (checked 29 Dec)",
+      "signed": "2026-12-29"
     }
   ]
 }

@@ -75,25 +75,55 @@ def r9_commit(run):
         return os.path.basename(os.path.normpath(run)).rsplit("-", 1)[-1]
 
 
-def r9_rows(run, root):
-    """[(row, must, result, lines, red, why)] from r9.json: a row is FAIL if a check failed, INCONCLUSIVE if one was,
-    if one was skipped, or if no red control is on record (a row that cannot fail is not evidence; a red control
-    in attack/r9/evidence/red-controls.json counts while its spec is unchanged), SKIP if every check was skipped."""
+def r9_rows(run, root, reruns=()):
+    """[(row, must, result, lines, red, why, commit)] from r9.json: a row is FAIL if a check failed, INCONCLUSIVE if
+    one was, if one was skipped, or if no red control is on record (a row that cannot fail is not evidence; a red
+    control in attack/r9/evidence/red-controls.json counts while its spec is unchanged), SKIP if every check was
+    skipped. `reruns`: later run directories; a row one of them holds replaces the first run's row and carries that
+    directory's commit."""
     p = os.path.join(run, "r9.json")
     if not os.path.isfile(p):
         return None
-    recorded = red_controls(root, r9_commit(run))
-    by = {}
-    for l in open(p):
-        if l.strip():
-            x = json.loads(l)
-            by.setdefault(x["row"], []).append(x)
+    by, at = {}, {}
+    for d in (run, *reruns):
+        q = os.path.join(d, "r9.json")
+        if not os.path.isfile(q):
+            continue
+        mine = {}
+        for l in open(q):
+            if l.strip():
+                x = json.loads(l)
+                mine.setdefault(x["row"], []).append(x)
+        for row, ls in mine.items():
+            by[row], at[row] = ls, r9_commit(d)
+    recorded = {c: red_controls(root, c, "HEAD") for c in set(at.values())}
     out = []
     for row in sorted(by):
-        ls = by[row]
-        r, why = row_verdict(ls, recorded.get(row, ()))
-        out.append((row, any(x["must"] for x in ls), r, ls, red_label(ls, recorded.get(row, ())), why))
+        ls, rec = by[row], recorded[at[row]].get(row, ())
+        r, why = row_verdict(ls, rec)
+        out.append((row, any(x["must"] for x in ls), r, ls, red_label(ls, rec), why, at[row]))
     return out
+
+
+def brief(note, n=260):
+    """A check's note for the table: URLs as code (a quoted address, never half a link), cut between words."""
+    note = re.sub(r"https?://[^\s)'\"`,;]+", lambda m: "`" + m.group(0) + "`", note)
+    if len(note) <= n:
+        return note
+    cut = note[:n + 1]
+    cut = cut[:cut.rfind(" ")] if " " in cut else note[:n]
+    if cut.count("`") % 2:  # the cut fell inside a quoted address: drop that address
+        cut = cut[:cut.rfind("`")]
+    return cut.rstrip(" ,;:(") + " ..."
+
+
+def row_notes(root):
+    """[(row, date, note)] from attack/r9/evidence/row-notes.json: why a row that is not PASS stands as it does."""
+    try:
+        notes = json.load(open(os.path.join(root, "attack/r9/evidence/row-notes.json")))["notes"]
+    except (OSError, ValueError, KeyError):
+        return []
+    return [(n["row"], n["date"], n["note"]) for n in notes]
 
 
 TOOL = {3: "unit + testnet", 4: "unit + testnet", 6: "unit + testnet", 11: "unit + testnet", 12: "unit + testnet"}
@@ -206,7 +236,7 @@ def main():
         table.append(f"| {n} | {name} | {what} | {TOOL.get(n, 'unit')} | {status} ({unit}{tnet}) | {commit} | {date[:10]} |")
     w(f"**Result: {len(ROWS) - rows_fail} of {len(ROWS)} rows PASS; {passed} of {total} tests pass"
       + (f"; testnet {sum(r['pass'] for r in tn['rows'])} of {len(tn['rows'])} rows pass" if tn else "; testnet rows not run in this pass") + ".**")
-    r9 = r9_rows(run, root)
+    r9 = r9_rows(run, root, sys.argv[3:])
     if r9 is not None:
         must = [x for x in r9 if x[1]]
         w("")
@@ -247,10 +277,7 @@ def main():
     w("(`first_discloser_is_paid`); row 33 needs the new outcome and does not compile there. A review of those fixes")
     w("found F20 (a bond refund the copier could make fail) and an off-by-one in the expiry's grace; their three tests")
     w("fail on 554e5cf, the last commit before the fix, and pass on it.")
-    w(f"Run {meta.get('run', '?')} confirms each guard passes.")
-    w("")
-    w("| Id | Severity | Where | What | Fix | Guarded by | Now |")
-    w("|---|---|---|---|---|---|---|")
+    frows = []
     r9_result = {row: r for row, _, r, *_ in (r9 or [])}
     for fid, sev, where, what, fix, guards, *shown in FINDINGS:
         if all(g.startswith("r9:") for g in guards):
@@ -261,10 +288,21 @@ def main():
                 else ("row " if len(guards) == 1 else "rows ") + ", ".join(g[3:] for g in guards) + " of run 9"
         else:
             now = "PASS" if all(results.get(g) == "ok" for g in guards) else "FAIL"
-        w(f"| {fid} | {sev} | {where} | {what} | {fix} | {shown[0] if shown else ', '.join(f'`{g}`' for g in guards)} | {now} |")
+        frows.append((fid, now, f"| {fid} | {sev} | {where} | {what} | {fix} | {shown[0] if shown else ', '.join(f'`{g}`' for g in guards)} | {now} |"))
     for fid, where, what, fix, guard in EARLIER:
         now = "PASS" if results.get(guard) == "ok" else "FAIL"
-        w(f"| {fid} | (spike) | {where} | {what} | {fix} | `{guard}` | {now} |")
+        frows.append((fid, now, f"| {fid} | (spike) | {where} | {what} | {fix} | `{guard}` | {now} |"))
+    # the sentence is written only when it is true: a guard that failed or gave no verdict is named instead
+    open_guards = [fid for fid, now, _ in frows if now in ("FAIL", "INCONCLUSIVE")]
+    if open_guards:
+        w(f"Run {meta.get('run', '?')} does not confirm every guard: see the Now column for {', '.join(open_guards)}.")
+    else:
+        w(f"Run {meta.get('run', '?')} confirms each guard passes.")
+    w("")
+    w("| Id | Severity | Where | What | Fix | Guarded by | Now |")
+    w("|---|---|---|---|---|---|---|")
+    for _, _, line in frows:
+        w(line)
     w("")
     w("Not a contract bug, recorded so nobody chases it: in the row 3 settlement-starvation sweep, at 102% and 105% of a")
     w("claim's measured cost the Soroban test host panics after the call has already settled (it records the auth tree")
@@ -465,15 +503,26 @@ def main():
         w("")
         w("What a judge reads or clicks first: the public texts, the site, the SDK and CLI guards, a fresh clone. Run by")
         w("`attack/r9/run.sh` on the same commit; one line per check in `r9.json` of the run directory. A row passes only")
-        w("if each of its checks passed and its red control (one planted violation) failed as it should.")
+        w("if each of its checks passed and its red control (one planted violation) failed as it should. A row that was")
+        w("run again on a later commit names that commit beside its result.")
         w("")
         w("| Row | Check | Must | Result | Checks | Red control | Not passed |")
         w("|---|---|---|---|---|---|---|")
-        for row, must, r, ls, reds, why in r9:
+        first = r9_commit(run)
+        for row, must, r, ls, reds, why, at in r9:
             checks = [x for x in ls if x["sub"] != "red-control"]
-            bad = "; ".join([why] * bool(why) + [f"{x['sub']}: {x['result']}" + (f" ({x['note'][:120]})" if x["note"] else "") for x in checks if x["result"] != "PASS"])
-            w(f"| {row} | {R9_ROWS.get(row, '?')} | {'yes' if must else 'no'} | {r} | {sum(x['result'] == 'PASS' for x in checks)} of {len(checks)} | {reds} | {bad.replace('|', '/') or '-'} |")
+            bad = "; ".join([why] * bool(why) + [f"{x['sub']}: {x['result']}" + (f" ({brief(x['note'])})" if x["note"] else "") for x in checks if x["result"] != "PASS"])
+            on = "" if at == first else f" (on `{at}`)"
+            w(f"| {row} | {R9_ROWS.get(row, '?')} | {'yes' if must else 'no'} | {r}{on} | {sum(x['result'] == 'PASS' for x in checks)} of {len(checks)} | {reds} | {bad.replace('|', '/') or '-'} |")
         w("")
+        shown = {row for row, *_ in r9}
+        notes = [n for n in row_notes(root) if n[0] in shown]
+        if notes:
+            w("Notes on rows that are not PASS above (a note changes no result):")
+            w("")
+            for row, date, note in notes:
+                w(f"- **Row {row}** ({date}). {note}")
+            w("")
     w("## How to run it")
     w("")
     w("```")
