@@ -26,8 +26,9 @@ not running for any of these pools, and we make no claim about what would have h
 
 - Comet's swap functions accepted the same token as input and output. Two copies of one reserve record were updated
   and the second was saved over the first, so the recorded USDC reserve fell below what the pool held.
-- The attacker made 36 calls between 03:51 and 04:44 UTC. One round, at 04:08, borrowed 530,000 USDC from a Blend
-  pool and repaid it in the same transaction. **Unverified:** that every other round was also a single transaction.
+- **Unverified, one source, now offline:** a write-up by Olympix gave 36 calls between 03:51 and 04:44 UTC,
+  and one round at 04:08 that borrowed 530,000 USDC from a Blend pool and repaid it in the same transaction.
+  No live source repeats these figures (see Sources), and we use them nowhere else.
 - A fix, "reject same-token swaps", was opened on 26 August at 03:39 UTC and merged on 2 September
   ([pull request #12](https://github.com/CometDEX/comet-contracts-v1/pull/12)).
 - Community white hats used the same method to secure roughly 190,022 USDC and 23,169,807 BLND that were still in the
@@ -38,7 +39,7 @@ not running for any of these pools, and we make no claim about what would have h
   [a curated note on Lumen Loop](https://lumenloop.com/knowledge/token-swap-bug-let-attacker-drain-usdc-comet-blnd-usdc-pool-AaIuJWZIf125HxuiaoMoGg)
   ("about 718,000 USDC" in its text, 717,518.92 in its entry for the post-mortem); both pages were live on 26
   December. Olympix's write-up (`olympix.security/exploits/cometdexs-718k-loss-and-how-olympix-would-have-prevented-it`)
-  returned "not found" when fetched on 25 and 26 December; the call count and the times come from the copy of it
+  returned "not found" when fetched on 25, 26 and 29 December; the call count and the times come from the copy of it
   still held by a search index, and no live source we found repeats them.
 - What we replay: Comet built from its own repository at the commit that was exploited (`ef4cbfad`). The pool, its
   size, its test tokens and the attack contract are ours. See [API.md](API.md) and the
