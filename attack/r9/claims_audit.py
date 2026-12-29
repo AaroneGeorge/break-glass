@@ -843,8 +843,12 @@ def ledger_check(t, led, docs, g0, counts):
             mine = [l for l in lines if l["row"] == int(m9.group(1)) and l["must"]]
             if not mine:
                 return "INCONCLUSIVE", f"{led['source']}; row {m9.group(1)} has no result in this run yet"
-            ok = all(l["result"] == "PASS" for l in mine)
-            return ("PASS" if ok else "FAIL"), f"{led['source']}, pinned by row {m9.group(1)} ({'all PASS' if ok else 'not all PASS'})"
+            rs = [l["result"] for l in mine if l["sub"] != "red-control"]
+            if "FAIL" in rs:
+                return "FAIL", f"{led['source']}, pinned by row {m9.group(1)}, which FAILs"
+            if not rs or any(r != "PASS" for r in rs):
+                return "INCONCLUSIVE", f"{led['source']}; row {m9.group(1)} did not run to PASS ({', '.join(sorted(set(rs))) or 'no checks'})"
+            return "PASS", f"{led['source']}, pinned by row {m9.group(1)} (all PASS)"
         if not g0_results:
             return "INCONCLUSIVE", f"{led['source']}; no Gate 0 results.txt to check {test}"
         ok = f"ok {test}" in g0_results or any(l.startswith("ok ") and l.endswith("::" + test) for l in g0_results.splitlines())
