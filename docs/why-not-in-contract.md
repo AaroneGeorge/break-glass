@@ -24,7 +24,7 @@ whole attack, whatever mix of calls it made.
 **Cost and risk on the normal path.** A check inside the contract runs on every swap, and every user pays for it. If it
 is wrong, it blocks honest users. A verifier runs only when someone claims.
 
-**Code already audited and shipped.** Adding a check means changing the contract, reviewing it again and moving users.
+**Code that has passed an audit and shipped.** Adding a check means changing the contract, reviewing it again and moving users.
 Where the contract already has a role that fits (Comet's controller, or an OpenZeppelin `AccessControl` role that gates
 `pause` and `unpause`, which a `has_role` Guard can hold), adding a Guard uses it and no line of the protocol changes.
 Where it does not (a vault on OpenZeppelin `Pausable` with no role for pausing), the team has to add one before

@@ -208,11 +208,11 @@ checks pass; this run passed 9 of 9).
 
 | Command | What it does | 26 Dec 2026, warm cache |
 |---|---|---|
-| `./run.sh` | Build, deploy a fresh stack, play the story | 19 of 19 checks, 133 s |
-| `./run.sh --prebuilt` | **No Rust and no Stellar CLI**, only Node, npm and curl: fetches every Wasm from testnet by its recorded hash | 19 of 19, 127 s; 149 s from a fresh clone with an empty home folder (npm install included) |
-| `./run.sh --oz` | Only the two OZ vaults, on a fresh stack | 30 of 30, 253 s |
-| `./run.sh --full` | The story, the DeFindex drill and both OZ vaults | 54 of 54, 399 s |
-| `./run.sh --race` | Also 16 freeze-first and 16 baseline races; writes `deployments/evidence/race-<date>.json` | 951 s |
+| `./run.sh` | Build, deploy a fresh stack, play the story | 19 of 19 checks, about 2 min |
+| `./run.sh --prebuilt` | **No Rust and no Stellar CLI**, only Node, npm and curl: fetches every Wasm from testnet by its recorded hash | 19 of 19, about 2 min; about 2.5 min from a fresh clone with an empty home folder (npm install included) |
+| `./run.sh --oz` | Only the two OZ vaults, on a fresh stack | 30 of 30, about 4 min |
+| `./run.sh --full` | The story, the DeFindex drill and both OZ vaults | 54 of 54, about 7 min |
+| `./run.sh --race` | Also 16 freeze-first and 16 baseline races; writes `deployments/evidence/race-<date>.json` | about 16 min |
 | `./run.sh --tests` | Also the contract tests (`cargo test`) first | |
 
 A first run compiles Comet and our contracts too. On a Friendbot HTTP 429, wait a few minutes. Each run writes `target/runs/run-<time>.json` and `.md` with every transaction, fee and explorer
@@ -250,8 +250,8 @@ finding and its fix. It is our own testing, not an audit. To report a bug, see [
 - **One transaction only.** A claim proves what fits in one transaction from the pool's current state, with capital
   the finder brings. Attacks that move an oracle price over several ledgers, as at YieldBlox, can never be paid or
   stopped by it.
-- **The finder's attack capital is locked for good** at the address where the exploit runs (one round of the August
-  attack borrowed 530,000 USDC). Lending it inside the throwaway run is future work.
+- **The finder's attack capital is locked for good** at the address where the exploit runs (the August attacker
+  borrowed its capital with Blend flash loans). Lending it inside the throwaway run is future work.
 - **Anyone with the deposit can freeze a pool**, within the arm budget and at a rising price; the team can lift any
   freeze at any time. After a payout the pool stays frozen until the team releases it.
 - **An armed reveal that proves a loss below the floor (1007), or with the verifier reading broken after (1006),

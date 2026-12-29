@@ -44,7 +44,7 @@
           <div class="pool-sub" id="left-sub">in the pool</div>
           <div class="pool-note" id="left-note"></div>
           <button class="btn btn-danger" id="btn-attack" disabled>Run live on testnet</button>
-          <p class="pool-foot">Comet's August attack. The real attacker repeated it for 53 minutes.</p>
+          <p class="pool-foot">Comet's August attack, replayed on our own test pool.</p>
           <p class="pool-race" id="race-line"></p>
         </article>
 
@@ -309,7 +309,7 @@
         <li>After a payout, a pool found already broken, a change of pinned code, or a result the bounty does not pay under an arm (a loss under the pool's minimum, or a health check that flags the pool with no fall in value), the pool stays frozen and the bond goes back. Only the team reopens it (<code>Guard.release</code>, <code>cli/bg release</code>).</li>
         <li>Anyone with the deposit can stop a pool's trading. The freeze lasts until the reveal, or until someone calls <code>expire</code> after the arm window (<span id="arm-window">a few ledgers</span> here); the team can lift it at any time. Each slashed or expired arm doubles the next deposit and is followed by the grace. The arm budget bounds it: arms may hold a pool frozen for at most 4,320 ledgers (about six hours) in each 17,280-ledger period (about a day), which on these terms is five arms, about 5.1 hours, for 25 to 155 XLM. A team that releases each grace at once cuts that to about 6 minutes (cost table: <code>docs/threat-model.md</code>).</li>
         <li>The pools, tokens, sizes and attack are ours. Comet's code is unmodified but not byte-identical to the mainnet build.</li>
-        <li>Unaudited. Testnet only. No protocol team has been contacted.</li>
+        <li>Not audited. Testnet only. No protocol team has been contacted, and no team uses it yet.</li>
       </ul>
     </section>
   </main>

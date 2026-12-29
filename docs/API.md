@@ -567,7 +567,7 @@ every demo registration pins is `docs/bounty-terms.md`.
 ## Bindings
 
 `bindings/<contract>/` (and the SDK's copy in `sdk/src/bindings/`, which keeps the SDK package self-contained) were
-generated with `stellar contract bindings typescript --wasm <wasm> --output-dir ...`
+made by `stellar contract bindings typescript --wasm <wasm> --output-dir ...`
 (CLI 30.0.1; the CLI marks the command deprecated in favour of the JS SDK's own generator, but it works). Each
 package depends on `@stellar/stellar-sdk` 17.4.0. `bindings/registry` type-checks with `tsc --noEmit` against
 17.4.0. Regenerate after any contract change with `scripts/gen-bindings.sh`.

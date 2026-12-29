@@ -1,6 +1,6 @@
 # CoinFabrik Scout on the Break Glass contracts
 
-Tool: `cargo-scout-audit` 0.3.19 (CoinFabrik), detectors built on `nightly-2025-09-18`, output `md-gh`.
+Tool: `cargo-scout-audit` 0.3.19 (CoinFabrik), its checks built on `nightly-2025-09-18`, output `md-gh`.
 Source: a clean `git archive` of commit **2e9a68f** (contracts as fixed in d9a17be, findings F1 to F6).
 Date: 2026-12-25. (A first pass on 302e6a7, before the fixes, gave the same findings with one more Medium in the
 registry: the commitment slot's `extend_ttl`, removed with the F3 fix.) How to run it again: `attack/scout.sh` (also the `scout` workflow, nightly and by hand).
@@ -25,7 +25,7 @@ reason each one cannot be reached.
 
 ## Critical
 
-| Contract | Line | Detector | Code | Why it is safe |
+| Contract | Line | Scout check | Code | Why it is safe |
 |---|---|---|---|---|
 | registry | 414 | integer overflow | `reg.escrow -= amount` | `amount = payout(bounty, ..) <= bounty`, and a registration pays at most once (`paid` is set on the same line path), so `escrow == bounty` here. Checked by the state machine (`escrow_is_conserved`) and the verdict fuzzer. |
 | registry | 492 | integer overflow | `now - c.at > MAX_COMMIT_AGE` | Reached only after `c.at >= now` panicked with CommitTooYoung on the line before, so `now > c.at`. |
@@ -39,7 +39,7 @@ reason each one cannot be reached.
 
 ## Medium
 
-| Contract | Lines | Detector | Why it is safe or intended |
+| Contract | Lines | Scout check | Why it is safe or intended |
 |---|---|---|---|
 | all | many | unsafe `unwrap` | Each `unwrap` reads an instance key the constructor always sets (`Launcher`, `Code`, `Count`, `Pool`, `Tokens`, `Weights`, `Floor`, the owner). A missing key is impossible after construction; if it ever happened the call traps and changes nothing. |
 | registry | 692 | ineffective `extend_ttl` | Intended: a commitment is a temporary entry that must expire `MAX_COMMIT_AGE` ledgers after it was made. Extending it to exactly that age, once, is the point. |

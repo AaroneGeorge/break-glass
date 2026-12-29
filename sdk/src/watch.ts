@@ -12,7 +12,7 @@
 // Filters: one per group of 5 Registries (an RPC allows 5 filters of 5 contract ids each). Guards are one per pool,
 // too many for contract ids, so `freeze_held` is matched by its topic (by contract id only when every watched pool's
 // Guard is known) and kept only when the emitting contract is the pool's Guard (known in advance, or checked once
-// with `guardOf`): anyone can publish a `freeze_held` naming any pool.
+// with `guardOf`): anyone can publish a `freeze_held` naming a pool it does not guard.
 import { nativeToScVal, rpc, xdr } from "@stellar/stellar-sdk";
 import { describeCode } from "./codes.js";
 import { nativeOf, parseRegistryEvent, type DecodedEvent } from "./events.js";
