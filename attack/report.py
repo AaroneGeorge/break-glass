@@ -63,6 +63,12 @@ R9_ROWS = {
 }
 
 
+def red_inline(checks):
+    """A red control recorded in the note of every check that ran ("red: fails on the code before the fix")."""
+    ran = [x for x in checks if x["result"] != "SKIP"]
+    return bool(ran) and all(re.search(r"\bred\b|red control", x["note"], re.I) for x in ran)
+
+
 def r9_rows(run):
     """[(row, must, result, lines)] from r9.json: a row is FAIL if a check failed, INCONCLUSIVE if one was, or if
     no red control is on record (a row that cannot fail is not evidence), SKIP if every check was skipped."""
@@ -84,7 +90,7 @@ def r9_rows(run):
             r = "FAIL"
         elif res and all(x == "SKIP" for x in res):
             r = "SKIP"
-        elif "INCONCLUSIVE" in res or not reds or any(x["result"] != "PASS" for x in reds):
+        elif "INCONCLUSIVE" in res or not (reds and all(x["result"] == "PASS" for x in reds) or red_inline(checks)):
             r = "INCONCLUSIVE"
         else:
             r = "PASS"
@@ -465,7 +471,7 @@ def main():
         w("|---|---|---|---|---|---|---|")
         for row, must, r, ls in r9:
             checks = [x for x in ls if x["sub"] != "red-control"]
-            reds = "/".join(x["result"] for x in ls if x["sub"] == "red-control") or "none on record"
+            reds = "/".join(x["result"] for x in ls if x["sub"] == "red-control") or ("in each check" if red_inline(checks) else "none on record")
             bad = "; ".join(f"{x['sub']}: {x['result']}" + (f" ({x['note'][:120]})" if x["note"] else "") for x in checks if x["result"] != "PASS")
             w(f"| {row} | {R9_ROWS.get(row, '?')} | {'yes' if must else 'no'} | {r} | {sum(x['result'] == 'PASS' for x in checks)} of {len(checks)} | {reds} | {bad.replace('|', '/') or '-'} |")
         w("")

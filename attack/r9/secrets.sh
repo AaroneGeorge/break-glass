@@ -91,7 +91,8 @@ SHAPES = [
     ("bearer token", re.compile(rb"Bearer [A-Za-z0-9._~+/-]{20,}=*")),
     ("cloudflare token", re.compile(rb"(?i)(?:cloudflare|cf)[_-]?(?:api[_-]?)?token[\"']?\s*[:=]\s*[\"']?[A-Za-z0-9_-]{37,}")),
     ("private key block", re.compile(rb"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")),
-    ("home path", re.compile(rb"/hom[e]/[A-Za-z0-9._-]+")),
+    # a path that starts at /home, not a folder named home inside another path ("$top/home/tmp")
+    ("home path", re.compile(rb"(?<![\w})\]])/hom[e]/[A-Za-z0-9._-]+")),
 ]
 
 

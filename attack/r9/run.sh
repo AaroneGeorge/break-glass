@@ -175,7 +175,14 @@ for row in 38 39 40 43 44 52 41 42 45 46 47 35 36 37 51 48 50 49; do
     40) pw 40 r9-replay.spec.ts ;;
     43) pw 43 r9-csp.spec.ts ;;
     44) # the static half: no HTML sinks and no eval in site/src (the dynamic half is the spec)
-        hits=$(cd "$src" && grep -rnE 'innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|setAttribute\(["'"'"']on' site/src || true)
+        sinks='innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|setAttribute\(["'"'"']on'
+        # red control: the same grep on a copy of site/src with one planted sink must find it
+        redd=$(mktemp -d -p "$base"); cp -r "$src/site/src" "$redd/src"
+        f=$(ls "$redd"/src/*.ts | head -1); echo 'document.body.innerHTML = String(location.hash);' >>"$f"
+        if grep -rqE "$sinks" "$redd/src"; then emit 44 red-control true PASS "$R9_EVID/r44-static.txt" "planted an innerHTML write in a copy of $(basename "$f"): found"
+        else emit 44 red-control true FAIL "$R9_EVID/r44-static.txt" "a planted innerHTML write was not found"; fi
+        rm -rf "$redd"
+        hits=$(cd "$src" && grep -rnE "$sinks" site/src || true)
         echo "$hits" >"$R9_EVID/r44-static.txt"
         if [ -z "$hits" ]; then emit 44 static true PASS "$R9_EVID/r44-static.txt" "site/src: no innerHTML, outerHTML, insertAdjacentHTML, document.write, eval, new Function or on* attribute"
         else emit 44 static true FAIL "$R9_EVID/r44-static.txt" "$(echo "$hits" | head -3 | tr '\n' ' ' | cut -c1-240)"; fi
@@ -206,7 +213,7 @@ done
 
 # ---------- summary
 python3 - "$R9_OUT" <<'EOF'
-import json, sys
+import json, re, sys
 lines = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
 by = {}
 for l in lines:
@@ -217,9 +224,16 @@ for row in sorted(by):
     must = any(l["must"] for l in rs)
     res = [l["result"] for l in rs if l["sub"] != "red-control" and (l["must"] or not must)]
     red = [l["result"] for l in rs if l["sub"] == "red-control"]
+    ran = [l for l in rs if l["sub"] != "red-control" and l["result"] != "SKIP"]
+    # a red control is on record as its own line, or in the note of every check that ran ("red: fails on ...")
+    inline = bool(ran) and all(re.search(r"\bred\b|red control", l["note"], re.I) for l in ran)
     worst = "FAIL" if "FAIL" in res else "INCONCLUSIVE" if "INCONCLUSIVE" in res else "SKIP" if res and all(r == "SKIP" for r in res) else "PASS"
+    if worst == "PASS" and not (red and all(r == "PASS" for r in red)) and not inline:
+        worst = "INCONCLUSIVE"  # a row that has not been seen to fail is not evidence
+    skipped = sum(r == "SKIP" for r in res)
     bad += worst == "FAIL" and any(l["must"] and l["result"] == "FAIL" for l in rs)
-    print(f"   row {row:>2} {'must' if must else 'nice'}: {worst:<12} {len(rs)} lines; red control: {'/'.join(red) or 'none on record'}")
+    print(f"   row {row:>2} {'must' if must else 'nice'}: {worst:<12} {len(rs)} lines; red control: {'/'.join(red) or ('in each check' if inline else 'none on record')}"
+          + (f"; {skipped} check(s) skipped" if skipped and worst != "SKIP" else ""))
 print(f"== {len(lines)} lines in {sys.argv[1]}; rows with a must-pass FAIL: {bad}")
 sys.exit(1 if bad else 0)
 EOF
