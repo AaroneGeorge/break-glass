@@ -101,6 +101,27 @@
       </div>
     </section>
 
+    <section class="sdf" id="sdf" aria-labelledby="sdf-title">
+      <h2 id="sdf-title">SDF asks, Break Glass does, partly</h2>
+      <p class="muted">
+        Three items from SDF's
+        <a href="https://stellar.org/blog/ecosystem/stellar-defi-security-standards-and-best-practices" target="_blank" rel="noopener">Stellar DeFi Security Standards and Best Practices</a>
+        (20 Jul 2026), in our words, next to what Break Glass does for a pool that adopts it.
+      </p>
+      <table class="sdf-table">
+        <thead><tr><th>SDF asks</th><th>Break Glass does, partly</th></tr></thead>
+        <tbody>
+          <tr><td>A standing bug bounty</td><td>Partly: the reward sits in escrow and pays by a published formula. The team sets its size, and only bugs provable in one transaction count.</td></tr>
+          <tr><td>Circuit breakers and pauses: build them, test them, know who can pull the lever</td><td>Partly: the pool must have the pause. Anyone with the deposit can pull it; only the team reopens a pool after a payout.</td></tr>
+          <tr><td>Emergency powers, narrow and clearly scoped</td><td>Partly: narrow in what it can do (freeze, and lift only a freeze its own arm made); broad in who can start it.</td></tr>
+        </tbody>
+      </table>
+      <p class="muted">
+        Most of SDF's list (audits, a disclosure policy, key custody, monitoring) is outside Break Glass.
+        <a href="https://github.com/AaroneGeorge/break-glass/blob/HEAD/docs/sdf-standards.md" target="_blank" rel="noopener">Every item</a>
+      </p>
+    </section>
+
     <section class="rules" aria-label="The rules">
       <p class="adopt" id="adopt">
         <b>Who can use it today:</b> no live Stellar vault or pool we checked qualifies yet; the target is new

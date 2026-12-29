@@ -94,6 +94,13 @@ test("recorded run renders at 0 s with all network calls blocked", async ({ page
   else await expect(page.locator("#r-blocks-row")).toBeHidden();
   await expect(page.locator("#steal")).toBeVisible();
   await expect(page.locator("#steal-text")).toContainText("Error(Contract, #14)");
+  // Directly under the stage: three SDF rows, each "Partly", sourced to SDF's July 2026 post.
+  await expect(page.locator(".stage + section")).toHaveId("sdf");
+  await expect(page.locator("#sdf-title")).toHaveText("SDF asks, Break Glass does, partly");
+  await expect(page.locator("#sdf tbody tr")).toHaveCount(3);
+  for (const td of await page.locator("#sdf tbody td:nth-child(2)").all()) await expect(td).toHaveText(/^Partly: /);
+  await expect(page.locator('#sdf a[href="https://stellar.org/blog/ecosystem/stellar-defi-security-standards-and-best-practices"]')).toHaveCount(1);
+  await expect(page.locator("#sdf")).not.toContainText(/meets|endorsed/i);
   // The health banner says the network is unreachable and points at the recorded run.
   await expect(page.locator("#health")).toHaveAttribute("data-state", "RPC_DOWN", { timeout: 20_000 });
   await expect(page.locator("#health-text")).toContainText("recorded run below needs no network");

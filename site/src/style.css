@@ -48,6 +48,15 @@ b { font-weight: 600; }
 .rules { margin-top: 26px; max-width: 860px; }
 .rules p { margin: 0 0 10px; }
 
+/* SDF asks / Break Glass does, partly: directly under the stage */
+.sdf { margin-top: 26px; max-width: 980px; }
+.sdf h2 { margin: 0 0 6px; font-size: 1.25rem; }
+.sdf p { margin: 0 0 8px; font-size: 14px; }
+.sdf-table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 4px 0 10px; }
+.sdf-table th, .sdf-table td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.sdf-table th { color: var(--muted); font-weight: 600; }
+.sdf-table td:first-child { width: 38%; }
+
 /* Stage */
 .stage { margin-top: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 18px 26px 26px; }
 .stage-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 10px; }
