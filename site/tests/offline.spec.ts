@@ -39,22 +39,64 @@ test("recorded run renders at 0 s with all network calls blocked", async ({ page
   await expect(page.locator("#right-num")).toHaveText("1,000.00");
   await expect(page.locator("#pool-right")).toHaveAttribute("data-state", "frozen");
   // First screen on a 1366x768 laptop: name, line, the one sentence, and both cards with their numbers.
-  await expect(page.locator(".brand")).toHaveText("Break Glass");
-  await expect(page.locator("h1")).toHaveText("Freeze-first bug bounties for Soroban pools");
+  await expect(page.locator(".logo .brand")).toHaveText("break glass");
+  await expect(page.locator(".eyebrow")).toHaveText("[FREEZE FIRST, PROVE SECOND]");
+  await expect(page.locator("h1")).toHaveText("In case of exploit, break glass.");
   await expect(page.locator(".hero .lede")).toHaveText(
-    "A whitehat posts a small deposit and the pool freezes at once; then they prove the exploit in one transaction and are paid; a thief who copies it finds the pool frozen.",
+    "Found a bug that can drain a pool? Freeze the pool first. Prove it second. Get paid. The thief finds a locked door.",
   );
+  // The honesty lines of the first screen: our copy with test tokens, a recorded run, testnet only, a person acts.
+  await expect(page.locator(".cap")).toContainText("Our copy · test tokens · Recorded run");
+  await expect(page.locator(".hero-foot")).toContainText("testnet only, not audited");
+  await expect(page.locator(".hero-foot")).toContainText("A person pulls the alarm.");
   // The stakes: what the real attack took, whose attack the button replays, and what the protected card guards.
-  await expect(page.locator("#stakes")).toContainText("25 Aug 2026");
-  await expect(page.locator("#stakes")).toContainText("Comet, a Stellar pool, took $717,518.92 USDC");
+  await expect(page.locator("#stakes")).toHaveText("25 Aug 2026: an attack on a Stellar pool took $717,518.92 USDC.");
+  await expect(page.locator("#pool-left .pool-foot")).toHaveText("Comet's August attack, replayed on our own test pool.");
+  // "Things to try": five items, none ticked at load.
+  await expect(page.locator("#tries li")).toHaveCount(5);
+  for (const id of ["replay", "attack", "freeze", "steal", "explorer"]) await expect(page.locator(`#try-${id}`)).toHaveAttribute("data-done", "false");
   await expect(page.locator("#btn-attack")).toHaveText("Run live on testnet");
-  await expect(page.locator("#btn-freeze")).toHaveText("Freeze and claim, live on testnet");
-  // The offline replay is the main call to action, at the top of the stage, above both cards.
-  await expect(page.locator("#btn-replay")).toHaveText("Watch the recorded run (15 s, offline)");
-  await expect(page.locator("#btn-replay")).toHaveClass(/btn-primary/);
-  const ctaY = (await page.locator("#btn-replay").boundingBox())!.y;
-  for (const card of ["#pool-left", "#pool-right"]) expect(ctaY, `replay above ${card}`).toBeLessThan((await page.locator(card).boundingBox())!.y);
-  await expect(page.locator("#pool-right .pool-tag")).toHaveText("Protected · 1,000 TUSDC at stake");
+  await expect(page.locator("#btn-freeze")).toHaveText("Freeze and claim, live");
+  await expect(page.locator("#btn-steal")).toHaveText("Now try to steal it");
+  // The offline replay is the main call to action: the black pill under the headline, beside the cards, on no card.
+  await expect(page.locator("#btn-replay")).toHaveText("Watch the 15 s recorded replay");
+  await expect(page.locator("#btn-replay")).toHaveClass(/btn-pill/);
+  const cta = (await page.locator("#btn-replay").boundingBox())!;
+  for (const card of ["#pool-left", "#pool-right"]) {
+    const b = (await page.locator(card).boundingBox())!;
+    const overlap = cta.x < b.x + b.width && b.x < cta.x + cta.width && cta.y < b.y + b.height && b.y < cta.y + cta.height;
+    expect(overlap, `replay button overlaps ${card}`).toBe(false);
+  }
+  // The nav and the page dots point only at real things: anchors on this page, the evidence, the docs, the repo.
+  const nav = page.locator("nav.nav");
+  await expect(nav.locator('a[href="#how"]')).toHaveText("How it works");
+  await expect(page.locator("#nav-replay")).toHaveText("Replay");
+  const REPO = "https://github.com/AaroneGeorge/break-glass";
+  await expect(nav.getByRole("link", { name: "Proof", exact: true })).toHaveAttribute("href", `${REPO}/blob/main/docs/testnet-evidence.md`);
+  await expect(nav.getByRole("link", { name: "Docs", exact: true })).toHaveAttribute("href", `${REPO}/tree/main/docs`);
+  await expect(nav.getByRole("link", { name: "GitHub", exact: true })).toHaveAttribute("href", REPO);
+  await expect(page.locator("#nav-cli")).toHaveAttribute("href", `${REPO}#run-it`);
+  await expect(page.locator(".dots a")).toHaveCount(5);
+  for (const href of await page.locator(".dots a").evaluateAll((as) => as.map((a) => a.getAttribute("href")!)))
+    expect(await page.locator(href).count(), `dot target ${href}`).toBe(1);
+  // "Run it live on testnet" goes to the live panel; the focus lands in it (on its first button when that is on, else
+  // on the panel: offline, the live buttons are off).
+  await expect(page.locator("#run-live")).toHaveAttribute("href", "#live");
+  await page.locator("#run-live").click();
+  await expect(page.locator("#live")).toBeInViewport();
+  expect(await page.evaluate(() => !!document.activeElement?.closest("#live")), "focus in the live panel").toBe(true);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.locator("#btn-replay")).toBeInViewport({ ratio: 1 });
+  // The card labels follow the pool state: pool A drained, pool B with the alarm pulled and frozen.
+  await expect(page.locator("#pool-left .st-drained")).toBeVisible();
+  await expect(page.locator("#pool-left .st-drained")).toHaveText("drained");
+  await expect(page.locator("#pool-right .tag-frozen")).toBeVisible();
+  await expect(page.locator("#pool-right .tag-frozen")).toHaveText("Pool B · alarm pulled");
+  await expect(page.locator("#pool-right .tag-idle")).toBeHidden();
+  await expect(page.locator("#pool-right .st-frozen")).toBeVisible();
+  // The bars under the numbers: 885.44 of 1,000 left on pool A, all of it on pool B.
+  await expect(page.locator("#left-bar")).toHaveAttribute("style", /width: 88\.54\d*%/);
+  await expect(page.locator("#right-bar")).toHaveAttribute("style", /width: 100%/);
   // The thief's refusal is on the protected card, with the failed transaction.
   await expect(page.locator("#right-thief")).toContainText("Recorded: thief refused: pool frozen (Comet #14)");
   await expect(page.locator("#right-thief a")).toHaveAttribute("href", /\/tx\/[0-9a-f]{64}$/);
@@ -64,22 +106,24 @@ test("recorded run renders at 0 s with all network calls blocked", async ({ page
   await expect(page.locator("#right-copy")).toHaveText("11.5% of the USDC = a 2.41% loss in pool value.");
   // The event order with the canonical run's ledgers, each linked to its transaction.
   if (canonical) {
-    await expect(page.locator('#timeline li[data-step="freeze"]')).toHaveText(`Ledger ${canonical.claim.armLedger}: pool frozen, attack still secret`);
-    await expect(page.locator('#timeline li[data-step="paid"]')).toHaveText(`${canonical.claim.ledger}: proven and paid`);
-    await expect(page.locator('#timeline li[data-step="refused"]')).toHaveText(`${canonical.steal.ledger}: thief refused`);
+    await expect(page.locator('#timeline li[data-step="freeze"] .tl-ev')).toHaveText(`Ledger ${canonical.claim.armLedger}: pool frozen, attack still secret`);
+    await expect(page.locator('#timeline li[data-step="paid"] .tl-ev')).toHaveText(`Ledger ${canonical.claim.ledger}: proven and paid`);
+    await expect(page.locator('#timeline li[data-step="refused"] .tl-ev')).toHaveText(`Ledger ${canonical.steal.ledger}: thief refused`);
     for (const [step, hash] of [["freeze", canonical.claim.armTx], ["paid", canonical.claim.tx], ["refused", canonical.steal.tx]])
       await expect(page.locator(`#tl-${step} a`)).toHaveAttribute("href", `https://stellar.expert/explorer/testnet/tx/${hash}`);
     expect(canonical.claim.armLedger).toBe(6446013);
     expect(canonical.claim.ledger).toBe(6446015);
   }
   await expect(page.locator('#timeline li[data-s="done"]')).toHaveCount(3);
-  // The race comparison on the unprotected card, with one baseline run where the thief drained the pool: the first
+  // The three steps, in order, each named for the event its ledger shows.
+  await expect(page.locator("#timeline .s-title")).toHaveText(["Freeze", "Prove, get paid", "Thief refused"]);
+  // The race comparison on the first screen, with one baseline run where the thief drained the pool: the first
   // baseline trial the thief won in race-2026-12-26.json.
-  await expect(page.locator("#race-line")).toContainText("Without freeze-first, the thief won 8 of 16; with it, 0 of 16.");
+  await expect(page.locator("#race-line")).toContainText("Freeze first: finder 16, thief 0. Without it: finder 8, thief 8.");
   const drained = race.baseline.trials.find((t: any) => t.winner === "THIEF");
   expect(drained.thief.ok).toBe(true);
   await expect(page.locator("#race-line a").first()).toHaveAttribute("href", `https://stellar.expert/explorer/testnet/tx/${drained.thief.hash}`);
-  for (const sel of [".brand", "h1", ".hero .lede", "#btn-replay", "#stakes", "#timeline", "#race-line", "#pool-right .pool-tag", "#left-num", "#left-sub", "#right-num", "#right-sub", "#right-copy", "#btn-attack", "#btn-freeze", "#btn-steal", "#right-thief"])
+  for (const sel of [".logo .brand", "h1", ".hero .lede", "#btn-replay", "#run-live", "#stakes", "#timeline", '#timeline li[data-step="freeze"]', '#timeline li[data-step="paid"]', '#timeline li[data-step="refused"]', "#race-line", "#pool-right .pool-tag", "#pool-left", "#pool-right", "#left-num", "#left-sub", "#right-num", "#right-sub", "#right-copy", "#btn-attack", "#btn-freeze", "#btn-steal", "#right-thief", "#mode-line"])
     await expect(page.locator(sel), `${sel} above the fold`).toBeInViewport({ ratio: 1 });
   await expect(page.locator("#loss-line")).toContainText("11.5% of one token's balance (TUSDC)");
   await expect(page.locator("#loss-line")).toContainText("2.41% loss");
@@ -94,8 +138,9 @@ test("recorded run renders at 0 s with all network calls blocked", async ({ page
   else await expect(page.locator("#r-blocks-row")).toBeHidden();
   await expect(page.locator("#steal")).toBeVisible();
   await expect(page.locator("#steal-text")).toContainText("Error(Contract, #14)");
-  // Directly under the stage: three SDF rows, each "Partly", sourced to SDF's July 2026 post.
-  await expect(page.locator(".stage + section")).toHaveId("sdf");
+  // Directly under the result and the live panel: three SDF rows, each "Partly", sourced to SDF's July 2026 post.
+  await expect(page.locator("#detail + section")).toHaveId("live");
+  await expect(page.locator("#live + section")).toHaveId("sdf");
   await expect(page.locator("#sdf-title")).toHaveText("SDF asks, Break Glass does, partly");
   await expect(page.locator("#sdf tbody tr")).toHaveCount(3);
   for (const td of await page.locator("#sdf tbody td:nth-child(2)").all()) await expect(td).toHaveText(/^Partly: /);
@@ -150,7 +195,7 @@ test("recorded run renders at 0 s with all network calls blocked", async ({ page
   for (const w of ["sandbox", "verdict", "rollback", "sealed", "guard", "verifier", "registry", "bps", " LP "]) expect(above.toLowerCase(), `jargon "${w}" above How it works`).not.toContain(w.toLowerCase());
   // The same first screen holds at 1440x900.
   await page.setViewportSize({ width: 1440, height: 900 });
-  for (const sel of ["#btn-replay", "#stakes", "#right-num", "#btn-attack", "#btn-steal", "#right-thief"]) await expect(page.locator(sel), `${sel} above the fold at 1440x900`).toBeInViewport({ ratio: 1 });
+  for (const sel of ["h1", "#btn-replay", "#stakes", "#pool-left", "#pool-right", "#left-num", "#right-num", "#timeline", "#btn-attack", "#btn-steal", "#right-thief"]) await expect(page.locator(sel), `${sel} above the fold at 1440x900`).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: "test-results/offline-recorded.png", fullPage: true });
   // Replay: the recorded run animated again (about 15 s) with every external request still blocked, ending on the
   // same first screen.
@@ -187,10 +232,32 @@ test("recorded run renders at 0 s with all network calls blocked", async ({ page
   await expect(page.locator("#right-copy")).toContainText("2.41% loss in pool value");
   await expect(page.locator("#right-thief")).toContainText("Recorded: thief refused: pool frozen (Comet #14)");
   await expect(page.locator("#btn-replay")).toBeEnabled();
+  // The replay ticks its own item off, and only that one; nothing is stored.
+  await expect(page.locator("#try-replay")).toHaveAttribute("data-done", "true");
+  await expect(page.locator("#try-replay")).toContainText("(done)");
+  for (const id of ["attack", "freeze", "steal", "explorer"]) await expect(page.locator(`#try-${id}`)).toHaveAttribute("data-done", "false");
+  expect(await page.evaluate(() => [localStorage.length, sessionStorage.length]), "nothing stored").toEqual([0, 0]);
   expect(blocked.length - before, "the replay makes no external request").toBe(0);
   console.log(`blocked ${blocked.length} external requests: ${[...new Set(blocked.map((u) => new URL(u).host))].join(", ")}`);
   expect(problems, problems.join("\n")).toEqual([]);
   expect(blocked.length).toBeGreaterThan(0); // the health check tried, and was blocked
+});
+
+// "Open a transaction on the explorer" ticks itself off when a transaction link is opened (the new tab's request is
+// blocked, as is every request to another host in this browser context).
+test("things to try: opening an explorer transaction ticks its item off", async ({ page, context, baseURL }) => {
+  const origin = new URL(baseURL!).origin;
+  await context.route("**/*", (route) => (route.request().url().startsWith(origin) ? route.continue() : route.abort("internetdisconnected")));
+  await page.goto("./");
+  await expect(page.locator("#try-explorer")).toHaveAttribute("data-done", "false");
+  // A link that is not a transaction (the repo) does not count.
+  await page.locator("#foot-repo a").click();
+  await expect(page.locator("#try-explorer")).toHaveAttribute("data-done", "false");
+  const popup = page.waitForEvent("popup");
+  await page.locator("#tl-freeze a").click();
+  await (await popup).close();
+  await expect(page.locator("#try-explorer")).toHaveAttribute("data-done", "true");
+  await expect(page.locator("#try-replay")).toHaveAttribute("data-done", "false");
 });
 
 // The final code's canonical record, in the shape scripts/bg-canonical.ts writes (stroops strings, `simulated`,

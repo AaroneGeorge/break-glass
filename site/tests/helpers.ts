@@ -12,7 +12,7 @@ export function watchPage(page: Page) {
 
 /**
  * The three clicks of the live path on whatever pair the page is using: the attack on the unprotected pool
- * ("Run live on testnet"), "Freeze and claim, live on testnet", the thief. Returns the page's probe (measured waits, hashes) after the last click.
+ * ("Run live on testnet"), "Freeze and claim, live", the thief ("Now try to steal it"). Returns the page's probe (measured waits, hashes) after the last click.
  */
 export async function threeClicks(page: Page, clicks: string[]) {
   const { expect } = await import("@playwright/test");
@@ -24,6 +24,7 @@ export async function threeClicks(page: Page, clicks: string[]) {
   await expect(page.locator("#pool-left")).toHaveAttribute("data-state", "drained");
   await expect(page.locator("#left-num")).toHaveText("885.44", { timeout: 5_000 });
   await expect(page.locator("#stage-line")).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#try-attack")).toHaveAttribute("data-done", "true");
 
   // Click 2: freeze and claim.
   await page.locator("#btn-freeze").click();
@@ -41,6 +42,7 @@ export async function threeClicks(page: Page, clicks: string[]) {
   // The freeze check of the claim: the same attack, run again on the frozen pool, took nothing.
   await expect(page.locator("#r-blocks")).toContainText("The freeze blocks this attack: yes");
   await expect(page.locator("#stage-line")).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#try-freeze")).toHaveAttribute("data-done", "true");
 
   // Click 3: the thief.
   await page.locator("#btn-steal").click();
@@ -51,6 +53,7 @@ export async function threeClicks(page: Page, clicks: string[]) {
   await expect(page.locator("#right-thief")).toContainText("Thief refused: pool frozen (Comet #14)");
   await expect(page.locator("#right-thief a")).toHaveText("Failed transaction");
   await expect(page.locator("#right-thief")).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#try-steal")).toHaveAttribute("data-done", "true");
 
   return page.evaluate(() => JSON.parse(JSON.stringify((window as any).__bg, (_k, v) => (typeof v === "bigint" ? v.toString() : v))));
 }

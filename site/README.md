@@ -1,9 +1,10 @@
 # Break Glass site
 
 One static page: no server, no stored secret, no wallet. The recorded run is on screen at 0 s and needs no network;
-"Watch the recorded run (15 s, offline)", the main button at the top of the stage, animates it again in about 15 s,
-still with no network call. The card buttons ("Run live on testnet", "Freeze and claim, live on testnet") run the
-same three steps live.
+"Watch the 15 s recorded replay", the black button under the headline, animates it again in about 15 s, still with
+no network call. The buttons on the two cards ("Run live on testnet", "Freeze and claim, live", "Now try to steal
+it") run the same three steps live; "Run it live on testnet →" goes to the panel that makes the throwaway keys.
+Fonts: Space Grotesk and JetBrains Mono (both SIL OFL 1.1, from @fontsource), served from the page's own origin.
 "Try it live" runs the same three steps on Stellar testnet with throwaway keys made in the visitor's browser.
 
 ## Run it locally

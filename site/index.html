@@ -12,71 +12,147 @@
     <span class="dot"></span><span id="health-text">Checking Stellar testnet…</span>
   </div>
 
-  <header class="hero wrap">
-    <p class="brand">Break Glass</p>
-    <h1>Freeze-first bug bounties for Soroban pools</h1>
-    <p class="lede">
-      A whitehat posts a small deposit and the pool freezes at once; then they prove the exploit in one transaction and
-      are paid; a thief who copies it finds the pool frozen.
-    </p>
+  <header class="hero" id="top">
+    <div class="hero-half" aria-hidden="true"></div>
+    <div class="spray" aria-hidden="true"></div>
+    <div class="ghost" aria-hidden="true">BREAK<br />GLASS</div>
+
+    <nav class="nav" aria-label="Main">
+      <a class="logo" href="#top">
+        <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="1.5" y="1.5" width="19" height="19" rx="4" fill="none" stroke="currentColor" stroke-width="2" /><polyline points="13,4 10,10 14,12 9,19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /></svg>
+        <span class="brand">break glass</span>
+      </a>
+      <div class="nav-links">
+        <a href="#how">How it works</a>
+        <a href="#top" id="nav-replay">Replay</a>
+        <a href="https://github.com/AaroneGeorge/break-glass/blob/main/docs/testnet-evidence.md" target="_blank" rel="noopener">Proof</a>
+        <a href="https://github.com/AaroneGeorge/break-glass/tree/main/docs" target="_blank" rel="noopener">Docs</a>
+        <a href="https://github.com/AaroneGeorge/break-glass" target="_blank" rel="noopener">GitHub</a>
+      </div>
+      <a class="nav-cli" id="nav-cli" href="https://github.com/AaroneGeorge/break-glass#run-it" target="_blank" rel="noopener"><i aria-hidden="true">&gt;_</i>Get the CLI</a>
+    </nav>
+
+    <div class="hero-left">
+      <p class="eyebrow">[FREEZE FIRST, PROVE SECOND]</p>
+      <h1>In case of exploit,<br /> break glass.</h1>
+      <div class="howcard">
+        <div class="howcard-row">
+          <a class="pill" href="#how">How it works</a>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
+        </div>
+        <p class="lede">Found a bug that can drain a pool? Freeze the pool first. Prove it second. Get paid. The thief finds a locked door.</p>
+      </div>
+      <div class="ctas">
+        <button class="btn-pill" id="btn-replay" title="Plays the recorded run again in about 15 seconds, from this page alone: no keys, no network"><span class="pl" aria-hidden="true"></span>Watch the 15 s recorded replay</button>
+        <a class="run-live" id="run-live" href="#live">Run it live on testnet →</a>
+      </div>
+      <div class="strip">
+        <div class="pc">
+          <p class="lab">REAL INCIDENT</p>
+          <p id="stakes"><b>25 Aug 2026:</b> an attack on a Stellar pool took <b>$717,518.92</b> USDC.</p>
+        </div>
+        <div class="pc pc-w">
+          <p class="lab">WHO MOVES FIRST</p>
+          <p id="race-line"></p>
+        </div>
+      </div>
+      <div class="vid">
+        <div class="thumb" id="replay-thumb" aria-hidden="true"><div class="pb"><span></span></div><div class="im"></div></div>
+        <div>
+          <p class="qt">The replay plays the recorded run again from this page: no keys, no network.</p>
+          <p class="tag">RECORDED RUN · OUR COPY · TEST TOKENS</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="hero-right">
+      <div class="proof">
+        <div class="pools">
+          <article class="pool" id="pool-left" data-state="idle" aria-label="Pool A, no alarm">
+            <div class="pool-tag"><span>Pool A · no alarm</span><span class="st"><span class="st-idle">open</span><span class="st-drained">drained</span></span></div>
+            <div class="pool-num"><span class="num" id="left-num">1,000.00</span><span class="unit">TUSDC</span></div>
+            <div class="bar" aria-hidden="true"><i id="left-bar"></i></div>
+            <div class="pool-sub" id="left-sub">in the pool</div>
+            <div class="pool-note" id="left-note"></div>
+            <p class="pool-foot">Comet's August attack, replayed on our own test pool.</p>
+            <div class="card-btns">
+              <button class="btn btn-small btn-ghost" id="btn-attack" disabled>Run live on testnet</button>
+            </div>
+          </article>
+
+          <article class="pool protected" id="pool-right" data-state="idle" aria-label="Pool B, protected">
+            <div class="stamp" id="right-stamp" aria-hidden="true" hidden><span></span></div>
+            <div class="pool-tag"><span><span class="tag-idle">Pool B · protected</span><span class="tag-frozen">Pool B · alarm pulled</span></span><span class="st"><span class="st-idle">open</span><span class="st-frozen">frozen</span></span></div>
+            <div class="pool-num"><svg class="lock" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5" /><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" /></svg><span class="num" id="right-num">1,000.00</span><span class="unit">TUSDC</span></div>
+            <div class="bar" aria-hidden="true"><i id="right-bar"></i></div>
+            <div class="pool-sub" id="right-sub">in the pool</div>
+            <p class="pool-copy" id="right-copy" hidden></p>
+            <div class="pool-note" id="right-note"></div>
+            <p class="pool-thief" id="right-thief" aria-live="polite" hidden></p>
+            <div class="card-btns">
+              <button class="btn btn-small btn-dark" id="btn-freeze" disabled>Freeze and claim, live</button>
+              <button class="btn btn-small btn-ghost" id="btn-steal" disabled>Now try to steal it</button>
+            </div>
+          </article>
+          <p class="cap"><span>Our copy · test tokens · </span><span class="mode" id="mode-line"></span></p>
+        </div>
+
+        <ol class="timeline" id="timeline" aria-label="What happened on the protected pool, in order">
+          <li data-step="freeze"><span class="n" aria-hidden="true">1</span><div><p class="s-title">Freeze</p><p class="s-desc">A person who found the bug pulls the alarm. The pool locks; the attack stays secret.</p><p class="tl-ev"><span class="tl-ledger" id="tl-freeze"></span>pool frozen, attack still secret</p></div></li>
+          <li data-step="paid"><span class="n" aria-hidden="true">2</span><div><p class="s-title">Prove, get paid</p><p class="s-desc">They submit the attack while the pool stays frozen. It runs on a throwaway copy; the reward pays by the measured loss.</p><p class="tl-ev"><span class="tl-ledger" id="tl-paid"></span>proven and paid</p></div></li>
+          <li data-step="refused"><span class="n" aria-hidden="true">3</span><div><p class="s-title">Thief refused</p><p class="s-desc">A thief who copies the attack finds a locked door.</p><p class="tl-ev"><span class="tl-ledger" id="tl-refused"></span>thief refused</p></div></li>
+        </ol>
+
+        <div class="stage-status">
+          <p class="status-line" id="stage-line" aria-live="polite"></p>
+          <div class="progress-row">
+            <ol class="progress" id="progress" aria-label="Progress">
+              <li data-step="freeze">Freeze</li>
+              <li data-step="wait">One block</li>
+              <li data-step="copy">Throwaway copy</li>
+              <li data-step="result">Result</li>
+            </ol>
+            <p class="timer" id="timer"></p>
+          </div>
+        </div>
+      </div>
+
+      <nav class="dots" aria-label="Sections">
+        <span class="dots-n" aria-hidden="true">01</span>
+        <a href="#top" aria-label="01: the two pools" data-on="true"></a>
+        <a href="#detail" aria-label="02: the result in full"></a>
+        <a href="#live" aria-label="03: try it live"></a>
+        <a href="#oz" aria-label="04: OpenZeppelin vaults"></a>
+        <a href="#how" aria-label="05: how it works"></a>
+        <span class="dots-n" aria-hidden="true">05</span>
+      </nav>
+      <a class="scroll" href="#detail"><svg width="14" height="20" viewBox="0 0 14 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1" y="1" width="12" height="18" rx="6" /><line x1="7" y1="5" x2="7" y2="8" /></svg>//scroll_to_see_it_work</a>
+    </div>
+
+    <div class="hero-foot">
+      <span>For new Stellar vaults and pools with a pause role · one command: <b>break-glass protect</b> · testnet only, not audited</span>
+      <span>A person pulls the alarm.</span>
+    </div>
   </header>
 
   <main class="wrap">
-    <section class="stage" aria-labelledby="stage-title">
-      <div class="stage-head">
-        <h2 id="stage-title">The same attack, two pools</h2>
-        <div class="cta">
-          <button class="btn btn-primary btn-cta" id="btn-replay" title="Plays the recorded run again in about 15 seconds, from this page alone: no keys, no network">Watch the recorded run (15 s, offline)</button>
-          <span class="cta-or">or run it live with the buttons below</span>
-        </div>
-        <p class="mode" id="mode-line"></p>
-      </div>
-      <p class="stakes" id="stakes"><b>On 25 Aug 2026 an attack on Comet, a Stellar pool, took $717,518.92 USDC.</b> Here our copy of it runs on two test pools.</p>
-      <ol class="timeline" id="timeline" aria-label="What happened on the protected pool, in order">
-        <li data-step="freeze"><span class="tl-ledger" id="tl-freeze"></span>pool frozen, attack still secret</li>
-        <li data-step="paid"><span class="tl-ledger" id="tl-paid"></span>proven and paid</li>
-        <li data-step="refused"><span class="tl-ledger" id="tl-refused"></span>thief refused</li>
-      </ol>
-      <div class="pools">
-        <article class="pool" id="pool-left" data-state="idle">
-          <div class="pool-tag">No protection</div>
-          <div class="pool-num"><span class="num" id="left-num">1,000.00</span><span class="unit">TUSDC</span></div>
-          <div class="pool-sub" id="left-sub">in the pool</div>
-          <div class="pool-note" id="left-note"></div>
-          <button class="btn btn-danger" id="btn-attack" disabled>Run live on testnet</button>
-          <p class="pool-foot">Comet's August attack, replayed on our own test pool.</p>
-          <p class="pool-race" id="race-line"></p>
-        </article>
-
-        <article class="pool protected" id="pool-right" data-state="idle">
-          <div class="stamp" id="right-stamp" aria-hidden="true" hidden><span></span></div>
-          <div class="pool-tag">Protected · 1,000 TUSDC at stake</div>
-          <div class="pool-num"><span class="num" id="right-num">1,000.00</span><span class="unit">TUSDC</span></div>
-          <div class="pool-sub" id="right-sub">in the pool</div>
-          <p class="pool-copy" id="right-copy" hidden></p>
-          <div class="pool-note" id="right-note"></div>
-          <button class="btn btn-primary" id="btn-freeze" disabled>Freeze and claim, live on testnet</button>
-          <button class="btn btn-ghost" id="btn-steal" disabled>Now try to steal it</button>
-          <p class="pool-thief" id="right-thief" aria-live="polite" hidden></p>
-          <p class="pool-foot">Break Glass: a 50 XLM reward is locked for whoever proves a bug.</p>
-        </article>
-      </div>
-      <p class="status-line" id="stage-line" aria-live="polite"></p>
-      <div class="progress-row">
-      <ol class="progress" id="progress" aria-label="Progress">
-        <li data-step="freeze">Freezing the pool</li>
-        <li data-step="wait">Waiting one block</li>
-        <li data-step="copy">Running the attack on a throwaway copy</li>
-        <li data-step="result">Result</li>
-      </ol>
-      </div>
-      <p class="timer" id="timer"></p>
-
+    <aside class="tries" id="tries" aria-labelledby="tries-title">
+      <p class="tries-title" id="tries-title">Things to try</p>
+      <ul class="tries-list">
+        <li id="try-replay" data-done="false"><span class="tick" aria-hidden="true"></span>Watch the replay<span class="done-sr"></span></li>
+        <li id="try-attack" data-done="false"><span class="tick" aria-hidden="true"></span>Run the attack live<span class="done-sr"></span></li>
+        <li id="try-freeze" data-done="false"><span class="tick" aria-hidden="true"></span>Freeze and claim<span class="done-sr"></span></li>
+        <li id="try-steal" data-done="false"><span class="tick" aria-hidden="true"></span>Try to steal it<span class="done-sr"></span></li>
+        <li id="try-explorer" data-done="false"><span class="tick" aria-hidden="true"></span>Open a transaction on the explorer<span class="done-sr"></span></li>
+      </ul>
+    </aside>
+    <section class="detail" id="detail" aria-labelledby="detail-title">
+      <h2 id="detail-title">The same attack, two pools</h2>
       <p class="loss-line" id="loss-line">The attack takes 11.5% of one token's balance (TUSDC), which is a 2.41% loss in what one pool share is worth.</p>
       <p class="labels" id="ours-label">
         Both pools run <b>Comet's real code, the exploited version</b> (commit <code>ef4cbfad</code>), <span id="who-deployed">deployed by us on
         testnet with our test tokens</span>. The attack is <b>ours, written to break it on purpose</b>. Testnet XLM has no
-        value. Nobody at Comet, Blend or DeFindex has seen this.
+        value. Nobody at Comet, Blend or DeFindex has seen this. The protected pool locks a 50 XLM reward for whoever proves a bug.
       </p>
 
       <div class="result" id="result" hidden>
@@ -99,6 +175,46 @@
           <pre id="r-raw"></pre>
         </details>
       </div>
+    </section>
+
+    <section class="live" id="live" aria-labelledby="live-title" tabindex="-1">
+      <div class="live-head">
+        <h2 id="live-title">Try it live</h2>
+        <div class="live-buttons">
+          <button class="btn btn-primary" id="btn-live">Try it live on testnet</button>
+          <button class="btn btn-ghost" id="btn-own">Make my own pair</button>
+        </div>
+      </div>
+      <p class="muted">
+        The page makes two throwaway testnet keys in your browser, "finder" and "thief", and funds them from
+        Friendbot. They never leave this tab. Then it picks a fresh pair of pools made in advance. Then three clicks on
+        the two cards at the top: "Run live on testnet" on pool A, "Freeze and claim, live" on pool B, then "Now try to
+        steal it".
+      </p>
+      <p class="muted">
+        Each visit uses up one pair made in advance. When none is left, or when you press "Make my own pair", your
+        keys make a fresh pair themselves in 15 to 30 seconds: a third throwaway key plays the protocol. It issues its
+        own test TUSDC and TBLND, gets its own Break Glass kit from the shared factory (the same contract code), makes
+        both pools with Comet's real code, and puts up the 50 XLM reward. All of it is paid from your Friendbot XLM.
+      </p>
+      <div class="live-status" id="live-status" hidden>
+        <div class="kv"><span>Finder</span><code id="k-finder">-</code></div>
+        <div class="kv"><span>Thief</span><code id="k-thief">-</code></div>
+        <div class="kv"><span>Pools</span><code id="k-pair">-</code></div>
+        <div class="kv" id="kv-protocol" hidden><span>Protocol</span><code id="k-protocol">-</code></div>
+        <p class="status-line" id="live-line"></p>
+      </div>
+      <details class="settings">
+        <summary>Settings: use your own funded key, or another RPC</summary>
+        <label>Funded testnet secret key (used as the finder; the thief is made from it; stays in this tab)
+          <input id="in-secret" type="password" autocomplete="off" spellcheck="false" placeholder="S…" />
+        </label>
+        <label>Testnet RPC address
+          <input id="in-rpc" type="url" spellcheck="false" />
+        </label>
+        <button class="btn btn-ghost" id="btn-save">Save</button>
+        <span class="muted" id="settings-msg"></span>
+      </details>
     </section>
 
     <section class="sdf" id="sdf" aria-labelledby="sdf-title">
@@ -144,46 +260,7 @@
       </p>
     </section>
 
-    <section class="live" aria-labelledby="live-title">
-      <div class="live-head">
-        <h2 id="live-title">Try it live</h2>
-        <div class="live-buttons">
-          <button class="btn btn-primary" id="btn-live">Try it live on testnet</button>
-          <button class="btn btn-ghost" id="btn-own">Make my own pair</button>
-        </div>
-      </div>
-      <p class="muted">
-        The page makes two throwaway testnet keys in your browser, "finder" and "thief", and funds them from
-        Friendbot. They never leave this tab. Then it picks a fresh pair of pools made in advance. Three clicks: the
-        attack on the left, "Freeze and claim" on the right, then the thief.
-      </p>
-      <p class="muted">
-        Each visit uses up one pair made in advance. When none is left, or when you press "Make my own pair", your
-        keys make a fresh pair themselves in 15 to 30 seconds: a third throwaway key plays the protocol. It issues its
-        own test TUSDC and TBLND, gets its own Break Glass kit from the shared factory (the same contract code), makes
-        both pools with Comet's real code, and puts up the 50 XLM reward. All of it is paid from your Friendbot XLM.
-      </p>
-      <div class="live-status" id="live-status" hidden>
-        <div class="kv"><span>Finder</span><code id="k-finder">-</code></div>
-        <div class="kv"><span>Thief</span><code id="k-thief">-</code></div>
-        <div class="kv"><span>Pools</span><code id="k-pair">-</code></div>
-        <div class="kv" id="kv-protocol" hidden><span>Protocol</span><code id="k-protocol">-</code></div>
-        <p class="status-line" id="live-line"></p>
-      </div>
-      <details class="settings">
-        <summary>Settings: use your own funded key, or another RPC</summary>
-        <label>Funded testnet secret key (used as the finder; the thief is made from it; stays in this tab)
-          <input id="in-secret" type="password" autocomplete="off" spellcheck="false" placeholder="S…" />
-        </label>
-        <label>Testnet RPC address
-          <input id="in-rpc" type="url" spellcheck="false" />
-        </label>
-        <button class="btn btn-ghost" id="btn-save">Save</button>
-        <span class="muted" id="settings-msg"></span>
-      </details>
-    </section>
-
-    <section class="oz" aria-labelledby="oz-title">
+    <section class="oz" id="oz" aria-labelledby="oz-title">
       <h2 id="oz-title">Works with OpenZeppelin Pausable and AccessControl</h2>
       <p>
         OpenZeppelin's own share vault (<code>FungibleVault</code>) with OpenZeppelin's <code>Pausable</code>, protected
@@ -236,7 +313,7 @@
       </p>
     </section>
 
-    <section class="how" aria-labelledby="how-title">
+    <section class="how" id="how" aria-labelledby="how-title">
       <h2 id="how-title">How it works</h2>
       <ol class="steps">
         <li><b>The pool hands over one narrow role.</b> A Comet pool has a controller that can only freeze or unfreeze

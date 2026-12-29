@@ -1,11 +1,10 @@
 // Break Glass site: the page. The recorded run is on screen at 0 s with no network call; "Try it live" runs the
 // same three steps on testnet with throwaway keys made in this tab. All chain access goes through ./chain.ts.
-import "@fontsource/sora/600.css";
-import "@fontsource/sora/700.css";
-import "@fontsource/inter/400.css";
-import "@fontsource/inter/600.css";
+import "@fontsource/space-grotesk/400.css";
+import "@fontsource/space-grotesk/500.css";
+import "@fontsource/space-grotesk/700.css";
 import "@fontsource/jetbrains-mono/400.css";
-import "@fontsource/jetbrains-mono/700.css";
+import "@fontsource/jetbrains-mono/500.css";
 import "./style.css";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
 import { Chain, OUTCOME_TABLE, explainOutcome, toJson, units, type OwnPair, type Pair, type PairState, type StealPrep } from "./chain";
@@ -87,8 +86,11 @@ function link(href: string, text: string): HTMLElement {
   const a = document.createElement("a");
   a.href = ok;
   a.textContent = text;
-  a.target = "_blank";
-  a.rel = "noopener";
+  // A section of this page opens in place; everything else in a new tab.
+  if (!ok.startsWith("#")) {
+    a.target = "_blank";
+    a.rel = "noopener";
+  }
   return a;
 }
 
@@ -203,8 +205,8 @@ function setTimeline(ledgers: Ledgers, lit: number, txs: TxLinks = {}, explorer 
     li.dataset.s = i < lit ? "done" : "";
     const el = $(`tl-${k}`);
     const n = ledgers[k];
-    // The first step carries the word "Ledger"; the later ones only the number (the strip stays one line).
-    const label = n === undefined ? "" : `${i === 0 ? "Ledger " : ""}${n}`;
+    // Each step's evidence line: "Ledger N: ...", linked to its transaction.
+    const label = n === undefined ? "" : `Ledger ${n}`;
     el.replaceChildren();
     if (!label) return;
     const tx = txs[k];
@@ -215,14 +217,31 @@ function setTimeline(ledgers: Ledgers, lit: number, txs: TxLinks = {}, explorer 
 const recordedLedgers = (r: RecordedRun): Ledgers => ({ freeze: r.claim.armLedger, paid: r.claim.ledger, refused: r.steal?.ledger });
 const recordedTxs = (r: RecordedRun): TxLinks => ({ freeze: r.claim.armTx, paid: r.claim.tx, refused: r.steal?.tx });
 
-/** Under the unprotected card: the recorded races in one line, with one baseline run where the thief drained the pool. */
+/** "Who moves first", on the first screen: the recorded races, with one baseline run where the thief drained the pool. */
 function initRaceLine() {
   const s = raceSummary();
   const el = $("race-line");
-  el.replaceChildren(`Without freeze-first, the thief won ${s.baselineThief} of ${s.baselineTotal}; with it, ${s.freezeThief} of ${s.freezeTotal}.`);
+  const lead = document.createElement("b");
+  lead.textContent = `Freeze first: finder ${s.freezeTotal - s.freezeThief}, thief ${s.freezeThief}.`;
+  const rest = document.createElement("span");
+  rest.className = "sm";
+  rest.append(`Without it: finder ${s.baselineTotal - s.baselineThief}, thief ${s.baselineThief}. `);
   const drain = baselineDrain();
-  if (drain) el.append(" ", link(`${EXPLORER}/tx/${drain}`, "A baseline run where the thief drained the pool"));
-  el.append(" (recorded on testnet, 26 Dec 2026; ", link("#race", "the races"), ").");
+  if (drain) rest.append(link(`${EXPLORER}/tx/${drain}`, "A run the thief drained"), " · ");
+  rest.append(link("#race", "the races"), " (recorded on testnet, 26 Dec 2026)");
+  el.replaceChildren(lead, " ", rest);
+}
+
+/** The bar under each card's number: how much of the 1,000 TUSDC the pool still holds. */
+function syncBar(numId: string, barId: string) {
+  const num = $(numId);
+  const bar = $(barId);
+  const set = () => {
+    const n = Number((num.textContent ?? "").replace(/,/g, ""));
+    bar.style.width = `${Number.isFinite(n) ? Math.max(0, Math.min(100, n / 10)) : 100}%`;
+  };
+  new MutationObserver(set).observe(num, { childList: true, characterData: true, subtree: true });
+  set();
 }
 
 let stampTimer: ReturnType<typeof setTimeout> | undefined;
@@ -299,6 +318,15 @@ function showRecorded(r: RecordedRun) {
     renderSteal(r.explorer, r.steal.tx, r.steal.error);
     cardThief(`Recorded: ${refusal(r.steal.error || "Error(Contract, #14)").replace(/^Thief/, "thief")}`, "refused", r.steal.tx && `${r.explorer}/tx/${r.steal.tx}`);
   }
+}
+
+// ---------- "Things to try" ----------
+/** Tick one item of the "Things to try" strip off. Kept in the page only: nothing is stored. */
+function tryDone(id: "replay" | "attack" | "freeze" | "steal" | "explorer") {
+  const li = document.getElementById(`try-${id}`);
+  if (!li || li.dataset.done === "true") return;
+  li.dataset.done = "true";
+  li.querySelector(".done-sr")!.textContent = " (done)";
 }
 
 // ---------- health ----------
@@ -655,6 +683,7 @@ async function onAttack() {
     $("left-sub").textContent = `was ${fmt(units(live!.state.twinA))} · thief +${fmt(units(s.twinThiefCapital) - 2000)} TUSDC`;
     $("left-note").replaceChildren(link(c.explorerTx(r.hash!), "The attack, for real"));
     probe.twin = { hash: r.hash, after: units(s.twinA) };
+    tryDone("attack");
     liveLine(`Done in ${(r.ms / 1000).toFixed(1)} s. The unprotected pool lost ${fmt(units(live!.state.twinA - s.twinA))} TUSDC. Now press "Freeze and claim" on the right.`, "good");
   });
 }
@@ -724,6 +753,7 @@ async function onFreeze() {
       const s = await c.readPair(l.pair);
       const frozen = (await c.isFrozen(l.pair)).frozen;
       l.claimed = true;
+      tryDone("freeze");
       probe.claim = { hash: claim.hash, armHash: arm.hash, outcome: o, event: claim.claimed, frozen, protA: units(s.protA), pad: claim.pad, bond: { armed: arm.armed?.bond, returned: claim.disarmed?.bond, to: claim.disarmed?.bondTo, reason: claim.disarmed?.reason } };
       $("right-num").textContent = fmt(units(s.protA));
       $("right-sub").textContent = `was ${fmt(units(l.state.protA))} · still ${fmt(units(s.protA))}`;
@@ -774,6 +804,7 @@ async function onSteal() {
     const r = await c.steal(l.thief, l.prep);
     probe.timings.stealMs = Math.round(r.ms);
     l.stolen = true;
+    tryDone("steal");
     probe.steal = { ok: r.ok, hash: r.hash, error: r.error, errorCode: r.errorCode };
     if (r.ok) {
       liveLine("Unexpected: the thief's transaction went through.", "bad");
@@ -869,6 +900,7 @@ async function onReplay() {
       await sleep(1600);
       say("Replay done: the thief was refused on the frozen pool. This is the recorded run; nothing was sent.", "good");
       probe.replay = { phase: "done", ms: Math.round(performance.now() - t0) };
+      tryDone("replay");
     } finally {
       clearInterval(tick);
       if (probe.replay.phase !== "done") showRecorded(rec);
@@ -916,6 +948,26 @@ function initFooter() {
   f.append(link(`${EXPLORER}/contract/${c.registry}`, `Registry ${short(c.registry)}`), " · ");
   f.append(link(`${EXPLORER}/contract/${c.sandbox}`, `Sandbox ${short(c.sandbox)}`), " · ");
   f.append(link(`${EXPLORER}/contract/${c.runner}`, `Runner ${short(c.runner)}`));
+}
+
+/** The 01-05 dots on the first screen: anchors to five sections; the one in view is marked. */
+function initDots() {
+  const dots = [...document.querySelectorAll<HTMLAnchorElement>(".dots a")];
+  const targets = dots.map((a) => document.querySelector<HTMLElement>(a.getAttribute("href")!)).filter((t): t is HTMLElement => !!t);
+  if (!("IntersectionObserver" in window) || targets.length !== dots.length) return;
+  const seen = new Map<Element, number>();
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) seen.set(e.target, e.intersectionRatio);
+      let best = 0;
+      targets.forEach((t, i) => {
+        if ((seen.get(t) ?? 0) > (seen.get(targets[best]) ?? 0)) best = i;
+      });
+      dots.forEach((d, i) => (d.dataset.on = String(i === best)));
+    },
+    { threshold: [0, 0.1, 0.25, 0.5, 0.75, 1] },
+  );
+  targets.forEach((t) => io.observe(t));
 }
 
 function initOutcomeTable() {
@@ -983,6 +1035,8 @@ function initRaces() {
   }
 }
 
+syncBar("left-num", "left-bar");
+syncBar("right-num", "right-bar");
 showRecorded(rec);
 initRaceLine();
 initOutcomeTable();
@@ -994,11 +1048,45 @@ $("btn-attack").addEventListener("click", onAttack);
 $("btn-freeze").addEventListener("click", onFreeze);
 $("btn-steal").addEventListener("click", onSteal);
 $("btn-replay").addEventListener("click", onReplay);
-$("btn-live").addEventListener("click", () => withBusy("btn-live", async () => void (await ensureLive())));
+/** After a pair is ready from the "Try it live" panel, bring the two cards (and their buttons) back on screen. */
+const toCards = (l: Live | undefined) => {
+  if (l) $("pool-left").scrollIntoView({ behavior: "smooth", block: "center" });
+};
+$("btn-live").addEventListener("click", () => withBusy("btn-live", async () => toCards(await ensureLive())));
 $("btn-own").addEventListener("click", () =>
   withBusy("btn-own", async () => {
-    if (!live) await ensureLive({ own: true });
-    else await switchToOwn();
+    if (!live) toCards(await ensureLive({ own: true }));
+    else if (await switchToOwn()) toCards(live);
   }),
 );
+// "Run it live on testnet →": go to the live panel, mark it for a moment and put the focus on its first button.
+$("run-live").addEventListener("click", (e) => {
+  e.preventDefault();
+  const panel = $("live");
+  panel.scrollIntoView({ behavior: "smooth", block: "start" });
+  panel.dataset.flash = "true";
+  setTimeout(() => delete panel.dataset.flash, 1800);
+  // The first button when it is on; else the panel itself (the live buttons are off until testnet answers).
+  const first = $<HTMLButtonElement>("btn-live");
+  (first.disabled ? panel : first).focus({ preventScroll: true });
+  history.replaceState(null, "", "#live");
+});
+// The nav's "Replay" and the thumbnail start the same replay as the black button.
+const startReplay = (e: Event) => {
+  e.preventDefault();
+  $("top").scrollIntoView({ behavior: "smooth", block: "start" });
+  const b = $<HTMLButtonElement>("btn-replay");
+  b.focus({ preventScroll: true });
+  if (!b.disabled) b.click();
+};
+$("nav-replay").addEventListener("click", startReplay);
+$("replay-thumb").addEventListener("click", startReplay);
+initDots();
+// "Open a transaction on the explorer": any link to a transaction on the explorer, opened by click, middle click or keyboard.
+const onExplorer = (e: Event) => {
+  const a = (e.target as Element | null)?.closest?.("a[href]");
+  if (a && /^https:\/\/stellar\.expert\/explorer\/testnet\/tx\//.test(a.getAttribute("href")!)) tryDone("explorer");
+};
+document.addEventListener("click", onExplorer);
+document.addEventListener("auxclick", onExplorer);
 void checkHealth();
