@@ -42,7 +42,7 @@ import {
   type Deployment,
   type TxResult,
 } from "../../sdk/src/index.js";
-import { buyWithXlm, deploymentKeys, deploymentPath, detectShape, fetchPrebuilt, hasTool, identity, loadDeployment, loadProtectState, protect, repoRoot, sacAsset, sha256Hex, unsupportedReason, wasmSource, type ProtectState, type Shape, type Step } from "../../sdk/src/node/index.js";
+import { buyWithXlm, deploymentKeys, deploymentPath, detectShape, fetchPrebuilt, hasTool, identity, loadDeployment, loadProtectState, protect, ProtectStateError, repoRoot, sacAsset, sha256Hex, unsupportedReason, wasmSource, type ProtectState, type Shape, type Step } from "../../sdk/src/node/index.js";
 
 const ROOT = repoRoot();
 /** In the repo (cli/bg), or installed from the package (repoRoot falls back to the working directory). */
@@ -852,7 +852,7 @@ async function main() {
         resume,
         save: write,
         log: (st) => !o.json && console.log(`  ${mark(st).padEnd(6)} ${st.step.padEnd(8)} ${st.what}${st.hash ? `\n           ${tx(bg, { hash: st.hash } as TxResult)}` : ""}${st.error ? `\n           ${st.error}` : ""}`),
-      }).catch((e) => fail(`protect: ${e?.message ?? e}${dry ? "" : `\n  state saved in ${file}: run the same command again to resume`}`));
+      }).catch((e) => fail(`protect: ${e?.message ?? e}${dry || e instanceof ProtectStateError ? "" : `\n  state saved in ${file}: run the same command again to resume`}`));
       if (dry) return out([`dry run: ${p.steps.length} steps listed, nothing sent`, `  run it without --dry-run to send them`].join("\n"), { ok: true, ...p });
       write(p);
       return out(

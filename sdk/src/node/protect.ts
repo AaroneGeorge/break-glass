@@ -306,17 +306,38 @@ export async function protect(bg: BreakGlass, a: ProtectInput): Promise<Protecte
   };
   const role = a.role ?? "pauser";
 
-  // ---- kit. A Registry from the state file or --registry is used only once it checks out on chain as the caller's
-  // own kit from the deployment's factory (checkRegistry); nothing is signed into it before that.
-  if (r0?.registry && a.registry && r0.registry !== a.registry) throw new ProtectStateError(`the saved state names Registry ${r0.registry} but --registry is ${a.registry}: pass the state's, or another --out to start again. Nothing was sent`);
-  if (r0?.guard && !r0.registry) throw new ProtectStateError(`the saved state names Guard ${r0.guard} but no Registry: the file is edited or broken. Move it away or pass another --out to start again. Nothing was sent`);
-  let guardWasm: string | undefined;
+  // ---- every id the state file (or --registry) names is checked on chain first, before anything is saved, logged
+  // or sent: the Registry must be the caller's own kit from the deployment's factory (checkRegistry), the Guard the
+  // one this run would deploy (checkGuard), and the verifier the deployment's code on this target at the address the
+  // caller's key and the salt give (only the caller can deploy there; one recorded elsewhere means the file was
+  // edited, and a salt copied from another vault's file points at that vault's verifier).
+  const comet = a.shape === "comet";
+  const freeze = comet ? [{ func: "set_freeze_status", args: [scBool(true)] }] : [{ func: "pause", args: [scSymbol("__self")] }];
+  const unfreeze = comet ? [{ func: "set_freeze_status", args: [scBool(false)] }] : [{ func: "unpause", args: [scSymbol("__self")] }];
+  const getter = comet ? "get_controller" : role;
+  const wasm = comet ? a.verifierWasm.comet : a.verifierWasm.vault;
+  const again = "Nothing was sent. Move the state file away or pass another --out to start again";
+  if (r0?.registry && a.registry && r0.registry !== a.registry) throw new ProtectStateError(`the saved state names Registry ${r0.registry} but --registry is ${a.registry}. ${again}`);
+  if (r0?.guard && !r0.registry) throw new ProtectStateError(`the saved state names Guard ${r0.guard} but no Registry: the file is edited or broken. ${again}`);
+  if (r0?.verifier && !r0.verifierSalt) throw new ProtectStateError(`the saved state names verifier ${r0.verifier} but no verifierSalt: the file is edited or broken. ${again}`);
   const known = r0?.registry ?? a.registry;
+  const kit = known ? await checkRegistry(bg, a.factory, known, me, r0?.registry ? "the saved state's" : "the given (--registry)") : undefined;
+  if (r0?.guard) await checkGuard(bg, { id: r0.guard, registry: known!, guardWasm: kit!.guardWasm, me, target: a.target, role: getter, hasRole: a.shape === "role", freeze, unfreeze }, "the saved state's");
+  const salt = r0?.verifierSalt ? hexToBytes(r0.verifierSalt) : randomBytes(32);
+  const at = bg.contractIdFor(me, salt);
+  if (r0?.verifier && r0.verifier !== at) throw new ProtectStateError(`the saved state's verifier ${r0.verifier} is not at the address its verifierSalt gives (${at}): the file was edited. ${again}`);
+  const vcode = await bg.wasmHashOf(at).catch(() => undefined);
+  const verifierDone = vcode !== undefined;
+  if (verifierDone) {
+    if (vcode !== wasm.toLowerCase()) throw new ProtectStateError(`the contract at the verifier's address ${at} runs code ${vcode}, not the deployment's verifier ${wasm}. ${again}`);
+    const pool = await answers(bg, me, call(at, "pool"));
+    if (pool !== a.target) throw new ProtectStateError(`the verifier at ${at} reads ${pool ?? "(no answer)"}, not ${a.target}: the state file's verifierSalt is another vault's. ${again}`);
+  }
+
+  // ---- kit
   if (known) {
-    const k = await checkRegistry(bg, a.factory, known, me, r0?.registry ? "the saved state's" : "the given (--registry)");
     st.registry = known;
-    st.sandbox = k.sandbox ?? st.sandbox;
-    guardWasm = k.guardWasm;
+    st.sandbox = kit!.sandbox ?? st.sandbox;
     if (r0?.registry) skip("kit", `factory.deploy_kit(you): Registry ${st.registry}`);
   } else {
     if (dry) plan("kit", "factory.deploy_kit(you): your own Registry and Sandbox");
@@ -329,9 +350,7 @@ export async function protect(bg: BreakGlass, a: ProtectInput): Promise<Protecte
   const registry = st.registry ?? PLAN_REGISTRY;
   const kb = st.registry ? bg.forRegistry(st.registry, me) : undefined;
 
-  if (!st.verifierSalt) st.verifierSalt = bytesToHex(randomBytes(32));
-  const salt = hexToBytes(st.verifierSalt);
-  const at = bg.contractIdFor(me, salt);
+  st.verifierSalt = bytesToHex(salt);
   persist();
 
   // Already registered: nothing to do.
@@ -348,20 +367,8 @@ export async function protect(bg: BreakGlass, a: ProtectInput): Promise<Protecte
   }
 
   // ---- verifier, its canary first (the verifier reads it at construction and refuses to start without it)
-  // The verifier lives at the address the caller's key and the salt give, so only the caller can deploy there; a
-  // recorded one elsewhere means the file was edited, and one there must run the deployment's verifier code on this
-  // target (a salt copied from another vault's file would point at that vault's verifier).
   let ctor: xdr.ScVal[];
-  const wasm = a.shape === "comet" ? a.verifierWasm.comet : a.verifierWasm.vault;
   let canary: bigint;
-  if (r0?.verifier && r0.verifier !== at) throw new ProtectStateError(`the saved state's verifier ${r0.verifier} is not at the address its verifierSalt gives (${at}): the file was edited. Nothing was sent. Move it away or pass another --out to start again`);
-  const vcode = await bg.wasmHashOf(at).catch(() => undefined);
-  const verifierDone = vcode !== undefined;
-  if (verifierDone) {
-    if (vcode !== wasm.toLowerCase()) throw new ProtectStateError(`the contract at the verifier's address ${at} runs code ${vcode}, not the deployment's verifier ${wasm}. Nothing was sent. Move the state file away or pass another --out to start again`);
-    const pool = await answers(bg, me, call(at, "pool"));
-    if (pool !== a.target) throw new ProtectStateError(`the verifier at ${at} reads ${pool ?? "(no answer)"}, not ${a.target}: the state file's verifierSalt is another vault's. Nothing was sent. Move it away or pass another --out to start again`);
-  }
   if (a.shape === "comet") {
     const tokens: string[] = (await answers(bg, me, call(a.target, "get_tokens"))) ?? [];
     if (tokens.length < 2) throw new Error(`${a.target}: get_tokens gave ${tokens.length} tokens`);
@@ -400,18 +407,10 @@ export async function protect(bg: BreakGlass, a: ProtectInput): Promise<Protecte
     persist();
   }
 
-  // ---- Guard
-  const comet = a.shape === "comet";
-  const freeze = comet ? [{ func: "set_freeze_status", args: [scBool(true)] }] : [{ func: "pause", args: [scSymbol("__self")] }];
-  const unfreeze = comet ? [{ func: "set_freeze_status", args: [scBool(false)] }] : [{ func: "unpause", args: [scSymbol("__self")] }];
-  const getter = comet ? "get_controller" : role;
+  // ---- Guard (a recorded one was checked above)
   const gwhat = `registry.${a.shape === "role" ? "new_role_guard" : "new_guard"}(target, freeze [${freeze[0].func}], unfreeze [${unfreeze[0].func}], ${a.shape === "role" ? `role ${role}` : `getter ${getter}`})`;
-  if (st.guard) {
-    // Only a resumed state has a Guard here: check it is the one this run would have deployed, before the role.
-    if (!st.registry || !guardWasm) throw new ProtectStateError(`the saved state names Guard ${st.guard} without a checked Registry. Nothing was sent`);
-    await checkGuard(bg, { id: st.guard, registry: st.registry, guardWasm, me, target: a.target, role: getter, hasRole: a.shape === "role", freeze, unfreeze }, "the saved state's");
-    skip("guard", `${gwhat}: Guard ${st.guard}`);
-  } else if (dry || !kb) plan("guard", gwhat);
+  if (st.guard) skip("guard", `${gwhat}: Guard ${st.guard}`);
+  else if (dry || !kb) plan("guard", gwhat);
   else {
     const g = rec("guard", gwhat, await kb.newGuard(a.owner, { target: a.target, freeze, unfreeze, role: getter, hasRole: a.shape === "role" }));
     st.guard = g.value as string;
