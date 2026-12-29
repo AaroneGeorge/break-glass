@@ -51,6 +51,27 @@ function stub(answers: Record<string, xdr.ScVal | string>, live: string[] = []) 
 const addr = (id: string) => nativeToScVal(Address.fromString(id));
 const i128 = (v: bigint) => nativeToScVal(v, { type: "i128" });
 const terms = { bounty: 500_000_000n, fullAtBps: 1000, minLossBps: 10, noticeLedgers: 720, bond: 50_000_000n, armWindow: 12, graceLedgers: 720 };
+const sym = (s: string) => xdr.ScVal.scvSymbol(s);
+const struct = (o: Record<string, xdr.ScVal>) => xdr.ScVal.scvMap(Object.keys(o).sort().map((k) => new xdr.ScMapEntry({ key: sym(k), val: o[k] })));
+const bytes = (h: string) => xdr.ScVal.scvBytes(Buffer.from(hexToBytes(h)));
+/** The factory's (V.launcher stands in for it) and the Registry's answers for a kit of `owner`'s. */
+const ownKit = (registry: string, sandbox: string) => ({
+  [`${V.launcher}:kit`]: struct({ protocol: addr(owner.publicKey()), registry: addr(registry), sandbox: addr(sandbox) }),
+  [`${V.launcher}:code`]: struct({ guard: bytes(WASM), launcher: addr(V.launcher), registry: bytes(WASM), sandbox: bytes(WASM) }),
+  [`${registry}:protocol`]: addr(owner.publicKey()),
+  [`${registry}:guard_wasm`]: bytes(WASM),
+  [`${registry}:is_guard`]: xdr.ScVal.scvBool(true),
+});
+/** A Guard's getters as `protect` deploys it on TARGET. */
+const ownGuard = (guard: string, registry: string, role: string, hasRole: boolean, [f, u]: [string, string], arg: xdr.ScVal) => ({
+  [`${guard}:owner`]: addr(owner.publicKey()),
+  [`${guard}:target`]: addr(TARGET),
+  [`${guard}:registry`]: addr(registry),
+  [`${guard}:role`]: sym(role),
+  [`${guard}:has_role_check`]: xdr.ScVal.scvBool(hasRole),
+  [`${guard}:freeze_calls`]: xdr.ScVal.scvVec([struct({ args: xdr.ScVal.scvVec([arg]), func: sym(f) })]),
+  [`${guard}:unfreeze_calls`]: xdr.ScVal.scvVec([struct({ args: xdr.ScVal.scvVec([arg]), func: sym(u) })]),
+});
 const base = { target: TARGET, owner, factory: V.launcher, verifierWasm: { vault: WASM, comet: WASM }, bountyToken: REGISTRY, terms };
 
 test("detectShape finds no shape on a stock OZ Pausable gated by its Owner, and the refusal says why and names the shapes", async () => {
@@ -95,6 +116,10 @@ test("protect resumes after a failed register: finished steps are checked on cha
       [`${GUARD}:pauser`]: addr(REGISTRY),
       [`${REGISTRY}:register`]: xdr.ScVal.scvVoid(),
       [`${REGISTRY}:sandbox`]: addr(SANDBOX),
+      // What the chain answers for the caller's own kit, Guard and verifier (protect checks each before it signs).
+      ...ownKit(REGISTRY, SANDBOX),
+      ...ownGuard(GUARD, REGISTRY, "pauser", false, ["pause", "unpause"], xdr.ScVal.scvSymbol("__self")),
+      [`${at}:pool`]: addr(TARGET),
     },
     [REGISTRY, at, GUARD],
   );

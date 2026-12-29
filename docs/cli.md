@@ -50,11 +50,15 @@ whole set-up in one run: the team's own kit, the verifier with its canary, the G
 are checked before anything is sent. `--dry-run` lists every step, the role hand-over and `register` included, and
 sends nothing. The role goes to the Guard before `register`, because `register` checks that the Guard holds it; so
 the run is resumable: the ids are saved after each step (`--out`, default `.bg/protect/<target>.json`), and if a step
-fails, the same command run again checks the finished steps on chain, skips them and sends the rest. A stock OZ
+fails, the same command run again checks the finished steps on chain, skips them and sends the rest. The state file
+is not trusted: a file for another target, key or network, or one that is not a state file, is refused and left as it
+is; a recorded Registry must be the caller's own kit from the deployment's KitFactory, and a recorded Guard must run
+that Registry's Guard code with the caller as owner, this target, and the getter and calls `protect` gives it, or the
+run stops before it signs anything (no role is handed to a Guard it has not checked). A stock OZ
 `Pausable` vault whose `pause` is gated by its Owner is refused with the supported shapes named. Details and a
 recorded testnet run: [integration guide](integration-guide.md#the-one-command-protect).
 
-## Watching a pool
+## Following a pool's events
 
 `cli/bg watch <pool>` (or `--all`) prints every `armed`, `claimed`, `disarmed`, `grace_held`, `pins_changed` and
 withdrawal event of the Registry, and the Guard's `freeze_held`, as it lands; with `--webhook URL` it also POSTs each one

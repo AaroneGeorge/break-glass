@@ -116,7 +116,7 @@ async function protectRun() {
   const dryP = cli(K, ["protect", pv.id, ...src, ...termsArgs("50", "5"), "--dry-run"]);
   check("pauser", "--dry-run lists all six steps (role and register included) and sends nothing", dryP.code === 0 && dryP.json.status === "dry-run" && dryP.json.steps.length === 6 && dryP.json.steps.every((s: any) => s.status === "planned" && !s.hash), (dryP.json.steps ?? []).map((s: any) => s.step).join(", "));
   const big = cli(K, ["protect", pv.id, ...src, ...termsArgs("50000", "500")]);
-  const stateFile = join(o.work!, ".bg/protect", `${pv.id.slice(0, 8)}.json`);
+  const stateFile = join(o.work!, ".bg/protect", `${pv.id}.json`);
   const partial = JSON.parse(readFileSync(stateFile, "utf8"));
   const failedAt = partial.steps.find((s: any) => s.status === "failed");
   check("pauser", "a first run with a bounty K cannot pay stops at register, after the role went to the Guard; the state file says partial", big.code !== 0 && partial.status === "partial" && failedAt?.step === "register" && partial.steps.some((s: any) => s.step === "role" && s.status === "sent"), `exit ${big.code}; failed at ${failedAt?.step}: ${String(failedAt?.error ?? "").slice(0, 120)}`);

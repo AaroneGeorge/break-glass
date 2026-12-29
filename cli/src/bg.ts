@@ -42,7 +42,7 @@ import {
   type Deployment,
   type TxResult,
 } from "../../sdk/src/index.js";
-import { buyWithXlm, deploymentKeys, deploymentPath, detectShape, fetchPrebuilt, hasTool, identity, loadDeployment, protect, repoRoot, sacAsset, sha256Hex, unsupportedReason, wasmSource, type ProtectState, type Shape, type Step } from "../../sdk/src/node/index.js";
+import { buyWithXlm, deploymentKeys, deploymentPath, detectShape, fetchPrebuilt, hasTool, identity, loadDeployment, loadProtectState, protect, repoRoot, sacAsset, sha256Hex, unsupportedReason, wasmSource, type ProtectState, type Shape, type Step } from "../../sdk/src/node/index.js";
 
 const ROOT = repoRoot();
 /** In the repo (cli/bg), or installed from the package (repoRoot falls back to the working directory). */
@@ -114,7 +114,11 @@ Protocol:
                                          is refused, with why); prints each tx and writes the ids to --out
                                          (default .bg/protect/<target>.json) after every step. The role goes to
                                          the Guard before register (register checks it): if a step fails, the
-                                         same command resumes from --out, skipping steps done on chain.
+                                         same command resumes from --out, skipping steps done on chain. The
+                                         file is not trusted: one for another target, key or network is refused
+                                         and left as it is, and its Registry, Guard and verifier are checked on
+                                         chain as yours (your kit from the factory; the Guard's code, owner,
+                                         target and calls) before anything is signed.
                                          --dry-run lists every step and sends nothing
   hold <pool>                            freeze through the Guard and hold it: no arm starts, no arm's end lifts it
   release <pool>                         lift any freeze through the Guard (the owner's only way after a payout)
@@ -789,6 +793,31 @@ async function main() {
       const bg = client();
       const d = dep();
       const dry = o["dry-run"];
+      // The state file: written after every step (status "partial"), so a run that stops (a failed register after
+      // the role went to the Guard, an RPC timeout) is finished by the same command, which reads it and skips the
+      // steps that are done on chain. It is read strictly before anything else (another target's, key's or
+      // network's file, or a broken one, is refused and left as it is), and protect checks every id in it on chain
+      // before it signs anything. The default name is the whole target id; a file from before (the first 8
+      // characters) is used only if it is this target's.
+      const dir = join(process.cwd(), ".bg/protect");
+      const short = join(dir, `${target.slice(0, 8)}.json`);
+      const shortOk = () => {
+        try {
+          return JSON.parse(readFileSync(short, "utf8"))?.target === target;
+        } catch {
+          return false;
+        }
+      };
+      const full = join(dir, `${target}.json`);
+      const file = resolve(o.out ?? (!existsSync(full) && existsSync(short) && shortOk() ? short : full));
+      let resume: ProtectState | undefined;
+      try {
+        resume = loadProtectState(file, target, { protocol: owner.publicKey(), network: d.network, passphrase: bg.passphrase });
+      } catch (e: any) {
+        return fail(`protect: ${e?.message ?? e}`);
+      }
+      const net = await bg.server.getNetwork().catch(() => undefined);
+      if (net && net.passphrase !== bg.passphrase) fail(`protect: the RPC ${bg.rpcUrl} serves "${net.passphrase}", not this deployment's network "${bg.passphrase}"; nothing was sent`);
       const shapes = ["pauser", "role", "comet"];
       if (o.shape && !shapes.includes(o.shape)) fail(`protect: --shape is one of ${shapes.join(", ")}`);
       const shape = (o.shape as Shape | undefined) ?? (await detectShape(bg, target, owner.publicKey(), o.role ?? "pauser"));
@@ -797,13 +826,6 @@ async function main() {
       if (!vw || !cw) fail("protect: the deployment file records no verifier_vault / verifier_comet Wasm hash");
       const weights = o.weights ? o.weights.split(",").map(Number) : undefined;
       if (weights?.some((w) => !(Number.isInteger(w) && w > 0))) fail(`protect: --weights ${o.weights} is not a list of positive integers`);
-      // The state file: written after every step (status "partial"), so a run that stops (a failed register after
-      // the role went to the Guard, an RPC timeout) is finished by the same command, which reads it and skips the
-      // steps that are done on chain.
-      const file = resolve(o.out ?? join(process.cwd(), ".bg/protect", `${target.slice(0, 8)}.json`));
-      const saved = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as ProtectState) : undefined;
-      const resume = saved && saved.target === target && saved.status !== "dry-run" ? saved : undefined;
-      if (resume && resume.protocol !== owner.publicKey()) fail(`protect: ${file} was made by ${resume.protocol}; sign with that key to resume, or pass another --out`);
       if (!o.json) {
         console.log(`protect ${target} (${shape === "comet" ? "Comet, getter get_controller" : shape === "role" ? `OZ AccessControl, role ${o.role ?? "pauser"}` : "OZ pauser() getter"}) as ${owner.publicKey()}${o.registry ? `, on your kit ${o.registry}` : ""}${dry ? ": DRY RUN, nothing is sent" : ""}`);
         if (resume) console.log(`  resuming from ${file} (status ${resume.status}): finished steps are checked on chain and skipped`);
@@ -812,7 +834,7 @@ async function main() {
       const mark = (st: Step) => (st.status === "skipped" ? "done" : st.status === "planned" ? "plan" : st.ok ? "ok" : "FAILED");
       const write = (x: object) => {
         mkdirSync(dirname(file), { recursive: true });
-        writeFileSync(file, toJson({ ...x, network: d.network, updatedAt: new Date().toISOString() }, 2) + "\n");
+        writeFileSync(file, toJson({ ...x, network: d.network, passphrase: bg.passphrase, updatedAt: new Date().toISOString() }, 2) + "\n");
       };
       const p = await protect(bg, {
         target,
