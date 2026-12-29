@@ -699,12 +699,19 @@ def audit(repo, a, ledger_cfg, override=None, net=True):
             continue
         if t["cls"] == "E-findings":
             n = int(re.findall(r"\d+", tok)[-1]) if re.search(r"\d+", tok) else {"twenty": 20, "twenty-one": 21}[tok.split()[0].lower()]
-            have = g0[5] if g0 else None
-            if have is None:
-                sys.path.insert(0, os.path.join(repo, "attack"))
-                import report  # noqa: E402
-                have = len(report.FINDINGS)
-            res(t, "PASS" if n == have else "FAIL", f"attack/report.py lists {have} findings")
+            sys.path.insert(0, os.path.join(repo, "attack"))
+            import report  # noqa: E402
+            have = len(report.FINDINGS)
+            md = open(os.path.join(repo, "docs", "attack-report.md")).read() if os.path.isfile(os.path.join(repo, "docs", "attack-report.md")) else ""
+            in_md = len(re.findall(r"^\| F\d+ \|", md, re.M))
+            if in_md != have:
+                res(t, "FAIL", f"attack/report.py lists {have} findings, docs/attack-report.md {in_md}: a regenerated report would differ")
+                continue
+            # "F1 to F20" with F21 and F22 named in the same paragraph is right too
+            para = paragraph_at(src[t["source"]], t)
+            rest = [f"F{k}" for k in range(n + 1, have + 1)]
+            ok = n == have or (n < have and all(re.search(rf"\b{k}\b", para) for k in rest))
+            res(t, "PASS" if ok else "FAIL", f"attack/report.py lists {have} findings" + (f"; {', '.join(rest)} named beside it" if ok and rest else ""))
             continue
         if t["cls"] == "E-of":
             x, y, unit = t["x"], t["y"], t["unit"]
@@ -765,6 +772,17 @@ def audit(repo, a, ledger_cfg, override=None, net=True):
     return results, unused, chain
 
 
+def paragraph_at(text, t):
+    ln = int(t["where"].rsplit(":", 1)[1])
+    lines = text.splitlines()
+    a = b = ln - 1
+    while a > 0 and lines[a - 1].strip():
+        a -= 1
+    while b < len(lines) - 1 and lines[b + 1].strip():
+        b += 1
+    return "\n".join(lines[a:b + 1])
+
+
 def own_text(repo):
     parts = []
     # data the page bundles (the deployment, the recorded runs); constants in code are not claims
@@ -807,7 +825,9 @@ def ledger_check(t, led, docs, g0, counts):
     if kind == "doc":
         f, _, ln = led["source"].partition(":")
         try:
-            line = open(os.path.join(a_repo, f)).read().splitlines()[int(ln) - 1]
+            body = open(os.path.join(a_repo, f)).read()
+            # file:line, or a file and the text that holds the number ("find"), for a file whose lines move
+            line = body.splitlines()[int(ln) - 1] if ln else next((l for l in body.splitlines() if led.get("find", "\0") in l), "")
         except Exception:
             return "FAIL", f"cannot read {led['source']}"
         num = t.get("value") or t["token"]
@@ -886,40 +906,49 @@ def live_state(repo, docs_canon):
 
 
 def sdf_strip(repo, src, url_hint):
-    """README and site: every 'SDF asks' cell word for word in the SDF post; every 'Break Glass does' cell says partly
-    and its item is marked partly in docs/sdf-standards.md."""
-    out = []
-    readme = src.get("README.md", "")
-    m = re.search(r"## SDF asks.*?\n(.*?)(?=\n## )", readme, re.S)
-    if not m:
-        return [("sdf-strip", None, "no SDF section in README")]
-    sec = m.group(1)
-    url = re.search(r"\((https://stellar\.org/blog/[^)]+)\)", sec)
-    url = url.group(1) if url else url_hint
-    page = fetch_text(url) if url else None
+    """README, the site and the DoraHacks text: every 'SDF asks' cell is in the cited SDF post word for word; every
+    'Break Glass does' cell says Partly, and docs/sdf-standards.md marks the same item Partly."""
+    norm = lambda x: re.sub(r"\s+([:;,.])", r"\1", " ".join(re.sub(r"[*_`]", "", x).split())).lower().replace("\u2014", "-")
+    url = SDF_URL
+    page = fetch_text(url)
     if not page:
         return [("sdf-strip", None, f"could not fetch {url}")]
-    flat = " ".join(page.split()).lower()
-    standards = open(os.path.join(repo, "docs", "sdf-standards.md")).read().lower() if os.path.isfile(os.path.join(repo, "docs", "sdf-standards.md")) else ""
-    rows = [r for r in sec.splitlines() if r.startswith("|") and not re.match(r"\|\s*-", r) and "SDF asks" not in r]
-    probs = []
-    for r in rows:
-        cells = [c.strip() for c in r.strip("|").split("|")]
-        if len(cells) < 2:
+    flat = norm(page)
+    std_rows = []
+    p = os.path.join(repo, "docs", "sdf-standards.md")
+    for l in (open(p).read().splitlines() if os.path.isfile(p) else []):
+        c = [x.strip() for x in l.strip().strip("|").split("|")]
+        if l.startswith("| **") and len(c) >= 2:
+            std_rows.append((set(re.findall(r"[a-z]{4,}", norm(c[0]))), c[1]))
+    out = []
+    for name in ("README.md", "site/index.html", "submission"):
+        text = src.get(name, "")
+        m = re.search(r"SDF asks \| Break Glass does, partly \|?\s*\n(.*?)(?:\n\s*\n|$)", text, re.S)
+        if not m:
+            out.append((f"sdf-strip-{name}", None if name == "submission" and not text else False, f"no SDF strip found in {name}"))
             continue
-        ask, does = cells[0], cells[1]
-        ask_n = " ".join(re.sub(r"[*_`]", "", ask).split()).lower()
-        parts = [p.strip() for p in re.split(r":|;", ask_n) if p.strip()]
-        missing = [p for p in parts if p not in flat]
-        if missing:
-            probs.append(f"'{ask}' not word for word in the SDF post (missing: {missing})")
-        if "partly" not in does.lower():
-            probs.append(f"'{does[:40]}...' does not say partly")
-    site = src.get("site/index.html", "")
-    for ask in re.findall(r"SDF asks\W+(.*?)\n", site)[:0]:
-        pass
-    out.append(("sdf-strip", not probs, "; ".join(probs) or f"{len(rows)} rows: SDF's words found in {url}; each says partly"))
+        probs, n = [], 0
+        for r in m.group(1).splitlines():
+            cells = [c.strip() for c in r.strip().strip("|").split("|")]
+            if len(cells) < 2 or set(cells[0]) <= set("-: "):
+                continue
+            n += 1
+            ask, does = cells[0], cells[1]
+            if norm(ask) not in flat:
+                probs.append(f"'{ask}' is not in the SDF post word for word")
+            if not does.lower().startswith("partly"):
+                probs.append(f"'{does[:40]}' does not start with Partly")
+            words = set(re.findall(r"[a-z]{4,}", norm(ask)))
+            best = max(std_rows, key=lambda x: len(x[0] & words), default=(set(), ""))
+            if not best[1].lower().startswith("partly"):
+                probs.append(f"docs/sdf-standards.md marks the item of '{ask}' as '{best[1]}'")
+        if n != 3:
+            probs.append(f"{n} rows, not 3")
+        out.append((f"sdf-strip-{name}", not probs, "; ".join(probs) or f"3 rows in SDF's own words ({url}); each Partly, as docs/sdf-standards.md"))
     return out
+
+
+SDF_URL = "https://stellar.org/blog/ecosystem/stellar-defi-security-standards-and-best-practices"
 
 
 def main():

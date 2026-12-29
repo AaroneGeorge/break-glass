@@ -214,8 +214,9 @@
       "token": "15 s",
       "where": "*",
       "kind": "doc",
-      "source": "site/src/main.ts:774",
-      "test": "r9:row40"
+      "source": "site/src/main.ts",
+      "test": "r9:row40",
+      "find": "about 15 s"
     },
     {
       "token": "2 minutes",
