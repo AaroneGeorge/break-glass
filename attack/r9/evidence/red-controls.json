@@ -1,0 +1,82 @@
+{
+  "about": "Red controls of rows 41 and 42 run before their specs were in a run directory: a plant in the code (or a build from before the fix) that the spec must fail on. attack/r9/run.sh and attack/report.py count an entry as the row's red control only while `git rev-parse <commit>:<spec>` equals its spec_blob; if the spec changed, the row is INCONCLUSIVE until the red is run again and the entry updated. The logs are not committed (they hold local paths); each is named by its sha256.",
+  "controls": [
+    {
+      "row": 41,
+      "sub": "41a",
+      "kind": "plant",
+      "plant": "attack/r9/evidence/row41a-plant.diff (site/src/pairs.ts: code 33 removed from the pair-taken codes, no early stop after failed reads)",
+      "plant_sha256": "418f8c45995b9693659814ff02eaed0a1be9b201f4100949485011f2a93c13be",
+      "spec": "site/tests/r9-pairs.spec.ts",
+      "spec_blob": "cef991a9e4ba80e8e017a9678e81ee91502e78b2",
+      "commit": "ea07ca2",
+      "date": "2026-12-29T17:46+05:30",
+      "seen": "41a-pairTaken FAIL (code 33 not taken), 41a-pickPair FAIL (12 reads, at most 2 expected)",
+      "log_sha256": "52f7ef253a3352cee550c656c142df76ac2b60bf25f082e3fe32416ae71a5b9c"
+    },
+    {
+      "row": 41,
+      "sub": "41c",
+      "kind": "plant",
+      "plant": "attack/r9/evidence/row41c-plant.diff (site/src/chain.ts: pair B tried first, the frozen check removed from the pair pick)",
+      "plant_sha256": "da38710a4826908998b0a880e2bcd83b5d33134b74182ac4719176f18a0dfb39",
+      "spec": "site/tests/r9-grief.spec.ts",
+      "spec_blob": "49f0af2182969184c5015bb2552ba4999abc8990",
+      "commit": "working tree, 4 minutes before 8591792",
+      "date": "2026-12-29T16:50+05:30",
+      "seen": "41c-run-red FAIL: pairs held: pair-2, own-CDJSMA (the frozen pair B was held)",
+      "log_sha256": "e7427f292c9c9d03a9717c675738f19e2abdffa1d9b4e3f696dd39fb47e1f203"
+    },
+    {
+      "row": 42,
+      "sub": "site",
+      "kind": "unfixed-build",
+      "base": "8694a8d (8591792^, the site before the outage fix), served and read through BG_R9_URL",
+      "spec": "site/tests/r9-outage.spec.ts",
+      "spec_blob": "c1e45459f0fbbafbe4d0e4cc019e8ef45d23f5a5",
+      "commit": "ea07ca2",
+      "date": "2026-12-29T17:49+05:30",
+      "seen": "42-rpc-503 FAIL (the stage line never turned bad), 42-wrong-network FAIL (RESET shown, not WRONG_NETWORK); 42-rpc-reset and 42-rpc-unreachable pass on that build too",
+      "log_sha256": "36036f2b281e6c3e223c6f251e1149a52919b42cdca601248e9d5416d99f1143"
+    },
+    {
+      "row": 39,
+      "sub": "39",
+      "kind": "plant",
+      "plant": "attack/r9/evidence/row39-plant.diff (site/src/style.css: .hero h1{margin-top:420px}, the headline pushed 420 px down, so the replay button falls below the fold; planted in the main-*.css of a copy of the built site/dist, served on 127.0.0.1:4173, the source untouched)",
+      "plant_sha256": "01939df0199f84970542024647090420e71b1b47f61b3a9bb8b12808fbccb43b",
+      "spec": "site/tests/r9-first-screen.spec.ts",
+      "spec_blob": "95b98e887c9e2dcde3dc59d9dc73ffacc419d197",
+      "commit": "de11f52",
+      "date": "2026-12-29T18:00+05:30",
+      "seen": "39-1366x768-fonts FAIL and 39-1366x768-fallback-font FAIL (replayButton fully in the viewport: false); 1440x900 still passes (900 px holds it); advisory 1366x650 and 1280x720 INCONCLUSIVE",
+      "log_sha256": "da72191db13028d4c45c9b7fec2bba96224058b7a1790d98cd65ac7eee501127"
+    },
+    {
+      "row": 40,
+      "sub": "40",
+      "kind": "plant",
+      "plant": "attack/r9/evidence/row40-plant.diff (site/src/style.css: .stage-status{margin-top:700px}, the narration 700 px under the cards, so following it scrolls the cards away; planted in the main-*.css of a copy of the built site/dist, served on 127.0.0.1:4173, the source untouched)",
+      "plant_sha256": "997ce75fb0c6f2bd390ebbcaac58c1914e50274f11af6d6653d8573a779fdaa2",
+      "spec": "site/tests/r9-replay.spec.ts",
+      "spec_blob": "5cf43969f3d21466284842019ef5baa0740ceb44",
+      "commit": "de11f52",
+      "date": "2026-12-29T18:00+05:30",
+      "seen": "40-1366x768 FAIL and 40-1440x900 FAIL (narration fully in the viewport: false at 130 ms)",
+      "log_sha256": "a927e62cb04880ec9e0a4bc2a9590c1eb7e5a7ae5c20a6d36a72a66d19ebea92"
+    },
+    {
+      "row": 52,
+      "sub": "52",
+      "kind": "plant",
+      "plant": "attack/r9/evidence/row52-plant.diff (site/src/style.css: .btn-pill{color:#5a5a5a}, grey text on the black replay button (about 2.6:1); planted in the main-*.css of a copy of the built site/dist, served on 127.0.0.1:4173, the source untouched)",
+      "plant_sha256": "33630c679648fddb1ce4c516ac704e76f20c92676c8cae247023cdc578276c70",
+      "spec": "site/tests/r9-small.spec.ts",
+      "spec_blob": "f2777ad14dbfa7d6fc49740f7c4c319271c052f5",
+      "commit": "de11f52",
+      "date": "2026-12-29T18:00+05:30",
+      "seen": "52-a11y FAIL (replay button rgb(90, 90, 90) on rgb(17, 17, 17) below 4.5:1); 52-390x844 and 52-keyboard pass, as they should",
+      "log_sha256": "270a45f221e6b1006cd676c4c8f3cf10e6233b1907b0b51cef1c5f310b3fa836"
+    }
+  ]
+}

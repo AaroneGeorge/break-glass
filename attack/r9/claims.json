@@ -4,12 +4,12 @@
     {
       "glob": "site/smoke-runs/*.json",
       "reason": "recorded live runs of the web page on the deployment (tracked, written by site/tools); every hash is also checked on Horizon",
-      "signed": null
+      "signed": "2026-12-29"
     },
     {
       "glob": "site/src/data/recorded-e0.json",
       "reason": "the page's fallback recording (an E0 browser run on the spike's contracts, 20 Dec, labelled spike code); bundled, shown only when deployments/canonical.json cannot be read; every hash is also checked on Horizon",
-      "signed": null
+      "signed": "2026-12-29"
     }
   ],
   "ledger": [

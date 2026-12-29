@@ -63,18 +63,26 @@ R9_ROWS = {
 }
 
 
-def red_inline(checks):
-    """A red control recorded in the note of every check that ran ("red: fails on the code before the fix")."""
-    ran = [x for x in checks if x["result"] != "SKIP"]
-    return bool(ran) and all(re.search(r"\bred\b|red control", x["note"], re.I) for x in ran)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "r9"))
+from r9lib import red_controls, red_label, row_verdict  # noqa: E402 (the runner's summary uses the same test)
 
 
-def r9_rows(run):
-    """[(row, must, result, lines)] from r9.json: a row is FAIL if a check failed, INCONCLUSIVE if one was, or if
-    no red control is on record (a row that cannot fail is not evidence), SKIP if every check was skipped."""
+def r9_commit(run):
+    """The commit of a run directory: meta.json (attack/run.sh), else the name run-<n>-<commit>."""
+    try:
+        return json.load(open(os.path.join(run, "meta.json")))["commit"]
+    except (OSError, ValueError, KeyError):
+        return os.path.basename(os.path.normpath(run)).rsplit("-", 1)[-1]
+
+
+def r9_rows(run, root):
+    """[(row, must, result, lines, red, why)] from r9.json: a row is FAIL if a check failed, INCONCLUSIVE if one was,
+    if one was skipped, or if no red control is on record (a row that cannot fail is not evidence; a red control
+    in attack/r9/evidence/red-controls.json counts while its spec is unchanged), SKIP if every check was skipped."""
     p = os.path.join(run, "r9.json")
     if not os.path.isfile(p):
         return None
+    recorded = red_controls(root, r9_commit(run))
     by = {}
     for l in open(p):
         if l.strip():
@@ -83,18 +91,8 @@ def r9_rows(run):
     out = []
     for row in sorted(by):
         ls = by[row]
-        checks = [x for x in ls if x["sub"] != "red-control"]
-        reds = [x for x in ls if x["sub"] == "red-control"]
-        res = [x["result"] for x in checks if x["must"]] or [x["result"] for x in checks]
-        if "FAIL" in res:
-            r = "FAIL"
-        elif res and all(x == "SKIP" for x in res):
-            r = "SKIP"
-        elif "INCONCLUSIVE" in res or not (reds and all(x["result"] == "PASS" for x in reds) or red_inline(checks)):
-            r = "INCONCLUSIVE"
-        else:
-            r = "PASS"
-        out.append((row, any(x["must"] for x in ls), r, ls))
+        r, why = row_verdict(ls, recorded.get(row, ()))
+        out.append((row, any(x["must"] for x in ls), r, ls, red_label(ls, recorded.get(row, ())), why))
     return out
 
 
@@ -208,7 +206,7 @@ def main():
         table.append(f"| {n} | {name} | {what} | {TOOL.get(n, 'unit')} | {status} ({unit}{tnet}) | {commit} | {date[:10]} |")
     w(f"**Result: {len(ROWS) - rows_fail} of {len(ROWS)} rows PASS; {passed} of {total} tests pass"
       + (f"; testnet {sum(r['pass'] for r in tn['rows'])} of {len(tn['rows'])} rows pass" if tn else "; testnet rows not run in this pass") + ".**")
-    r9 = r9_rows(run)
+    r9 = r9_rows(run, root)
     if r9 is not None:
         must = [x for x in r9 if x[1]]
         w("")
@@ -253,7 +251,7 @@ def main():
     w("")
     w("| Id | Severity | Where | What | Fix | Guarded by | Now |")
     w("|---|---|---|---|---|---|---|")
-    r9_result = {row: r for row, _, r, _ in (r9 or [])}
+    r9_result = {row: r for row, _, r, *_ in (r9 or [])}
     for fid, sev, where, what, fix, guards, *shown in FINDINGS:
         if all(g.startswith("r9:") for g in guards):
             # a finding outside the contracts, held by judge-path rows (r9.json) rather than by Rust tests
@@ -469,10 +467,9 @@ def main():
         w("")
         w("| Row | Check | Must | Result | Checks | Red control | Not passed |")
         w("|---|---|---|---|---|---|---|")
-        for row, must, r, ls in r9:
+        for row, must, r, ls, reds, why in r9:
             checks = [x for x in ls if x["sub"] != "red-control"]
-            reds = "/".join(x["result"] for x in ls if x["sub"] == "red-control") or ("in each check" if red_inline(checks) else "none on record")
-            bad = "; ".join(f"{x['sub']}: {x['result']}" + (f" ({x['note'][:120]})" if x["note"] else "") for x in checks if x["result"] != "PASS")
+            bad = "; ".join([why] * bool(why) + [f"{x['sub']}: {x['result']}" + (f" ({x['note'][:120]})" if x["note"] else "") for x in checks if x["result"] != "PASS"])
             w(f"| {row} | {R9_ROWS.get(row, '?')} | {'yes' if must else 'no'} | {r} | {sum(x['result'] == 'PASS' for x in checks)} of {len(checks)} | {reds} | {bad.replace('|', '/') or '-'} |")
         w("")
     w("## How to run it")

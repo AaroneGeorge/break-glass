@@ -1,0 +1,12 @@
+9c9
+< export const PAIR_TAKEN_CODES = [3, 21, 22, 23, 24, 29, 33] as const;
+---
+> export const PAIR_TAKEN_CODES = [3, 21, 22, 23, 24, 29] as const; // PLANTED
+14c14
+<   return /#(3|21|22|23|24|29|33)\b|ExistingValue|already exists/.test(r.error ?? "");
+---
+>   return /#(3|21|22|23|24|29)\b|ExistingValue|already exists/.test(r.error ?? "");
+43c43
+<       if (++inARow >= (o.maxFailedInARow ?? 2)) break;
+---
+>       ++inARow; // PLANTED: no early stop

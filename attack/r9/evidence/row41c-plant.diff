@@ -1,0 +1,8 @@
+179c179
+<     const candidates = shuffle(this.d.pairs.filter((p) => !skip.has(p.id))).slice(0, 12);
+---
+>     const candidates = this.d.pairs.filter((p) => !skip.has(p.id)).sort((a, b) => Number(b.id === "pair-2") - Number(a.id === "pair-2")).slice(0, 12); // PLANTED: pair-2 (B) first
+184c184
+<       return { ok: this.untouched(state) && !(await this.isFrozen(p)).frozen, state };
+---
+>       return { ok: this.untouched(state), state }; // PLANTED (red control): the frozen check is gone

@@ -6,6 +6,7 @@ result is PASS, FAIL, INCONCLUSIVE or SKIP. $R9_EVID is the folder for evidence 
 attack/r9/run.sh sets both. A row's exit status is 1 if any must-pass check failed, else 0.
 """
 import json
+import re
 import os
 import subprocess
 import sys
@@ -63,3 +64,60 @@ def redact(s):
     """Keep evidence files free of local paths."""
     home = os.path.expanduser("~")
     return s.replace(home, "~")
+
+
+RED_CONTROLS = "attack/r9/evidence/red-controls.json"
+
+
+def red_controls(repo, commit):
+    """{row: [(entry, spec_unchanged)]} from attack/r9/evidence/red-controls.json at `commit`: red controls run
+    before their spec was in a run directory. An entry stands only while `git rev-parse <commit>:<spec>` is its
+    spec_blob."""
+    p = subprocess.run(["git", "-C", repo, "show", f"{commit}:{RED_CONTROLS}"], capture_output=True, text=True)
+    if p.returncode != 0:
+        return {}
+    out = {}
+    for e in json.loads(p.stdout).get("controls", []):
+        blob = git(repo, "rev-parse", "--verify", "-q", f"{commit}:{e['spec']}").strip()
+        out.setdefault(int(e["row"]), []).append((e, bool(blob) and blob == e["spec_blob"]))
+    return out
+
+
+def row_verdict(ls, recorded=()):
+    """(result, reason) of one row from its r9.json lines and its red-controls.json entries.
+
+    FAIL if a counted check failed; SKIP if every counted check was skipped; INCONCLUSIVE if one was inconclusive,
+    if one was skipped while others ran (a skipped check is not a pass), if a recorded red control's spec changed
+    since it was run, or if no red control is on record (a red-control line, a red result in each check's note, or
+    an entry in red-controls.json). Counted checks: the must-pass checks, or every check of a nice-to-have row."""
+    checks = [x for x in ls if x["sub"] != "red-control"]
+    reds = [x["result"] for x in ls if x["sub"] == "red-control"]
+    res = [x["result"] for x in checks if x["must"]] or [x["result"] for x in checks]
+    ran = [x for x in checks if x["result"] != "SKIP"]
+    inline = bool(ran) and all(re.search(r"\bred\b|red control", x["note"], re.I) for x in ran)
+    if "FAIL" in res:
+        return "FAIL", ""
+    if res and all(r == "SKIP" for r in res):
+        return "SKIP", ""
+    if "INCONCLUSIVE" in res:
+        return "INCONCLUSIVE", ""
+    if "SKIP" in res:
+        return "INCONCLUSIVE", f"{res.count('SKIP')} check(s) skipped"
+    stale = [e["sub"] for e, ok in recorded if not ok]
+    if stale:
+        return "INCONCLUSIVE", f"the spec changed since its red control ({', '.join(stale)})"
+    if not ((reds and all(r == "PASS" for r in reds)) or inline or recorded):
+        return "INCONCLUSIVE", "no red control on record"
+    return "PASS", ""
+
+
+def red_label(ls, recorded=()):
+    """How the row's red control is on record, for the summary and the report."""
+    checks = [x for x in ls if x["sub"] != "red-control"]
+    ran = [x for x in checks if x["result"] != "SKIP"]
+    parts = ["/".join(x["result"] for x in ls if x["sub"] == "red-control")]
+    if bool(ran) and all(re.search(r"\bred\b|red control", x["note"], re.I) for x in ran):
+        parts.append("in each check")
+    if recorded:
+        parts.append("recorded " + ", ".join(e["sub"] + ("" if ok else " (spec changed)") for e, ok in recorded))
+    return "; ".join(p for p in parts if p) or "none on record"

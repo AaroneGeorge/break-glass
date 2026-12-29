@@ -10,7 +10,7 @@
 # 2. Run each row asked for (default: every row but 49, which runs after the redeploy). A row's own driver,
 #    attack/r9/row<NN>.sh or .py, wins when it exists; otherwise the built-in command below. A driver writes its
 #    own lines; one that writes none gets a line from its exit status. A row whose files are not written yet: SKIP.
-# 3. --recount: `cargo test --workspace` in the contract suite's export (src-<commit>, built by attack/run.sh) and
+# 3. --recount: `cargo test --workspace` in the contract suite's export of --tested (src-<T>, built by attack/run.sh) and
 #    `npm test` in sdk/, for the counts row 35 checks (236, 71). --testnet: also the rows that send on testnet
 #    (41c, 46, 47 on throwaway keys). --gate0: the attack run directory whose counts the texts state (default: this
 #    run's own directory when attack/run.sh has written results.txt there).
@@ -106,12 +106,22 @@ run_row() {
 }
 skip() { emit "$1" not-run "$(must_of "$1")" SKIP "" "$2"; }
 port_free() { ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+port_holders() { ss -ltnpH 2>/dev/null | grep -E ':417[34]\b' | grep -oE 'pid=[0-9]+' | sort -u | while read -r p; do echo "${p#pid=} $(ps -o args= -p "${p#pid=}" | sed "s|$root/||g" | cut -c1-100)"; done | paste -sd';' -; }
+# 4173 and 4174 free, waiting up to R9_PORT_WAIT seconds (default 180) for a preview another run left to stop
+ports_free() {
+  local t=0
+  while ! port_free 4173 || ! port_free 4174; do
+    [ "$t" = 0 ] && echo "   127.0.0.1:4173 or 4174 is taken ($(port_holders)); waiting up to ${R9_PORT_WAIT:-180} s" >&2
+    [ "$t" -ge "${R9_PORT_WAIT:-180}" ] && return 1
+    sleep 5; t=$((t + 5))
+  done
+}
 # a Playwright spec with the site's default config reuses a server already on 4173/4174: that would test other bytes
 pw() {
   local row=$1 spec=$2
   [ -f "$src/site/tests/$spec" ] || { skip "$row" "site/tests/$spec is not written at $commit"; return; }
-  if ! port_free 4173 || ! port_free 4174; then
-    emit "$row" "$spec" "$(must_of "$row")" INCONCLUSIVE "" "a server already listens on 127.0.0.1:4173 or 4174; the default Playwright config would reuse it and test another build"
+  if ! ports_free; then
+    emit "$row" "$spec" "$(must_of "$row")" INCONCLUSIVE "" "a server still listens on 127.0.0.1:4173 or 4174 after ${R9_PORT_WAIT:-180} s ($(port_holders)); the default Playwright config would reuse it and test another build"
     return
   fi
   run_row "$row" "$R9_EVID/r$row-$spec.log" bash -c "cd site && npx playwright test tests/$spec"
@@ -128,11 +138,11 @@ dist_args=(); [ -n "$dist" ] && dist_args=(--dist "$dist")
 counts=$R9_EVID/counts.json
 if [ "$recount" = 1 ]; then
   echo "== recount: cargo test --workspace and the SDK tests"
-  ws=$base/src-$commit
+  ws=$base/src-$(git -C "$root" rev-parse --short "$tested")  # the suite export of T (--tested): FINAL differs from T only outside the suite paths (row 38)
   if [ -d "$ws/target" ]; then
     (cd "$ws" && PATH=$HOME/.cargo/bin:$PATH cargo test --workspace >"$R9_EVID/workspace-tests.log" 2>&1) || echo "   cargo test --workspace failed: $R9_EVID/workspace-tests.log"
   else
-    echo "   no built export at $ws (attack/run.sh --commit $commit makes it): workspace count not recomputed"
+    echo "   no built export at $ws (attack/run.sh --commit $tested makes it): workspace count not recomputed"
   fi
   (cd "$src/sdk" && npm test >"$R9_EVID/sdk-tests.log" 2>&1) || echo "   the SDK tests failed: $R9_EVID/sdk-tests.log"
   python3 - "$R9_EVID" "$counts" <<'EOF'
@@ -211,10 +221,13 @@ for row in 38 39 40 43 44 52 41 42 45 46 47 35 36 37 51 48 50 49; do
   esac
 done
 
-# ---------- summary
-python3 - "$R9_OUT" <<'EOF'
-import json, re, sys
+# ---------- summary (row_verdict in r9lib.py, the same test as attack/report.py)
+python3 - "$R9_OUT" "$root" "$commit" <<'EOF'
+import json, os, sys
+sys.path.insert(0, os.path.join(sys.argv[2], "attack", "r9"))
+from r9lib import red_controls, red_label, row_verdict
 lines = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
+recorded = red_controls(sys.argv[2], sys.argv[3])
 by = {}
 for l in lines:
     by.setdefault(l["row"], []).append(l)
@@ -222,18 +235,10 @@ bad = 0
 for row in sorted(by):
     rs = by[row]
     must = any(l["must"] for l in rs)
-    res = [l["result"] for l in rs if l["sub"] != "red-control" and (l["must"] or not must)]
-    red = [l["result"] for l in rs if l["sub"] == "red-control"]
-    ran = [l for l in rs if l["sub"] != "red-control" and l["result"] != "SKIP"]
-    # a red control is on record as its own line, or in the note of every check that ran ("red: fails on ...")
-    inline = bool(ran) and all(re.search(r"\bred\b|red control", l["note"], re.I) for l in ran)
-    worst = "FAIL" if "FAIL" in res else "INCONCLUSIVE" if "INCONCLUSIVE" in res else "SKIP" if res and all(r == "SKIP" for r in res) else "PASS"
-    if worst == "PASS" and not (red and all(r == "PASS" for r in red)) and not inline:
-        worst = "INCONCLUSIVE"  # a row that has not been seen to fail is not evidence
-    skipped = sum(r == "SKIP" for r in res)
+    worst, why = row_verdict(rs, recorded.get(row, ()))
     bad += worst == "FAIL" and any(l["must"] and l["result"] == "FAIL" for l in rs)
-    print(f"   row {row:>2} {'must' if must else 'nice'}: {worst:<12} {len(rs)} lines; red control: {'/'.join(red) or ('in each check' if inline else 'none on record')}"
-          + (f"; {skipped} check(s) skipped" if skipped and worst != "SKIP" else ""))
+    print(f"   row {row:>2} {'must' if must else 'nice'}: {worst:<12} {len(rs)} lines; red control: {red_label(rs, recorded.get(row, ()))}"
+          + (f"; {why}" if why else ""))
 print(f"== {len(lines)} lines in {sys.argv[1]}; rows with a must-pass FAIL: {bad}")
 sys.exit(1 if bad else 0)
 EOF
