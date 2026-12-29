@@ -100,7 +100,7 @@ test("recorded run renders at 0 s with all network calls blocked", async ({ page
   await expect(page.locator("#sdf tbody tr")).toHaveCount(3);
   for (const td of await page.locator("#sdf tbody td:nth-child(2)").all()) await expect(td).toHaveText(/^Partly: /);
   await expect(page.locator('#sdf a[href="https://stellar.org/blog/ecosystem/stellar-defi-security-standards-and-best-practices"]')).toHaveCount(1);
-  await expect(page.locator("#sdf")).not.toContainText(/meets|endorsed/i);
+  await expect(page.locator("#sdf")).not.toContainText(/meets|endors/i);
   // The health banner says the network is unreachable and points at the recorded run.
   await expect(page.locator("#health")).toHaveAttribute("data-state", "RPC_DOWN", { timeout: 20_000 });
   await expect(page.locator("#health-text")).toContainText("recorded run below needs no network");
