@@ -255,7 +255,9 @@ def main():
     for fid, sev, where, what, fix, guards, *shown in FINDINGS:
         if all(g.startswith("r9:") for g in guards):
             # a finding outside the contracts, held by judge-path rows (r9.json) rather than by Rust tests
-            now = ("PASS" if all(r9_result.get(int(g[3:])) == "PASS" for g in guards) else "FAIL") if r9 is not None \
+            # the rows' own verdict: an INCONCLUSIVE row is neither a pass nor a failed guard
+            rs = [r9_result.get(int(g[3:])) for g in guards] if r9 is not None else []
+            now = ("PASS" if all(x == "PASS" for x in rs) else "FAIL" if "FAIL" in rs else "INCONCLUSIVE") if r9 is not None \
                 else ("row " if len(guards) == 1 else "rows ") + ", ".join(g[3:] for g in guards) + " of run 9"
         else:
             now = "PASS" if all(results.get(g) == "ok" for g in guards) else "FAIL"

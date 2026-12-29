@@ -92,7 +92,7 @@ The baseline is an upper bound for a copier who reacts with one transaction. Its
 copier would first have to see the reveal, and testnet has no public mempool. Transactions in one ledger are ordered by
 hash, not by fee or arrival (15 of 16 baseline pairs landed in the same ledger). The run of 25 Dec,
 [race-2026-12-25.json](../deployments/evidence/race-2026-12-25.json) on commit `bf01d67`, had the baseline thief at 11 of 16. The
-prototype lost 8 of 16 on 18 Dec ([spike, E5](spike/RESULTS.md)). Attack run 8, row 4, repeated freeze first: 16 of 16
+prototype lost 8 of 16 on 18 Dec ([spike, E5](spike/RESULTS.md)). Attack run 9, row 4, repeated freeze first: 16 of 16
 ([attack report](attack-report.md#row-4-freeze-first-against-a-pre-signed-thief)).
 
 ## Vaults on OpenZeppelin `Pausable`

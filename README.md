@@ -240,7 +240,7 @@ Pages (published 26 Dec 2026). Without it, the same page runs locally (`cd site 
 We attacked the contracts ourselves: 34 rows of attacks, a state machine with 8 invariants, and fuzzers. Twenty bugs
 in the contracts were found and fixed (F1 to F20): the suite found six during the build, and our own review found the
 rest, including the critical F7, F8 and F17. Two more, F21 and F22, were in the SDK and the CLI, found and fixed in
-run 9. Each fix has a test that guards it. Attack run 8 (commit `b731b49`, 26 Dec 2026) passed 34
+run 9. Each fix has a test that guards it. Attack run 9 (commit `e836c67`, 29 Dec 2026) passed 34
 of 34 rows, 139 of 139 tests and 5 of 5 testnet rows: [docs/attack-report.md](docs/attack-report.md), which lists every
 finding and its fix. It is our own testing, not an audit. To report a bug, see [SECURITY.md](SECURITY.md).
 

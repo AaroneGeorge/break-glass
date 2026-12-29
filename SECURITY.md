@@ -18,7 +18,7 @@ Read these first; a report of something listed there is still welcome if you can
   sealed reveal waits at least one ledger after its commitment, and `freeze_blocks` reports only whether the same
   single transaction would fail on the frozen pool, not whether every path to the funds is closed).
 - [docs/attack-report.md](docs/attack-report.md): our own attack on the contracts, row by row, with the findings we
-  fixed (F1 to F22; F21 and F22 are in the SDK and the CLI, not in the contracts) and the tests that hold them. The last run is run 8 on commit `b731b49` (34 of 34 rows,
+  fixed (F1 to F22; F21 and F22 are in the SDK and the CLI, not in the contracts) and the tests that hold them. The last run is run 9 on commit `e836c67` (34 of 34 rows,
   139 of 139 tests, 5 of 5 testnet rows).
 
 ## How to report
