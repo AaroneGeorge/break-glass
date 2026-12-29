@@ -28,7 +28,17 @@ const probe: any = { phase: "recorded", timings: {}, errors: [] };
 
 const REPO_URL = "https://github.com/AaroneGeorge/break-glass";
 const EXPLORER = "https://stellar.expert/explorer/testnet";
-let rpcUrl = localStorage.getItem("bg.rpc") || DEFAULT_RPC;
+/** An RPC address the page can connect to: https, or http on this machine. Anything else (stored or typed) is refused. */
+function rpcAddress(u: string | null): u is string {
+  try {
+    const p = new URL(u ?? "");
+    return p.protocol === "https:" || (p.protocol === "http:" && ["localhost", "127.0.0.1"].includes(p.hostname));
+  } catch {
+    return false;
+  }
+}
+const storedRpc = localStorage.getItem("bg.rpc");
+let rpcUrl = rpcAddress(storedRpc) ? storedRpc : DEFAULT_RPC;
 const deployment = loadDeployment();
 let chain = deployment ? new Chain(deployment, rpcUrl) : undefined;
 const rec = recordedRun();
@@ -58,9 +68,24 @@ function stopProgress() {
   document.querySelectorAll<HTMLElement>('#progress li[data-s="active"]').forEach((li) => (li.dataset.s = ""));
 }
 
-function link(href: string, text: string) {
+/** A link the page may make: a transaction or contract on the explorer, the repo, or a section of this page. */
+function safeHref(href: string): string | undefined {
+  if (/^#[\w-]+$/.test(href)) return href;
+  if (/^https:\/\/stellar\.expert\/explorer\/testnet\/(tx\/[0-9a-f]{64}|contract\/C[A-Z2-7]{55}|account\/G[A-Z2-7]{55})$/.test(href)) return href;
+  if (href === REPO_URL || (href.startsWith(`${REPO_URL}/`) && /^[\w./#-]+$/.test(href.slice(REPO_URL.length)))) return href;
+  return undefined;
+}
+
+/** A link, or the text alone when the address is not one safeHref allows (e.g. a malformed hash in a record). */
+function link(href: string, text: string): HTMLElement {
+  const ok = safeHref(href);
+  if (!ok) {
+    const span = document.createElement("span");
+    span.textContent = text;
+    return span;
+  }
   const a = document.createElement("a");
-  a.href = href;
+  a.href = ok;
   a.textContent = text;
   a.target = "_blank";
   a.rel = "noopener";
@@ -863,8 +888,12 @@ function initSettings() {
       msg.textContent = "That is not a valid secret key (it starts with S).";
       return;
     }
-    pastedSecret = secret;
     const url = rpc.value.trim() || DEFAULT_RPC;
+    if (!rpcAddress(url)) {
+      msg.textContent = "That RPC address is not an https:// URL. Nothing was saved.";
+      return;
+    }
+    pastedSecret = secret;
     if (url !== rpcUrl) {
       rpcUrl = url;
       if (url === DEFAULT_RPC) localStorage.removeItem("bg.rpc");
