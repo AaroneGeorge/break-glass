@@ -37,7 +37,7 @@ not running for any of these pools, and we make no claim about what would have h
   (28 August; it gives 717,518.92 USDC and links the post-mortem on x.com, which we did not open);
   [a curated note on Lumen Loop](https://lumenloop.com/knowledge/token-swap-bug-let-attacker-drain-usdc-comet-blnd-usdc-pool-AaIuJWZIf125HxuiaoMoGg)
   ("about 718,000 USDC" in its text, 717,518.92 in its entry for the post-mortem); both pages were live on 26
-  December. [Olympix's write-up](https://olympix.security/exploits/cometdexs-718k-loss-and-how-olympix-would-have-prevented-it)
+  December. Olympix's write-up (`olympix.security/exploits/cometdexs-718k-loss-and-how-olympix-would-have-prevented-it`)
   returned "not found" when fetched on 25 and 26 December; the call count and the times come from the copy of it
   still held by a search index, and no live source we found repeats them.
 - What we replay: Comet built from its own repository at the commit that was exploited (`ef4cbfad`). The pool, its

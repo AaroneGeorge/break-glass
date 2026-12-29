@@ -214,10 +214,10 @@ for l in lines:
 bad = 0
 for row in sorted(by):
     rs = by[row]
-    res = [l["result"] for l in rs if l["sub"] != "red-control"]
+    must = any(l["must"] for l in rs)
+    res = [l["result"] for l in rs if l["sub"] != "red-control" and (l["must"] or not must)]
     red = [l["result"] for l in rs if l["sub"] == "red-control"]
     worst = "FAIL" if "FAIL" in res else "INCONCLUSIVE" if "INCONCLUSIVE" in res else "SKIP" if res and all(r == "SKIP" for r in res) else "PASS"
-    must = any(l["must"] for l in rs)
     bad += worst == "FAIL" and any(l["must"] and l["result"] == "FAIL" for l in rs)
     print(f"   row {row:>2} {'must' if must else 'nice'}: {worst:<12} {len(rs)} lines; red control: {'/'.join(red) or 'none on record'}")
 print(f"== {len(lines)} lines in {sys.argv[1]}; rows with a must-pass FAIL: {bad}")
