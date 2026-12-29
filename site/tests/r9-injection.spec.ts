@@ -8,6 +8,9 @@
 //   44b  the RPC's answers: a network passphrase, a JSON-RPC error text at the health check, an error text in the
 //        live run (testnet answers the health check, then the RPC turns hostile), the same for a pasted key's
 //        balance read
+//   44d  chain data in a live run ("Make my own pair", ?pairs=none, on a stub RPC once testnet has answered the
+//        health check): a transaction that fails with a hostile diagnostic event, and a simulation that fails with
+//        a hostile error text and event
 //   44c  the visitor's inputs: the secret field, the RPC field (not a URL; an https URL carrying the values),
 //        bg.rpc in storage, and ?pairs= (plus other query and hash values)
 // Each page: the hostile text appears as text where it is shown; no img, script, iframe, object or embed is made,
@@ -77,6 +80,56 @@ const rpcNetwork = (passphrase: string) => (route: Route) => {
   return rpcError(ALL)(route);
 };
 const friendbotOk = (route: Route) => preflight(route) || route.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: "{}" });
+
+// ---------- a stub RPC deep enough for a live run to fail on hostile chain data (row 44d) ----------
+// Hand-encoded XDR (big-endian, 4-byte aligned), so the test runner needs no Stellar SDK of its own.
+const u32 = (n: number) => { const b = Buffer.alloc(4); b.writeUInt32BE(n >>> 0); return b; };
+const i32 = (n: number) => { const b = Buffer.alloc(4); b.writeInt32BE(n); return b; };
+const xstr = (t: string) => { const d = Buffer.from(t, "utf8"); return Buffer.concat([u32(d.length), d, Buffer.alloc((4 - (d.length % 4)) % 4)]); };
+/** A diagnostic event: topics ["error", Error(..., #6)], data the given string (as a failing host or contract logs). */
+const diagEvent = (msg: string) => Buffer.concat([u32(0), i32(0), u32(0), i32(2), i32(0), u32(2), i32(15), xstr("error"), i32(2), i32(1), i32(6), i32(14), xstr(msg)]).toString("base64");
+/** TransactionResult: fee 100, txSUCCESS (0) or txFAILED (-1), no operation results. */
+const txResult = (ok: boolean) => Buffer.concat([Buffer.from([0, 0, 0, 0, 0, 0, 0, 100]), i32(ok ? 0 : -1), u32(0), i32(0)]).toString("base64");
+/** TransactionMeta v3 with no changes and no Soroban meta. */
+const META = Buffer.concat([i32(3), i32(0), u32(0), u32(0), u32(0), u32(0)]).toString("base64");
+/** LedgerEntryData for an account (the key's own public key), 1,000 XLM, sequence 2^32. */
+const accountEntry = (key: Buffer) => Buffer.concat([i32(0), key.subarray(4, 40), Buffer.from("00000002540be400", "hex"), Buffer.from("0000000100000000", "hex"), u32(0), u32(0), u32(0), xstr(""), Buffer.from([1, 0, 0, 0]), u32(0), i32(0)]).toString("base64");
+
+/**
+ * Stellar RPC as far as a live run needs it, with hostile chain data at the end: accounts exist; a sent transaction
+ * is PENDING, then FAILED with a hostile diagnostic event ("failed"), or SUCCESS and the next simulation fails with
+ * a hostile error text and diagnostic event ("simulate").
+ */
+function deepRpc(kind: "failed" | "simulate", L = Number(DEP.ledger) + 200_000) {
+  let envelope = "";
+  return (route: Route) => {
+    if (preflight(route)) return;
+    const req = JSON.parse(route.request().postData() ?? "{}");
+    const reply = (result: unknown) => route.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: JSON.stringify({ jsonrpc: "2.0", id: req.id, result }) });
+    const at = { latestLedger: L, latestLedgerCloseTime: String(Math.floor(Date.now() / 1000)), oldestLedger: L - 1000, oldestLedgerCloseTime: "0" };
+    switch (req.method) {
+      case "getNetwork":
+        return reply({ passphrase: DEP.passphrase, protocolVersion: 23 });
+      case "getLedgerEntries": {
+        const keys: string[] = req.params?.keys ?? [];
+        const entries = keys.map((k) => Buffer.from(k, "base64")).filter((b) => b.readInt32BE(0) === 0 && b.length >= 40)
+          .map((b) => ({ key: b.toString("base64"), xdr: accountEntry(b), lastModifiedLedgerSeq: L - 10, liveUntilLedgerSeq: L + 100_000 }));
+        return reply({ entries, latestLedger: L });
+      }
+      case "sendTransaction":
+        envelope = req.params?.transaction ?? "";
+        return reply({ status: "PENDING", hash: "ab".repeat(32), ...at });
+      case "getTransaction":
+        if (!envelope) return reply({ status: "NOT_FOUND", ...at });
+        return reply({ status: kind === "failed" ? "FAILED" : "SUCCESS", ...at, ledger: L, createdAt: at.latestLedgerCloseTime, applicationOrder: 1, feeBump: false,
+          envelopeXdr: envelope, resultXdr: txResult(kind !== "failed"), resultMetaXdr: META, ...(kind === "failed" ? { diagnosticEventsXdr: [diagEvent(ALL + LONG)] } : {}) });
+      case "simulateTransaction":
+        return reply({ error: ALL + LONG, events: [diagEvent(ALL)], latestLedger: L });
+      default:
+        return rpcError(ALL)(route);
+    }
+  };
+}
 
 type Watch = { dialogs: string[]; navigations: string[]; popups: number; blocked: string[] };
 
@@ -381,4 +434,34 @@ test("44c: hostile visitor inputs are shown as text or refused", async ({ page, 
     await p.context().close();
   }
   r9(44, "44c-inputs", "PASS", EVID, notes.join("; "));
+});
+
+test("44d: hostile chain data in a live run (a failed transaction's diagnostic event, a failed simulation)", async ({ browser, baseURL }) => {
+  test.setTimeout(300_000);
+  const base = await ordinaryCensus(browser, baseURL!);
+  const notes: string[] = [];
+  for (const kind of ["failed", "simulate"] as const) {
+    const p = await (await browser.newContext()).newPage();
+    const mode = { hostile: false };
+    const deep = deepRpc(kind);
+    const w = await watch(p, baseURL!, { rpc: (r) => (mode.hostile ? deep(r) : r.continue()), friendbot: friendbotOk });
+    await p.goto(`${baseURL}?pairs=none`);
+    if (!(await liveReady(p))) {
+      r9(44, `44d-${kind}`, "INCONCLUSIVE", EVID, `testnet's health check did not settle OK (${await p.locator("#health").getAttribute("data-state")}): this live error path was not reached`);
+      await p.context().close();
+      continue;
+    }
+    mode.hostile = true;
+    // "Make my own pair": the made key's first transaction is sent to the stub (nothing reaches testnet).
+    await p.locator("#btn-own").click();
+    await expect(p.locator("#stage-line")).toHaveAttribute("data-tone", "bad", { timeout: 120_000 });
+    const line = await text(p, "#stage-line");
+    expect(line).toContain(kind === "failed" ? "failed on-chain" : "Could not start");
+    expect(line).toContain(IMG);
+    noNewElements(await census(p), base);
+    await noReports(p, w);
+    notes.push(`${kind === "failed" ? "a failed transaction's diagnostic event" : "a failed simulation's error text"}: "${line.slice(0, 110)}…" as text`);
+    await p.context().close();
+  }
+  r9(44, "44d-chain-data", "PASS", EVID, notes.join("; "));
 });
