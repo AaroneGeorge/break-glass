@@ -118,7 +118,8 @@ export type Prepared = { ok: true; tx: Transaction; pad?: PadResult; resources: 
 
 export type ClaimInput = { pool: string; payee: string; wasm: Uint8Array; salt: Uint8Array };
 /**
- * `force`: send even when the simulated outcome would neither pay nor return the bond (`claimVerdict`). Without it
+ * `force`: send even when the simulated outcome would neither pay nor return the bond (`claimVerdict`). Only the
+ * boolean `true` forces (and only `true` for `allowPinChange`); any other value, `"false"` or `1` included, does not. Without it
  * the claim helpers refuse such a claim: nothing is signed or sent, and the result has `refused` (the verdict, with
  * the simulated outcome and the reason) and `outcome` set to the simulated one.
  */
@@ -553,7 +554,7 @@ export class BreakGlass {
   async sealedClaim(by: Keypair, c: Omit<ClaimInput, "salt"> & { salt?: Uint8Array }, opts: ClaimOptions = {}): Promise<SealedRun> {
     const salt = c.salt ?? randomBytes(32);
     await this.guardPins(c.pool, opts.allowPinChange);
-    if (!opts.force) {
+    if (opts.force !== true) {
       const v = claimVerdict((await this.probe(c.pool, c.wasm)).outcome, "sealed");
       if (!v.send) return refusedRun(v, salt);
     }
@@ -568,7 +569,7 @@ export class BreakGlass {
   async sealedClaimAt(by: Keypair, c: { pool: string; payee: string; exploit: string; salt?: Uint8Array }, opts: ClaimOptions = {}): Promise<SealedRun> {
     const salt = c.salt ?? randomBytes(32);
     await this.guardPins(c.pool, opts.allowPinChange);
-    if (!opts.force) {
+    if (opts.force !== true) {
       const v = claimVerdict(await this.probeAt(c.pool, c.exploit), "sealed");
       if (!v.send) return refusedRun(v, salt);
     }
@@ -587,9 +588,9 @@ export class BreakGlass {
     return this.sealedClaim(by, { pool, payee, wasm: harmlessWasm }, { allowPinChange: true, force: true });
   }
 
-  /** The `vet` a claim helper sends with: `claimVerdict` on the simulated Outcome, none when forced. */
+  /** The `vet` a claim helper sends with: `claimVerdict` on the simulated Outcome, none only when `force` is the boolean true (a string such as "false" from a file or an environment variable does not force). */
   private vetFor(kind: "armed" | "sealed", force?: boolean): SendOptions["vet"] {
-    return force ? undefined : (v) => claimVerdict(decodeOutcome(v), kind);
+    return force === true ? undefined : (v) => claimVerdict(decodeOutcome(v), kind);
   }
 
   /**
@@ -673,7 +674,7 @@ export class BreakGlass {
   }
 
   private async guardPins(pool: string, allow?: boolean) {
-    if (allow) return;
+    if (allow === true) return;
     const p = await this.pinCheck(pool);
     if (!p.ok) throw new PinCheckError(`pin check failed for ${pool}: ${p.detail}`);
   }

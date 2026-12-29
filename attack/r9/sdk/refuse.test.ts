@@ -1,7 +1,8 @@
 // Row 46 (offline half): no claim helper sends a reveal whose simulation is doomed (an armed claim that neither
 // pays nor returns the bond, a sealed claim that pays nothing) unless `force` is really set. A stub RPC answers the
-// simulations and records every transaction sent. `force` is tried absent, false, undefined, 0 and "false" (a JS
-// caller, or a value read from a file or an environment variable, can pass a string). Controls: force true sends;
+// simulations and records every transaction sent. `force` is tried absent, false, undefined, 0, "false", "true", 1 and
+// {} (a JS caller, or a value read from a file or an environment variable, can pass a string or another value): only
+// the boolean true forces. `allowPinChange` likewise: only true skips the pin check. Controls: force true sends;
 // a paying reveal and one that returns the bond (1007) are sent without it; a simulation error stays an error.
 //
 // The SDK under test is the built one (sdk/dist), or BG_SDK_DIST (the red control points it at a copy with a planted
@@ -59,7 +60,7 @@ const finder = Keypair.random();
 const claim = { pool: POOL, payee: PAYEE, wasm: new Uint8Array([0, 97, 115, 109]), salt: randomBytes(32) };
 const byAddr = { pool: POOL, payee: PAYEE, exploit: V.registry, salt: claim.salt };
 /** The spellings of "not forced" a caller may pass. `absent` leaves the key out. */
-const NOT_FORCED: [string, any][] = [["absent", undefined], ["false", false], ["undefined", undefined], ["0", 0], ['"false"', "false"]];
+const NOT_FORCED: [string, any][] = [["absent", undefined], ["false", false], ["undefined", undefined], ["0", 0], ['"false"', "false"], ['"true"', "true"], ["1", 1], ["{}", {}]];
 const opts = (name: string, v: any) => (name === "absent" ? { allowPinChange: true } : { allowPinChange: true, force: v });
 
 /** A refusal: nothing sent, `refused` with send false, the simulated outcome and a reason. */
@@ -141,4 +142,19 @@ test("control: a paying reveal and one that returns the bond (1007) are sent wit
     assert.equal(r.ok, true);
     assert.equal(r.refused, undefined);
   }
+});
+
+test("allowPinChange: only the boolean true skips the pin check; \"false\", \"true\", 1 and {} still run it and stop on a failed pin", async () => {
+  for (const v of ["false", "true", 1, {}, false, undefined]) {
+    const { b, sent } = stub({ claim_armed: outcomeVal(["Paid", 120_500_000n, 241, true, true]) });
+    let checked = 0;
+    (b as any).pinCheck = async () => (checked++, { ok: false, detail: "stub: a pin changed" });
+    await assert.rejects(b.claimArmed(finder, claim, { allowPinChange: v, armedAtLedger: 90 }), /pin check failed/, `allowPinChange ${JSON.stringify(v)}`);
+    assert.equal(checked, 1, `allowPinChange ${JSON.stringify(v)}: the pin check ran`);
+    assert.deepEqual(sent, [], `allowPinChange ${JSON.stringify(v)}: nothing sent`);
+  }
+  const { b, sent } = stub({ claim_armed: outcomeVal(["Paid", 120_500_000n, 241, true, true]) });
+  (b as any).pinCheck = async () => ({ ok: false, detail: "stub" });
+  await b.claimArmed(finder, claim, { allowPinChange: true, armedAtLedger: 90 });
+  assert.deepEqual(sent, ["claim_armed"], "control: allowPinChange true skips the pin check");
 });

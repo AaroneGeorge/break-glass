@@ -35,11 +35,14 @@ plant=$EVID/planted
 rm -rf "$plant" && mkdir -p "$plant"
 ln -sfn "$ROOT/sdk/node_modules" "$plant/node_modules"
 c=sdk/src/client.js
-for p in novet alwaysrefuse simerr; do cp -r "$DIST" "$plant/$p"; done
+for p in novet alwaysrefuse simerr truthy; do cp -r "$DIST" "$plant/$p"; done
+VET='return force === true ? undefined : (v) => claimVerdict(decodeOutcome(v), kind);'
 # novet: the claim helpers skip the verdict (and the sealed probe): every doomed claim is sent.
-sed -i 's/return force ? undefined : (v) => claimVerdict(decodeOutcome(v), kind);/return undefined;/; s/if (!opts.force) {/if (false) {/' "$plant/novet/$c"
+sed -i "s/$VET/return undefined;/; s/if (opts.force !== true) {/if (false) {/" "$plant/novet/$c"
 # alwaysrefuse: every claim is refused, forced or paying: the controls must catch it.
-sed -i 's/return force ? undefined : (v) => claimVerdict(decodeOutcome(v), kind);/return (v) => ({ ...claimVerdict(decodeOutcome(v), kind), send: false, reason: "refused: the simulated outcome is NotPaid(planted)" });/' "$plant/alwaysrefuse/$c"
+sed -i "s/$VET/return (v) => ({ ...claimVerdict(decodeOutcome(v), kind), send: false, reason: \"refused: the simulated outcome is NotPaid(planted)\" });/" "$plant/alwaysrefuse/$c"
+# truthy: force and allowPinChange read as truthy (the code before F22): "false", "true", 1 and {} force.
+sed -i 's/force === true ? undefined/force ? undefined/; s/if (opts.force !== true) {/if (!opts.force) {/; s/if (allow === true)/if (allow)/' "$plant/truthy/$c"
 # simerr: a simulation error comes back as a refusal.
 python3 - "$plant/simerr/$c" <<'EOF'
 import sys
@@ -49,7 +52,7 @@ assert old in s, "simerr: pattern not found"
 s = s.replace(old, old.replace("code, t0 }", "code, refused: { send: false, kind: \"armed\", reason: \"planted\" }, t0 }"), 1)
 open(p, "w").write(s)
 EOF
-for p in novet alwaysrefuse simerr; do
+for p in novet alwaysrefuse simerr truthy; do
   cmp -s "$DIST/$c" "$plant/$p/$c" && { echo "row46.sh: plant $p did not apply" >&2; exit 1; }
   (cd "$ROOT" && BG_SDK_DIST="$plant/$p" node --test --test-reporter=tap attack/r9/sdk/refuse.test.ts >"$EVID/stub-planted-$p.tap" 2>&1) || true
 done
@@ -64,10 +67,12 @@ def tap(name):
         m = re.match(r"^(not ok|ok) \d+ - (.*)$", line.rstrip())
         if m: res[m.group(2)] = m.group(1) == "ok"
     return res
-real, plants = tap("stub-real"), {p: tap(f"stub-planted-{p}") for p in ("novet", "alwaysrefuse", "simerr")}
+real, plants = tap("stub-real"), {p: tap(f"stub-planted-{p}") for p in ("novet", "alwaysrefuse", "simerr", "truthy")}
 groups = {
     "sdk-stub-not-forced": lambda n: ("force absent" in n or "force false" in n or "force undefined" in n or "force 0" in n),
     "sdk-stub-force-string-false": lambda n: 'force "false"' in n,
+    "sdk-stub-force-not-boolean-true": lambda n: ('force "true"' in n or "force 1" in n or "force {}" in n),
+    "sdk-stub-allow-pin-change-not-boolean-true": lambda n: n.startswith("allowPinChange: only"),
     "sdk-stub-simulation-error": lambda n: n.startswith("a simulation that errors"),
     "sdk-stub-control-force": lambda n: n.startswith("control: force true"),
     "sdk-stub-control-pay-1007": lambda n: n.startswith("control: a paying reveal"),
