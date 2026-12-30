@@ -152,12 +152,12 @@
           <span class="how-n" aria-hidden="true">3</span>
           <p class="how-t">Get paid</p>
           <p class="how-d">The reward comes from the escrow and grows with the loss; the deposit comes back. The pool stays frozen until its team reopens it.</p>
-          <p class="how-c"><code>bounty × min(loss, full_at) / full_at</code>: here 241 bps of 1,000 → 12.05 of 50 XLM.</p>
+          <p class="how-c"><code>bounty × min(loss, full_at) / full_at</code>: here 241 bps of 1,000 pays 24.1% of 50 XLM, 12.05 XLM.</p>
         </li>
         <li>
           <span class="how-n" aria-hidden="true">4</span>
           <p class="how-t">Thief refused</p>
-          <p class="how-d">Anyone who replays the revealed exploit hits a frozen pool.</p>
+          <p class="how-d">Anyone who replays the revealed exploit hits a frozen pool. In the recorded races the thief's run failed 16 of 16 times.</p>
           <p class="how-c">Comet <code>Error(Contract, #14)</code>: "frozen: only withdrawals".</p>
         </li>
       </ol>
@@ -272,7 +272,7 @@
         "thief", funds them from Friendbot and picks a fresh pair of pools made in advance. The keys never leave this tab.
       </p>
       <details class="more">
-        <summary>When no pair is left: your keys make their own</summary>
+        <summary>When no pair is left, your keys make their own in 15 to 30 seconds</summary>
         <p class="muted">
         Each visit uses up one pair made in advance. When none is left, or when you press "Make my own pair", your
         keys make a fresh pair themselves in 15 to 30 seconds: a third throwaway key plays the protocol. It issues its
@@ -324,6 +324,7 @@
     <section class="race" id="race" aria-labelledby="race-title">
       <h2 id="race-title">Why freeze first: the races</h2>
       <p class="race-lede">Freeze first: finder 16, thief 0. Without it: finder 8, thief 8.</p>
+      <p class="muted">Under freeze first the arm lands a ledger before the reveal, so the thief meets a frozen pool: the 16 of 16 holds by design when the reveal succeeds.</p>
       <div class="race-rows" id="race-rows"></div>
       <details class="more">
         <summary>How the races were run</summary>
