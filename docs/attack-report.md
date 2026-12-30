@@ -6,7 +6,7 @@ Toolchain 1.100.1; soroban-sdk 30.0.0; stellar CLI 30.0.1.
 
 **Result: 34 of 34 rows PASS; 139 of 139 tests pass; testnet 5 of 5 rows pass.**
 
-**Judge-path rows (run 9): 11 of 14 must-pass rows PASS; 3 of 3 nice-to-have rows PASS.**
+**Judge-path rows (run 9): 13 of 14 must-pass rows PASS; 3 of 3 nice-to-have rows PASS.**
 
 ## Rows
 
@@ -355,28 +355,29 @@ run again on a later commit names that commit beside its result.
 
 | Row | Check | Must | Result | Checks | Red control | Not passed |
 |---|---|---|---|---|---|---|
-| 35 | Claims audit | yes | PASS (on `9417a16`) | 15 of 15 | PASS | - |
-| 36 | Honesty lint | yes | PASS (on `9417a16`) | 3 of 3 | PASS | - |
-| 37 | Links resolve | yes | INCONCLUSIVE (on `9417a16`) | 0 of 2 | PASS | judge-facing: INCONCLUSIVE (134 links, 0 broken, 1 inconclusive: `https://dorahacks.io/buidl/46240` (405: the host refuses scripts; open it once in a browser)); docs: FAIL (1542 links, 64 broken, 1 inconclusive: docs/scout/comet-value-per-share.md:87 `https://coinfabrik.github.io/scout-audit/docs/detectors/soroban/dynamic-storage` (HTTP 404); docs/scout/cometkit.md:168 ...) |
-| 38 | Tested = shipped = deployed | yes | FAIL | 5 of 7 | PASS | pushed: FAIL (the remote's default branch is 4a95b5f, FINAL is e836c67 (not pushed yet)); served: FAIL (29 files differ: index.html: built 81110abe1fc7a818932e1adbdce221ad576af46f39ab151c70e0aeaa9c7861d7, served;assets/jetbrains-mono-cyrillic-500-normal-DJqRU3vO.woff: built d408a664dc721f614e6346e09f3;assets/jetbrains-mono-cyrillic-500-normal-DmUKJPL_.woff2 ...) |
-| 39 | First screen | yes | PASS | 6 of 6 | recorded 39 | - |
-| 40 | Replay button and narration | yes | PASS (on `9417a16`) | 2 of 2 | recorded 40 | - |
-| 41 | Live demo griefing: pair states | yes | PASS | 4 of 4 | recorded 41a, 41c | - |
-| 42 | RPC outage and wrong network | yes | PASS | 15 of 15 | PASS; recorded site | - |
-| 43 | CSP and headers | yes | PASS | 10 of 11 | PASS/PASS | live-bundle: INCONCLUSIVE (the live host serves assets/main-DgYOcubV.js, assets/main-OuU8Apps.css; this build makes assets/main-DdNg3Jav.css, assets/main-f9lcGrAy.js: the live site is an older build (row 38 decides; row 43's live result holds for those bytes only, re-run after the ...) |
-| 44 | Injection through shown strings | yes | PASS | 7 of 7 | PASS/PASS | - |
-| 45 | No secret in the bundle or the repo | yes | PASS (on `9417a16`) | 6 of 6 | PASS | - |
+| 35 | Claims audit | yes | PASS (on `9d5dcd5`) | 15 of 15 | PASS | - |
+| 36 | Honesty lint | yes | PASS (on `9d5dcd5`) | 3 of 3 | PASS | - |
+| 37 | Links resolve | yes | INCONCLUSIVE (on `9d5dcd5`) | 0 of 2 | PASS | judge-facing: INCONCLUSIVE (133 links, 0 broken, 1 inconclusive: `https://dorahacks.io/buidl/46240` (405: the host refuses scripts; open it once in a browser)); docs: FAIL (1542 links, 64 broken, 1 inconclusive: docs/scout/comet-value-per-share.md:87 `https://coinfabrik.github.io/scout-audit/docs/detectors/soroban/dynamic-storage` (HTTP 404); docs/scout/cometkit.md:168 ...) |
+| 38 | Tested = shipped = deployed | yes | PASS (on `9d5dcd5`) | 7 of 7 | PASS | - |
+| 39 | First screen | yes | PASS (on `9d5dcd5`) | 6 of 6 | recorded 39 | - |
+| 40 | Replay button and narration | yes | PASS (on `9d5dcd5`) | 2 of 2 | recorded 40 | - |
+| 41 | Live demo griefing: pair states | yes | PASS (on `9d5dcd5`) | 3 of 3 | recorded 41a, 41c | - |
+| 42 | RPC outage and wrong network | yes | PASS (on `9d5dcd5`) | 15 of 15 | PASS; recorded site | - |
+| 43 | CSP and headers | yes | PASS (on `9d5dcd5`) | 10 of 11 | PASS/PASS | live-bundle: INCONCLUSIVE (the live host serves assets/main-DdNg3Jav.css, assets/main-f9lcGrAy.js; this build makes assets/main-CJFl69cu.css, assets/main-CxlQEbnh.js: the live site is an older build (row 38 decides; row 43's live result holds for those bytes only, re-run after the ...) |
+| 44 | Injection through shown strings | yes | PASS (on `9d5dcd5`) | 7 of 7 | PASS/PASS | - |
+| 45 | No secret in the bundle or the repo | yes | PASS (on `9d5dcd5`) | 6 of 6 | PASS | - |
 | 46 | Doomed reveal guard | yes | PASS | 49 of 49 | recorded testnet | - |
 | 47 | protect state file misuse | yes | PASS | 33 of 34 | recorded testnet | case3-testnet-red-control: FAIL (red control (CLI before the fix): role step sent tx 936107311397c98fa6bc5720d973ac74a265424c0cf187f6563b84a7eb3be456; K seq 27941992075886599 -> 27941992075886600; vault pauser S's Guard (handed to the stranger)) |
-| 48 | Fresh clone, empty HOME, --prebuilt | yes | FAIL | 5 of 7 | PASS | head-is-final: FAIL (clone HEAD 4a95b5f is not --final e836c67 (e836c6782254584674716baa6fe2d3ba54af2f54): `https://github.com/AaroneGeorge/break-glass` does not serve the final commit yet (push it, then run again)); writes-default-tmp: FAIL (with TMPDIR unset, npm itself writes /tmp/node-compile-cache (Node's compile cache, npm's doing, not the repo's); the runs above use TMPDIR=HOME/tmp) |
+| 48 | Fresh clone, empty HOME, --prebuilt | yes | PASS (on `9d5dcd5`) | 6 of 7 | PASS | writes-default-tmp: FAIL (with TMPDIR unset, npm itself writes /tmp/node-compile-cache (Node's compile cache, npm's doing, not the repo's); the runs above use TMPDIR=HOME/tmp) |
 | 50 | Missing tools and bad environment | no | PASS | 9 of 9 | PASS | - |
-| 51 | Images match the site | no | PASS | 1 of 1 | PASS | - |
-| 52 | Small screens and keyboard | no | PASS | 3 of 3 | recorded 52 | - |
+| 51 | Images match the site | no | PASS (on `9d5dcd5`) | 1 of 1 | PASS | - |
+| 52 | Small screens and keyboard | no | PASS (on `9d5dcd5`) | 3 of 3 | recorded 52 | - |
 
-Notes on rows that are not PASS above (a note changes no result):
+Notes on the rows (a note changes no result; a row no `r9.json` holds is not in the table or its count):
 
 - **Row 37** (2026-12-29). The one judge-facing link the script could not read is `https://dorahacks.io/buidl/46240` (Veil, under Prior art in the README). The host answers 405 with a human check to scripts and to a headless browser. Opened in a desktop Chrome on 29 Dec 2026 at 14:43 UTC it answered 200 at `https://dorahacks.io/build/46240`, title "Veil | Buidls | DoraHacks", heading "Veil" (screenshot sha256 61bfaf6e8c2e08150f74a0892de2d0e9e851e2c844539994410267d451908378). The link is kept; the row stays INCONCLUSIVE because no script can repeat that check.
-- **Row 38** (2026-12-29). Rows 38 (`pushed`, `served`) and 48 (`head-is-final`) compare the commit with the public repository and the live site, and row 49 runs on the deployed site. They can pass only once the commit that holds this file is pushed and the site redeployed, so they are run after this file is written and their later results are not in it.
+- **Row 38** (2026-12-31). Rows 35, 36, 38 to 45, 49 and 51 read files that the commit holding this report changes (three sentences on the site, and this file). Their results in this report are from `9d5dcd5`, the commit before it, where `main` was pushed and the site deployed. They are run again on the commit that holds this file after it is written, so those later results are not in it.
+- **Row 49** (2026-12-30). Row 49 runs on the deployed site, so no `r9.json` holds it. It was run from outside the repo with `site/tests` at `9d5dcd5` against `https://break-glass-soroban.pages.dev`, after `main` was pushed at `9d5dcd5` and the site redeployed, on 30 Dec 2026 at 22:06 UTC. The live path on one public spare pair (pair-30): 3 clicks, freeze to result 23.1 s (limit 30 s); claim 4e09fefe0e2c5ec1fbfb4789cda4986bedbf268331f20f8a2e81f1cdf6dd6629 paid 12.05 XLM at 241 bps and left the pool frozen; the thief's transaction b2a14b94a86222d932053150e29fec0c9c7574d5f734d31a4aea02ce0d242faa failed with Comet `Error(Contract, #14)`. Both own-pair paths passed, and rows 39 and 40 passed against the live URL; `cli/bg health` OK; 18 of 30 Comet and 2 of 3 OZ pairs fresh. Result: PASS (Playwright results sha256 820b2b0456f236035a861198f4f968153bfc32141f90fa5b2bf494ef0b9149d8). It is not counted in the judge-path line at the top.
 
 ## How to run it
 

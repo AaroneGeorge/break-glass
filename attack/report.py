@@ -118,7 +118,8 @@ def brief(note, n=260):
 
 
 def row_notes(root):
-    """[(row, date, note)] from attack/r9/evidence/row-notes.json: why a row that is not PASS stands as it does."""
+    """[(row, date, note)] from attack/r9/evidence/row-notes.json: why a row that is not PASS stands as it does, or
+    where a row that no r9.json holds (one run by hand on the deployed site) was run and what it gave."""
     try:
         notes = json.load(open(os.path.join(root, "attack/r9/evidence/row-notes.json")))["notes"]
     except (OSError, ValueError, KeyError):
@@ -515,10 +516,9 @@ def main():
             on = "" if at == first else f" (on `{at}`)"
             w(f"| {row} | {R9_ROWS.get(row, '?')} | {'yes' if must else 'no'} | {r}{on} | {sum(x['result'] == 'PASS' for x in checks)} of {len(checks)} | {reds} | {bad.replace('|', '/') or '-'} |")
         w("")
-        shown = {row for row, *_ in r9}
-        notes = [n for n in row_notes(root) if n[0] in shown]
+        notes = [n for n in row_notes(root) if n[0] in R9_ROWS]  # rows above, and rows no r9.json holds
         if notes:
-            w("Notes on rows that are not PASS above (a note changes no result):")
+            w("Notes on the rows (a note changes no result; a row no `r9.json` holds is not in the table or its count):")
             w("")
             for row, date, note in notes:
                 w(f"- **Row {row}** ({date}). {note}")

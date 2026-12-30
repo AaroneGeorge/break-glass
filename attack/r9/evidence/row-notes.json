@@ -1,5 +1,5 @@
 {
-  "about": "Notes printed under the judge-path table of docs/attack-report.md (attack/report.py): why a row that is not PASS in the table stands as it does. A note changes no result. Each is dated; evidence that is not committed is named by its sha256.",
+  "about": "Notes printed under the judge-path table of docs/attack-report.md (attack/report.py): why a row that is not PASS in the table stands as it does, and where a row that no r9.json holds was run. A note changes no result. Each is dated; evidence that is not committed is named by its sha256.",
   "notes": [
     {
       "row": 37,
@@ -8,8 +8,13 @@
     },
     {
       "row": 38,
-      "date": "2026-12-29",
-      "note": "Rows 38 (`pushed`, `served`) and 48 (`head-is-final`) compare the commit with the public repository and the live site, and row 49 runs on the deployed site. They can pass only once the commit that holds this file is pushed and the site redeployed, so they are run after this file is written and their later results are not in it."
+      "date": "2026-12-31",
+      "note": "Rows 35, 36, 38 to 45, 49 and 51 read files that the commit holding this report changes (three sentences on the site, and this file). Their results in this report are from `9d5dcd5`, the commit before it, where `main` was pushed and the site deployed. They are run again on the commit that holds this file after it is written, so those later results are not in it."
+    },
+    {
+      "row": 49,
+      "date": "2026-12-30",
+      "note": "Row 49 runs on the deployed site, so no `r9.json` holds it. It was run from outside the repo with `site/tests` at `9d5dcd5` against `https://break-glass-soroban.pages.dev`, after `main` was pushed at `9d5dcd5` and the site redeployed, on 30 Dec 2026 at 22:06 UTC. The live path on one public spare pair (pair-30): 3 clicks, freeze to result 23.1 s (limit 30 s); claim 4e09fefe0e2c5ec1fbfb4789cda4986bedbf268331f20f8a2e81f1cdf6dd6629 paid 12.05 XLM at 241 bps and left the pool frozen; the thief's transaction b2a14b94a86222d932053150e29fec0c9c7574d5f734d31a4aea02ce0d242faa failed with Comet `Error(Contract, #14)`. Both own-pair paths passed, and rows 39 and 40 passed against the live URL; `cli/bg health` OK; 18 of 30 Comet and 2 of 3 OZ pairs fresh. Result: PASS (Playwright results sha256 820b2b0456f236035a861198f4f968153bfc32141f90fa5b2bf494ef0b9149d8). It is not counted in the judge-path line at the top."
     }
   ]
 }

@@ -134,7 +134,7 @@
   <main class="wrap">
     <section class="how" id="how" aria-labelledby="how-title">
       <h2 id="how-title">How it works</h2>
-      <p class="how-lede">The finder sends two transactions: arm, then claim, which proves the loss and pays in one go. A person pulls the alarm; the contracts check the proof.</p>
+      <p class="how-lede">The finder makes two calls: arm, then claim, which proves the loss and pays in one go. A person pulls the alarm; the contracts check the proof.</p>
       <ol class="how4">
         <li>
           <span class="how-n" aria-hidden="true">1</span>
@@ -157,11 +157,11 @@
         <li>
           <span class="how-n" aria-hidden="true">4</span>
           <p class="how-t">Thief refused</p>
-          <p class="how-d">Anyone who replays the revealed exploit hits a frozen pool. In the recorded races the thief's run failed 16 of 16 times.</p>
+          <p class="how-d">Anyone who replays the revealed exploit hits a frozen pool. In the recorded races the thief's run failed 16 of 16 times. A thief who strikes before the arm is not stopped.</p>
           <p class="how-c">Comet <code>Error(Contract, #14)</code>: "frozen: only withdrawals".</p>
         </li>
       </ol>
-      <p class="how-false"><b>False alarm?</b> If the attack proves nothing, it is now public: the finder loses the deposit to the pool's owners, the next deposit doubles (up to 320 XLM), and the pool stays frozen for a grace of 720 ledgers (about an hour). The team can reopen it sooner; after the grace anyone can.</p>
+      <p class="how-false"><b>False alarm?</b> If the attack proves nothing, it is now public: the finder loses the deposit to the pool's owners, the next deposit doubles (here up to 320 XLM), and the pool stays frozen for a grace (here 720 ledgers, about an hour). The team can reopen it sooner; after the grace anyone can.</p>
       <figure class="flow" aria-labelledby="flow-cap">
         <div class="flow-box"><b>Finder</b><span>deposit and hash, then the exploit</span></div>
         <span class="flow-arrow" aria-hidden="true"></span>
