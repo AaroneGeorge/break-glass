@@ -1,0 +1,51 @@
+1
+00:00:00,300 --> 00:00:03,500
+Break Glass is a bug bounty for Soroban pools:
+
+2
+00:00:03,500 --> 00:00:06,900
+freeze the pool first, prove the bug second, get paid.
+
+3
+00:00:07,200 --> 00:00:12,000
+The finder calls arm on the Registry: a 5 XLM deposit and only a hash of the exploit.
+
+4
+00:00:12,000 --> 00:00:16,800
+The Guard freezes the pool in the same transaction.
+
+5
+00:00:17,200 --> 00:00:19,500
+Two ledgers later, claim reveals it.
+
+6
+00:00:19,500 --> 00:00:24,500
+A Sandbox lifts the freeze inside its own call, runs the exploit, measures the loss
+
+7
+00:00:24,500 --> 00:00:28,800
+and always fails, with code one hundred thousand plus the loss.
+
+8
+00:00:28,800 --> 00:00:33,800
+All of it rolls back; the Registry pays 12.05 XLM for 241 basis points.
+
+9
+00:00:34,200 --> 00:00:38,500
+A thief who copies the exploit hits a frozen pool: Comet error 14.
+
+10
+00:00:38,500 --> 00:00:43,800
+Sent with the reveal 16 times on testnet: finder 16, thief 0, by design.
+
+11
+00:00:44,200 --> 00:00:49,000
+We attacked it ourselves: 34 attack rows, from spoofed proofs and re-entry to copier races,
+
+12
+00:00:49,000 --> 00:00:54,500
+five also on testnet, all pass.
+
+13
+00:00:55,000 --> 00:00:58,800
+Testnet only, not audited; no team uses it yet.

@@ -1,0 +1,11 @@
+[1] Break Glass is a bug bounty for Soroban pools: freeze the pool first, prove the bug second, get paid.
+
+[2] The finder calls arm on the Registry: a 5 XLM deposit and only a hash of the exploit. The Guard freezes the pool in the same transaction.
+
+[3] Two ledgers later, claim reveals it. A Sandbox lifts the freeze inside its own call, runs the exploit, measures the loss and always fails, with code one hundred thousand plus the loss. All of it rolls back; the Registry pays 12.05 XLM for 241 basis points.
+
+[4] A thief who copies the exploit hits a frozen pool: Comet error 14. Sent with the reveal 16 times on testnet: finder 16, thief 0, by design.
+
+[5] We attacked it ourselves: 34 attack rows, from spoofed proofs and re-entry to copier races, five also on testnet, all pass.
+
+[6] Testnet only, not audited; no team uses it yet.

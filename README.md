@@ -313,6 +313,8 @@ conformance check, contract tests), `attack/`, `sdk/`, `cli/`, `site/`, `scripts
 `run.sh` and `deploy.sh`, the recorded deployment and evidence), `docs/` (including the
 [demo bounty terms](docs/bounty-terms.md) and the [prototype log](docs/spike/RESULTS.md)).
 
+Demo video script and shot list: [docs/video/](docs/video/README.md).
+
 ## Licence
 
 MIT, see [LICENSE](LICENSE).

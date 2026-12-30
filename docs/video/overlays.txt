@@ -1,0 +1,25 @@
+Whole of scenes 2 to 4 (small, bottom left):
+  recorded run · our copy · test tokens
+
+A (scene 2, monospace):
+  Registry.arm(finder, pool, hash) → Guard.pause
+  ledger 6446013 · pool frozen · exploit still secret
+
+B (scene 3, monospace, build left to right):
+  claim_armed → try_run_armed → Err(100241) → rolled back
+  loss 241 bps → 50 XLM × 24.1% = 12.05 XLM
+  ledger 6446015
+
+C (scene 4):
+  ledger 6446016 · Error(Contract, #14) · thief refused
+  finder 16 · thief 0
+
+Scene 5b (corner label):
+  sped up
+
+D (end card):
+  Break Glass
+  In case of exploit, break glass.
+  break-glass-soroban.pages.dev
+  github.com/AaroneGeorge/break-glass
+  Testnet only · not audited · nobody has been contacted
