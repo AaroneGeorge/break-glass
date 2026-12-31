@@ -1,5 +1,5 @@
-// Row 39 (run 9): the first screen. On the built files under the production policy (the <meta> of each page, as
-// on GitHub Pages), with every outside request blocked, at load and without scrolling, at 1366x768 and 1440x900,
+// Row 39 (run 9): the first screen. On the built files under the production headers (vite preview serves
+// public/_headers), with every outside request blocked, at load and without scrolling, at 1366x768 and 1440x900,
 // with the fonts loaded and once more with the font files blocked (fallback font):
 //   the headline, the replay button, both cards with their numbers and all three steps are fully in the viewport;
 //   no horizontal scroll bar; no text clipped (scrollWidth <= clientWidth on the headline, button, card numbers); the button overlaps no card;
