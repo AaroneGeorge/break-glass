@@ -18,6 +18,8 @@ env:
   # Scout's own Cargo.lock) with a [patch] in the Cargo config for the install only, then removes it.
   CARGO_PLATFORM: 0.3.3
   CARGO_PLATFORM_SHA256: dd0061da739915fae12ea00e16397555ed4371a6bb285431aab930f61b0aa4ba
+  # Scout refuses a soroban-sdk 30 crate unless Stellar CLI 30.0.0 or newer is on PATH; the same version as ci.yml.
+  STELLAR_CLI_VERSION: 30.0.1
 
 jobs:
   scout:
@@ -58,6 +60,9 @@ jobs:
           cargo install cargo-scout-audit --version "$SCOUT_VERSION" --locked
           if [ -f "$RUNNER_TEMP/config.toml.orig" ]; then cp "$RUNNER_TEMP/config.toml.orig" "$cfg"; else rm "$cfg"; fi
           test -x "$CARGO_HOME/bin/dylint-link"
+      - name: stellar CLI
+        run: |
+          curl -sSfL "https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI_VERSION}/stellar-cli-${STELLAR_CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz" | sudo tar xz -C /usr/local/bin stellar
       - uses: Swatinem/rust-cache@v2
         with:
           key: scout
