@@ -72,6 +72,12 @@ Most of SDF's list (audits, a disclosure policy, key custody, monitoring) is out
 
 ## Who it is for
 
+**How many mainnet contracts have the switch a Guard holds?** At mainnet ledger 66,293,439 (31 Dec 2026, 23:12
+UTC), read from SDF's public history archive, 602 of the 73,833 live Wasm contracts have a pause switch and 63 expose
+exactly the interface our shipped Guards read (19 Comet-style pools and 44 contracts with OpenZeppelin's `has_role`
+next to `pause` and `unpause`; none has a `pauser()` getter); that is an interface count, not users: none of the 63
+is a vault our verifiers measure today, and no team has been asked ([market count](docs/market-count.md)).
+
 A team sets it up in one command: `break-glass protect <vault|pool> --source <identity|env:VAR> --bounty 50 --bond 5`
 (`--dry-run` lists the steps and sends nothing; a failed run resumes when run again). Recorded on testnet on three
 contracts a throwaway key deployed itself, an OzVault, an OzRoleVault and a Comet pool

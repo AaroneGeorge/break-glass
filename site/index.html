@@ -132,6 +132,13 @@
         </table>
 
         <h2 id="who-it-is-for">Who it is for</h2>
+        <p><b>How many mainnet contracts have the switch a Guard holds?</b> At mainnet ledger 66,293,439 (31 Dec 2026,
+          23:12 UTC), read from SDF's public history archive, 602 of the 73,833 live Wasm contracts have a pause switch
+          and 63 expose exactly the interface our shipped Guards read (19 Comet-style pools and 44 contracts with
+          OpenZeppelin's <code>has_role</code> next to <code>pause</code> and <code>unpause</code>; none has a
+          <code>pauser()</code> getter); that is an interface count, not users: none of the 63 is a vault our verifiers
+          measure today, and no team has been asked
+          (<a href="https://github.com/AaroneGeorge/break-glass/blob/main/docs/market-count.md" rel="noopener">market count</a>).</p>
         <ul>
           <li><b>Pool and vault teams</b> launching with a narrow pause role: vaults on OpenZeppelin <code>Pausable</code>
             with a <code>pauser()</code> getter or an OpenZeppelin <code>AccessControl</code> role, and Comet-style pools
