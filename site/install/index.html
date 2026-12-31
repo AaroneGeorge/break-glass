@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Install the SDK · Break Glass docs</title>
-  <meta name="description" content="Install the Break Glass SDK and CLI, the npm package break-glass, in your own project; or build them from the repository: a tarball with npm pack, a folder install, or npm link." />
+  <meta name="description" content="Install the Break Glass SDK and CLI, the package break-glass, in your own project: from the v0.1.0 GitHub Release, from npm (once published to npm), or built from the repository: a tarball with npm pack, a folder install, or npm link." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='26' height='26' rx='5' fill='%23e5484d'/%3E%3Cpath d='M9 22 16 9l7 13M12 17h8' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
 </head>
 <body class="docs">
@@ -14,11 +14,12 @@
     <main class="d-main" id="main">
       <article class="md">
         <h1>Install the SDK</h1>
-        <p class="lead">One npm package, <code>break-glass</code> (version 0.1.0), holds the client library and the
-          <code>break-glass</code> command. Install it from npm, or build it from the repository.</p>
+        <p class="lead">One package, <code>break-glass</code> (version 0.1.0), holds the client library and the
+          <code>break-glass</code> command. Install it from the GitHub Release, from npm (once published to npm), or
+          build it from the repository.</p>
 
         <ul class="badges" aria-label="Package">
-          <li class="npm"><a href="https://www.npmjs.com/package/break-glass">npm: break-glass</a></li>
+          <li class="npm"><a href="https://github.com/AaroneGeorge/break-glass/releases/tag/v0.1.0">GitHub Release v0.1.0</a></li>
           <li class="red">Testnet only</li>
           <li class="red">Not audited</li>
         </ul>
@@ -38,23 +39,31 @@
           <li>Your project must be an ES module (<code>"type": "module"</code> in its <code>package.json</code>): the SDK is ESM only.</li>
         </ul>
 
-        <h2 id="npm">Option 1: from npm (recommended)</h2>
-        <p>The package carries the CLI and a copy of the testnet deployment file
-          (<code>deployments/testnet.json</code>), so the command works in any folder.</p>
+        <h2 id="release">Option 1: from the GitHub Release</h2>
+        <p>The release <a href="https://github.com/AaroneGeorge/break-glass/releases/tag/v0.1.0">v0.1.0</a> carries the
+          packed tarball, <code>break-glass-0.1.0.tgz</code>; npm installs it straight from its address. The package
+          carries the CLI and a copy of the testnet deployment file (<code>deployments/testnet.json</code>), so the
+          command works in any folder.</p>
 <pre><code>mkdir my-app &amp;&amp; cd my-app &amp;&amp; npm init -y &amp;&amp; npm pkg set type=module
-npm install break-glass
+npm install https://github.com/AaroneGeorge/break-glass/releases/download/v0.1.0/break-glass-0.1.0.tgz
 npx break-glass --help
 npx break-glass health          <span class="c"># OK when the deployment's contracts are live</span>
 npx break-glass list --pairs    <span class="c"># the spare pool pairs, fresh or used</span></code></pre>
         <p>In your code:</p>
 <pre><code>import { BreakGlass, explainOutcome, describeCode } from "break-glass";   // browser-safe core
 import { protect, identity, loadDeployment } from "break-glass/node";     // Node only</code></pre>
-        <p>To run the command once without adding it to a project: <code>npx break-glass --help</code>.</p>
+        <p>To run the command once without adding it to a project:
+          <code>npx --package=https://github.com/AaroneGeorge/break-glass/releases/download/v0.1.0/break-glass-0.1.0.tgz break-glass --help</code>.</p>
 
-        <h2 id="from-the-repository">Option 2: from the repository</h2>
-        <p>The same package, built from a clone: <code>sdk/</code> is the package published as <code>break-glass</code>,
-          so it is imported as <code>break-glass</code> and <code>break-glass/node</code> and the command is
-          <code>break-glass</code>, as with npm.</p>
+        <h2 id="npm">Option 2: from npm (once published to npm)</h2>
+        <p>The same package by name. Everything else is as in Option 1.</p>
+<pre><code>npm install break-glass
+npx break-glass --help</code></pre>
+
+        <h2 id="from-the-repository">Option 3: from the repository</h2>
+        <p>The same package, built from a clone: <code>sdk/</code> is the package <code>break-glass</code>, so it is
+          imported as <code>break-glass</code> and <code>break-glass/node</code> and the command is
+          <code>break-glass</code>, as with Options 1 and 2.</p>
         <p><b>A tarball.</b> <code>npm pack</code> builds the SDK first and puts the CLI and a copy of
           <code>deployments/testnet.json</code> in the tarball, so the installed command works outside the repository.</p>
 <pre><code>git clone https://github.com/AaroneGeorge/break-glass
@@ -80,8 +89,8 @@ cli/bg health
 cli/bg list --pairs</code></pre>
 
         <h2 id="first-call">Your first call</h2>
-        <p>Read-only: no key, nothing is sent. With the npm package or the tarball, the deployment file is bundled in the
-          package; with the folder install or npm link, pass the path of the repository's
+        <p>Read-only: no key, nothing is sent. With the GitHub Release, npm or a packed tarball, the deployment file is
+          bundled in the package; with the folder install or npm link, pass the path of the repository's
           <code>deployments/testnet.json</code> instead.</p>
 <pre><code>// check.mjs
 import { fileURLToPath } from "node:url";

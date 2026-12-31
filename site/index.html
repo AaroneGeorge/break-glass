@@ -14,16 +14,31 @@
     <main class="d-main" id="main">
       <article class="md">
         <h1>Break Glass</h1>
-        <p class="lead">A freeze-first bug bounty for Soroban pools on Stellar testnet, shipped as one npm package,
+        <p class="lead">A freeze-first bug bounty for Soroban pools on Stellar testnet, shipped as one package,
           <code>break-glass</code>: a TypeScript SDK and a command line of the same name. A person who finds a bug
           posts a small deposit and the pool freezes at once. They then prove the exploit in one transaction and are
           paid by the loss it measures; a thief who copies the attack finds the pool frozen.</p>
+
+        <div class="note" id="what-is-new">
+          <p class="note-title">What is new</p>
+          <ul>
+            <li><b>Freeze first.</b> Running a finder's exploit in a rolled-back frame, then pausing and paying, is
+              <a href="https://github.com/merklejerk/honeypause" rel="noopener">HoneyPause</a>'s idea. We add the order:
+              the arm freezes the pool with a bond and a hash before any part of the attack is public, and the freeze is
+              lifted only inside the frame that is always rolled back.</li>
+            <li><b>Measured on testnet:</b> finder 16, thief 0 with the arm; finder 8, thief 8 without it
+              (<a href="https://github.com/AaroneGeorge/break-glass/blob/main/deployments/evidence/race-2026-12-26.json" rel="noopener">race evidence</a>).</li>
+            <li><b>One Protocol-era feature, used modestly:</b> the code-hash pins read <code>executable()</code>, which
+              resolves a Protocol 28 executable reference, so a code swap behind a shared reference shows as a changed
+              hash and pays nothing. It is hardening; freeze first itself needs no 2026 feature.</li>
+          </ul>
+        </div>
 
         <ul class="badges" aria-label="Status">
           <li class="red">Testnet only</li>
           <li class="red">Not audited</li>
           <li>No team uses it yet</li>
-          <li class="npm"><a href="https://www.npmjs.com/package/break-glass">npm: break-glass</a></li>
+          <li class="npm"><a href="https://github.com/AaroneGeorge/break-glass/releases/tag/v0.1.0">GitHub Release v0.1.0</a></li>
         </ul>
 
         <div class="note warn" id="status">
@@ -40,7 +55,7 @@
 
         <ul class="cards" aria-label="Start here">
           <li><a href="./quick-start/"><b>Quick start</b><span>Clone the repository and play the whole story on testnet with one script.</span></a></li>
-          <li><a href="./install/"><b>Install the SDK</b><span>npm install break-glass, then use it from your own code (or build it from the repository).</span></a></li>
+          <li><a href="./install/"><b>Install the SDK</b><span>npm install from the v0.1.0 GitHub Release, or npm install break-glass (once published to npm), or build it from the repository.</span></a></li>
           <li><a href="./protect/"><b>Protect a pool</b><span>For pool teams: one command hands the freeze role to a Guard and registers a bounty.</span></a></li>
           <li><a href="./report/"><b>Report a bug</b><span>For finders: probe for free, arm, then claim.</span></a></li>
         </ul>
@@ -82,6 +97,28 @@
           The Guard can only freeze the pool and lift its own freeze; the team keeps every other power, including taking
           the role back. The whole mechanism, step by step:
           <a href="https://github.com/AaroneGeorge/break-glass/blob/main/docs/architecture.md" rel="noopener">architecture</a>.</p>
+
+        <h2 id="how-it-compares">How it compares</h2>
+        <p>Three entries in this hackathon also pay for a proven exploit on Stellar; HoneyPause and ProofOfHack did it
+          earlier, outside Stellar. Each row says only what that project's own README says (follow the link); the Break
+          Glass row cites our evidence.</p>
+        <table class="compare">
+          <thead><tr><th></th><th>When the pool freezes</th><th>How the exploit is proven</th><th>Copiers and front-running</th><th>Payout</th><th>Testnet evidence</th></tr></thead>
+          <tbody>
+            <tr><td><b>Break Glass</b></td><td>At the arm, before the reveal: a bond and a hash freeze one pool through its own pause role</td><td>The revealed exploit runs against the live pool inside a Sandbox frame that always fails, so it is rolled back; only the measured loss survives</td><td>The pool is frozen before the attack is public. Measured: finder 16, thief 0 with the arm; 8 and 8 without (<a href="https://github.com/AaroneGeorge/break-glass/blob/main/deployments/evidence/race-2026-12-26.json" rel="noopener">race evidence</a>)</td><td><code>bounty × min(loss, full_at) / full_at</code> from escrow; the bond comes back</td><td><a href="./demo/">The recorded run</a>, <a href="https://github.com/AaroneGeorge/break-glass/blob/main/docs/attack-report.md" rel="noopener">attack report</a></td></tr>
+            <tr><td><b><a href="https://github.com/capinhoooo/decoy" rel="noopener">Decoy</a></b></td><td>On a paid claim: the shared CAP-85 tag is repointed to a frozen build, so every pool in the fleet stops swaps and deposits while withdrawals stay open. A permissionless keeper also freezes the fleet after a drain with no claim</td><td>The exploit runs for real against a funded decoy pool in the claim; the decoy must fall and no production pool may move. Anonymous claims by a zero-knowledge proof, on a separate fleet</td><td>Commit and reveal, first committer per Wasm hash. Its README adds: "A copier who rewrites the Wasm bytes and wins the apply order inside one ledger can still race."</td><td>The bounty the protocol sets, paid in the claim transaction</td><td>Claim, freeze, patch and refusals on testnet, every transaction in its <code>proofs/testnet.json</code></td></tr>
+            <tr><td><b><a href="https://github.com/pextacy/peira" rel="noopener">Peira</a></b></td><td>No freeze step in its README</td><td>The arena runs the revealed attack on a fresh copy of the contract, with play money, and checks the sponsor's rule</td><td>Seal a fingerprint, strike in a later ledger; once an attack is paid, that bounty closes. Its limits add that a failed strike shows the attack too</td><td>The posted reward, in the same transaction, if the rule breaks</td><td>Paid strikes on testnet, each linked in its README</td></tr>
+            <tr><td><b><a href="https://github.com/ETIM-PAUL/BreachProof" rel="noopener">Breachproof</a></b></td><td>On a paying claim, if the target names the bounty contract as its guardian</td><td>A RISC Zero zkVM proof (Groth16) of the exploit, run against a snapshot of the target's ledger state, verified on Soroban</td><td>The exploit calls are never published; the payout goes to the hunter named in the proof; duplicate claims are blocked</td><td>Scaled by the proven damage, in tiers; the rest returns to the protocol</td><td>A real proof verified, the hunter paid, the vault paused (its v1); its README says <code>main</code> now carries a v2 built after the hackathon deadline</td></tr>
+            <tr><td><b><a href="https://github.com/merklejerk/honeypause" rel="noopener">HoneyPause</a></b> (Ethereum)</td><td>In the claim, once the exploit is proven</td><td>The exploit runs in a call frame that is reverted, between two checks by the project's verifier</td><td>Its README tells the whitehat to send the claim through a private mempool on Ethereum mainnet</td><td>The registered bounty, paid by the project's payer contract</td><td>A Sepolia deployment; the mainnet address is "TBD"</td></tr>
+            <tr><td><b><a href="https://github.com/gzeoneth/ProofOfHack" rel="noopener">ProofOfHack</a></b> (2023)</td><td>An emergency action, such as a pause, when the hack condition is met</td><td>The payload runs on chain and reverts with "success" or "fail" by the protocol's hack condition</td><td>Not discussed as a risk; its README lists a searcher who front-runs a hacker to secure a protocol as a use case</td><td>Can include a payout to the whitehat</td><td>Goerli transactions, linked in its README</td></tr>
+          </tbody>
+        </table>
+        <p>Where others are ahead: Decoy stops a whole fleet with one call and offers anonymous claims, and it builds on
+          more of Stellar's 2026 features; Break Glass freezes one pool through that pool's own pause role. Breachproof
+          never publishes the exploit; a paid Break Glass claim does. Decoy, Peira and Breachproof freeze, if at all, only
+          on a proven claim (Decoy also after a drain); on Break Glass anyone with the deposit can freeze a pool, within
+          the arm budget, which is the cost of freezing first. More:
+          <a href="https://github.com/AaroneGeorge/break-glass/blob/main/docs/prior-art.md#how-it-compares" rel="noopener">prior art</a>.</p>
 
         <h2 id="what-you-get">What you get</h2>
         <table>

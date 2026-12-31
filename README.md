@@ -24,13 +24,31 @@ network); the three steps light up in turn: ledger 6446013 frozen, attack still 
 refused. Test tokens.
 [Still of the docs site's first screen](docs/img/first-screen.png).*
 
+## What is new
+
+- **Freeze first.** The base idea, running a finder's exploit in a rolled-back frame and then pausing and paying, is
+  [HoneyPause](https://github.com/merklejerk/honeypause)'s. We add the order: the finder's arm freezes the pool with a
+  bond and a hash before any part of the attack is public, and the freeze is lifted only inside the frame that is
+  always rolled back.
+- **Measured on testnet:** finder 16, thief 0 with the arm; finder 8, thief 8 without it
+  ([race evidence](deployments/evidence/race-2026-12-26.json), [how it works](#how-it-works)).
+- **One Protocol-era feature, used modestly:** the code-hash pins read `executable()`, which resolves a Protocol 28
+  executable reference, so a code swap behind a shared reference shows as a changed hash and pays nothing (test
+  `row06_pool_code_change_is_refused`). It is hardening; the freeze-first mechanism itself needs no 2026 feature.
+
+How it sits next to Decoy, Peira, Breachproof and HoneyPause: [how it compares](#how-it-compares).
+
 ## See it in 2 minutes
 
-- **Live site: [aaronegeorge.github.io/break-glass](https://aaronegeorge.github.io/break-glass/)** (GitHub Pages,
-  built from `site/` by `.github/workflows/pages.yml`): the docs for the SDK and the CLI (quick start, install, protect
-  a pool, report a bug, SDK and CLI reference, contracts, security), and the playground at
-  [/break-glass/demo/](https://aaronegeorge.github.io/break-glass/demo/). The playground opens on a recorded run; "Run live on testnet"
-  and "Freeze and claim, live" on the two cards repeat it with throwaway keys made in your browser.
+- **Live site: [https://aaronegeorge.github.io/break-glass/](https://aaronegeorge.github.io/break-glass/) (docs) ·
+  [/demo/](https://aaronegeorge.github.io/break-glass/demo/) (playground)** (GitHub Pages, built from `site/` by
+  `.github/workflows/pages.yml`): the docs for the SDK and the CLI (quick start, install, protect a pool, report a
+  bug, SDK and CLI reference, contracts, security), and the playground. The playground opens on a recorded run; "Run
+  live on testnet" and "Freeze and claim, live" on the two cards repeat it with throwaway keys made in your browser.
+- **Install the SDK and the CLI** (one package, `break-glass` 0.1.0): from the GitHub Release,
+  `npm install https://github.com/AaroneGeorge/break-glass/releases/download/v0.1.0/break-glass-0.1.0.tgz`; or
+  `npm install break-glass` (once published to npm); or build it from the repository
+  ([install options](docs/cli.md)).
 - **Offline replay:** press "Watch the 15 s recorded replay" in the playground: no network, no keys. Locally:
   `cd site && npm ci && npm run dev`, then open `http://127.0.0.1:5173/break-glass/demo/` (the docs are at
   `/break-glass/`).
@@ -291,10 +309,31 @@ bounty and halts a contract when independently written versions disagree. MakerD
 [Veil](https://dorahacks.io/buidl/46240) and [Validus](https://github.com/ola196/validus-protocol) pay on a
 zero-knowledge proof of an exploit.
 
-What we add, and did not find in those (our search was not exhaustive), is one mechanism: **freeze first**. The finder
-freezes the pool before showing the attack, and the freeze is lifted only inside the throwaway run. The rest is
-evidence and hardening. Stellar's CAP-77 Quorum Freeze and monitoring such as Blockaid work at other layers
+What we add, and did not find in those (our search was not exhaustive), is one mechanism, freeze first: see
+[what is new](#what-is-new). Stellar's CAP-77 Quorum Freeze and monitoring such as Blockaid work at other layers
 ([how they fit](docs/incidents.md#next-to-stellars-2026-security-work)). More: [docs/prior-art.md](docs/prior-art.md).
+
+## How it compares
+
+Three entries in this hackathon also pay for a proven exploit on Stellar; HoneyPause and ProofOfHack did it earlier,
+outside Stellar. Each row says only what that project's own README says (follow the link); the Break Glass row cites
+our evidence.
+
+| | When the pool freezes | How the exploit is proven | Copiers and front-running | Payout | Testnet evidence |
+|---|---|---|---|---|---|
+| **Break Glass** | At the arm, before the reveal: a bond and a hash freeze one pool through its own pause role | The revealed exploit runs against the live pool inside a Sandbox frame that always fails, so it is rolled back; only the measured loss survives | The pool is frozen before the attack is public. Measured: finder 16, thief 0 with the arm; 8 and 8 without ([race evidence](deployments/evidence/race-2026-12-26.json)) | `bounty × min(loss, full_at) / full_at` from escrow; the bond comes back | [Canonical run](#canonical-run), [attack report](docs/attack-report.md) |
+| **[Decoy](https://github.com/capinhoooo/decoy)** | On a paid claim: the shared CAP-85 tag is repointed to a frozen build, so every pool in the fleet stops swaps and deposits while withdrawals stay open. A permissionless keeper also freezes the fleet after a drain with no claim | The exploit runs for real against a funded decoy pool in the claim; the decoy must fall and no production pool may move. Anonymous claims by a zero-knowledge proof, on a separate fleet | Commit and reveal, first committer per Wasm hash. Its README adds: "A copier who rewrites the Wasm bytes and wins the apply order inside one ledger can still race." | The bounty the protocol sets, paid in the claim transaction | Claim, freeze, patch and refusals on testnet, every transaction in its `proofs/testnet.json` |
+| **[Peira](https://github.com/pextacy/peira)** | No freeze step in its README | The arena runs the revealed attack on a fresh copy of the contract, with play money, and checks the sponsor's rule | Seal a fingerprint, strike in a later ledger; once an attack is paid, that bounty closes. Its limits add that a failed strike shows the attack too | The posted reward, in the same transaction, if the rule breaks | Paid strikes on testnet, each linked in its README |
+| **[Breachproof](https://github.com/ETIM-PAUL/BreachProof)** | On a paying claim, if the target names the bounty contract as its guardian | A RISC Zero zkVM proof (Groth16) of the exploit, run against a snapshot of the target's ledger state, verified on Soroban | The exploit calls are never published; the payout goes to the hunter named in the proof; duplicate claims are blocked | Scaled by the proven damage, in tiers; the rest returns to the protocol | A real proof verified, the hunter paid, the vault paused (its v1); its README says `main` now carries a v2 built after the hackathon deadline |
+| **[HoneyPause](https://github.com/merklejerk/honeypause)** (Ethereum) | In the claim, once the exploit is proven | The exploit runs in a call frame that is reverted, between two checks by the project's verifier | Its README tells the whitehat to send the claim through a private mempool on Ethereum mainnet | The registered bounty, paid by the project's payer contract | A Sepolia deployment; the mainnet address is "TBD" |
+| **[ProofOfHack](https://github.com/gzeoneth/ProofOfHack)** (2023) | An emergency action, such as a pause, when the hack condition is met | The payload runs on chain and reverts with "success" or "fail" by the protocol's hack condition | Not discussed as a risk; its README lists a searcher who front-runs a hacker to secure a protocol as a use case | Can include a payout to the whitehat | Goerli transactions, linked in its README |
+
+Where others are ahead: Decoy stops a whole fleet with one call and offers anonymous claims, and it builds on more of
+Stellar's 2026 features; Break Glass freezes one pool through that pool's own pause role. Breachproof never publishes
+the exploit; a paid Break Glass claim does. Decoy, Peira and Breachproof freeze, if at all, only on a proven claim
+(Decoy also after a drain); on Break Glass anyone with the deposit can freeze a pool, within the arm budget, which is
+the cost of freezing first ([limits](#limits)). Older designs: [prior art](#prior-art); more detail:
+[docs/prior-art.md](docs/prior-art.md#how-it-compares).
 
 ## What is mocked
 

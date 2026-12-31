@@ -4,7 +4,13 @@ The Break Glass client for Stellar testnet: claims (sealed and freeze-first), pr
 checks for the Break Glass contracts. The core (`break-glass`) is browser-safe; `break-glass/node` adds
 the Node helpers (keys, deployment, keepalive keys).
 
-From npm:
+From the [v0.1.0 GitHub Release](https://github.com/AaroneGeorge/break-glass/releases/tag/v0.1.0):
+
+```sh
+npm install https://github.com/AaroneGeorge/break-glass/releases/download/v0.1.0/break-glass-0.1.0.tgz
+```
+
+From npm (once published to npm):
 
 ```sh
 npm install break-glass
@@ -36,7 +42,8 @@ The package ships the CLI (`cli/src/bg.ts`, run as `cli/bg` in the repository) a
 
 ```sh
 mkdir try && cd try && npm init -y
-npm install break-glass                              # or a tarball packed in the repository's sdk/: npm install /path/to/break-glass-0.1.0.tgz
+npm install https://github.com/AaroneGeorge/break-glass/releases/download/v0.1.0/break-glass-0.1.0.tgz
+# or: npm install break-glass (once published to npm), or a tarball packed in sdk/: npm install /path/to/break-glass-0.1.0.tgz
 npx break-glass --help
 npx break-glass health                               # the deployment's contracts are live
 npx break-glass list --pairs                         # spare pairs to try a claim on

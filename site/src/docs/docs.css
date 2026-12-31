@@ -75,6 +75,9 @@ a:hover { text-decoration: underline; }
 .md tr:nth-child(2n) td { background: #fbfcfd; }
 .md td code { white-space: nowrap; }
 .md td.wrap code { white-space: normal; }
+.md table.compare { width: 100%; }
+.md table.compare th, .md table.compare td { min-width: 8em; }
+.md table.compare td code { white-space: normal; }
 .md .note { border-left: 4px solid var(--note-line); background: var(--note-bg); padding: 10px 16px; border-radius: 0 6px 6px 0; }
 .md .note.warn { border-color: var(--warn-line); background: var(--warn-bg); }
 .md .note > :last-child { margin-bottom: 0; }
