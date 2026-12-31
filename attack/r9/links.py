@@ -3,8 +3,9 @@
 
   python3 attack/r9/links.py --repo . [--submission FILE] [--rendered FILE] [--ref REV] [--no-deep] [--no-red]
 
-Judge-facing (must): README.md, site/index.html, SECURITY.md, the DoraHacks text and the rendered page (any text or
-HTML dump of it; its URLs are read with a pattern). Deep docs (nice): docs/**/*.md.
+Judge-facing (must): README.md, the site's pages (the docs: site/index.html and site/<page>/index.html; the live demo:
+site/demo/index.html), SECURITY.md, the DoraHacks text and the rendered page (any text or HTML dump of the demo; its
+URLs are read with a pattern). Deep docs (nice): docs/**/*.md.
 - relative links name a file tracked at --ref (default HEAD) and, with #anchor, a heading (GitHub's slugs) or an id;
 - images exist and are tracked;
 - external links answer 200 after redirects (two tries, 20 s each); 403 or 429 is INCONCLUSIVE;
@@ -269,13 +270,14 @@ def main():
                   f"a README copy with a missing file, a TODO link and a bad anchor: {len(caught)} of 3 caught")
 
     judge = []
-    for p in ("README.md", "site/index.html", "SECURITY.md"):
+    pages = sorted(f for f in git(repo, "ls-files", "site").split("\n") if re.fullmatch(r"site/(?:[\w-]+/)?index\.html", f))
+    for p in ("README.md", *pages, "SECURITY.md"):
         if os.path.isfile(os.path.join(repo, p)):
             judge.append((p, rd(p), p))
     if a.submission and os.path.isfile(a.submission):
         judge.append(("submission:" + os.path.basename(a.submission), open(a.submission).read(), "README.md"))
     if a.rendered and os.path.isfile(a.rendered):
-        judge.append(("rendered:" + os.path.basename(a.rendered), open(a.rendered).read(), "site/index.html"))
+        judge.append(("rendered:" + os.path.basename(a.rendered), open(a.rendered).read(), "site/demo/index.html"))
     res = check(repo, a.ref, judge)
     ev = evid_path("r37-judge.json")
     json.dump(res, open(ev, "w"), indent=1)

@@ -5,7 +5,8 @@
                                     [--since b731b49] [--no-red]
 
 Reads the current files every run (nothing about the page is fixed here). Word rules: attack/r9/forbidden.json.
-Prose (Markdown, HTML, the DoraHacks text, the rendered page) is read whole; source files under site/src, sdk/src,
+Prose (Markdown, HTML, the DoraHacks text, the rendered page) is read whole; the site's HTML is every page: the docs
+(site/index.html and site/<page>/index.html) and the live demo (site/demo/index.html), as source and as built; source files under site/src, sdk/src,
 cli/src and scripts, and the built JS, only for their comments and string literals. Commit messages, authors and
 trailers since --since are read from git. Red control first: "detects attacks" planted in a copy of README must fail.
 """
@@ -86,6 +87,12 @@ class Doc:
         return self.text.count("\n", 0, off) + 1
 
 
+def SITE_PAGES(files):
+    """The site's pages among tracked files: site/index.html (the docs' home), site/<page>/index.html (the other docs
+    pages and the live demo, site/demo/index.html)."""
+    return sorted(f for f in files if re.fullmatch(r"site/(?:[\w-]+/)?index\.html", f))
+
+
 def collect(repo, a):
     files = tracked(repo)
     docs = []
@@ -103,7 +110,7 @@ def collect(repo, a):
         else:
             docs.append(Doc(rel, text))
 
-    prose = ["README.md", "SECURITY.md", "site/index.html", "site/README.md", "sdk/README.md"]
+    prose = ["README.md", "SECURITY.md", *SITE_PAGES(files), "site/README.md", "sdk/README.md"]
     prose += sorted(f for f in files if (f.startswith("docs/") and f.endswith(".md")) or re.fullmatch(r"site/[^/]+\.md", f))
     for f in dict.fromkeys(prose):
         if f in files:
@@ -115,13 +122,13 @@ def collect(repo, a):
         add_file("film/cards.mjs", "code")
     # the built site as it would be served
     dist = a.dist or os.path.join(repo, "site", "dist")
-    if os.path.isfile(os.path.join(dist, "index.html")):
-        t = open(os.path.join(dist, "index.html"), encoding="utf-8").read()
-        docs.append(Doc("site/dist/index.html", t, [(0, html_text(t))], "html"))
+    for page in sorted(glob.glob(os.path.join(dist, "index.html")) + glob.glob(os.path.join(dist, "*", "index.html"))):
+        t = open(page, encoding="utf-8").read()
+        docs.append(Doc("site/dist/" + os.path.relpath(page, dist), t, [(0, html_text(t))], "html"))
     for js in sorted(glob.glob(os.path.join(dist, "assets", "*.js"))):
         t = open(js, encoding="utf-8", errors="replace").read()
-        # the bundled Stellar SDK is third-party code: only the page's own module is linted
-        if os.path.basename(js).startswith("main-"):
+        # the bundled Stellar SDK is third-party code: only the pages' own modules are linted (the demo's, the docs')
+        if os.path.basename(js).startswith(("main-", "docs-")):
             docs.append(Doc("site/dist/assets/" + os.path.basename(js), t, js_strings_and_comments(t), "code"))
     for label, p in (("submission", a.submission), ("video-script", a.video_script), ("rendered", a.rendered)):
         if p and os.path.isfile(p):
@@ -196,18 +203,27 @@ def required(docs, rules, repo):
     for d in docs:
         key = d.name.split(":")[0] if ":" in d.name else d.name
         by.setdefault(key, []).append(d)
-    site = [d for d in docs if d.name in ("site/index.html", "site/dist/index.html") or d.name.startswith(("site/src/", "rendered:"))]
+    page = re.compile(r"site/(?:dist/)?(?:[\w-]+/)?index\.html$")
+    site = [d for d in docs if page.match(d.name) or d.name.startswith(("site/src/", "rendered:"))]
     site_text = "\n".join(p for d in site for _, p in d.pieces)
-    first = [d for d in docs if d.name == "site/index.html"]
+    # the first screens: the docs' home (the site's root) and the live demo (the replay); each must hold the text
+    first = [d for d in docs if d.name in ("site/index.html", "site/demo/index.html")]
     first_text = "\n".join(p for d in first for _, p in d.pieces)
-    raw_index = first[0].text if first else ""
+    demo = [d for d in docs if d.name == "site/demo/index.html"]
+    raw_index = demo[0].text if demo else ""
     buttons = " ".join(html_text(b) for b in re.findall(r"<button\b.*?</button>", raw_index, re.S | re.I))
     out = []
     for r in rules["required"]:
         flags = re.I if "i" in r.get("flags", "") else 0
         w = r["where"]
         if w == "first-screen":
-            hay = first_text
+            texts = ["\n".join(p for _, p in d.pieces) for d in first]
+            if not texts:
+                out.append((r["id"], None, "no text read for first-screen"))
+                continue
+            ok = all(re.search(r["re"], t, flags) for t in texts)
+            out.append((r["id"], ok, "site/index.html and site/demo/index.html" if ok else "missing in " + ", ".join(d.name for d, t in zip(first, texts) if not re.search(r["re"], t, flags))))
+            continue
         elif w == "first-screen-button":
             hay = buttons
         elif w == "site":
@@ -226,7 +242,7 @@ def required(docs, rules, repo):
         before = first_text[max(0, m.start() - 60):m.start()]
         if m.group(2) != "TUSDC" and not re.search(r"\btest\b", before, re.I):
             bad.append(" ".join(first_text[max(0, m.start() - 30):m.end()].split()))
-    out.append(("test-beside-amounts", not bad, "; ".join(bad[:5]) or "site/index.html"))
+    out.append(("test-beside-amounts", not bad, "; ".join(bad[:5]) or "site/index.html, site/demo/index.html"))
     # "before the bug is public" only where the same text says "when a finder freezes first"
     for d in docs:
         if d.kind == "code":

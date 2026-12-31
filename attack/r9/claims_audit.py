@@ -4,8 +4,11 @@
   python3 attack/r9/claims_audit.py --repo . [--submission FILE] [--rendered FILE] [--dist DIR]
                                     [--gate0 RUN_DIR] [--counts FILE] [--no-net] [--no-red]
 
-Sources, read as they are at run time: README.md, site/index.html, the built site (DIR/index.html, and from
+Sources, read as they are at run time: README.md, the site's pages (site/index.html and every site/*/index.html: the
+docs pages, and the live demo at site/demo/index.html), the built site (the same pages under DIR, and from
 DIR/assets/main-*.js only ids and hashes), the DoraHacks text, and the rendered page text (row 40's dump).
+The demo was site/index.html until the docs took the site's root: ledger entries written for site/index.html cover
+site/demo/index.html too (ledger_for), and the SDF strip is read from the demo.
 Evidence set: every value in deployments/*.json and deployments/evidence/*.json (plus any signed extra in
 attack/r9/claims.json). The ledger (claims.json) backs what the evidence set cannot: derived, doc, external,
 not-a-claim. Classes (ATTACK-R9.md row 35): A transaction hash, A2 Wasm hash, A3 commit, B contract or account id,
@@ -141,16 +144,28 @@ def strip_html(src):
     return H.unescape(text)
 
 
+def site_pages(root):
+    """The site's pages under `root` (site/ or a build): index.html and every <folder>/index.html, docs and demo."""
+    if not os.path.isdir(root):
+        return []
+    pages = ["index.html"] if os.path.isfile(os.path.join(root, "index.html")) else []
+    for d in sorted(os.listdir(root)):
+        if d not in ("node_modules", "dist", "dist-fixture", "test-results", "public", "src", "tests", "tools", "e0", "smoke-runs") \
+                and os.path.isfile(os.path.join(root, d, "index.html")):
+            pages.append(f"{d}/index.html")
+    return pages
+
+
 def read_sources(repo, a, override=None):
     """{name: text}. `override` replaces a source's text (red control)."""
     src = {}
     rd = lambda p: open(p, encoding="utf-8", errors="replace").read()
     src["README.md"] = rd(os.path.join(repo, "README.md"))
-    if os.path.isfile(os.path.join(repo, "site", "index.html")):
-        src["site/index.html"] = strip_html(rd(os.path.join(repo, "site", "index.html")))
     dist = a.dist or os.path.join(repo, "site", "dist")
-    if os.path.isfile(os.path.join(dist, "index.html")):
-        src["site/dist/index.html"] = strip_html(rd(os.path.join(dist, "index.html")))
+    for page in site_pages(os.path.join(repo, "site")):
+        src["site/" + page] = strip_html(rd(os.path.join(repo, "site", page)))
+    for page in site_pages(dist):
+        src["site/dist/" + page] = strip_html(rd(os.path.join(dist, page)))
     for js in sorted(glob.glob(os.path.join(dist, "assets", "main-*.js"))):
         t = rd(js)
         ids = re.findall(r"\b[0-9a-f]{64}\b|\b[CG][A-Z2-7]{55}\b", t)
@@ -499,8 +514,9 @@ def audit(repo, a, ledger_cfg, override=None, net=True):
         e["_used"] = 0
 
     def ledger_for(t):
-        # the built page is the same page: an entry for site/index.html covers site/dist/index.html
-        tw = t["where"].replace("site/dist/index.html", "site/index.html")
+        # the built page is the same page: an entry for site/index.html covers site/dist/index.html; the demo was
+        # site/index.html when the ledger was written, so those entries cover site/demo/index.html (and its build)
+        tw = re.sub(r"^site/dist/(?=(?:[\w-]+/)?index\.html:)", "site/", t["where"]).replace("site/demo/index.html:", "site/index.html:")
         for e in ledger:
             w = e["where"]
             if e["token"] == t["token"] and (w == "*" or tw.startswith(w + ":") or tw == w):
@@ -925,7 +941,7 @@ def sdf_strip(repo, src, url_hint):
         if l.startswith("| **") and len(c) >= 2:
             std_rows.append((set(re.findall(r"[a-z]{4,}", norm(c[0]))), c[1]))
     out = []
-    for name in ("README.md", "site/index.html", "submission"):
+    for name in ("README.md", "site/demo/index.html", "submission"):
         text = src.get(name, "")
         m = re.search(r"SDF asks \| Break Glass does, partly \|?\s*\n(.*?)(?:\n\s*\n|$)", text, re.S)
         if not m:

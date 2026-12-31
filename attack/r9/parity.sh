@@ -8,7 +8,8 @@
 #   difference is test-only and listed;
 # - the remote's default branch is FINAL and the working tree is clean;
 # - a clean `npm ci && npm run build` of site/ at FINAL (or --dist, a build made that way) serves byte for byte what
-#   the live URL serves: index.html, every file under assets/, exploit_comet.wasm, and _headers as response headers;
+#   the live URL serves: every page (index.html, the docs pages and demo/index.html), every file under assets/,
+#   exploit_comet.wasm, and _headers as response headers;
 # - the attack run, commit and counts that SECURITY.md, README and the site state equal docs/attack-report.md's header.
 # Red control first: the same comparisons with one planted change (a suite file differs, a served file differs)
 # must fail.
@@ -42,14 +43,14 @@ compare_dirs() {
   local d=$1 u=$2 o=$3
   : >"$o"
   local f
-  for f in index.html exploit_comet.wasm $(cd "$d" && find assets -type f | sort); do
+  for f in index.html $(cd "$d" && find . -mindepth 2 -maxdepth 2 -name index.html | sed 's|^\./||' | sort) exploit_comet.wasm $(cd "$d" && find assets -type f | sort); do
     local want got
     want=$(sha256sum "$d/$f" | cut -d' ' -f1)
     got=$(curl -fsSL -m 30 "$u/$f" 2>/dev/null | sha256sum | cut -d' ' -f1) || got=missing
     [ "$want" = "$got" ] || echo "$f: built $want, served $got" >>"$o"
   done
-  # the live index.html names only assets the build made
-  curl -fsSL -m 30 "$u/" 2>/dev/null | grep -oE 'assets/[^"]+' | sort -u | while read -r a; do
+  # the live index.html and the live demo (demo/) name only assets the build made
+  { curl -fsSL -m 30 "$u/" 2>/dev/null; curl -fsSL -m 30 "$u/demo/" 2>/dev/null; } | grep -oE 'assets/[^"]+' | sort -u | while read -r a; do
     [ -f "$d/$a" ] || echo "$a: served by the live page, not in the build" >>"$o"
   done
 }
@@ -166,7 +167,9 @@ if not m or not r:
     print("FAIL no header in docs/attack-report.md"); sys.exit()
 run, commit = m.group(1), m.group(2)
 probs, seen = [], 0
-for f in ("SECURITY.md", "README.md", "site/index.html"):
+pages = sorted(p for p in subprocess.run(["git", "-C", repo, "ls-tree", "-r", "--name-only", F, "site"], capture_output=True, text=True).stdout.split()
+               if re.fullmatch(r"site/(?:[\w-]+/)?index\.html", p))
+for f in ("SECURITY.md", "README.md", *pages):
     t = " ".join(show(f).split())
     for x in re.findall(r"(?:[Aa]ttack run|last run is run|[Rr]un) (\d+)(?= on commit| \(commit|,)", t):
         seen += 1

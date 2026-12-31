@@ -5,8 +5,9 @@
 #
 # 1. The site built as deploy-pages.sh builds it (vite build, same config) into scratch, then attack/r9/csp_check.py
 #    on that build: red control first (a copy with planted violations must FAIL each check), then the policy words of
-#    _headers, index.html (no inline script or style, no on*= or style=), the bundle (no outside font, script or
-#    style host, no source map); and the live URL's headers and files (the live result holds for the bytes it serves).
+#    _headers, every page (index.html, the docs pages, demo/index.html: no inline script or style, no on*= or
+#    style=), the bundle (no outside font, script or style host, no source map); and the live URL's headers and files
+#    (the live result holds for the bytes it serves).
 # 2. site/tests/r9-csp.spec.ts with tests/r9-web.config.ts: the preview sends the same headers; the page loads and
 #    replays with no CSP report and nothing from another host; no source map served; the policy is enforced (inline
 #    script, eval, a script from another host, style=, framing); its red control weakens the policy in transit.

@@ -10,12 +10,14 @@
              img-src 'self' data:, object-src from default-src, frame-ancestors 'none', base-uri 'self',
              form-action 'none'; plus X-Content-Type-Options nosniff, Referrer-Policy no-referrer and a
              Permissions-Policy that turns off camera, microphone, geolocation and payment
-  page       index.html has no inline script, no <style>, no on*= attribute, no style= attribute, and every src or
-             href it loads (script, stylesheet, preload, icon) is on the page's own origin (or a data: icon)
+  page       every page (index.html, the docs' home, and each <folder>/index.html: the other docs pages and the live
+             demo, demo/index.html) has no inline script, no <style>, no on*= attribute, no style= attribute, and
+             every src or href it loads (script, stylesheet, preload, icon) is on the page's own origin (or a data: icon)
   bundle     no file in assets/ names a font, script or style host (Google Fonts, jsDelivr, unpkg, cdnjs, Typekit,
              any http(s) url() or @import in CSS), no source map file and no sourceMappingURL comment
---url URL: the live host's / headers against --headers, its index.html through the page checks, and each asset it
-  names: no source map served beside it (asset + ".map" is not a source map). The bundle name is noted.
+--url URL: the live host's / headers against --headers, its index.html and demo/index.html through the page checks,
+  and each asset they name: no source map served beside it (asset + ".map" is not a source map). The bundle name is
+  noted.
 --red: first, a copy of DIR with one planted violation per check (an 'unsafe-inline' in the policy, an inline
   script, an onclick=, a style=, a Google Fonts link, a .map file and a sourceMappingURL) must make each check FAIL;
   then the real checks run.
@@ -177,8 +179,9 @@ def check_dist(rows, dist, want, sub_prefix="", quiet=False):
     pp = [] if got == want else [f"dist/_headers differs from public/_headers: {sorted(set(got.items()) ^ set(want.items()))[:2]}"]
     pp += policy_problems(got)
     res["policy"] = pp
-    idx = os.path.join(dist, "index.html")
-    res["page"] = page_problems(open(idx, encoding="utf-8").read())[0] if os.path.isfile(idx) else ["no index.html"]
+    pages = [p for p in ["index.html"] + sorted(f"{d}/index.html" for d in os.listdir(dist)) if os.path.isfile(os.path.join(dist, p))]
+    res["page"] = [f"{p}: {x}" for p in pages for x in page_problems(open(os.path.join(dist, p), encoding="utf-8").read())[0]] \
+        if "index.html" in pages else ["no index.html"]
     res["bundle"] = bundle_problems(dist)
     if not quiet:
         ev = evid_path("r43-dist.txt")
@@ -187,7 +190,7 @@ def check_dist(rows, dist, want, sub_prefix="", quiet=False):
                 f.write(f"{k}: {len(v)} problems\n" + "".join(f"  {x}\n" for x in v))
         notes = {
             "policy": "the /* block equals public/_headers; CSP self-only for scripts, styles and fonts, no unsafe-inline/eval, frame-ancestors 'none', base-uri, form-action; nosniff, no-referrer, permissions off",
-            "page": "index.html: no inline script or style, no on*= or style= attribute, every script and stylesheet on the page's own origin",
+            "page": f"{len(pages)} pages (index.html, the docs pages, demo/index.html): no inline script or style, no on*= or style= attribute, every script and stylesheet on the page's own origin",
             "bundle": "no font, script or style host named in the bundle, no url()/@import to another host, no source map",
         }
         for k, v in res.items():
@@ -259,7 +262,18 @@ def check_live(rows, url, want, dist):
     text = body.decode("utf-8", "replace")
     pp, loads = page_problems(text)
     live_js = sorted(set(re.findall(r"assets/[\w.-]+\.(?:js|css)", text)))
-    built = sorted(set(re.findall(r"assets/[\w.-]+\.(?:js|css)", open(os.path.join(dist, "index.html")).read()))) if dist else []
+    # the live demo has its own page since the docs took the root; an older deploy answers it with the root page
+    try:
+        sd, _, bd = fetch(url + "demo/")
+        log.append(f"GET {url}demo/ -> {sd}")
+        if sd == 200:
+            pp += [f"demo/: {x}" for x in page_problems(bd.decode("utf-8", "replace"))[0]]
+            text_demo = bd.decode("utf-8", "replace")
+            live_js = sorted(set(live_js) | set(re.findall(r"assets/[\w.-]+\.(?:js|css)", text_demo)))
+    except Exception as e:  # network cause: noted, the root page's result stands
+        log.append(f"GET {url}demo/ failed: {e}")
+    built = sorted(set(re.findall(r"assets/[\w.-]+\.(?:js|css)", open(os.path.join(dist, "index.html")).read()))
+                   | set(re.findall(r"assets/[\w.-]+\.(?:js|css)", open(os.path.join(dist, "demo", "index.html")).read() if os.path.isfile(os.path.join(dist, "demo", "index.html")) else ""))) if dist else []
     maps = []
     for a in live_js:
         s, h2, b = fetch(url + a + ".map")
@@ -275,7 +289,7 @@ def check_live(rows, url, want, dist):
     with open(ev, "w") as f:
         f.write("\n".join(log) + f"\nlive bundle: {live_js}\nbuilt bundle: {built}\n")
     rows.emit("live-page", "FAIL" if pp or maps else "PASS", redact(ev),
-              "; ".join(pp + maps)[:300] if pp or maps else f"live index.html: no inline script or style, no on*= or style=, every script on its own origin; {len(live_js)} assets, no source map")
+              "; ".join(pp + maps)[:300] if pp or maps else f"live index.html and demo/: no inline script or style, no on*= or style=, every script on its own origin; {len(live_js)} assets, no source map")
     same = live_js == built
     rows.emit("live-bundle", "PASS" if same else "INCONCLUSIVE", redact(ev),
               f"the live host serves {', '.join(live_js)}" + ("" if same else f"; this build makes {', '.join(built)}: the live site is an older build (row 38 decides; row 43's live result holds for those bytes only, re-run after the redeploy)"),

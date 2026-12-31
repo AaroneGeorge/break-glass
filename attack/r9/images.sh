@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Row 51, images match the site: docs/img/first-screen.png and docs/img/replay.gif were committed after the last
-# commit that touched the page (site/index.html, site/src/style.css, site/src/main.ts); the PNG is 1366 pixels wide;
-# README references both. Reads git and the files as they are at the commit checked out.
+# commit that touched the pages: the docs' home, the site's first screen (site/index.html, site/src/docs/docs.css),
+# and the live demo the replay shows (site/demo/index.html, site/src/style.css, site/src/main.ts); the PNG is 1366
+# pixels wide; README references both. Reads git and the files as they are at the commit checked out.
 #
 #   attack/r9/images.sh [--repo DIR] [--no-red]
 #
@@ -21,7 +22,7 @@ repo=$(cd "$repo" && pwd)
 evid=${R9_EVID:-$repo/target/r9}
 mkdir -p "$evid"
 emit() { "$here/emit.sh" 51 "$1" false "$2" "$3" "$4"; }
-PAGE=(site/index.html site/src/style.css site/src/main.ts)
+PAGE=(site/index.html site/src/docs/docs.css site/demo/index.html site/src/style.css site/src/main.ts)
 
 png_width() { python3 -c 'import struct,sys; d=open(sys.argv[1],"rb").read(24); print(struct.unpack(">I", d[16:20])[0] if d[:8]==b"\x89PNG\r\n\x1a\n" else 0)' "$1"; }
 

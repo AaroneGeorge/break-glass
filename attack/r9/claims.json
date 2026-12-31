@@ -346,6 +346,27 @@
       "source": "(({deployments/evidence/race-2026-12-26.json:baseline.trials[0].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[0].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[1].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[1].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[2].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[2].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[3].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[3].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[4].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[4].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[5].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[5].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[6].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[6].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[7].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[7].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[8].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[8].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[9].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[9].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[10].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[10].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[11].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[11].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[12].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[12].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[13].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[13].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[14].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[14].thief.ledger}) + ({deployments/evidence/race-2026-12-26.json:baseline.trials[15].claim.ledger} == {deployments/evidence/race-2026-12-26.json:baseline.trials[15].thief.ledger}), {deployments/evidence/race-2026-12-26.json:baseline.trials})",
       "note": "written by site/src/races.ts: '15 of 16 pairs landed in the same ledger' (plain sealed claim, 26 Dec): the trials whose claim and thief transactions carry the same ledger number, counted trial by trial, over the number of trials; all 32 ledger numbers equal Horizon's (checked 29 Dec)",
       "signed": "2026-12-29"
+    },
+    {
+      "token": "2 min",
+      "where": "site/quick-start/index.html",
+      "kind": "not-a-claim",
+      "source": "",
+      "reason": "the same round time estimate of ./run.sh as README's run table ('about 2 min', warm cache), on the docs' Quick start page"
+    },
+    {
+      "token": "2.5 min",
+      "where": "site/quick-start/index.html",
+      "kind": "not-a-claim",
+      "source": "",
+      "reason": "the same round time estimate of ./run.sh --prebuilt from a fresh clone as README's run table ('about 2.5 min'), on the docs' Quick start page"
+    },
+    {
+      "token": "5 minutes",
+      "where": "site/cli/index.html",
+      "kind": "not-a-claim",
+      "source": "",
+      "reason": "the CLI's own --help, shown verbatim on the CLI reference page: watch --from defaults to the latest ledger minus 60, 'about 5 minutes' at about 5 s a ledger"
     }
   ]
 }
