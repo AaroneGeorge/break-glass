@@ -1,0 +1,65 @@
+== SDK: install, build, unit tests (1 s)
+⠙....................
+....................
+....................
+...........
+== story on testnet (26 s)
+RPC https://soroban-testnet.stellar.org; keys from the stellar CLI (bg-* identities)
+== prebuilt Wasm: fetching 12 files by sha256 from testnet
+   fetched registry (39301 B, sha256 c255d34c90c6...)
+   fetched sandbox (7144 B, sha256 06882a17a70a...)
+   fetched guard (11298 B, sha256 99c85e89a3b6...)
+   fetched launcher (780 B, sha256 7a695e7ff929...)
+   fetched kit_factory (5018 B, sha256 f201cc58ddb3...)
+   fetched cometkit (13893 B, sha256 5bed8e7dbf17...)
+   fetched verifier_comet (8968 B, sha256 3d9c49adb3fc...)
+   fetched runner (674 B, sha256 0452a6773514...)
+   fetched exploit_comet (2772 B, sha256 1c467c4045b1...)
+   fetched exploit_comet_one_round (2749 B, sha256 5032844414c2...)
+   fetched exploit_harmless (375 B, sha256 2e03990150e0...)
+   fetched comet_ef4cbfad (28994 B, sha256 d851d8f9b0e4...)
+== stack: tokens, code, Launcher, KitFactory, kit, CometKit, Runner
+   sac    owner     deploy SAC TUSDC                                           ok                                               f8ecd697fc 2.8 s
+   sac    owner     deploy SAC TBLND                                           ok                                               44c101abee 4.4 s
+   deploy owner     deploy Launcher                                            ok                                               11084d3d77 6.8 s
+   deploy owner     deploy KitFactory                                          ok                                               e4d240d068 4.4 s
+   kit    owner     factory.deploy_kit(owner)                                  ok                                               da8831ef23 5.2 s
+   deploy owner     deploy CometKit                                            ok                                               a3086ad655 5.2 s
+   deploy owner     deploy Runner                                              ok                                               ac3960d515 4.4 s
+   fund   owner     fund exploit_comet's in-claim address with 2,000 TUSDC     ok                                               07e62add9a 4.5 s
+   fund   owner     fund exploit_comet_one_round's in-claim address with 2,000 ok                                               bc4f766fd6 4.4 s
+== comet: the August attack, for real, on an unprotected twin
+   pair   owner     cometkit.spawn_pair (protected pool + twin)                ok                                               d122f1aded 5.6 s
+   pair   owner     fund twinSalt (2,000 TUSDC at the Runner's address)        ok                                               3605b64a90 4.4 s
+   pair   owner     fund stealSalt (2,000 TUSDC)                               ok                                               a4a804b9df 5.2 s
+   twin   thief     runner.run(exploit_comet, twin) FOR REAL                   ok                                               56632f5a75 4.8 s
+   PASS twin drained for real (TUSDC falls, TBLND unchanged): TUSDC 1000 -> 885.443047 (-114.556953), TBLND 100000
+   PASS the thief is ahead: +114.556953 TUSDC
+== protect: freeze first, prove inside the freeze
+   PASS probe (simulated, nothing sent) proves the loss: Error(Contract, #100241): Paid 12.05 XLM for a 2.41% loss; the pool is frozen. The same attack run against the frozen pool took nothing: the freeze blocks it.
+   PASS before the freeze the thief's run simulates fine (it would drain the pool): signed, held back
+   arm    finder    registry.arm(finder, P, commitment)  [bond 5 XLM, freeze n ok                                               a25a2f678d 3.6 s
+   PASS arm froze the pool at once (Comet's own set_freeze_status): swap simulation: Error(Contract, #14)
+   PASS arm took the bond: 5 XLM
+   claim  finder    registry.claim_armed(payee = whitehat, padded)             ok                                               c3b4ee481a 5.1 s
+   PASS paid by loss: Paid(bounty x loss / full_at), frozen: Paid 12.05 XLM for a 2.41% loss; the pool is frozen. The same attack run against the frozen pool took nothing: the freeze blocks it.
+   PASS the claim proves the same loss the probe simulated: 241 bps
+   PASS claimed event: kind Armed, code 100000 + loss, paid, frozen: code 100241, paid 12.05, frozen true
+   PASS freeze check: the same attack against the frozen pool took nothing (freeze_blocks true): outcome true, event true, probe true (freeze check code 1002)
+   PASS disarmed event: Proven, bond back to the finder: Proven, 5 XLM to finder
+   PASS the payee received exactly the payout: +12.05 XLM
+   PASS the finder got the bond back (paid only fees): fees 0.0445588 XLM
+   PASS protected pool's balances unchanged (the drain ran only in the erased frame): TUSDC 1000, TBLND 100000
+   PASS still frozen after the claim: swap simulation: #14
+   PASS write-byte pad applied to the claim: simulated 2832 B + pad 4240 B
+   steal  thief     runner.run(exploit_comet, P) after the freeze (pre-signed) REFUSED failed on-chain (txFailed: trapped): Err bbcc859e21 21.5 s
+   PASS the thief is refused with Comet's error: on-chain: failed on-chain (txFailed: trapped): Error(Contract, #14); simulation: Error(Contract, #14)
+   PASS pool still unchanged after the thief: TUSDC 1000
+== oneround: the one-round attack pays a different amount
+   pool2  owner     cometkit.spawn (protected pool)                            ok                                               3e6f59bafa 3.7 s
+   arm2   finder    registry.arm(finder, Q, commitment of the one-round attack ok                                               91ee85a26c 6.8 s
+   claim2 finder    registry.claim_armed(one round)                            ok                                               1acd91bf68 4.4 s
+   PASS one round pays less than two rounds, both by the formula: one round Paid 6.05 XLM for a 1.21% loss; the pool is frozen. The same attack run against the frozen pool took nothing: the freeze blocks it. Two rounds: 12.05 XLM.
+wrote deployments/evidence/story-2026-12-31.json
+19/19 checks passed; target/runs/run-2026-12-31T20-53-43-837Z.md; 132.8 s (keys 10.5, wasm 3.9, stack 47.9, twin 20.6, freezeToResult 15.5, protect 25.7, oneround 24.1, total 132.8)
+run.sh: all checks passed in 159 s

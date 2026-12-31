@@ -1,25 +1,21 @@
-Whole of scenes 2 to 4 (small, bottom left):
-  recorded run · our copy · test tokens
-
-A (scene 2, monospace):
-  Registry.arm(finder, pool, hash) → Guard.pause
-  ledger 6446013 · pool frozen · exploit still secret
-
-B (scene 3, monospace, build left to right):
-  claim_armed → try_run_armed → Err(100241) → rolled back
-  loss 241 bps → 50 XLM × 24.1% = 12.05 XLM
-  ledger 6446015
-
-C (scene 4):
-  ledger 6446016 · Error(Contract, #14) · thief refused
-  finder 16 · thief 0
-
-Scene 5b (corner label):
+Scene 3 (corner label):
   sped up
 
+Scene 4 (lower third):
+  Comet's real exploit · unprotected twin · TUSDC 1000 → 885.44
+
+Scene 5 (lower third, in turn):
+  registry.arm(finder, pool, commitment) · bond 5 XLM · pool frozen
+  claim_armed → Sandbox fails with 100000 + loss = 100241 → rolled back
+  paid 50 XLM × 241 / 1000 = 12.05 XLM
+
+Scene 6 (lower third):
+  thief: Error(Contract, #14) · pool still 1,000 TUSDC
+
+Scene 7 (lower third):
+  19/19 checks · all on Stellar testnet
+
 D (end card):
-  Break Glass
-  In case of exploit, break glass.
-  aaronegeorge.github.io/break-glass
-  github.com/AaroneGeorge/break-glass
+  Break Glass: freeze-first bug bounties for Soroban
+  SDK + CLI · aaronegeorge.github.io/break-glass · github.com/AaroneGeorge/break-glass
   Testnet only · not audited · nobody has been contacted

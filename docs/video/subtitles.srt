@@ -1,51 +1,39 @@
 1
-00:00:00,300 --> 00:00:03,500
-Break Glass is a bug bounty for Soroban pools:
+00:00:00,300 --> 00:00:04,800
+Break Glass is an SDK and CLI for freeze-first bug bounties on Soroban pools.
 
 2
-00:00:03,500 --> 00:00:06,900
-freeze the pool first, prove the bug second, get paid.
+00:00:05,200 --> 00:00:10,800
+One command. It makes throwaway testnet accounts and deploys the whole stack.
 
 3
-00:00:07,200 --> 00:00:12,000
-The finder calls arm on the Registry: a 5 XLM deposit and only a hash of the exploit.
+00:00:15,200 --> 00:00:19,500
+First, Comet's real August exploit runs for real on an unprotected twin pool.
 
 4
-00:00:12,000 --> 00:00:16,800
-The Guard freezes the pool in the same transaction.
+00:00:19,500 --> 00:00:23,800
+The thief takes 114 TUSDC.
 
 5
-00:00:17,200 --> 00:00:19,500
-Two ledgers later, claim reveals it.
+00:00:24,200 --> 00:00:29,500
+On the protected pool the finder calls arm: a 5 XLM bond and a hash, and the pool freezes at once.
 
 6
-00:00:19,500 --> 00:00:24,500
-A Sandbox lifts the freeze inside its own call, runs the exploit, measures the loss
+00:00:29,500 --> 00:00:35,000
+Then claim. The exploit runs inside a call that always fails with one hundred thousand plus the loss,
 
 7
-00:00:24,500 --> 00:00:28,800
-and always fails, with code one hundred thousand plus the loss.
+00:00:35,000 --> 00:00:39,800
+so nothing moves, and the Registry pays 12.05 XLM for 241 basis points.
 
 8
-00:00:28,800 --> 00:00:33,800
-All of it rolls back; the Registry pays 12.05 XLM for 241 basis points.
+00:00:40,200 --> 00:00:46,800
+The thief's copy, signed in advance, fails on-chain with Comet error 14. The pool still holds all 1,000.
 
 9
-00:00:34,200 --> 00:00:38,500
-A thief who copies the exploit hits a frozen pool: Comet error 14.
+00:00:47,200 --> 00:00:51,800
+Nineteen of nineteen checks, every step on testnet, in under three minutes.
 
 10
-00:00:38,500 --> 00:00:43,800
-Sent with the reveal 16 times on testnet: finder 16, thief 0, by design.
-
-11
-00:00:44,200 --> 00:00:49,000
-We attacked it ourselves: 34 attack rows, from spoofed proofs and re-entry to copier races,
-
-12
-00:00:49,000 --> 00:00:54,500
-five also on testnet, all pass.
-
-13
-00:00:55,000 --> 00:00:58,800
-Testnet only, not audited; no team uses it yet.
+00:00:52,200 --> 00:00:57,800
+A team sets it up with one command or the TypeScript SDK. Our 34-row attack suite passes. Testnet only, not audited.
