@@ -8,8 +8,8 @@
     },
     {
       "row": 38,
-      "date": "2026-12-31",
-      "note": "Rows 35, 36, 38 to 45, 49 and 51 read files that the commit holding this report changes (three sentences on the site, and this file). Their results in this report are from `9d5dcd5`, the commit before it, where `main` was pushed and the site deployed. They are run again on the commit that holds this file after it is written, so those later results are not in it."
+      "date": "2027-01-01",
+      "note": "This report is run 9 on `3372c4c`, the commit that names the SDK package `break-glass`, as published on npm (`sdk/package.json` and the name in its lockfile, `sdk/LICENSE`, `sdk/README.md` and the install page). Rows 37, 38, 43, 45, 48 and 49 read the pushed repository or the deployed site, so they run on `3372c4c` only after `main` is pushed and the site deployed; until then no `r9.json` of this run holds them, and they are not in the table or its count. On `9d5dcd5`, the last commit they ran on, rows 38, 43, 45 and 48 passed and row 37 was INCONCLUSIVE (its note above). The commit that holds this report changes README.md, SECURITY.md and this file, which rows 35 to 38 read; they are run again on it after it is written, so those later results are not in it."
     },
     {
       "row": 49,
