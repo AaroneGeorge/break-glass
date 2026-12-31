@@ -1,0 +1,71 @@
+{
+ "1-comet": {
+  "wasm_hashes_live": 3,
+  "wasm_hashes_with_instances": 3,
+  "contracts": 19,
+  "contracts_ttl_not_expired": 19,
+  "contracts_vault_like": 0,
+  "contracts_token_like_not_vault": 19,
+  "contracts_with_upgrade_fn": 0
+ },
+ "1-pauser": {
+  "wasm_hashes_live": 0,
+  "wasm_hashes_with_instances": 0,
+  "contracts": 0,
+  "contracts_ttl_not_expired": 0,
+  "contracts_vault_like": 0,
+  "contracts_token_like_not_vault": 0,
+  "contracts_with_upgrade_fn": 0
+ },
+ "1-ozrole": {
+  "wasm_hashes_live": 34,
+  "wasm_hashes_with_instances": 26,
+  "contracts": 44,
+  "contracts_ttl_not_expired": 44,
+  "contracts_vault_like": 0,
+  "contracts_token_like_not_vault": 15,
+  "contracts_with_upgrade_fn": 33
+ },
+ "1b-getter-other-name": {
+  "wasm_hashes_live": 9,
+  "wasm_hashes_with_instances": 9,
+  "contracts": 11,
+  "contracts_ttl_not_expired": 11,
+  "contracts_vault_like": 4,
+  "contracts_token_like_not_vault": 0,
+  "contracts_with_upgrade_fn": 6
+ },
+ "2-role-other-signature": {
+  "wasm_hashes_live": 20,
+  "wasm_hashes_with_instances": 17,
+  "contracts": 59,
+  "contracts_ttl_not_expired": 59,
+  "contracts_vault_like": 16,
+  "contracts_token_like_not_vault": 35,
+  "contracts_with_upgrade_fn": 26
+ },
+ "3-pause-no-readable-role": {
+  "wasm_hashes_live": 196,
+  "wasm_hashes_with_instances": 137,
+  "contracts": 469,
+  "contracts_ttl_not_expired": 456,
+  "contracts_vault_like": 98,
+  "contracts_token_like_not_vault": 35,
+  "contracts_with_upgrade_fn": 247
+ },
+ "tier1_total": {
+  "contracts": 63,
+  "contracts_ttl_not_expired": 63,
+  "contracts_vault_like": 0
+ },
+ "tier1_plus_tier2_total": {
+  "contracts": 133,
+  "contracts_ttl_not_expired": 133,
+  "contracts_vault_like": 20
+ },
+ "all_tiers_total": {
+  "contracts": 602,
+  "contracts_ttl_not_expired": 589,
+  "contracts_vault_like": 118
+ }
+}

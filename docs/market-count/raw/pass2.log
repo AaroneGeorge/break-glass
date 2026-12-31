@@ -1,0 +1,25 @@
+live-07-curr 69907 157463 2
+live-06-snap 64501 30828 2
+live-06-curr 49104 24256 2
+live-07-snap 160840 348418 2
+live-05-snap 36683 24544 2
+live-08-snap 170487 139693 19
+live-05-curr 37984 24049 2
+live-03-snap 10080 5832 1
+live-04-curr 16233 13294 2
+live-04-snap 21780 23684 2
+live-03-curr 5824 3609 2
+live-01-snap 1514 105 0
+live-02-snap 2917 2924 0
+live-00-curr 36 179 0
+live-02-curr 5711 1176 0
+live-00-snap 47 234 0
+live-01-curr 789 879 0
+live-09-curr 191734 385213 24
+live-08-curr 419398 159789 20
+live-09-snap 419144 780003 19
+live-10-curr 902139 0 28
+
+real	4m46.355s
+user	0m0.237s
+sys	0m0.034s

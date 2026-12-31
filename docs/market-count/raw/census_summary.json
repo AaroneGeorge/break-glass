@@ -1,0 +1,99 @@
+{
+ "checkpoint_ledger": 66293439,
+ "archive": "https://history.stellar.org/prd/core-live/core_live_001",
+ "stellar_core": "stellar-core 30.0.0 (0e49751aa9ddf892302cca02cea7f3f5d97df9f1)",
+ "bucket_records_scanned": {
+  "live": 120471248,
+  "hot_archive": 1459178
+ },
+ "scan_problems": [],
+ "live_contract_code_entries": 2295,
+ "live_contract_instances_total": 74405,
+ "live_contract_instances_wasm": 73833,
+ "live_contract_instances_stellar_asset": 572,
+ "wasm_instances_whose_code_is_not_live": {
+  "in_hot_archive": 129
+ },
+ "hot_archive_contract_code_entries": 4430,
+ "hot_archive_contract_instances": 108950,
+ "code_entries_with_sha256_mismatch": 0,
+ "wasm_with_spec_parse_error": 0,
+ "wasm_without_spec_section": 19,
+ "ttl_records_scanned": 27183147,
+ "live_bucket_entry_counts": {
+  "-1:None": 21,
+  "0:0": 9501591,
+  "0:1": 7937378,
+  "0:2": 117895,
+  "0:3": 17499,
+  "0:5": 154990,
+  "0:6": 276969,
+  "0:7": 45,
+  "0:8": 38,
+  "0:9": 164084,
+  "1:0": 168433,
+  "1:1": 319220,
+  "1:2": 142597,
+  "1:3": 580,
+  "1:4": 770436,
+  "1:5": 949,
+  "1:6": 11837700,
+  "1:7": 1058,
+  "1:9": 11838758,
+  "2:0": 9042888,
+  "2:1": 32764100,
+  "2:2": 1118233,
+  "2:3": 85455,
+  "2:4": 3808803,
+  "2:5": 40899,
+  "2:6": 15176952,
+  "2:7": 3353,
+  "2:8": 19,
+  "2:9": 15180305
+ },
+ "shapes": {
+  "comet": {
+   "wasm_hashes_live": 3,
+   "wasm_hashes_with_at_least_one_instance": 3,
+   "instances_in_live_state": 19,
+   "instances_ttl_not_expired": 19,
+   "instances_vault_like": 0,
+   "instances_vault_like_ttl_not_expired": 0
+  },
+  "pauser": {
+   "wasm_hashes_live": 0,
+   "wasm_hashes_with_at_least_one_instance": 0,
+   "instances_in_live_state": 0,
+   "instances_ttl_not_expired": 0,
+   "instances_vault_like": 0,
+   "instances_vault_like_ttl_not_expired": 0
+  },
+  "role": {
+   "wasm_hashes_live": 54,
+   "wasm_hashes_with_at_least_one_instance": 43,
+   "instances_in_live_state": 103,
+   "instances_ttl_not_expired": 103,
+   "instances_vault_like": 16,
+   "instances_vault_like_ttl_not_expired": 16
+  },
+  "pause_any": {
+   "wasm_hashes_live": 259,
+   "wasm_hashes_with_at_least_one_instance": 189,
+   "instances_in_live_state": 583,
+   "instances_ttl_not_expired": 570,
+   "instances_vault_like": 118,
+   "instances_vault_like_ttl_not_expired": 114
+  },
+  "comet_or_pauser_or_role": {
+   "wasm_hashes_live": 57,
+   "wasm_hashes_with_at_least_one_instance": 46,
+   "instances_in_live_state": 122,
+   "instances_ttl_not_expired": 122
+  },
+  "any_pause_like_name": {
+   "wasm_hashes_live": 610,
+   "instances_in_live_state": 1798
+  }
+ },
+ "all_wasm_instances_ttl_not_expired": 73040
+}

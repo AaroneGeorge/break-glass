@@ -1,0 +1,29 @@
+{
+ "archived_contracts_hot_archive": {
+  "wasm_instances": 105260,
+  "pause_and_unpause": 2631,
+  "stellar_asset": 3690,
+  "pause_and_unpause_with_has_role": 71,
+  "comet_shape": 136
+ },
+ "tier1_comet": {
+  "controller_cannot_sign": 6,
+  "controller_is_contract": 4,
+  "frozen_now": 7,
+  "controller_account_can_sign": 9
+ },
+ "tier1_ozrole": {
+  "with_pause_named_role_granted": 16,
+  "kind:LayerZero OFT endpoint": 26,
+  "no_pause_named_role_granted": 28,
+  "kind:token": 15,
+  "kind:other": 3
+ },
+ "rpc_cross_check": {
+  "rpc": "https://mainnet.sorobanrpc.com",
+  "rpc_latest_ledger": 66293753,
+  "asked": 63,
+  "returned": 63,
+  "same_wasm_hash": 63
+ }
+}

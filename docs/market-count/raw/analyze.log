@@ -1,0 +1,49 @@
+live codes 2295 live instances 74405 problems [] []
+hot codes 4430 hot instances 108950
+code entries whose sha256 does not match their key: 0
+ttl records scanned 27183147
+{
+ "comet": {
+  "wasm_hashes_live": 3,
+  "wasm_hashes_with_at_least_one_instance": 3,
+  "instances_in_live_state": 19,
+  "instances_ttl_not_expired": 19,
+  "instances_vault_like": 0,
+  "instances_vault_like_ttl_not_expired": 0
+ },
+ "pauser": {
+  "wasm_hashes_live": 0,
+  "wasm_hashes_with_at_least_one_instance": 0,
+  "instances_in_live_state": 0,
+  "instances_ttl_not_expired": 0,
+  "instances_vault_like": 0,
+  "instances_vault_like_ttl_not_expired": 0
+ },
+ "role": {
+  "wasm_hashes_live": 54,
+  "wasm_hashes_with_at_least_one_instance": 43,
+  "instances_in_live_state": 103,
+  "instances_ttl_not_expired": 103,
+  "instances_vault_like": 16,
+  "instances_vault_like_ttl_not_expired": 16
+ },
+ "pause_any": {
+  "wasm_hashes_live": 259,
+  "wasm_hashes_with_at_least_one_instance": 189,
+  "instances_in_live_state": 583,
+  "instances_ttl_not_expired": 570,
+  "instances_vault_like": 118,
+  "instances_vault_like_ttl_not_expired": 114
+ },
+ "comet_or_pauser_or_role": {
+  "wasm_hashes_live": 57,
+  "wasm_hashes_with_at_least_one_instance": 46,
+  "instances_in_live_state": 122,
+  "instances_ttl_not_expired": 122
+ },
+ "any_pause_like_name": {
+  "wasm_hashes_live": 610,
+  "instances_in_live_state": 1798
+ }
+}
+narrow-shape instances dumped 122
