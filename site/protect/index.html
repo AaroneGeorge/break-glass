@@ -111,10 +111,10 @@ cli/bg status $VAULT --registry &lt;the registry it printed&gt;</code></pre>
           <a href="https://github.com/AaroneGeorge/break-glass/blob/main/docs/integration-guide.md#the-one-command-protect" rel="noopener">integration guide</a>.</p>
 
         <h2 id="with-the-sdk">With the SDK</h2>
-        <p><code>protect()</code> in <code>@break-glass/sdk/node</code> is what the command runs. This is the same call the
+        <p><code>protect()</code> in <code>break-glass/node</code> is what the command runs. This is the same call the
           CLI makes, with the demo terms (values in stroops for XLM amounts):</p>
-<pre><code>import { BreakGlass, parseUnits } from "@break-glass/sdk";
-import { detectShape, identity, loadDeployment, loadProtectState, protect } from "@break-glass/sdk/node";
+<pre><code>import { BreakGlass, parseUnits } from "break-glass";
+import { detectShape, identity, loadDeployment, loadProtectState, protect } from "break-glass/node";
 
 const d = loadDeployment("/path/to/break-glass/deployments/testnet.json");
 const bg = new BreakGlass({ deployment: d });

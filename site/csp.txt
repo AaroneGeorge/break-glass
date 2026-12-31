@@ -1,0 +1,6 @@
+# The Content-Security-Policy of every page. GitHub Pages sends no custom headers, so tools/page-policy.ts puts it in a
+# <meta http-equiv="Content-Security-Policy"> at the top of each built page; attack/r9/csp_check.py and
+# tests/r9-csp.spec.ts read this file. A meta policy cannot carry frame-ancestors, report-uri, report-to or sandbox:
+# public/frame-guard.js blanks a page that is framed by another site instead. The pages talk only to Stellar testnet
+# (RPC and Friendbot, or the RPC the visitor sets).
+default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https:; base-uri 'self'; form-action 'none'

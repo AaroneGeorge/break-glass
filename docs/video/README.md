@@ -14,7 +14,7 @@ Files here:
 
 - Browser at 1920x1080, zoom 100%, a clean profile, no extensions or bookmarks bar.
 - Open these tabs in order:
-  1. https://break-glass-soroban.pages.dev
+  1. https://aaronegeorge.github.io/break-glass/demo/ (the playground; the docs are at /break-glass/)
   2. The thief's failed transaction: https://stellar.expert/explorer/testnet/tx/a221f5e49379546fa03b8a78be2074fd68207dd1903296205a6cd87a0017524f
   3. The attack report: https://github.com/AaroneGeorge/break-glass/blob/main/docs/attack-report.md (scroll to "## Rows")
 - The site's top status bar shows the current testnet ledger, which differs from the recorded ledgers. Crop it out or

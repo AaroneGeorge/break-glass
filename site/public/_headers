@@ -1,8 +1,0 @@
-# Cloudflare Pages headers. The page talks only to Stellar testnet (RPC and Friendbot, or the RPC the visitor sets).
-/*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https:; frame-ancestors 'none'; base-uri 'self'; form-action 'none'
-  X-Content-Type-Options: nosniff
-  Referrer-Policy: no-referrer
-  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable

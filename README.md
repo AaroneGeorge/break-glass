@@ -26,13 +26,14 @@ refused. Test tokens.
 
 ## See it in 2 minutes
 
-- **Live site: [break-glass-soroban.pages.dev](https://break-glass-soroban.pages.dev)** (Cloudflare Pages, built
-  from `site/` by `site/deploy-pages.sh`): the docs for the SDK and the CLI (quick start, install, protect a pool,
-  report a bug, SDK and CLI reference, contracts, security), and the playground at
-  [/demo/](https://break-glass-soroban.pages.dev/demo/). The playground opens on a recorded run; "Run live on testnet"
+- **Live site: [aaronegeorge.github.io/break-glass](https://aaronegeorge.github.io/break-glass/)** (GitHub Pages,
+  built from `site/` by `.github/workflows/pages.yml`): the docs for the SDK and the CLI (quick start, install, protect
+  a pool, report a bug, SDK and CLI reference, contracts, security), and the playground at
+  [/break-glass/demo/](https://aaronegeorge.github.io/break-glass/demo/). The playground opens on a recorded run; "Run live on testnet"
   and "Freeze and claim, live" on the two cards repeat it with throwaway keys made in your browser.
 - **Offline replay:** press "Watch the 15 s recorded replay" in the playground: no network, no keys. Locally:
-  `cd site && npm ci && npm run dev`, then open `http://127.0.0.1:5173/demo/` (the docs are at `/`).
+  `cd site && npm ci && npm run dev`, then open `http://127.0.0.1:5173/break-glass/demo/` (the docs are at
+  `/break-glass/`).
 - **The whole story on testnet:** `./run.sh` builds, deploys a fresh stack and plays it (19 checks, about two
   minutes). It needs no key or funds from you: Friendbot funds the test accounts.
 
@@ -234,9 +235,9 @@ no longer sends); not left running as a poller.
 
 ## Live site
 
-[break-glass-soroban.pages.dev](https://break-glass-soroban.pages.dev), the static build of `site/` on Cloudflare
-Pages: the docs site for the SDK and the CLI at `/`, and the playground (the recorded run, its replay and the live run
-on testnet) at [/demo/](https://break-glass-soroban.pages.dev/demo/). Without it, the same pages run locally
+[aaronegeorge.github.io/break-glass](https://aaronegeorge.github.io/break-glass/), the static build of `site/` on
+GitHub Pages: the docs site for the SDK and the CLI at `/break-glass/`, and the playground (the recorded run, its replay
+and the live run on testnet) at [/break-glass/demo/](https://aaronegeorge.github.io/break-glass/demo/). Without it, the same pages run locally
 (`cd site && npm ci && npm run dev`) and the replay needs no network.
 
 ## Attack suite

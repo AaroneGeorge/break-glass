@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>SDK reference · Break Glass docs</title>
-  <meta name="description" content="Reference for @break-glass/sdk: the BreakGlass client, result codes and outcomes, events, the Node helpers and protect, with their signatures." />
+  <meta name="description" content="Reference for break-glass: the BreakGlass client, result codes and outcomes, events, the Node helpers and protect, with their signatures." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='26' height='26' rx='5' fill='%23e5484d'/%3E%3Cpath d='M9 22 16 9l7 13M12 17h8' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
 </head>
 <body class="docs">
@@ -14,12 +14,12 @@
     <main class="d-main" id="main">
       <article class="md">
         <h1>SDK reference</h1>
-        <p class="lead">Everything <code>@break-glass/sdk</code> exports, grouped by use. Signatures are from
+        <p class="lead">Everything <code>break-glass</code> exports, grouped by use. Signatures are from
           <code>sdk/src</code>; the contract calls behind them are in
           <a href="https://github.com/AaroneGeorge/break-glass/blob/main/docs/API.md" rel="noopener">docs/API.md</a>.</p>
 
-<pre><code>import { BreakGlass, explainOutcome, describeCode } from "@break-glass/sdk";   // browser-safe core
-import { protect, identity, loadDeployment } from "@break-glass/sdk/node";    // Node only</code></pre>
+<pre><code>import { BreakGlass, explainOutcome, describeCode } from "break-glass";   // browser-safe core
+import { protect, identity, loadDeployment } from "break-glass/node";    // Node only</code></pre>
         <p>Amounts are <code>bigint</code> in the token's smallest unit (stroops for XLM, 7 decimals); <code>units()</code> and
           <code>parseUnits()</code> convert. Keys are <code>Keypair</code> from <code>@stellar/stellar-sdk</code>. Methods that send
           return a <code>TxResult</code>; read-only ones simulate and send nothing.</p>
@@ -136,7 +136,7 @@ type TermsInput   = { bounty: bigint; fullAtBps: number; minLossBps: number; not
             <tr><td><code>LOSS_BASE</code>, <code>MAX_BPS</code>, <code>COMET_FROZEN_ERROR</code>, <code>OZ_ENFORCED_PAUSE</code>, <code>SLASHED</code>, <code>BOND_BACK</code></td><td>Constants of the code scheme.</td></tr>
           </tbody>
         </table>
-<pre><code>import { describeCode } from "@break-glass/sdk";
+<pre><code>import { describeCode } from "break-glass";
 console.log(describeCode(1003).text);
 // The pool was already broken before the attack ran, so it was frozen and nothing was paid.</code></pre>
 
@@ -169,7 +169,7 @@ console.log(describeCode(1003).text);
           </tbody>
         </table>
 
-        <h2 id="node-helpers">Node helpers: @break-glass/sdk/node</h2>
+        <h2 id="node-helpers">Node helpers: break-glass/node</h2>
         <table>
           <thead><tr><th>Export</th><th>What it does</th></tr></thead>
           <tbody>

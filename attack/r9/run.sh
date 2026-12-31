@@ -17,7 +17,7 @@
 # Exit status: 0 only if no must-pass line is FAIL.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
-rev=HEAD run=9 rows="" url=https://break-glass-soroban.pages.dev submission="" rendered="" gate0="" tested="" recount=0 testnet=0 keep=0
+rev=HEAD run=9 rows="" url=https://aaronegeorge.github.io/break-glass/ submission="" rendered="" gate0="" tested="" recount=0 testnet=0 keep=0
 default_submission=$(cd "$root/.." && pwd)/submission/dorahacks-buidl.md
 while [ $# -gt 0 ]; do
   case $1 in

@@ -9,13 +9,14 @@
 # - the remote's default branch is FINAL and the working tree is clean;
 # - a clean `npm ci && npm run build` of site/ at FINAL (or --dist, a build made that way) serves byte for byte what
 #   the live URL serves: every page (index.html, the docs pages and demo/index.html), every file under assets/,
-#   exploit_comet.wasm, and _headers as response headers;
+#   exploit_comet.wasm; and the live / and demo/ each carry FINAL's site/csp.txt policy in their <meta> (GitHub
+#   Pages sends no custom headers, so the policy travels in the pages);
 # - the attack run, commit and counts that SECURITY.md, README and the site state equal docs/attack-report.md's header.
 # Red control first: the same comparisons with one planted change (a suite file differs, a served file differs)
 # must fail.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-repo=$(cd "$here/../.." && pwd) tested="" final="" url=https://break-glass-soroban.pages.dev dist="" red=1
+repo=$(cd "$here/../.." && pwd) tested="" final="" url=https://aaronegeorge.github.io/break-glass dist="" red=1
 while [ $# -gt 0 ]; do
   case $1 in
     --tested) tested=$2; shift ;;
@@ -132,26 +133,23 @@ if [ -n "$dist" ]; then
   n=$( (cd "$dist" && find assets -type f | wc -l) )
   if [ ! -s "$evid/r38-served.txt" ]; then emit served PASS "$evid/r38-served.txt" "$url serves the FINAL build byte for byte (index.html, exploit_comet.wasm, $n assets)"
   else emit served FAIL "$evid/r38-served.txt" "$(grep -c . "$evid/r38-served.txt") files differ: $(head -3 "$evid/r38-served.txt" | cut -c1-90 | paste -sd';')"; fi
-  # _headers as response headers
-  curl -fsSI -m 30 "$url/" >"$evid/r38-headers.txt" 2>/dev/null || true
-  missing=$(python3 - "$dist/_headers" "$evid/r38-headers.txt" <<'EOF'
-import sys
-want, got = [], {}
-cur = None
-for l in open(sys.argv[1]):
-    if l.startswith("/"):
-        cur = l.strip()
-    elif cur == "/*" and ":" in l and l.startswith(" "):
-        k, v = l.strip().split(":", 1)
-        want.append((k.strip().lower(), v.strip()))
-for l in open(sys.argv[2]):
-    if ":" in l:
-        k, v = l.split(":", 1)
-        got[k.strip().lower()] = v.strip()
-print("; ".join(f"{k}: served {got.get(k)!r}" for k, v in want if got.get(k) != v))
-EOF
-)
-  if [ -z "$missing" ]; then emit headers PASS "$evid/r38-headers.txt" "every /* header in _headers is served as written"
+  # the policy: GitHub Pages sends no custom headers, so each page carries it in a <meta> (site/tools/page-policy.ts)
+  { curl -fsSI -m 30 "$url/"; curl -fsSL -m 30 "$url/"; curl -fsSL -m 30 "$url/demo/"; } >"$evid/r38-headers.txt" 2>/dev/null || true
+  missing=$(G show "$F:site/csp.txt" | python3 -c '
+import html, re, sys, urllib.request
+want = " ".join(l for l in sys.stdin.read().splitlines() if l.strip() and not l.startswith("#")).strip()
+out = []
+for path in ("/", "/demo/"):
+    try:
+        body = urllib.request.urlopen(urllib.request.Request(sys.argv[1] + path, headers={"User-Agent": "bg-r9-check"}), timeout=30).read().decode("utf-8", "replace")
+    except Exception as e:
+        out.append(f"{path}: {e}"); continue
+    m = re.findall(r"<meta http-equiv=\"Content-Security-Policy\" content=\"([^\"]*)\"", body[: body.find("</head>")])
+    if [html.unescape(x) for x in m] != [want]:
+        out.append(f"{path}: meta policy {m[:1]!r}, not csp.txt")
+print("; ".join(out))
+' "$url")
+  if [ -z "$missing" ]; then emit headers PASS "$evid/r38-headers.txt" "the live / and demo/ each carry the policy of site/csp.txt in their <meta> (GitHub Pages sends no custom headers)"
   else emit headers FAIL "$evid/r38-headers.txt" "$missing"; fi
 fi
 

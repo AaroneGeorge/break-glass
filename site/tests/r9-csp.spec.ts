@@ -1,13 +1,15 @@
-// Row 43 (run 9), page half: the preview server sends the policy of public/_headers, and the browser enforces it.
-// Run with tests/r9-web.config.ts (attack/r9/row43.sh); the file half (policy words, index.html, the bundle, the
-// live host) is attack/r9/csp_check.py.
-//   43a  every /* header of public/_headers is served on / and on an asset, word for word
+// Row 43 (run 9), page half: every page carries the policy of csp.txt in a <meta> (GitHub Pages sends no custom
+// headers), and the browser enforces it. Run with tests/r9-web.config.ts (attack/r9/row43.sh); the file half (policy
+// words, the pages, the bundle, the live host) is attack/r9/csp_check.py.
+//   43a  the demo and the docs' home each carry the policy of csp.txt in a <meta http-equiv>, word for word, before any
+//        script or stylesheet, with the no-referrer meta and the frame guard; the preview sends no CSP header
 //   43b  the page loads and replays with no CSP report, and loads no script, style, font or image from another host
 //   43c  no source map is served beside any asset, and no asset names one
 //   43d  enforced: a script element added at run time with inline code does not run, a script from another host is
-//        not loaded, eval throws, a style= attribute is not applied, and another site cannot frame the page
-//   43e  red control for 43d: the same probes, with the policy weakened in transit ('unsafe-inline' in script-src,
-//        no frame-ancestors), do see the inline script run and the frame load, so 43d can fail
+//        not loaded, eval throws, a style= attribute is not applied, and a page framed by another site is blanked
+//        (public/frame-guard.js: a meta policy cannot carry frame-ancestors)
+//   43e  red control for 43d: the same probes, with the page weakened in transit ('unsafe-inline' in the meta's
+//        script-src, the frame guard emptied), do see the inline script run and the frame load, so 43d can fail
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { failLines, r9 } from "./r9-emit";
@@ -17,14 +19,13 @@ failLines(43, EVID);
 // Its own build and ports (two builds for row 44): under the default config this file does not run.
 test.skip(({ baseURL }) => !baseURL?.includes(":4185"), "run with -c tests/r9-web.config.ts");
 
-/** The /* block of public/_headers, as vite.config.ts and Cloudflare Pages read it. */
-const WANT: Record<string, string> = Object.fromEntries(
-  readFileSync(new URL("../public/_headers", import.meta.url), "utf8")
-    .split("/assets/*")[0]
-    .split("\n")
-    .filter((l) => /^\s+[\w-]+:/.test(l))
-    .map((l) => [l.trim().split(":")[0].toLowerCase(), l.trim().slice(l.trim().indexOf(":") + 1).trim()]),
-);
+/** The policy of csp.txt, as tools/page-policy.ts reads it into each page's <meta>. */
+const CSP = readFileSync(new URL("../csp.txt", import.meta.url), "utf8")
+  .split("\n")
+  .filter((l) => l.trim() && !l.startsWith("#"))
+  .join(" ")
+  .trim();
+const META = /<meta http-equiv="Content-Security-Policy" content="([^"]*)" \/>/;
 
 /** Every CSP report the page raises, and console lines that say the policy refused something. */
 async function watchCsp(page: Page) {
@@ -52,20 +53,23 @@ async function offline(page: Page, baseURL: string) {
   return other;
 }
 
-test("43a: every /* header of public/_headers is served as written", async ({ request, baseURL }) => {
-  const page = await request.get(baseURL!);
-  const html = await page.text();
-  const asset = /assets\/[\w.-]+\.js/.exec(html)![0];
+test("43a: every page carries the policy of csp.txt in a <meta>", async ({ request, baseURL }) => {
   const out: string[] = [];
-  for (const path of ["", asset]) {
-    const r = await request.get(new URL(path, baseURL).href);
-    expect(r.status(), path || "/").toBe(200);
-    const h = r.headers();
-    for (const [k, v] of Object.entries(WANT)) expect(h[k], `${path || "/"} ${k}`).toBe(v);
-    out.push(`${path || "/"}: ${Object.keys(WANT).length} headers`);
+  for (const path of ["./", "../"]) {
+    const url = new URL(path, baseURL).href;
+    const r = await request.get(url);
+    expect(r.status(), url).toBe(200);
+    expect(r.headers()["content-security-policy"], `${url}: the preview sends no CSP header, as GitHub Pages`).toBeUndefined();
+    const html = await r.text();
+    const m = META.exec(html);
+    expect(m?.[1].replace(/&quot;/g, '"'), `${url} meta policy`).toBe(CSP);
+    const head = html.slice(0, html.indexOf("</head>"));
+    expect(m!.index, `${url}: the meta comes before any script or stylesheet`).toBeLessThan(head.search(/<script|<link rel="stylesheet"/));
+    expect(head, `${url} referrer`).toContain('<meta name="referrer" content="no-referrer" />');
+    expect(head, `${url} frame guard`).toMatch(/<script src="[^"]*frame-guard\.js"><\/script>/);
+    out.push(new URL(url).pathname);
   }
-  expect(Object.keys(WANT)).toEqual(expect.arrayContaining(["content-security-policy", "x-content-type-options", "referrer-policy", "permissions-policy"]));
-  r9(43, "43a-served-headers", "PASS", EVID, `preview of this build: ${out.join(", ")}, each equal to public/_headers`);
+  r9(43, "43a-meta-policy", "PASS", EVID, `preview of this build (no CSP header sent, as GitHub Pages): ${out.join(", ")} each carry the policy of csp.txt in a <meta> before any script or stylesheet, the no-referrer meta and the frame guard`);
 });
 
 test("43b: load and replay with no CSP report and nothing from another host", async ({ page, baseURL }) => {
@@ -89,10 +93,13 @@ test("43b: load and replay with no CSP report and nothing from another host", as
 
 test("43c: no source map is served", async ({ request, baseURL }) => {
   const html = await (await request.get(baseURL!)).text();
-  const assets = [...new Set(html.match(/(?:\.\.\/)*assets\/[\w.-]+\.(js|css)/g) ?? [])];
+  const assets = [...new Set(html.match(/[\w/.-]*assets\/[\w.-]+\.(js|css)/g) ?? [])];
   expect(assets.length).toBeGreaterThan(0);
   for (const a of assets) {
-    const body = await (await request.get(new URL(a, baseURL).href)).text();
+    const res = await request.get(new URL(a, baseURL).href);
+    expect(res.status(), a).toBe(200);
+    expect(res.headers()["content-type"], `${a} is the asset, not a fallback page`).toMatch(/javascript|css/);
+    const body = await res.text();
     expect(body, a).not.toMatch(/[#@]\s*sourceMappingURL=/);
     const m = await request.get(new URL(`${a}.map`, baseURL).href);
     const t = await m.text();
@@ -166,17 +173,19 @@ test("43d: the policy is enforced", async ({ page, baseURL }) => {
   const ctx = await page.context().newPage();
   const loaded = await framed(ctx, baseURL!);
   expect(loaded, "another site framed the page").toBe(false);
-  r9(43, "43d-enforced", "PASS", EVID, `inline script did not run, eval and new Function threw, script from another host not loaded (never asked for), style= not applied, framing refused; CSP reports: ${[...new Set(reports)].join(", ")}`);
+  r9(43, "43d-enforced", "PASS", EVID, `inline script did not run, eval and new Function threw, script from another host not loaded (never asked for), style= not applied, a framed page blanked; CSP reports: ${[...new Set(reports)].join(", ")}`);
 });
 
 test("43e: red control: the same probes see a weakened policy", async ({ page, baseURL }) => {
   const origin = new URL(baseURL!).origin;
-  const weak = WANT["content-security-policy"].replace("script-src 'self'", "script-src 'self' 'unsafe-inline'").replace("frame-ancestors 'none'", "frame-ancestors *");
-  expect(weak).not.toBe(WANT["content-security-policy"]);
+  const weak = CSP.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'");
+  expect(weak).not.toBe(CSP);
   await page.context().route(`${origin}/**`, async (route) => {
+    if (/frame-guard\.js$/.test(route.request().url())) return route.fulfill({ status: 200, contentType: "text/javascript", body: "" });
     if (route.request().resourceType() !== "document") return route.continue();
     const r = await route.fetch();
-    return route.fulfill({ response: r, headers: { ...r.headers(), "content-security-policy": weak } });
+    const body = (await r.text()).replace(META, `<meta http-equiv="Content-Security-Policy" content="${weak}" />`);
+    return route.fulfill({ response: r, body });
   });
   await page.route(/soroban|friendbot/, (r) => r.abort("blockedbyclient"));
   await page.goto("./");
@@ -186,6 +195,6 @@ test("43e: red control: the same probes see a weakened policy", async ({ page, b
   expect(p.styled, "the style= probe is held by style-src, which stays; it must still be refused").toBe(false);
   const ctx = await page.context().newPage();
   const loaded = await framed(ctx, baseURL!);
-  expect(loaded, "with frame-ancestors * the frame probe must load").toBe(true);
-  r9(43, "red-control", "PASS", EVID, "policy weakened in transit ('unsafe-inline', frame-ancestors *): the inline probe ran and the frame loaded, so 43d fails on a weak policy");
+  expect(loaded, "with the frame guard emptied the frame probe must load").toBe(true);
+  r9(43, "red-control", "PASS", EVID, "page weakened in transit ('unsafe-inline' in the meta policy, the frame guard emptied): the inline probe ran and the frame loaded, so 43d fails on a weak page");
 });

@@ -1,0 +1,56 @@
+name: pages
+# The site (site/: the docs for the SDK and the CLI, and the playground at demo/) built and deployed to GitHub Pages:
+# https://aaronegeorge.github.io/break-glass/. Vite's base is /break-glass/. GitHub Pages sends no custom headers,
+# so each built page carries its Content-Security-Policy in a <meta> (site/tools/page-policy.ts, site/csp.txt).
+# The repository's Pages source must be "GitHub Actions" (Settings, Pages).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deploy at a time; a newer push waits for the running deploy instead of cancelling it half way.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.24"
+          cache: npm
+          cache-dependency-path: |
+            sdk/package-lock.json
+            site/package-lock.json
+      - name: Install (SDK, then site)
+        run: (cd sdk && npm ci --no-audit --no-fund) && (cd site && npm ci --no-audit --no-fund)
+      - name: Type-check and build
+        working-directory: site
+        run: npm run build
+      - name: Playwright's Chromium
+        working-directory: site
+        run: npx playwright install --with-deps chromium
+      - name: Offline test (all network blocked), on the built files under /break-glass/
+        working-directory: site
+        run: npx playwright test tests/offline.spec.ts
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

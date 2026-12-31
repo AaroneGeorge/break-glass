@@ -85,8 +85,8 @@ cli/bg watch $POOL --once      <span class="c"># the pool's Break Glass events u
         <h2 id="with-the-sdk">With the SDK</h2>
         <p>The same three steps from your own code. Keep <code>armed.salt</code>: the reveal needs it.</p>
 <pre><code>import { readFileSync } from "node:fs";
-import { BreakGlass, explainOutcome } from "@break-glass/sdk";
-import { identity, loadDeployment } from "@break-glass/sdk/node";
+import { BreakGlass, explainOutcome } from "break-glass";
+import { identity, loadDeployment } from "break-glass/node";
 
 const bg = new BreakGlass({ deployment: loadDeployment("/path/to/break-glass/deployments/testnet.json") });
 const finder = identity("alice");                       // a Stellar CLI identity on testnet

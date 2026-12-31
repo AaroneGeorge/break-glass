@@ -3,7 +3,8 @@
 //   4185  the page as shipped (deployments/canonical.json), test-results/dist-r9w
 //   4186  the page with tests/fixtures-hostile/canonical.json as the recorded run, test-results/dist-r9h
 //   npx playwright test -c tests/r9-web.config.ts            (attack/r9/row43.sh and row44.sh run it)
-// Both previews send the headers of public/_headers (vite.config.ts), as Cloudflare Pages does.
+// Both previews serve the build under the base /break-glass/ and send no security headers, as GitHub Pages does: the
+// policy is the <meta> in each page (tools/page-policy.ts).
 import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
@@ -14,12 +15,12 @@ export default defineConfig({
   workers: 1,
   outputDir: "../test-results/r9-web",
   reporter: [["list"], ["json", { outputFile: "../test-results/r9-web-results.json" }]],
-  use: { baseURL: "http://127.0.0.1:4185/demo/", ...devices["Desktop Chrome"], headless: true, trace: "retain-on-failure" },
+  use: { baseURL: "http://127.0.0.1:4185/break-glass/demo/", ...devices["Desktop Chrome"], headless: true, trace: "retain-on-failure" },
   webServer: [
     {
       command: "npx vite build --outDir test-results/dist-r9w --emptyOutDir && npx vite preview --outDir test-results/dist-r9w --port 4185 --strictPort --bypass-lock",
       cwd: "..",
-      url: "http://127.0.0.1:4185/",
+      url: "http://127.0.0.1:4185/break-glass/",
       reuseExistingServer: false,
       timeout: 120_000,
     },
@@ -27,7 +28,7 @@ export default defineConfig({
       command: "npx vite build --outDir test-results/dist-r9h --emptyOutDir && npx vite preview --outDir test-results/dist-r9h --port 4186 --strictPort --bypass-lock",
       cwd: "..",
       env: { BG_CANONICAL_DIR: "tests/fixtures-hostile" },
-      url: "http://127.0.0.1:4186/",
+      url: "http://127.0.0.1:4186/break-glass/",
       reuseExistingServer: false,
       timeout: 120_000,
     },

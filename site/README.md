@@ -20,9 +20,9 @@ Fonts: Space Grotesk and JetBrains Mono (both SIL OFL 1.1, from @fontsource), se
 ```
 cd site
 npm ci
-npm run dev          # http://127.0.0.1:5173/ (the docs; the playground is /demo/)
+npm run dev          # http://127.0.0.1:5173/break-glass/ (the docs; the playground is /break-glass/demo/)
 npm run build        # static files in dist/
-npm run preview      # serves dist/ at http://127.0.0.1:4173/ with the production headers (playground: /demo/)
+npm run preview      # serves dist/ at http://127.0.0.1:4173/break-glass/, as GitHub Pages does (playground: demo/)
 ```
 
 Node 22.18 or newer. `../sdk` and `../bindings` are compiled from source by Vite, so they need no build step. The first test run needs `npx playwright install chromium-headless-shell`.
@@ -37,7 +37,7 @@ npx playwright test tests/own.spec.ts       # "Make my own pair", and the fallba
 
 Each `live.spec.ts` run uses up one spare pool pair; `own.spec.ts` uses none (it makes its own pairs, see
 `E1-O2-RESULT.md`). Both tests build first and run against `vite preview`, so
-they run under the same Content-Security-Policy as production (`public/_headers`). A CSP violation or page error
+they run under the same Content-Security-Policy as production (the `<meta>` of each page, from `csp.txt`). A CSP violation or page error
 fails the test. Live results are saved to `smoke-runs/`. E0 (history, spike contracts) is in `E0-RESULT.md` and
 `e0/`.
 
@@ -73,9 +73,24 @@ fails the test. Live results are saved to `smoke-runs/`. E0 (history, spike cont
 - The result card's "Freeze check" line: the claim's `freeze_blocks` (the same attack run again against the frozen
   pool), from the claim's outcome live, or from `claim.freezeBlocks` in a canonical record.
 
-## Hosting (Cloudflare Pages)
+## Hosting (GitHub Pages)
 
-`./deploy-pages.sh` installs, builds and runs the offline test, then stops. It publishes to
-`break-glass-soroban.pages.dev` (Pages project `break-glass-soroban`; `break-glass.pages.dev` is someone else's)
-only with `CONFIRM_PUBLIC=1`, and it needs `CLOUDFLARE_API_TOKEN` and
-`CLOUDFLARE_ACCOUNT_ID` in the environment. They are never written to a file.
+`.github/workflows/pages.yml` builds `site/` and deploys `dist/` to GitHub Pages on every push to `main` (or by hand,
+from the Actions tab): https://aaronegeorge.github.io/break-glass/, the playground at `/break-glass/demo/`. Vite's
+`base` is `/break-glass/`, so every page, asset and fetch (the exploit Wasm included) resolves under it.
+
+GitHub Pages sends no custom headers, so the security policy travels in the pages (`tools/page-policy.ts` puts it at
+the top of each built page's `<head>`, before any script or stylesheet):
+
+- `<meta http-equiv="Content-Security-Policy">` with the policy in `csp.txt`: scripts, styles and fonts from the
+  page's own origin only, no inline script or style, images from the origin or `data:`, connections to the origin or
+  any `https:` host (the testnet RPC, Friendbot, or the RPC the visitor sets), `base-uri 'self'`, `form-action 'none'`.
+- `<meta name="referrer" content="no-referrer">`, in place of the Referrer-Policy header.
+- `frame-guard.js` (from `public/`), which blanks the page when another site frames it.
+
+What a meta policy cannot carry, against the headers the site had before: `frame-ancestors 'none'` (the frame guard
+stands in; it needs JavaScript, and a framing site that sandboxes the frame without scripts sees the page), the
+`X-Content-Type-Options: nosniff` and `Permissions-Policy` headers (no meta exists for them; the pages request no
+camera, microphone, location or payment anyway), CSP reporting (`report-uri`, `report-to`), and the year-long
+immutable cache on `assets/` (GitHub Pages caches every file for 10 minutes). `'self'` is the whole
+`aaronegeorge.github.io` origin, which other repositories' Pages share.

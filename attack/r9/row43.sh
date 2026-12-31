@@ -1,22 +1,24 @@
 #!/usr/bin/env bash
-# Row 43: CSP and headers, on the commit checked out here (attack/r9/run.sh runs it in its clone).
+# Row 43: CSP and the page policy, on the commit checked out here (attack/r9/run.sh runs it in its clone).
 #
 #   attack/r9/row43.sh [--url URL] [--no-live]
 #
-# 1. The site built as deploy-pages.sh builds it (vite build, same config) into scratch, then attack/r9/csp_check.py
-#    on that build: red control first (a copy with planted violations must FAIL each check), then the policy words of
-#    _headers, every page (index.html, the docs pages, demo/index.html: no inline script or style, no on*= or
-#    style=), the bundle (no outside font, script or style host, no source map); and the live URL's headers and files
-#    (the live result holds for the bytes it serves).
-# 2. site/tests/r9-csp.spec.ts with tests/r9-web.config.ts: the preview sends the same headers; the page loads and
-#    replays with no CSP report and nothing from another host; no source map served; the policy is enforced (inline
-#    script, eval, a script from another host, style=, framing); its red control weakens the policy in transit.
+# 1. The site built as .github/workflows/pages.yml builds it (vite build, same config) into scratch, then
+#    attack/r9/csp_check.py on that build: red control first (a copy with planted violations must FAIL each check),
+#    then the policy of site/csp.txt in the <meta> of every page (GitHub Pages sends no custom headers), every page
+#    (index.html, the docs pages, demo/index.html: no inline script or style, no on*= or style=), the bundle (no
+#    outside font, script or style host, no source map); and the live URL's pages and files (the live result holds
+#    for the bytes it serves).
+# 2. site/tests/r9-csp.spec.ts with tests/r9-web.config.ts: the pages carry the meta policy and the preview sends no
+#    CSP header; the page loads and replays with no CSP report and nothing from another host; no source map served;
+#    the policy is enforced (inline script, eval, a script from another host, style=; a framed page is blanked); its
+#    red control weakens the page in transit.
 # 3. Rows 39 to 42 (their page tests fail on any CSP report, tests/helpers.ts watchPage): any CSP line in their
 #    results or logs in this run is a FAIL; no result of theirs on record yet is INCONCLUSIVE.
 # Lines go to $R9_OUT (default $R9_EVID/r9.json); exit 1 if a must check of row 43 failed.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
-url=https://break-glass-soroban.pages.dev live=1
+url=https://aaronegeorge.github.io/break-glass/ live=1
 while [ $# -gt 0 ]; do
   case $1 in
     --url) url=$2; shift ;;
@@ -41,7 +43,7 @@ if ! (cd "$root/site" && npx vite build --outDir "$scratch/dist" --emptyOutDir) 
   exit 1
 fi
 live_args=(); [ "$live" = 1 ] && live_args=(--url "$url")
-python3 -I "$root/attack/r9/csp_check.py" --headers "$root/site/public/_headers" --dist "$scratch/dist" --red "${live_args[@]}" || true
+python3 -I "$root/attack/r9/csp_check.py" --policy "$root/site/csp.txt" --dist "$scratch/dist" --red "${live_args[@]}" || true
 
 echo "== row 43: page test (site/tests/r9-csp.spec.ts)" >&2
 if port_free 4185 && port_free 4186; then

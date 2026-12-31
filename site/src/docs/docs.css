@@ -102,6 +102,8 @@ a:hover { text-decoration: underline; }
 .badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; padding: 0; list-style: none; }
 .badges li { margin: 0; font-size: 12px; font-weight: 600; border: 1px solid var(--line); border-radius: 2em; padding: 2px 10px; color: var(--muted); }
 .badges li.red { color: var(--accent); border-color: #ffcecb; background: #ffebe9; }
+.badges li.npm { padding: 0; }
+.badges li.npm a { display: block; padding: 2px 10px; color: var(--link, #0969da); }
 
 /* copy button on code blocks */
 .copy { position: absolute; top: 8px; right: 8px; font: 12px var(--font); padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity 0.15s; }

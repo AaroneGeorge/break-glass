@@ -45,7 +45,7 @@ failLines(44, EVID);
 // Its own build and ports (two builds for row 44): under the default config this file does not run.
 test.skip(({ baseURL }) => !baseURL?.includes(":4185"), "run with -c tests/r9-web.config.ts");
 
-const HOSTILE = "http://127.0.0.1:4186/demo/";
+const HOSTILE = "http://127.0.0.1:4186/break-glass/demo/";
 const DEP = JSON.parse(readFileSync(new URL("../../deployments/testnet.json", import.meta.url), "utf8"));
 const RPC = new URL(DEP.rpcUrl).host;
 const FRIENDBOT = new URL(DEP.friendbotUrl).host;
@@ -179,7 +179,8 @@ async function census(page: Page): Promise<Census> {
       tags[t] = (tags[t] ?? 0) + 1;
       if (["iframe", "object", "embed", "frame", "frameset", "base", "form", "portal"].includes(t)) bad.push(`<${t}>`);
       if (t === "img" && !/^(data:|\.?\/?assets\/)/.test(el.getAttribute("src") ?? "")) bad.push(`<img src=${(el.getAttribute("src") ?? "").slice(0, 40)}>`);
-      if (t === "script" && !/\/assets\/[\w.-]+\.js$/.test((el as HTMLScriptElement).src)) bad.push(`<script src=${(el as HTMLScriptElement).src.slice(0, 60)}>`);
+      // the page's own scripts: its modules under assets/, and the frame guard every page loads first (tools/page-policy.ts)
+      if (t === "script" && !/\/(assets\/[\w.-]+|frame-guard)\.js$/.test((el as HTMLScriptElement).src)) bad.push(`<script src=${(el as HTMLScriptElement).src.slice(0, 60)}>`);
       for (const a of Array.from(el.attributes)) {
         if (/^on/i.test(a.name)) bad.push(`<${t} ${a.name}>`);
         if (/^(srcdoc|action|formaction)$/i.test(a.name)) bad.push(`<${t} ${a.name}>`);

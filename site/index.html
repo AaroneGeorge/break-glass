@@ -14,8 +14,8 @@
     <main class="d-main" id="main">
       <article class="md">
         <h1>Break Glass</h1>
-        <p class="lead">A freeze-first bug bounty for Soroban pools on Stellar testnet, shipped as a TypeScript SDK
-          (<code>@break-glass/sdk</code>) and a command line (<code>break-glass</code>). A person who finds a bug
+        <p class="lead">A freeze-first bug bounty for Soroban pools on Stellar testnet, shipped as one npm package,
+          <code>break-glass</code>: a TypeScript SDK and a command line of the same name. A person who finds a bug
           posts a small deposit and the pool freezes at once. They then prove the exploit in one transaction and are
           paid by the loss it measures; a thief who copies the attack finds the pool frozen.</p>
 
@@ -23,7 +23,7 @@
           <li class="red">Testnet only</li>
           <li class="red">Not audited</li>
           <li>No team uses it yet</li>
-          <li>SDK 0.1.0, not on npm</li>
+          <li class="npm"><a href="https://www.npmjs.com/package/break-glass">npm: break-glass</a></li>
         </ul>
 
         <div class="note warn" id="status">
@@ -87,7 +87,7 @@
         <table>
           <thead><tr><th>Part</th><th>What it is</th><th>Where</th></tr></thead>
           <tbody>
-            <tr><td>SDK</td><td><code>@break-glass/sdk</code>: a browser-safe client (arm, claim, probe, events, outcomes, health) and <code>@break-glass/sdk/node</code> for Node helpers such as <code>protect</code></td><td><a href="./sdk/">SDK reference</a></td></tr>
+            <tr><td>SDK</td><td><code>break-glass</code>: a browser-safe client (arm, claim, probe, events, outcomes, health) and <code>break-glass/node</code> for Node helpers such as <code>protect</code></td><td><a href="./sdk/">SDK reference</a></td></tr>
             <tr><td>CLI</td><td><code>break-glass</code> (in the repository: <code>cli/bg</code>): probe, arm, claim, protect, hold, release, follow events</td><td><a href="./cli/">CLI reference</a></td></tr>
             <tr><td>Contracts</td><td>Registry, Sandbox, Guard, Launcher, KitFactory and the verifiers, deployed on testnet</td><td><a href="./contracts/">Contracts and deployment</a></td></tr>
             <tr><td>Playground</td><td>The recorded run and a live run on testnet in the browser</td><td><a href="./demo/">/demo/</a></td></tr>

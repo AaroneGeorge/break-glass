@@ -19,7 +19,7 @@
 # Lines go to $R9_OUT through r9lib.py; evidence to $R9_EVID (default target/r9). Exit 1 if a must check failed.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
-url=https://break-glass-soroban.pages.dev red=1 browser=1 live=1
+url=https://aaronegeorge.github.io/break-glass/ red=1 browser=1 live=1
 while [ $# -gt 0 ]; do
   case $1 in
     --url) url=$2; shift ;;
@@ -314,7 +314,8 @@ if live == "1":
         if u in seen or urllib.parse.urlsplit(u).netloc != origin.netloc:
             continue
         seen.add(u)
-        rel = urllib.parse.urlsplit(u).path.lstrip("/") or "index.html"
+        # the path under the site's base (GitHub Pages serves it at /break-glass/)
+        rel = urllib.parse.urlsplit(u).path[len(origin.path):].lstrip("/") or "index.html"
         try:
             st, hdr, body = get(u)
         except Exception as e:
@@ -323,7 +324,7 @@ if live == "1":
         if rel == "index.html":
             index_body = body
         elif body == index_body:
-            # Pages answers a missing file with index.html and 200
+            # a host that answers a missing file with index.html and 200 (GitHub Pages answers 404)
             fetched.append({"path": rel, "status": st, "bytes": len(body), "missing": "answered with index.html"})
             continue
         fetched.append({"path": rel, "status": st, "bytes": len(body)})

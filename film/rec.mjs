@@ -13,7 +13,7 @@ import { join } from "node:path";
 const require = createRequire(new URL("../site/package.json", import.meta.url));
 const { chromium } = require("playwright");
 
-const [shot, outDir, base = "http://127.0.0.1:4173/"] = process.argv.slice(2);
+const [shot, outDir, base = "http://127.0.0.1:4173/break-glass/demo/"] = process.argv.slice(2); // the demo, under the site's base
 if (!shot || !outDir) throw new Error("usage: node film/rec.mjs SHOT OUT_DIR [BASE_URL]");
 mkdirSync(outDir, { recursive: true });
 const DISP = process.env.DISPLAY ?? ":117";

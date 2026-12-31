@@ -20,6 +20,6 @@ Scene 5b (corner label):
 D (end card):
   Break Glass
   In case of exploit, break glass.
-  break-glass-soroban.pages.dev
+  aaronegeorge.github.io/break-glass
   github.com/AaroneGeorge/break-glass
   Testnet only · not audited · nobody has been contacted

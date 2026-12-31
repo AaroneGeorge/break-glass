@@ -265,7 +265,7 @@ test("things to try: opening an explorer transaction ticks its item off", async 
 // the second web server (playwright.config.ts) builds the page with it as the recorded run, into dist-fixture/.
 test("a canonical record renders on the first screen: payout, timing and the 1,000 → 885.44 explanation", async ({ page }) => {
   const origin = "http://127.0.0.1:4174/";
-  const base = `${origin}demo/`;
+  const base = `${origin}break-glass/demo/`;
   const problems = watchPage(page);
   await page.route("**/*", (route) => (route.request().url().startsWith(origin) ? route.continue() : route.abort("internetdisconnected")));
   await page.setViewportSize({ width: 1366, height: 768 });
