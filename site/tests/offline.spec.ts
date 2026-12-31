@@ -264,9 +264,10 @@ test("things to try: opening an explorer transaction ticks its item off", async 
 // `waits`, `time`). tests/fixtures/canonical.json is a rehearsal of that script on testnet (25 Dec 2026, pair-30);
 // the second web server (playwright.config.ts) builds the page with it as the recorded run, into dist-fixture/.
 test("a canonical record renders on the first screen: payout, timing and the 1,000 → 885.44 explanation", async ({ page }) => {
-  const base = "http://127.0.0.1:4174/";
+  const origin = "http://127.0.0.1:4174/";
+  const base = `${origin}demo/`;
   const problems = watchPage(page);
-  await page.route("**/*", (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort("internetdisconnected")));
+  await page.route("**/*", (route) => (route.request().url().startsWith(origin) ? route.continue() : route.abort("internetdisconnected")));
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto(base);
   await expect(page.locator("#mode-line")).toHaveText("Recorded run, 2026-12-25 16:08 UTC, final code, commit 385ed054");

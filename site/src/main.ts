@@ -530,7 +530,8 @@ function ensureLive(o: { own?: boolean } = {}): Promise<Live | undefined> {
     $("live-status").hidden = false;
     // The pair check and the attack's code do not need keys: run them while the keys are funded.
     const pairP = pickFreshPair().then((p) => ((probe.timings.pickMs = Math.round(performance.now() - t0)), p));
-    const wasmP = fetch(d.exploitWasm).then(async (r) => new Uint8Array(await r.arrayBuffer()));
+    // The page is served at /demo/; the attack's Wasm sits at the site's root (public/).
+    const wasmP = fetch(new URL(d.exploitWasm, new URL("..", location.href))).then(async (r) => new Uint8Array(await r.arrayBuffer()));
     pairP.catch(() => undefined);
     wasmP.catch(() => undefined);
     try {

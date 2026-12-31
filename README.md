@@ -19,18 +19,20 @@ The same attack, our copy of the August one, on two test pools with the same bal
 
 ![The offline replay: the unprotected pool drops to 885.44; the protected pool freezes in ledger 6446013 with the attack still secret, is proven and paid 12.05 XLM in ledger 6446015, and the thief is refused](docs/img/replay.gif)
 
-*The recorded [canonical run](#canonical-run) of 26 Dec 2026, replayed offline by the site (no network); the
-three steps light up in turn: ledger 6446013 frozen, attack still secret; 6446015 proven and paid; thief refused.
-Test tokens.
-[Still of the first screen](docs/img/first-screen.png).*
+*The recorded [canonical run](#canonical-run) of 26 Dec 2026, replayed offline by the site's playground (no
+network); the three steps light up in turn: ledger 6446013 frozen, attack still secret; 6446015 proven and paid; thief
+refused. Test tokens.
+[Still of the docs site's first screen](docs/img/first-screen.png).*
 
 ## See it in 2 minutes
 
 - **Live site: [break-glass-soroban.pages.dev](https://break-glass-soroban.pages.dev)** (Cloudflare Pages, built
-  from `site/` by `site/deploy-pages.sh`; published 26 Dec 2026). It opens on a recorded run; "Run live
-  on testnet" and "Freeze and claim, live" on the two cards repeat it with throwaway keys made in your browser.
-- **Offline replay:** press "Watch the 15 s recorded replay" on the site: no network, no keys. Locally:
-  `cd site && npm ci && npm run dev`, then open `http://127.0.0.1:5173/`.
+  from `site/` by `site/deploy-pages.sh`): the docs for the SDK and the CLI (quick start, install, protect a pool,
+  report a bug, SDK and CLI reference, contracts, security), and the playground at
+  [/demo/](https://break-glass-soroban.pages.dev/demo/). The playground opens on a recorded run; "Run live on testnet"
+  and "Freeze and claim, live" on the two cards repeat it with throwaway keys made in your browser.
+- **Offline replay:** press "Watch the 15 s recorded replay" in the playground: no network, no keys. Locally:
+  `cd site && npm ci && npm run dev`, then open `http://127.0.0.1:5173/demo/` (the docs are at `/`).
 - **The whole story on testnet:** `./run.sh` builds, deploys a fresh stack and plays it (19 checks, about two
   minutes). It needs no key or funds from you: Friendbot funds the test accounts.
 
@@ -233,7 +235,9 @@ no longer sends); not left running as a poller.
 ## Live site
 
 [break-glass-soroban.pages.dev](https://break-glass-soroban.pages.dev), the static build of `site/` on Cloudflare
-Pages (published 26 Dec 2026). Without it, the same page runs locally (`cd site && npm ci && npm run dev`) and its replay needs no network.
+Pages: the docs site for the SDK and the CLI at `/`, and the playground (the recorded run, its replay and the live run
+on testnet) at [/demo/](https://break-glass-soroban.pages.dev/demo/). Without it, the same pages run locally
+(`cd site && npm ci && npm run dev`) and the replay needs no network.
 
 ## Attack suite
 

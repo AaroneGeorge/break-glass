@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SDK reference · Break Glass docs</title>
+  <meta name="description" content="Reference for @break-glass/sdk: the BreakGlass client, result codes and outcomes, events, the Node helpers and protect, with their signatures." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='26' height='26' rx='5' fill='%23e5484d'/%3E%3Cpath d='M9 22 16 9l7 13M12 17h8' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
+</head>
+<body class="docs">
+  <!--docs:header-->
+  <div class="d-shell">
+    <!--docs:sidebar-->
+    <main class="d-main" id="main">
+      <article class="md">
+        <h1>SDK reference</h1>
+        <p class="lead">Everything <code>@break-glass/sdk</code> exports, grouped by use. Signatures are from
+          <code>sdk/src</code>; the contract calls behind them are in
+          <a href="https://github.com/AaroneGeorge/break-glass/blob/main/docs/API.md" rel="noopener">docs/API.md</a>.</p>
+
+<pre><code>import { BreakGlass, explainOutcome, describeCode } from "@break-glass/sdk";   // browser-safe core
+import { protect, identity, loadDeployment } from "@break-glass/sdk/node";    // Node only</code></pre>
+        <p>Amounts are <code>bigint</code> in the token's smallest unit (stroops for XLM, 7 decimals); <code>units()</code> and
+          <code>parseUnits()</code> convert. Keys are <code>Keypair</code> from <code>@stellar/stellar-sdk</code>. Methods that send
+          return a <code>TxResult</code>; read-only ones simulate and send nothing.</p>
+
+        <h2 id="client">The client: BreakGlass</h2>
+<pre><code>new BreakGlass(options?: BreakGlassOptions)
+
+type BreakGlassOptions = {
+  rpcUrl?: string;          // default: the deployment's, else Stellar testnet's public RPC
+  passphrase?: string;
+  friendbotUrl?: string;
+  explorer?: string;
+  registry?: string;        // the kit's Registry; from deployment.contracts.registry if absent
+  deployment?: Deployment;  // deployments/testnet.json, parsed
+  viewSource?: string;      // source account of read-only simulations
+  inclusionFee?: string;    // stroops per transaction (default BASE_FEE, 100)
+  pollMs?: number;          // getTransaction poll interval, ms (default 500)
+  timeoutSec?: number;      // transaction timeout, s (default 60)
+};</code></pre>
+        <table>
+          <thead><tr><th>Method</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td><code>forRegistry(registry, viewSource?)</code></td><td>A client on another Registry (a kit's) that shares this one's RPC connection and settings.</td></tr>
+            <tr><td><code>pools(): Promise&lt;string[]&gt;</code></td><td>The pools registered in this Registry.</td></tr>
+            <tr><td><code>registration(pool)</code></td><td>A pool's registration: verifier, Guard, terms, escrow, paid.</td></tr>
+            <tr><td><code>armOf(pool)</code></td><td>The open arm on a pool, if any.</td></tr>
+            <tr><td><code>pinsOk(pool)</code>, <code>pinCheck(pool)</code></td><td>Whether every code hash pinned at registration (pool, verifier, Guard) still matches.</td></tr>
+            <tr><td><code>health(d?, opts?): Promise&lt;HealthReport&gt;</code></td><td>Every instance exists and runs the Wasm the deployment file records, every code entry exists, and how long they have left: OK, EXPIRING, ARCHIVED, RESET or RPC_DOWN.</td></tr>
+            <tr><td><code>latestLedger()</code>, <code>waitForLedger(seq)</code></td><td>The network's latest ledger; wait until it reaches <code>seq</code>.</td></tr>
+          </tbody>
+        </table>
+
+        <h3 id="finder">Finder</h3>
+        <table>
+          <thead><tr><th>Method</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td><code>probe(pool, wasm, source?)</code></td><td>Simulates the claim's Sandbox run against the live pool, nothing sent: would this claim pay, how much loss would it prove, and would the freeze block it (<code>outcome.freezeBlocks</code>). Works on a frozen pool too.</td></tr>
+            <tr><td><code>probeAt(pool, exploit, source?): Promise&lt;Outcome&gt;</code></td><td><code>probe</code> for a claim by address.</td></tr>
+            <tr><td><code>exploitAddress(wasm): Promise&lt;string&gt;</code></td><td>Where an exploit with this Wasm runs during a claim on this kit: fund it with the attack's capital.</td></tr>
+            <tr><td><code>fundExploit(signer, wasm, token, amount)</code></td><td>Sends the capital to that address. It is locked there for good; later claims with the same Wasm reuse it.</td></tr>
+            <tr><td><code>arm(finder, { pool, payee, wasm, salt? }, opts?)</code></td><td>Freeze first: posts the bond and freezes the pool in one transaction with the commitment of (payee, wasm, salt). Returns <code>salt</code>, <code>commitment</code>, <code>until</code> and the <code>armed</code> event. Refused with <code>Frozen</code> (29) on a frozen pool and <code>ArmBudget</code> (33) when the budget is spent.</td></tr>
+            <tr><td><code>claimArmed(submitter, { pool, payee, wasm, salt }, opts?): Promise&lt;ClaimResult&gt;</code></td><td>Reveals an armed claim, at least one ledger after the arm. Not sent (<code>refused</code> set) when the simulation shows it would neither pay nor return the bond; <code>{ force: true }</code> sends it anyway.</td></tr>
+            <tr><td><code>sealedClaim(by, { pool, payee, wasm, salt? }, opts?): Promise&lt;SealedRun&gt;</code></td><td>A plain sealed claim with no arm: commit, wait one ledger, claim.</td></tr>
+            <tr><td><code>commit(by, pool, hash)</code>, <code>claimSealed(...)</code>, <code>claimSealedAt(...)</code>, <code>sealedClaimAt(...)</code></td><td>The sealed claim's parts, and the same by an exploit's address.</td></tr>
+            <tr><td><code>commitment(payee, pool, wasm, salt)</code>, <code>commitmentAt(payee, pool, exploit, salt)</code></td><td>The commitment, computed locally (matches the Registry's).</td></tr>
+            <tr><td><code>report(by, pool, harmlessWasm, payee?)</code></td><td>Reports a pool found already broken: a sealed claim with a do-nothing Wasm (expect 1003 and a frozen pool).</td></tr>
+            <tr><td><code>expire(submitter, pool)</code></td><td>After the arm window: the bond goes to the protocol and the freeze becomes a grace hold.</td></tr>
+            <tr><td><code>endGrace(signer, pool)</code></td><td>Anyone: lifts a grace hold once its last ledger has passed.</td></tr>
+            <tr><td><code>armBond(pool): Promise&lt;bigint&gt;</code></td><td>What the next arm costs now: <code>terms.bond × 2^strikes</code>.</td></tr>
+            <tr><td><code>armBudget(pool): Promise&lt;{ left, resetsAt }&gt;</code></td><td>Ledgers of arm-held freeze still free in the current period, and the ledger the next period starts.</td></tr>
+          </tbody>
+        </table>
+
+        <h3 id="pool-team">Pool team</h3>
+        <table>
+          <thead><tr><th>Method</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td><code>newGuard(owner, { target, freeze, unfreeze, role, hasRole?, salt? })</code></td><td>Deploys a Guard on <code>target</code> through the Registry, with its freeze and unfreeze calls and the getter (or <code>has_role</code> role) that names the role holder.</td></tr>
+            <tr><td><code>register(protocol, { pool, guard, verifier, token, terms })</code></td><td>Registers a pool: escrows <code>terms.bounty</code> of <code>token</code> and pins the code hashes.</td></tr>
+            <tr><td><code>hold(owner, guard)</code></td><td>Owner only: freezes the pool and holds it; an open arm's end will not lift it.</td></tr>
+            <tr><td><code>release(owner, guard)</code></td><td>Owner only: lifts any freeze through the Guard.</td></tr>
+            <tr><td><code>frozenBy(guard)</code>, <code>graceUntil(guard)</code></td><td>Who holds a pool's freeze (Nobody, Arm, Grace, or a hold only the owner lifts: Owner, FoundBroken, Proven, PinChanged), and the last ledger of a grace hold.</td></tr>
+            <tr><td><code>requestWithdraw(owner, pool)</code>, <code>withdraw(owner, pool)</code></td><td>Starts the notice period, then returns the escrow and deletes the registration.</td></tr>
+            <tr><td><code>bump(submitter, pool)</code></td><td>Keep-alive: extends the Registry, the registration and every contract a claim on <code>pool</code> runs.</td></tr>
+            <tr><td><code>cometFrozen(pool, tokenIn, tokenOut)</code>, <code>vaultPaused(pool)</code>, <code>vaultFrozen(pool)</code>, <code>vaultBook(pool)</code></td><td>Read a pool's freeze the way a trader or depositor meets it, and a vault's own book.</td></tr>
+          </tbody>
+        </table>
+
+        <h3 id="low-level">Transactions and state</h3>
+        <table>
+          <thead><tr><th>Method</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td><code>simulate(source, op)</code></td><td>Simulate one operation (the source need not exist for read-only calls).</td></tr>
+            <tr><td><code>send(signer, op, opts?): Promise&lt;TxResult&gt;</code></td><td>Simulate, pad, sign, send, wait. <code>simulateOnly</code> stops after the simulation.</td></tr>
+            <tr><td><code>prepare(signer, op, opts?): Promise&lt;Prepared&gt;</code>, <code>submit(prepared)</code></td><td>Sign now, send later.</td></tr>
+            <tr><td><code>view(client, fn, args?)</code>, <code>invoke(signer, client, fn, args?)</code>, <code>op(client, fn, args?)</code></td><td>Call any contract function through its generated binding.</td></tr>
+            <tr><td><code>sendClassic(signer, ops)</code>, <code>transfer(signer, token, to, amount)</code></td><td>A classic transaction; a token transfer.</td></tr>
+            <tr><td><code>friendbot(pub)</code>, <code>accountExists(pub)</code>, <code>xlmBalance(pub)</code>, <code>balance(token, holder)</code>, <code>sacBalances(pairs)</code></td><td>Testnet funding and balances.</td></tr>
+            <tr><td><code>wasmHashOf(id)</code>, <code>fetchWasm(hash)</code></td><td>The Wasm a contract runs; download a Wasm by its hash and check it.</td></tr>
+            <tr><td><code>entries(keys)</code>, <code>maxTtl()</code>, <code>extendTtl(signer, keys)</code>, <code>restore(signer, keys)</code></td><td>Ledger entries, their TTL, extending and restoring them.</td></tr>
+            <tr><td><code>explorerTx(h)</code>, <code>explorerContract(id)</code>, <code>explorerAccount(id)</code></td><td>stellar.expert links on this network.</td></tr>
+          </tbody>
+        </table>
+
+        <h2 id="types">Types</h2>
+<pre><code>type ClaimInput   = { pool: string; payee: string; wasm: Uint8Array; salt: Uint8Array };
+type ClaimOptions = { allowPinChange?: boolean; force?: boolean };
+type ClaimResult  = TxResult &amp; { outcome?: Outcome; claimed?: RegistryEvent; disarmed?: RegistryEvent };
+type TxResult     = { ok: boolean; hash?: string; ledger?: number; value?: any; error?: string; errorCode?: number;
+                      events: DecodedEvent[]; feeCharged?: bigint; refused?: ClaimVerdict; ms: number; ... };
+type HealthReport = { state: HealthState; message: string; latestLedger?: number; minTtl?: number; checked: number; ... };
+type TermsInput   = { bounty: bigint; fullAtBps: number; minLossBps: number; noticeLedgers: number; bond: bigint;
+                      armWindow: number; graceLedgers?: number; docHash?: Uint8Array; docUrl?: string };</code></pre>
+        <p>Also exported: <code>BreakGlassOptions</code>, <code>SendOptions</code>, <code>Prepared</code>, <code>SealedRun</code>,
+          <code>HealthState</code>, <code>Resources</code>, <code>Outcome</code>, <code>CodeInfo</code>, <code>ContractError</code>,
+          <code>ClaimVerdict</code>, <code>DecodedEvent</code>, <code>RegistryEvent</code>, <code>ClaimKind</code>,
+          <code>DisarmReason</code>, <code>DiagnosticError</code>, <code>PadResult</code>, <code>EntryReader</code>,
+          <code>FriendbotOptions</code>, <code>Deployment</code>, <code>DeployedPair</code>, <code>DeployedContract</code>,
+          <code>WatchScope</code>, <code>WatchedEvent</code>, <code>WatchOptions</code>.</p>
+
+        <h2 id="outcomes">Codes and outcomes</h2>
+        <table>
+          <thead><tr><th>Export</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td><code>explainOutcome(o, opts?): string</code></td><td>One sentence for an outcome, e.g. "Paid 12.05 XLM for a 2.41% loss; the pool is frozen.", plus the freeze check's sentence.</td></tr>
+            <tr><td><code>describeCode(code): CodeInfo</code></td><td>Everything the code table says about one code.</td></tr>
+            <tr><td><code>decodeOutcome(v): Outcome</code></td><td>An <code>Outcome</code> from any of its native forms.</td></tr>
+            <tr><td><code>decodeLoss(code)</code></td><td>The loss in bps for a proven code, else <code>undefined</code>.</td></tr>
+            <tr><td><code>payoutFor(bounty, lossBps, fullAtBps)</code></td><td><code>bounty × min(loss, full_at) / full_at</code>.</td></tr>
+            <tr><td><code>claimVerdict(o, kind)</code></td><td>Whether a claim with this simulated outcome is worth sending, and why.</td></tr>
+            <tr><td><code>freezeCheckText(b)</code>, <code>fmtBps(bps)</code></td><td>The freeze check as a sentence; basis points as a percentage.</td></tr>
+            <tr><td><code>parseError(msg)</code>, <code>errorText(msg)</code>, <code>registryErrorName(code)</code></td><td>Find and name a contract error in a message.</td></tr>
+            <tr><td><code>CODE</code>, <code>OUTCOME_TABLE</code>, <code>REGISTRY_ERRORS</code>, <code>GUARD_ERRORS</code>, <code>COMETKIT_ERRORS</code>, <code>COMET_VERIFIER_ERRORS</code>, <code>VAULT_VERIFIER_ERRORS</code>, <code>OZ_VAULT_ERRORS</code></td><td>The code tables.</td></tr>
+            <tr><td><code>LOSS_BASE</code>, <code>MAX_BPS</code>, <code>COMET_FROZEN_ERROR</code>, <code>OZ_ENFORCED_PAUSE</code>, <code>SLASHED</code>, <code>BOND_BACK</code></td><td>Constants of the code scheme.</td></tr>
+          </tbody>
+        </table>
+<pre><code>import { describeCode } from "@break-glass/sdk";
+console.log(describeCode(1003).text);
+// The pool was already broken before the attack ran, so it was frozen and nothing was paid.</code></pre>
+
+        <h2 id="events">Events</h2>
+        <table>
+          <thead><tr><th>Export</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td><code>watchEvents(o: WatchOptions)</code></td><td>Polls <code>getEvents</code> for the Break Glass events of a scope (one pool or all) until aborted, or with <code>once</code> until caught up. The CLI's <code>watch</code> runs it.</td></tr>
+            <tr><td><code>formatEvent(e)</code>, <code>postWebhook(url, e)</code>, <code>webhookBody(e)</code></td><td>One line for people; POST an event as JSON.</td></tr>
+            <tr><td><code>classify</code>, <code>eventFilters</code>, <code>decodeRpcEvent</code>, <code>fieldsOf</code>, <code>cursorLedger</code>, <code>retentionRange</code>, <code>jsonSafe</code></td><td>The pieces of <code>watchEvents</code>.</td></tr>
+            <tr><td><code>REGISTRY_EVENTS</code>, <code>GUARD_EVENTS</code>, <code>AMOUNT_FIELDS</code></td><td>The event names and their amount fields.</td></tr>
+            <tr><td><code>decodeEvents(r)</code>, <code>decodeEvent(e)</code>, <code>registryEvents(events, registry?)</code>, <code>parseRegistryEvent(e)</code>, <code>parseTransfer(e)</code></td><td>Decode a transaction's contract events into typed Registry events and transfers.</td></tr>
+            <tr><td><code>diagnosticErrors(r)</code>, <code>firstDiagnosticError(r)</code>, <code>nativeOf(v)</code></td><td>The errors in a transaction's diagnostic events.</td></tr>
+          </tbody>
+        </table>
+
+        <h2 id="helpers">Helpers</h2>
+        <table>
+          <thead><tr><th>Export</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td><code>units(v)</code>, <code>parseUnits(s)</code></td><td>Display a 7-decimal amount, and parse one.</td></tr>
+            <tr><td><code>friendbot(url, pub)</code>, <code>FriendbotBusyError</code></td><td>Fund a testnet account, with retry.</td></tr>
+            <tr><td><code>TESTNET</code></td><td>Stellar testnet's RPC, passphrase, Friendbot and explorer.</td></tr>
+            <tr><td><code>termsArg(t)</code>, <code>runnerOp(...)</code>, <code>xdrOf(...)</code></td><td>Terms in the bindings' shape; the demo Runner's real run of an attack.</td></tr>
+            <tr><td><code>contractDataKey</code>, <code>instanceKey</code>, <code>codeKey</code>, <code>balanceKey</code>, <code>registryKey</code>, <code>accountKey</code>, <code>keyId</code>, <code>entryVal</code>, <code>balanceAfter</code></td><td>Ledger keys and values.</td></tr>
+            <tr><td><code>padWriteBytes</code>, <code>applyPad</code>, <code>writePadFor</code>, <code>ENTRY_OVERHEAD</code>, <code>PAD_FEE_MARGIN</code></td><td>The write-byte pad a claim needs.</td></tr>
+            <tr><td><code>withRetry(server)</code>, <code>transientRpcError(e)</code></td><td>An RPC server whose calls are retried on transient errors.</td></tr>
+            <tr><td><code>hexToBytes</code>, <code>bytesToHex</code>, <code>sha256</code>, <code>randomBytes</code>, <code>contractIdFor</code>, <code>toJson</code>, <code>sleep</code>, <code>isContractId</code>, <code>isAccountId</code></td><td>Bytes, hashes, ids.</td></tr>
+            <tr><td><code>NULL_ACCOUNT</code>, <code>PinCheckError</code>, <code>ContractCallError</code></td><td>A source for read-only simulations; the client's errors.</td></tr>
+          </tbody>
+        </table>
+
+        <h2 id="node-helpers">Node helpers: @break-glass/sdk/node</h2>
+        <table>
+          <thead><tr><th>Export</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td><code>protect(bg, input: ProtectInput): Promise&lt;Protected&gt;</code></td><td>Runs every step of protecting a target (kit, canary, verifier, Guard, role, register), or with <code>dryRun</code> lists them and sends nothing. Throws at the first that fails; the state saved so far (<code>save</code>) lets the same call finish later (<code>resume</code>).</td></tr>
+            <tr><td><code>detectShape(bg, target, caller, role?)</code></td><td>The target's shape (<code>pauser</code>, <code>role</code> or <code>comet</code>), read by simulation.</td></tr>
+            <tr><td><code>unsupportedReason(bg, target, caller)</code></td><td>Why a target has none of the supported shapes, as a sentence.</td></tr>
+            <tr><td><code>loadProtectState(file, target, expect)</code>, <code>checkRegistry(...)</code>, <code>checkGuard(...)</code></td><td>Read a state file strictly; check a recorded Registry and Guard on chain before resuming.</td></tr>
+            <tr><td><code>loadDeployment(path?)</code>, <code>deploymentPath()</code></td><td>Read <code>deployments/testnet.json</code>.</td></tr>
+            <tr><td><code>identity(alias)</code>, <code>ensureFunded(bg, alias)</code>, <code>keyMode()</code></td><td>Keys from the Stellar CLI's identities (never printed), or throwaway keys with <code>BG_KEYS=ephemeral</code>.</td></tr>
+            <tr><td><code>readWasm(src, name)</code>, <code>wasmSource()</code>, <code>fetchPrebuilt(bg, hashes)</code>, <code>sha256Hex(b)</code></td><td>Wasm files, built or fetched from testnet by hash.</td></tr>
+            <tr><td><code>buyWithXlm(bg, buyer, sac, amount)</code>, <code>quoteXlm(asset, amount)</code></td><td>Buy test tokens on the SDEX.</td></tr>
+          </tbody>
+        </table>
+<pre><code>type ProtectInput = {
+  target: string; shape: "pauser" | "role" | "comet"; owner: Keypair;
+  factory: string; verifierWasm: { vault: string; comet: string };
+  registry?: string; bountyToken: string; terms: TermsInput;
+  role?: string; setter?: string; weights?: number[];
+  dryRun?: boolean; resume?: ProtectState; save?: (s: ProtectState) =&gt; void; log?: (step: Step) =&gt; void;
+};</code></pre>
+        <p>A full example: <a href="../protect/#with-the-sdk">Protect a pool, with the SDK</a>.</p>
+      </article>
+      <!--docs:pager-->
+    </main>
+    <!--docs:toc-->
+  </div>
+  <script type="module" src="/src/docs/docs.ts"></script>
+</body>
+</html>

@@ -1,6 +1,14 @@
 # Break Glass site
 
-One static page: no server, no stored secret, no wallet. The recorded run is on screen at 0 s and needs no network;
+Static pages: no server, no stored secret, no wallet.
+
+- **The docs** (`index.html` at the root, and one folder per page: `quick-start/`, `install/`, `protect/`, `report/`,
+  `sdk/`, `cli/`, `contracts/`, `security/`): how to use the SDK and the CLI. Plain HTML; `tools/docs-layout.ts` (a
+  Vite plugin) adds the shared top bar, sidebar, "On this page" list and previous/next links at build time, and
+  `src/docs/docs.ts` adds the copy buttons and the mobile menu. System fonts; the logo uses Space Grotesk.
+- **The playground** (`demo/index.html`, served at `/demo/`): the live demo described below.
+
+The playground's recorded run is on screen at 0 s and needs no network;
 "Watch the 15 s recorded replay", the black button under the headline, animates it again in about 15 s, still with
 no network call. The buttons on the two cards ("Run live on testnet", "Freeze and claim, live", "Now try to steal
 it") run the same three steps live; "Run it live on testnet →" goes to the panel that makes the throwaway keys.
@@ -12,9 +20,9 @@ Fonts: Space Grotesk and JetBrains Mono (both SIL OFL 1.1, from @fontsource), se
 ```
 cd site
 npm ci
-npm run dev          # http://127.0.0.1:5173/ (live dev server)
+npm run dev          # http://127.0.0.1:5173/ (the docs; the playground is /demo/)
 npm run build        # static files in dist/
-npm run preview      # serves dist/ at http://127.0.0.1:4173/ with the production headers
+npm run preview      # serves dist/ at http://127.0.0.1:4173/ with the production headers (playground: /demo/)
 ```
 
 Node 22.18 or newer. `../sdk` and `../bindings` are compiled from source by Vite, so they need no build step. The first test run needs `npx playwright install chromium-headless-shell`.
@@ -55,7 +63,7 @@ fails the test. Live results are saved to `smoke-runs/`. E0 (history, spike cont
   to the next pair. When none is fresh, or the visitor presses
   "Make my own pair", the visitor's keys make one through the deployed KitFactory and CometKit (`E1-O2-RESULT.md`).
   `?pairs=none` behaves as if every spare pair were used.
-- The "Works with OpenZeppelin Pausable and AccessControl" section of `index.html`: static links copied from
+- The "Works with OpenZeppelin Pausable and AccessControl" section of `demo/index.html`: static links copied from
   `../deployments/evidence/oz-vault-2026-12-26.json` (pair oz-1) and `oz-role-2026-12-26.json` (pair role-1). The
   offline test compares them with those files.
 - `src/races.ts`: the recorded trials for the "Why freeze first" panel, on the final contracts, both from

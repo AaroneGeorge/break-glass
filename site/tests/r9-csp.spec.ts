@@ -89,7 +89,7 @@ test("43b: load and replay with no CSP report and nothing from another host", as
 
 test("43c: no source map is served", async ({ request, baseURL }) => {
   const html = await (await request.get(baseURL!)).text();
-  const assets = [...new Set(html.match(/assets\/[\w.-]+\.(js|css)/g) ?? [])];
+  const assets = [...new Set(html.match(/(?:\.\.\/)*assets\/[\w.-]+\.(js|css)/g) ?? [])];
   expect(assets.length).toBeGreaterThan(0);
   for (const a of assets) {
     const body = await (await request.get(new URL(a, baseURL).href)).text();

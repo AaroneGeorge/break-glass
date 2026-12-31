@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Security · Break Glass docs</title>
+  <meta name="description" content="Break Glass security: testnet only and not audited; our own attack suite on the contracts, the threat model, and how to report a bug in Break Glass itself." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='26' height='26' rx='5' fill='%23e5484d'/%3E%3Cpath d='M9 22 16 9l7 13M12 17h8' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
+</head>
+<body class="docs">
+  <!--docs:header-->
+  <div class="d-shell">
+    <!--docs:sidebar-->
+    <main class="d-main" id="main">
+      <article class="md">
+        <h1>Security</h1>
+        <p class="lead">Break Glass runs on Stellar testnet only, holds no real funds, and is not audited. This page says
+          what we tested ourselves, what it cannot do, and how to report a bug in Break Glass itself.</p>
+
+        <div class="note warn">
+          <p class="note-title">Testnet only, not audited</p>
+          <p>No protocol team has been contacted, and no team uses it yet. Our testing below is our own, not an audit.</p>
+        </div>
+
+        <h2 id="attack-suite">Attack suite</h2>
+        <p>We attacked the contracts ourselves: 34 rows of attacks, a state machine with 8 invariants, and fuzzers. Attack
+          run 9 (commit <code>e836c67</code>, 29 Dec 2026) passed 34 of 34 rows, 139 of 139 tests and 5 of 5 testnet rows:
+          every row passes, and five of them also run as real transactions on testnet.</p>
+        <table>
+          <thead><tr><th>Part</th><th>What it is</th></tr></thead>
+          <tbody>
+            <tr><td>Unit rows</td><td>Rust tests against the built Wasm in the Soroban test host, in enforcing auth mode (never <code>mock_all_auths</code>)</td></tr>
+            <tr><td>Testnet rows</td><td>real transactions on Stellar testnet through the SDK, on a stack deployed from the same commit</td></tr>
+            <tr><td>State machine</td><td>a property test with 8 invariants over random sequences of calls</td></tr>
+            <tr><td>Fuzzing</td><td>proptest and libFuzzer on the loss codec and the payout, random verdicts through a real Registry and Guard, and random claim inputs</td></tr>
+          </tbody>
+        </table>
+        <p>Some of what the rows try: a spoofed verdict, re-entry from inside the claim's frame, budget bombs, a copier
+          redirecting or replaying a claim, squatting a pool, swapping the verifier or the pool's code, overflow at every
+          bound, griefing with tiny losses or repeated arms, auth replay, archival, hostile tokens, and lifting someone
+          else's freeze.</p>
+        <p>Twenty bugs in the contracts were found and fixed (F1 to F20): the suite found six during the build, and our own
+          review found the rest, including the critical F7, F8 and F17. Two more, F21 and F22, were in the SDK and the CLI,
+          found and fixed in run 9. Each fix has a test that guards it.</p>
+        <p>Every row, every finding and its fix:
+          <a href="https://github.com/AaroneGeorge/break-glass/blob/main/docs/attack-report.md" rel="noopener">docs/attack-report.md</a>.</p>
+<pre><code>attack/run.sh --commit &lt;rev&gt;          <span class="c"># the suite on a clean export of a commit</span>
+cargo test --workspace                 <span class="c"># the contract tests and the attack suite</span>
+cd sdk &amp;&amp; npm test                     <span class="c"># the SDK's tests</span></code></pre>
+
+        <h2 id="threat-model">Threat model</h2>
+        <p><a href="https://github.com/AaroneGeorge/break-glass/blob/main/docs/threat-model.md" rel="noopener">docs/threat-model.md</a>
+          lists what Break Glass trusts, what it defends against, and its design limits. The main ones:</p>
+        <ul>
+          <li>A person pulls the alarm. Break Glass pays someone who found an attack and froze the pool first; it does not
+            look for attacks itself.</li>
+          <li>It proves only single-transaction attacks, and a paid claim runs the exploit twice (the freeze check), so it
+            must fit twice in one transaction's limits.</li>
+          <li>A thief who strikes before anyone freezes the pool is not stopped.</li>
+          <li>Exploit capital sent in advance is locked for good.</li>
+          <li>A verifier pays only for what it measures: the value per share and its own canary position.</li>
+          <li>Anyone with the deposit can freeze a pool, within the arm budget: arms may hold a pool frozen for up to 4,320
+            ledgers (about six hours) in each 17,280-ledger period
+            (<a href="https://github.com/AaroneGeorge/break-glass/blob/main/docs/threat-model.md#griefing-what-a-false-freeze-costs" rel="noopener">cost table</a>).</li>
+          <li>A change to the pool between arm and reveal, such as a donation, can cost an armed finder the bond
+            (<a href="https://github.com/AaroneGeorge/break-glass/blob/main/docs/threat-model.md#changes-between-arm-and-reveal" rel="noopener">details</a>).</li>
+          <li><code>freeze_blocks</code> reports only whether the same single transaction would fail on the frozen pool, not
+            whether every path to the funds is closed.</li>
+        </ul>
+
+        <h2 id="client-guards">Guards in the SDK and the CLI</h2>
+        <ul>
+          <li>A claim is simulated first and not sent when it would neither pay nor return the bond, so a failed attack
+            stays private (<code>--force</code> or <code>{ force: true }</code> overrides).</li>
+          <li><code>arm</code> probes first and refuses an exploit whose reveal would be slashed.</li>
+          <li>A secret key is never accepted on the command line: <code>--source env:VAR</code> or a Stellar CLI identity.</li>
+          <li><code>protect</code> does not trust its state file: one for another target, key or network is refused, and the
+            recorded ids are checked on chain before anything is signed.</li>
+          <li>Every command that signs first asks the RPC which network it serves, and sends nothing when it is not the deployment's; <code>health</code> reports it as <code>WRONG_NETWORK</code>.</li>
+        </ul>
+
+        <h2 id="report-a-vulnerability">Report a vulnerability</h2>
+        <p>The bar for a bug is low: a way to get paid for normal use, to freeze a pool for free, to keep a finder's bond, to
+          move escrow outside the formula, or to make a claim settle half-way. Report it privately on the repository's
+          <a href="https://github.com/AaroneGeorge/break-glass/security/advisories/new" rel="noopener">Security tab</a>; the
+          details are in <a href="https://github.com/AaroneGeorge/break-glass/blob/main/SECURITY.md" rel="noopener">SECURITY.md</a>.</p>
+      </article>
+      <!--docs:pager-->
+    </main>
+    <!--docs:toc-->
+  </div>
+  <script type="module" src="/src/docs/docs.ts"></script>
+</body>
+</html>

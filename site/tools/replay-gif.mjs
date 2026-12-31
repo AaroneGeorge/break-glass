@@ -12,7 +12,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, statSync, copyFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-const BASE = process.env.BG_SITE_URL ?? "http://127.0.0.1:4173/";
+const BASE = process.env.BG_SITE_URL ?? "http://127.0.0.1:4173/demo/"; // the live demo; the site's root is the docs
 const work = resolve(process.argv[2] ?? "test-results/replay-gif");
 const out = resolve(import.meta.dirname, "../../docs/img/replay.gif");
 mkdirSync(work, { recursive: true });

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Report a bug · Break Glass docs</title>
+  <meta name="description" content="For finders: probe an exploit for free, freeze the pool first with arm, then claim, through the break-glass command or the SDK, on the public Stellar testnet deployment." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='26' height='26' rx='5' fill='%23e5484d'/%3E%3Cpath d='M9 22 16 9l7 13M12 17h8' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
+</head>
+<body class="docs">
+  <!--docs:header-->
+  <div class="d-shell">
+    <!--docs:sidebar-->
+    <main class="d-main" id="main">
+      <article class="md">
+        <h1>Report a bug</h1>
+        <p class="lead">For finders. You found a bug that can drain a registered pool: check it for free, freeze the pool
+          first with a deposit, then reveal the exploit and be paid by the loss it causes, all on the public testnet
+          deployment.</p>
+
+        <div class="note">
+          <p>Testnet only: every amount here is testnet XLM or a test token. You need Node.js 22.18 or newer. Rust and the
+            Stellar CLI are needed only to build a changed exploit from source. The examples use <code>cli/bg</code> from a
+            clone; with the <a href="../install/">installed package</a>, write <code>npx break-glass</code> instead.</p>
+        </div>
+
+        <h2 id="pick-a-pool">1. Pick a pool</h2>
+<pre><code>git clone https://github.com/AaroneGeorge/break-glass &amp;&amp; cd break-glass
+cli/bg --help                  <span class="c"># builds the SDK on first use (npm ci + tsc in sdk/)</span>
+cli/bg health                  <span class="c"># OK: the deployment's contracts are live</span>
+cli/bg list --pairs            <span class="c"># spare pairs: "fresh" ones are unclaimed</span>
+cli/bg status $POOL            <span class="c"># escrow, pins, freeze, arm budget, the bond now, balances</span></code></pre>
+        <p>Pick a fresh Comet pool from <code>list --pairs</code>; below it is <code>$POOL</code>. One pool pays once: a paid
+          pool stays frozen and later claims are refused (<code>AlreadyPaid</code>).</p>
+
+        <h2 id="your-exploit">2. Your exploit</h2>
+        <p>An exploit is a contract with <code>exploit(env, pool)</code>. Inside a claim it runs at an address of the
+          deployment's choosing, with whatever capital that address holds. The demo attack is
+          <code>test-fixtures/exploit-comet</code>; change it and build it:</p>
+<pre><code>stellar contract build --package bg-exploit-comet
+cp target/wasm32v1-none/release/bg_exploit_comet.wasm my_exploit.wasm</code></pre>
+        <p>Or use a demo name (<code>exploit_comet</code>) and let the command fetch the prebuilt Wasm from testnet by its
+          recorded hash. The walkthrough shows how to make a copy with a new hash and no Rust:
+          <a href="https://github.com/AaroneGeorge/break-glass/blob/main/docs/try-your-own-exploit.md" rel="noopener">try your own exploit</a>.</p>
+
+        <h2 id="probe">3. Probe it (free, nothing sent)</h2>
+<pre><code>cli/bg probe $POOL --wasm my_exploit.wasm</code></pre>
+        <p>It simulates the claim's Sandbox run against the live pool and prints the code, the plain outcome, and where the
+          exploit runs. A new Wasm has no capital at its address yet, so it proves nothing (1002) until you fund it:</p>
+<pre><code>cli/bg fund-exploit --wasm my_exploit.wasm --amount 2000   <span class="c"># buys the capital from a throwaway Friendbot key</span></code></pre>
+        <p><b>That capital is locked for good</b> at the exploit's in-claim address: a claim's run is rolled back, so it
+          never spends it, and nothing can withdraw it. Later claims with the same Wasm on the same kit reuse it. Probe
+          again: a working exploit now shows a payout and says whether the freeze blocks it.</p>
+
+        <h2 id="arm">4. Arm: freeze first</h2>
+        <p>Arming posts a bond and freezes the pool at once, before your Wasm is public. It signs with your key: a Stellar
+          CLI identity (<code>--source alice</code>) or a secret in an environment variable (<code>--source env:MY_SECRET</code>;
+          a secret is never accepted on the command line). A Friendbot account is enough.</p>
+<pre><code>cli/bg arm $POOL --wasm my_exploit.wasm --source env:MY_SECRET
+<span class="c">#   armed C... until ledger N: frozen now, bond posted</span>
+<span class="c">#   claim file .bg/claims/....json (keep it: the reveal needs the salt)</span></code></pre>
+        <ul>
+          <li><code>arm</code> probes first and refuses an exploit whose reveal would not pay, since the bond would be lost
+            (<code>--no-probe</code> skips that).</li>
+          <li>It is refused on a pool that is already frozen (<code>Frozen</code>, 29) and when the pool's arm budget for the
+            period is spent (<code>ArmBudget</code>, 33; <code>status</code> shows when it resets).</li>
+          <li>The arm window is 12 ledgers (about a minute) on the demo terms: claim within it, or anyone can
+            <code>expire</code> the arm and the bond goes to the protocol.</li>
+        </ul>
+
+        <h2 id="claim">5. Claim: prove and get paid</h2>
+<pre><code>cli/bg claim $POOL --wasm my_exploit.wasm --source env:MY_SECRET
+<span class="c">#   Paid ... XLM for a ...% loss; the pool is frozen. The same attack run against the frozen pool took nothing: ...</span>
+<span class="c">#   claimed event: kind Armed, code 100..., paid ..., frozen true, freeze blocks it: yes</span>
+<span class="c">#   disarmed: Proven, bond ... to G... (your bond back)</span></code></pre>
+        <p><code>claim</code> simulates the reveal first and does not send it when the simulated outcome would neither pay nor
+          return the bond: it prints the outcome and why, and exits 3, so the attack stays private. <code>--force</code> sends
+          it anyway. <code>--payee G...</code> sends the bounty to another account; <code>--sealed</code> makes a plain sealed
+          claim with no arm. Every result code in plain words: <code>cli/bg outcomes</code>.</p>
+
+        <h2 id="status">6. Check the result</h2>
+<pre><code>cli/bg status $POOL            <span class="c"># the registration, the arm, the freeze and the bond the next arm costs</span>
+cli/bg watch $POOL --once      <span class="c"># the pool's Break Glass events up to now</span></code></pre>
+
+        <h2 id="with-the-sdk">With the SDK</h2>
+        <p>The same three steps from your own code. Keep <code>armed.salt</code>: the reveal needs it.</p>
+<pre><code>import { readFileSync } from "node:fs";
+import { BreakGlass, explainOutcome } from "@break-glass/sdk";
+import { identity, loadDeployment } from "@break-glass/sdk/node";
+
+const bg = new BreakGlass({ deployment: loadDeployment("/path/to/break-glass/deployments/testnet.json") });
+const finder = identity("alice");                       // a Stellar CLI identity on testnet
+const pool = process.argv[2];                           // a fresh pool from `list --pairs`
+const wasm = new Uint8Array(readFileSync("my_exploit.wasm"));
+const payee = finder.publicKey();
+
+// free: would this claim pay, and would the freeze block it? nothing is sent
+const probe = await bg.probe(pool, wasm);
+console.log(probe.code, explainOutcome(probe.outcome));
+
+// freeze first: bond posted, pool frozen in this transaction
+const armed = await bg.arm(finder, { pool, payee, wasm });
+if (!armed.ok) throw new Error(armed.error);
+
+// reveal at least one ledger later: proven, paid, bond back, pool stays frozen
+const r = await bg.claimArmed(finder, { pool, payee, wasm, salt: armed.salt });
+console.log(r.ok ? explainOutcome(r.outcome!) : r.refused?.reason ?? r.error);
+
+// the pool now
+console.log(await bg.armOf(pool), await bg.armBond(pool));</code></pre>
+        <p>See <a href="../sdk/#finder"><code>arm</code>, <code>claimArmed</code> and <code>probe</code></a> in the SDK reference.</p>
+
+        <h2 id="what-it-costs">What it costs</h2>
+        <table>
+          <thead><tr><th>Step</th><th>Cost</th></tr></thead>
+          <tbody>
+            <tr><td>probe</td><td>nothing (a simulation)</td></tr>
+            <tr><td>capital</td><td>what the exploit needs (the demo attack: 2,000 TUSDC), locked at the in-claim address for good</td></tr>
+            <tr><td>arm</td><td>the bond (back on a proven claim, lost on a reveal that proves nothing) and a fee</td></tr>
+            <tr><td>claim</td><td>a fee; pays the bounty by loss: <code>bounty × min(loss, full_at) / full_at</code></td></tr>
+          </tbody>
+        </table>
+        <p>To report a bug in Break Glass itself, see
+          <a href="https://github.com/AaroneGeorge/break-glass/blob/main/SECURITY.md" rel="noopener">SECURITY.md</a>.</p>
+      </article>
+      <!--docs:pager-->
+    </main>
+    <!--docs:toc-->
+  </div>
+  <script type="module" src="/src/docs/docs.ts"></script>
+</body>
+</html>

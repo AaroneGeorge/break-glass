@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Install the SDK · Break Glass docs</title>
+  <meta name="description" content="Build the Break Glass SDK and CLI from the repository and install them in your own project: a tarball with npm pack, a folder install, or npm link." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='26' height='26' rx='5' fill='%23e5484d'/%3E%3Cpath d='M9 22 16 9l7 13M12 17h8' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
+</head>
+<body class="docs">
+  <!--docs:header-->
+  <div class="d-shell">
+    <!--docs:sidebar-->
+    <main class="d-main" id="main">
+      <article class="md">
+        <h1>Install the SDK</h1>
+        <p class="lead">The package <code>@break-glass/sdk</code> (version 0.1.0) holds the client library and the
+          <code>break-glass</code> command. It is not published to npm: you build it from the repository and install it
+          from there.</p>
+
+        <div class="note">
+          <p class="note-title">What is in the package</p>
+          <ul>
+            <li><code>@break-glass/sdk</code>: the browser-safe core (claims, probes, events, outcomes, health checks). The playground uses it.</li>
+            <li><code>@break-glass/sdk/node</code>: Node-only helpers (keys from the Stellar CLI, the deployment file, Wasm files, <code>protect</code>).</li>
+            <li>The <code>break-glass</code> command. It is not called <code>bg</code>, because <code>bg</code> is a shell builtin.</li>
+          </ul>
+        </div>
+
+        <h2 id="requirements">Requirements</h2>
+        <ul>
+          <li>Node.js 22.18 or newer, and npm.</li>
+          <li>Your project must be an ES module (<code>"type": "module"</code> in its <code>package.json</code>): the SDK is ESM only.</li>
+        </ul>
+
+        <h2 id="tarball">Option 1: a tarball (recommended)</h2>
+        <p><code>npm pack</code> builds the SDK first and puts the CLI and a copy of <code>deployments/testnet.json</code>
+          in the tarball, so the installed command works outside the repository.</p>
+<pre><code>git clone https://github.com/AaroneGeorge/break-glass
+cd break-glass/sdk &amp;&amp; npm ci &amp;&amp; npm pack     <span class="c"># writes break-glass-sdk-0.1.0.tgz</span></code></pre>
+        <p>Then, in your own project:</p>
+<pre><code>mkdir my-app &amp;&amp; cd my-app &amp;&amp; npm init -y &amp;&amp; npm pkg set type=module
+npm install /path/to/break-glass/sdk/break-glass-sdk-0.1.0.tgz
+npx break-glass --help
+npx break-glass health          <span class="c"># OK when the deployment's contracts are live</span>
+npx break-glass list --pairs    <span class="c"># the spare pool pairs, fresh or used</span></code></pre>
+
+        <h2 id="folder">Option 2: install the folder</h2>
+        <p>npm links the folder into your project, so a rebuild in <code>sdk/</code> shows up at once. The command then
+          runs from the repository and reads the repository's <code>deployments/testnet.json</code>.</p>
+<pre><code>cd /path/to/break-glass/sdk &amp;&amp; npm ci &amp;&amp; npm run build
+cd /path/to/my-app &amp;&amp; npm install /path/to/break-glass/sdk</code></pre>
+        <p>This install has no bundled copy of the deployment file. To use the bundled path shown below, run
+          <code>npm run bundle-deployment</code> in <code>sdk/</code> once, or pass the repository's file instead.</p>
+
+        <h2 id="npm-link">Option 3: npm link</h2>
+        <p>The same as option 2, without a line in your <code>package.json</code>. <code>npm link</code> writes to npm's
+          global folder; if that needs root on your machine, point npm at a folder of your own first.</p>
+<pre><code>export NPM_CONFIG_PREFIX=$HOME/.npm-global    <span class="c"># only if the global folder is not writable</span>
+cd /path/to/break-glass/sdk &amp;&amp; npm ci &amp;&amp; npm run build &amp;&amp; npm link
+cd /path/to/my-app &amp;&amp; npm link @break-glass/sdk</code></pre>
+
+        <h2 id="in-the-repository">In the repository: cli/bg</h2>
+        <p>Inside a clone, <code>cli/bg</code> is the same command. It builds the SDK on first use (<code>npm ci</code> and
+          <code>tsc</code> in <code>sdk/</code>) and reads <code>deployments/testnet.json</code>.</p>
+<pre><code>cli/bg --help
+cli/bg health
+cli/bg list --pairs</code></pre>
+
+        <h2 id="first-call">Your first call</h2>
+        <p>Read-only: no key, nothing is sent. With the tarball install (option 1), the deployment file is bundled in the
+          package; with options 2 and 3, pass the path of the repository's <code>deployments/testnet.json</code> instead.</p>
+<pre><code>// check.mjs
+import { fileURLToPath } from "node:url";
+import { BreakGlass, describeCode } from "@break-glass/sdk";
+import { loadDeployment } from "@break-glass/sdk/node";
+
+// the copy of deployments/testnet.json that npm pack put in the package
+const file = fileURLToPath(new URL("../../deployments/testnet.json", import.meta.resolve("@break-glass/sdk")));
+const bg = new BreakGlass({ deployment: loadDeployment(file) });
+
+console.log((await bg.health()).message);    // "All ... entries live; ..."
+console.log((await bg.pools()).length, "registered pools");
+console.log(describeCode(1003).text);        // what result code 1003 means, in plain words</code></pre>
+<pre><code>node check.mjs</code></pre>
+        <p>The browser-safe core needs no file at all: <code>new BreakGlass({ rpcUrl, registry, viewSource })</code> takes the
+          ids directly. The SDK also type-checks in TypeScript (<code>moduleResolution</code> <code>node16</code>,
+          <code>nodenext</code> or <code>bundler</code>), and Node 22.18 or newer runs a <code>.ts</code> file directly.</p>
+
+        <h2 id="outside-the-repository">Outside the repository</h2>
+        <ul>
+          <li><b>Deployment.</b> The command reads the copy of <code>deployments/testnet.json</code> bundled when the package was
+            packed. After a redeploy, pass the new file: <code>--deployment &lt;file&gt;</code> or
+            <code>--deployment https://...</code> (fetched once and cached).</li>
+          <li><b>Wasm.</b> A demo name (<code>exploit_comet</code>, <code>exploit_oz_vault</code>, ...) with no local build is
+            fetched from testnet by the sha256 the deployment file records, checked, and cached in
+            <code>~/.cache/break-glass/</code> (<code>$XDG_CACHE_HOME</code>). Your own exploit is a path.</li>
+          <li><b>Keys.</b> Signing commands take <code>--source env:VAR</code> (a secret key in that variable) or a Stellar CLI
+            identity name. A secret on the command line is refused. <code>probe</code>, <code>status</code>,
+            <code>list</code>, <code>watch</code> and <code>health</code> need no key.</li>
+          <li><b>Claim files</b> (the salts of open arms) and <code>protect</code>'s ids go in <code>.bg/</code> in the working
+            folder. Keep them: a reveal needs its salt.</li>
+        </ul>
+      </article>
+      <!--docs:pager-->
+    </main>
+    <!--docs:toc-->
+  </div>
+  <script type="module" src="/src/docs/docs.ts"></script>
+</body>
+</html>

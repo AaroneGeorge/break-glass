@@ -45,7 +45,7 @@ failLines(44, EVID);
 // Its own build and ports (two builds for row 44): under the default config this file does not run.
 test.skip(({ baseURL }) => !baseURL?.includes(":4185"), "run with -c tests/r9-web.config.ts");
 
-const HOSTILE = "http://127.0.0.1:4186/";
+const HOSTILE = "http://127.0.0.1:4186/demo/";
 const DEP = JSON.parse(readFileSync(new URL("../../deployments/testnet.json", import.meta.url), "utf8"));
 const RPC = new URL(DEP.rpcUrl).host;
 const FRIENDBOT = new URL(DEP.friendbotUrl).host;

@@ -14,7 +14,7 @@ export default defineConfig({
   workers: 1,
   outputDir: "../test-results/r9-web",
   reporter: [["list"], ["json", { outputFile: "../test-results/r9-web-results.json" }]],
-  use: { baseURL: "http://127.0.0.1:4185/", ...devices["Desktop Chrome"], headless: true, trace: "retain-on-failure" },
+  use: { baseURL: "http://127.0.0.1:4185/demo/", ...devices["Desktop Chrome"], headless: true, trace: "retain-on-failure" },
   webServer: [
     {
       command: "npx vite build --outDir test-results/dist-r9w --emptyOutDir && npx vite preview --outDir test-results/dist-r9w --port 4185 --strictPort --bypass-lock",

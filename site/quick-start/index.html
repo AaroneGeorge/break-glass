@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Quick start · Break Glass docs</title>
+  <meta name="description" content="Clone Break Glass and play the whole freeze-first story on Stellar testnet with one script: build, deploy a fresh stack, arm, claim and refuse the thief." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='26' height='26' rx='5' fill='%23e5484d'/%3E%3Cpath d='M9 22 16 9l7 13M12 17h8' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
+</head>
+<body class="docs">
+  <!--docs:header-->
+  <div class="d-shell">
+    <!--docs:sidebar-->
+    <main class="d-main" id="main">
+      <article class="md">
+        <h1>Quick start</h1>
+        <p class="lead">One script builds the contracts, deploys a fresh stack of its own on Stellar testnet and plays the
+          story: the unprotected pool is drained, the protected one is armed, frozen and paid, and the thief is refused.</p>
+
+        <h2 id="run-it">Run it</h2>
+<pre><code>git clone https://github.com/AaroneGeorge/break-glass &amp;&amp; cd break-glass &amp;&amp; ./run.sh</code></pre>
+        <p>It needs no key or funds from you: Friendbot funds the test accounts. On 26 Dec 2026, with a warm build cache,
+          it passed 19 of 19 checks in about 2 min. A first run also compiles Comet and our contracts, so it takes longer.</p>
+        <div class="note">
+          <p class="note-title">Keys</p>
+          <p>The keys are testnet keys only. With the Stellar CLI installed, the script uses <code>bg-*</code> identities in
+            the Stellar CLI's local config, made and funded by Friendbot when they are missing. Without the Stellar CLI it
+            uses throwaway keys made in memory (<code>BG_KEYS=ephemeral</code>). Never reuse these keys anywhere else.</p>
+        </div>
+
+        <h2 id="what-it-does">What it does</h2>
+        <ol>
+          <li>Checks the tools (Node, npm, and for a build Rust and the Stellar CLI) and that the testnet RPC answers.</li>
+          <li>Builds the contracts, and fetches and builds Comet's own source at the exploited commit
+            (<code>scripts/fetch-comet.sh</code>).</li>
+          <li>Deploys a fresh stack of its own. It does not depend on the recorded ids in <code>deployments/testnet.json</code>.</li>
+          <li>Plays the story and checks every outcome that is fixed by design:
+            <ul>
+              <li>the attack, run for real on the unprotected twin, drains it;</li>
+              <li>a simulation proves the loss before anything is sent;</li>
+              <li><code>arm</code> freezes the protected pool at once and takes the bond;</li>
+              <li>the claim is paid by the formula, the bond comes back and the freeze check reads true;</li>
+              <li>the protected pool's balances are unchanged and it stays frozen;</li>
+              <li>the thief's run, signed before the freeze, is refused with Comet's <code>Error(Contract, #14)</code>;</li>
+              <li>a one-round attack is paid less than the two-round one.</li>
+            </ul>
+          </li>
+          <li>Writes <code>target/runs/run-&lt;time&gt;.json</code> and <code>.md</code> with every transaction, fee and explorer link.</li>
+        </ol>
+        <p>What each check proves:
+          <a href="https://github.com/AaroneGeorge/break-glass/blob/main/docs/testnet-evidence.md#the-fast-story-runsh" rel="noopener">testnet evidence</a>.</p>
+
+        <h2 id="prerequisites">Prerequisites</h2>
+        <table>
+          <thead><tr><th>Tool</th><th>Version</th></tr></thead>
+          <tbody>
+            <tr><td>Node.js and npm</td><td>22.18 or newer (<code>.nvmrc</code> says 22.24.0)</td></tr>
+            <tr><td>Rust, through rustup</td><td>1.100.1 with target <code>wasm32v1-none</code> (from <code>rust-toolchain.toml</code>)</td></tr>
+            <tr><td>Rust for Comet only</td><td>1.77.2 with target <code>wasm32-unknown-unknown</code> (the script installs it through rustup)</td></tr>
+            <tr><td>Stellar CLI</td><td>30.0.1</td></tr>
+            <tr><td>git, curl</td><td>any recent version</td></tr>
+          </tbody>
+        </table>
+        <p><b>Only Node?</b> <code>./run.sh --prebuilt</code> needs no Rust and no Stellar CLI, only Node, npm and curl: it
+          fetches every Wasm from testnet by its recorded hash and checks it. It took about 2.5 min from a fresh clone with
+          an empty home folder, npm install included.</p>
+<pre><code>git clone https://github.com/AaroneGeorge/break-glass &amp;&amp; cd break-glass &amp;&amp; ./run.sh --prebuilt</code></pre>
+
+        <h2 id="more-runs">More runs</h2>
+        <table>
+          <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td><code>./run.sh</code></td><td>Build, deploy a fresh stack, play the story</td></tr>
+            <tr><td><code>./run.sh --prebuilt</code></td><td>The same with no Rust and no Stellar CLI</td></tr>
+            <tr><td><code>./run.sh --oz</code></td><td>Only the two OpenZeppelin vaults, on a fresh stack</td></tr>
+            <tr><td><code>./run.sh --full</code></td><td>The story, the DeFindex drill and both OpenZeppelin vaults</td></tr>
+            <tr><td><code>./run.sh --race</code></td><td>Also the freeze-first and baseline races; writes <code>deployments/evidence/race-&lt;date&gt;.json</code></td></tr>
+            <tr><td><code>./run.sh --tests</code></td><td>Also the contract tests (<code>cargo test</code>) first</td></tr>
+          </tbody>
+        </table>
+        <p>On a Friendbot HTTP 429, wait a few minutes and run it again.</p>
+
+        <h2 id="next">Next</h2>
+        <ul>
+          <li><a href="../install/">Install the SDK</a> to call the contracts from your own code.</li>
+          <li><a href="../report/">Report a bug</a> to try a claim of your own on the public deployment.</li>
+          <li><a href="../demo/">Open the playground</a> to run the same steps in the browser.</li>
+        </ul>
+      </article>
+      <!--docs:pager-->
+    </main>
+    <!--docs:toc-->
+  </div>
+  <script type="module" src="/src/docs/docs.ts"></script>
+</body>
+</html>

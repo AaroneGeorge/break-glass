@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Protect a pool · Break Glass docs</title>
+  <meta name="description" content="For pool and vault teams: put Break Glass in front of a vault or pool you deployed and control with one command, break-glass protect, or the SDK's protect()." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='26' height='26' rx='5' fill='%23e5484d'/%3E%3Cpath d='M9 22 16 9l7 13M12 17h8' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
+</head>
+<body class="docs">
+  <!--docs:header-->
+  <div class="d-shell">
+    <!--docs:sidebar-->
+    <main class="d-main" id="main">
+      <article class="md">
+        <h1>Protect a pool</h1>
+        <p class="lead">For teams. <code>break-glass protect</code> puts Break Glass in front of a vault or pool you deployed
+          and control, in one run: your own kit, the verifier with its canary, the Guard, the freeze role handed to the
+          Guard, and the registration with your bounty.</p>
+
+        <div class="note warn">
+          <p>Testnet only. The code is not audited. Read the
+            <a href="https://github.com/AaroneGeorge/break-glass/blob/main/docs/threat-model.md" rel="noopener">threat model</a>
+            first, in particular its limits.</p>
+        </div>
+
+        <h2 id="what-you-need">What you need</h2>
+        <ul>
+          <li><b>A target in one of three shapes</b>, read from it by simulation:
+            <ul>
+              <li><code>pauser</code>: an OpenZeppelin vault with a narrow pause role behind a <code>pauser()</code> getter
+                (as <code>contracts/examples/oz-vault</code>);</li>
+              <li><code>role</code>: OpenZeppelin <code>AccessControl</code>, checked with <code>has_role</code>
+                (as <code>contracts/examples/oz-role-vault</code>);</li>
+              <li><code>comet</code>: a Comet pool whose controller (<code>get_controller</code>) can still sign.</li>
+            </ul>
+          </li>
+          <li><b>The key of the target's owner</b>, admin or controller: <code>protect</code> signs as them. There is no default identity.</li>
+          <li><b>The bounty</b> in a Stellar Asset Contract token (XLM by default), held in escrow from registration.</li>
+        </ul>
+        <p>A stock OpenZeppelin <code>Pausable</code> vault whose <code>pause</code> is gated by its Owner is refused, with
+          the reason: a Guard would have to become the Owner (the whole admin, upgrades included). Give such a vault a
+          narrow pause role first.</p>
+
+        <h2 id="the-command">The command</h2>
+<pre><code>break-glass protect &lt;vault|pool&gt; --source &lt;identity | env:VAR&gt; --bounty 50 --bond 5 --dry-run   <span class="c"># the six steps, nothing sent</span>
+break-glass protect &lt;vault|pool&gt; --source &lt;identity | env:VAR&gt; --bounty 50 --bond 5             <span class="c"># sends them; ids in .bg/protect/</span></code></pre>
+        <p>In the repository the same command is <code>cli/bg protect</code>. It prints every transaction and, at the end,
+          how to check the result:</p>
+<pre><code>break-glass status &lt;vault|pool&gt; --registry &lt;the registry it printed&gt;</code></pre>
+
+        <h3 id="steps">The six steps</h3>
+        <table>
+          <thead><tr><th>#</th><th>Step</th><th>What is sent</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>kit</td><td class="wrap"><code>KitFactory.deploy_kit(you)</code>: your own Registry and Sandbox (skipped with <code>--registry</code> of a kit you have)</td></tr>
+            <tr><td>2</td><td>canary</td><td>the verifier's canary, before the verifier exists: a deposit of 1 unit of the vault's asset to the verifier's precomputed address, or 1/1000 of your Comet LP shares</td></tr>
+            <tr><td>3</td><td>verifier</td><td>the shipped verifier for the shape (vault assets per share, or Comet value per share with the pool's weights), at that address</td></tr>
+            <tr><td>4</td><td>guard</td><td class="wrap"><code>new_guard</code> (a <code>pauser()</code> or <code>get_controller</code> getter) or <code>new_role_guard</code> (<code>AccessControl</code>), with pause and unpause (Comet: <code>set_freeze_status</code>)</td></tr>
+            <tr><td>5</td><td>role</td><td class="wrap">the freeze role to the Guard: <code>set_pauser(guard)</code> (or <code>--setter</code>), <code>grant_role(guard, pauser, you)</code>, or Comet <code>set_controller(guard)</code></td></tr>
+            <tr><td>6</td><td>register</td><td><code>register</code> with your terms; the bounty is escrowed from you</td></tr>
+          </tbody>
+        </table>
+
+        <h3 id="options">Options</h3>
+        <table>
+          <thead><tr><th>Option</th><th>Default</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>--bounty</code></td><td>(required)</td><td>the reward in escrow, in units of the token</td></tr>
+            <tr><td><code>--bond</code></td><td>0</td><td>the arm deposit; 0 turns arming off (sealed claims only). When set, at least 1% of the bounty</td></tr>
+            <tr><td><code>--full-at</code></td><td>1000</td><td>the loss, in bps, that pays the whole bounty</td></tr>
+            <tr><td><code>--min-loss</code></td><td>10</td><td>the smallest loss, in bps, that pays</td></tr>
+            <tr><td><code>--window</code></td><td>12 with a bond</td><td>ledgers an arm stays open for its reveal</td></tr>
+            <tr><td><code>--grace</code></td><td>720 with a bond</td><td>ledgers the pool stays frozen after a slashed or expired arm</td></tr>
+            <tr><td><code>--notice</code></td><td>720</td><td>ledgers between a withdrawal request and the withdrawal of the escrow</td></tr>
+            <tr><td><code>--token</code></td><td>xlm</td><td>the bounty's token</td></tr>
+            <tr><td><code>--shape</code></td><td>read from the target</td><td><code>pauser</code>, <code>role</code> or <code>comet</code></td></tr>
+            <tr><td><code>--role</code>, <code>--setter</code></td><td><code>pauser</code>, <code>set_pauser</code></td><td>the AccessControl role, or the owner's setter of the pauser shape</td></tr>
+            <tr><td><code>--weights</code></td><td>the pool's weights</td><td>Comet: the verifier's weights as small integers in token order, e.g. <code>1,4</code></td></tr>
+            <tr><td><code>--registry</code></td><td>a new kit</td><td>a kit you already have</td></tr>
+            <tr><td><code>--out</code></td><td><code>.bg/protect/&lt;target&gt;.json</code></td><td>the state file</td></tr>
+            <tr><td><code>--dry-run</code></td><td></td><td>list every step and send nothing</td></tr>
+          </tbody>
+        </table>
+        <p>With a bond, <code>window + grace + 1</code> must be at most 4,320 ledgers. Both rules are checked before anything is sent.</p>
+
+        <h3 id="resume">Resuming a run that stopped</h3>
+        <p>The role goes to the Guard (step 5) before <code>register</code> (step 6), because <code>register</code> checks
+          that the Guard holds the role. The ids are written to the state file after every step. If a step fails, run
+          <b>the same command again</b>: it reads the file, checks each finished step on chain, skips it, and sends the rest.
+          The state file is not trusted: a file for another target, key or network is refused and left as it is, and a
+          recorded Registry and Guard are checked on chain before anything is signed.</p>
+
+        <h2 id="walkthrough">A walkthrough with a throwaway key</h2>
+        <p>From the repository, with the Stellar CLI, on the example OzVault whose Wasm is on testnet:</p>
+<pre><code>stellar keys generate bg-team --network testnet --fund         <span class="c"># a fresh testnet key; never reuse it elsewhere</span>
+ME=$(stellar keys address bg-team)
+cli/bg faucet --token tusdc --amount 1100 --source bg-team     <span class="c"># test USDC from the deployment's SDEX offer</span>
+<span class="c"># your own vault: the example OzVault, whose Wasm is on testnet; you are its owner and pauser</span>
+VAULT=$(stellar contract deploy --network testnet --source bg-team --wasm-hash 78685dbe7a7739e7e903f8733612594303aa19b68fccb7faf53c1eb1f2bfc67e \
+  -- --owner $ME --asset CA7CIRFXARMNYA4ZVZQFMDH4PAK56GAD62SE6WIODHUUQOAJTCD7U5T5 --pauser $ME)
+stellar contract invoke --network testnet --source bg-team --id $VAULT \
+  -- deposit --assets 10000000000 --receiver $ME --from $ME --operator $ME
+cli/bg protect $VAULT --source bg-team --bounty 50 --bond 5 --dry-run
+cli/bg protect $VAULT --source bg-team --bounty 50 --bond 5
+cli/bg status $VAULT --registry &lt;the registry it printed&gt;</code></pre>
+        <p>Without the Stellar CLI, put the key's secret in a variable and pass <code>--source env:BG_TEAM_SECRET</code>.
+          This was recorded on testnet on 26 Dec 2026 on three contracts a throwaway key deployed itself (an OzVault, an
+          OzRoleVault and a Comet pool):
+          <a href="https://github.com/AaroneGeorge/break-glass/blob/main/deployments/evidence/protect-2026-12-26.json" rel="noopener">evidence</a>,
+          <a href="https://github.com/AaroneGeorge/break-glass/blob/main/docs/integration-guide.md#the-one-command-protect" rel="noopener">integration guide</a>.</p>
+
+        <h2 id="with-the-sdk">With the SDK</h2>
+        <p><code>protect()</code> in <code>@break-glass/sdk/node</code> is what the command runs. This is the same call the
+          CLI makes, with the demo terms (values in stroops for XLM amounts):</p>
+<pre><code>import { BreakGlass, parseUnits } from "@break-glass/sdk";
+import { detectShape, identity, loadDeployment, loadProtectState, protect } from "@break-glass/sdk/node";
+
+const d = loadDeployment("/path/to/break-glass/deployments/testnet.json");
+const bg = new BreakGlass({ deployment: d });
+const owner = identity("bg-team");              // a Stellar CLI identity: the target's owner
+const target = process.argv[2];                 // your vault or pool, C...
+
+const shape = await detectShape(bg, target, owner.publicKey());   // "pauser" | "role" | "comet" | undefined
+if (!shape) throw new Error("not a supported shape");
+
+const p = await protect(bg, {
+  target,
+  shape,
+  owner,
+  factory: d.contracts.factory,
+  verifierWasm: { vault: d.wasmSha256.verifier_vault, comet: d.wasmSha256.verifier_comet },
+  bountyToken: d.contracts.xlm,
+  terms: {
+    bounty: parseUnits("50"), bond: parseUnits("5"),
+    fullAtBps: 1000, minLossBps: 10, noticeLedgers: 720, armWindow: 12, graceLedgers: 720,
+  },
+  dryRun: true,                                 // list the steps, send nothing
+  log: (s) =&gt; console.log(s.status, s.step, s.what),
+});
+console.log(p.status, p.steps.length, "steps");</code></pre>
+        <p>To resume, pass <code>resume</code> (a state read with <code>loadProtectState(file, target, { protocol })</code>) and
+          <code>save</code> (called with the state after every step that changed it). See the
+          <a href="../sdk/#node-helpers">SDK reference</a>.</p>
+
+        <h2 id="after">After it is protected</h2>
+        <table>
+          <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td><code>break-glass status &lt;pool&gt;</code></td><td>escrow, pins, freeze, arm budget, the bond now, balances</td></tr>
+            <tr><td><code>break-glass watch &lt;pool&gt; --webhook URL</code></td><td>print every Break Glass event of the pool as it lands, and POST each as JSON</td></tr>
+            <tr><td><code>break-glass hold &lt;pool&gt;</code></td><td>freeze through the Guard and hold it</td></tr>
+            <tr><td><code>break-glass release &lt;pool&gt;</code></td><td>lift any freeze (the only way after a payout; ends a grace early)</td></tr>
+            <tr><td><code>break-glass expire &lt;pool&gt;</code></td><td>after the arm window: bond to the protocol, the freeze becomes a grace hold</td></tr>
+            <tr><td><code>break-glass end-grace &lt;pool&gt;</code></td><td>after a grace, anyone may end it</td></tr>
+          </tbody>
+        </table>
+        <p>A team hears about an arm within seconds from <code>watch</code> and can release a grace it judges harmless. What a
+          false freeze can cost a pool:
+          <a href="https://github.com/AaroneGeorge/break-glass/blob/main/docs/threat-model.md#griefing-what-a-false-freeze-costs" rel="noopener">cost table</a>.</p>
+      </article>
+      <!--docs:pager-->
+    </main>
+    <!--docs:toc-->
+  </div>
+  <script type="module" src="/src/docs/docs.ts"></script>
+</body>
+</html>

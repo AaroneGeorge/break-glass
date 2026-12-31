@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CLI reference · Break Glass docs</title>
+  <meta name="description" content="Reference for the break-glass command (cli/bg in the repository): every command, the shared options, keys, Wasm and deployment lookup, and exit codes." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='26' height='26' rx='5' fill='%23e5484d'/%3E%3Cpath d='M9 22 16 9l7 13M12 17h8' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
+</head>
+<body class="docs">
+  <!--docs:header-->
+  <div class="d-shell">
+    <!--docs:sidebar-->
+    <main class="d-main" id="main">
+      <article class="md">
+        <h1>CLI reference</h1>
+        <p class="lead"><code>break-glass</code> is the command the SDK package installs; in a clone of the repository the
+          same command is <code>cli/bg</code>. It reads the deployment in <code>deployments/testnet.json</code> (or the copy
+          bundled in the package) and talks to Stellar testnet.</p>
+<pre><code>npx break-glass --help      <span class="c"># installed package</span>
+cli/bg --help               <span class="c"># in the repository: builds the SDK on first use</span></code></pre>
+        <p>There is no separate help per command: <code>--help</code> prints the whole list below.</p>
+
+        <h2 id="commands">Commands</h2>
+        <h3 id="finder">Finder</h3>
+        <table>
+          <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td><code>list [--pairs]</code></td><td>registered pools of every kit, or the spare pairs (Comet and OZ vault) and their state</td></tr>
+            <tr><td><code>status &lt;pool&gt;</code></td><td>registration, arm, pins, freeze, arm budget, the bond now, balances</td></tr>
+            <tr><td><code>probe &lt;pool&gt; --wasm &lt;file&gt;</code></td><td>simulate the claim's Sandbox run: would it pay, how much, and would the freeze block it (nothing sent)</td></tr>
+            <tr><td><code>outcomes</code></td><td>every result code in plain words, for a sealed claim and under an arm</td></tr>
+            <tr><td><code>faucet [--token tusdc|tblnd] [--amount n]</code></td><td>buy test tokens with XLM from the deployment's standing SDEX offer</td></tr>
+            <tr><td><code>fund-exploit --wasm &lt;file&gt; [--buy]</code></td><td>send the attack's capital to its in-claim address (locked there for good)</td></tr>
+            <tr><td><code>arm &lt;pool&gt; --wasm &lt;file&gt; [--payee G...]</code></td><td>freeze first: bond and freeze now; writes a claim file with the salt</td></tr>
+            <tr><td><code>claim &lt;pool&gt; --wasm &lt;file&gt; [--sealed] [--force]</code></td><td>the armed reveal, or a plain sealed claim; not sent when it would neither pay nor return the bond (exit 3)</td></tr>
+            <tr><td><code>expire &lt;pool&gt;</code></td><td>after the arm window: bond to the protocol, the freeze becomes a grace hold</td></tr>
+            <tr><td><code>report &lt;pool&gt;</code></td><td>report a broken pool (a sealed claim with a do-nothing Wasm)</td></tr>
+            <tr><td><code>end-grace &lt;pool&gt;</code></td><td>end a grace hold once its period is over; open to anyone</td></tr>
+          </tbody>
+        </table>
+        <h3 id="pool-team">Pool team</h3>
+        <table>
+          <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td><code>protect &lt;vault|pool&gt; --source ... --bounty n [--bond n] [--dry-run]</code></td><td>kit, canary, verifier, Guard, role and register in one resumable run (<a href="../protect/">Protect a pool</a>)</td></tr>
+            <tr><td><code>register --pool C --guard C --verifier C --bounty n ...</code></td><td>the registration step by hand</td></tr>
+            <tr><td><code>hold &lt;pool&gt;</code></td><td>freeze through the Guard and hold it</td></tr>
+            <tr><td><code>release &lt;pool&gt;</code></td><td>lift any freeze through the Guard (the only way after a payout)</td></tr>
+            <tr><td><code>watch &lt;pool&gt; | --all [--webhook URL] [--once] [--json]</code></td><td>print every Break Glass event as it lands; POST each as JSON with --webhook</td></tr>
+          </tbody>
+        </table>
+        <h3 id="operations">Operations</h3>
+        <table>
+          <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td><code>health</code></td><td>deployment health: OK, EXPIRING, ARCHIVED, RESET, RPC_DOWN or WRONG_NETWORK (exit 0 only for OK)</td></tr>
+            <tr><td><code>keepalive [--restore]</code></td><td>extend (or restore) every entry of the deployment; permissionless</td></tr>
+          </tbody>
+        </table>
+
+        <h2 id="options">Shared options</h2>
+        <table>
+          <thead><tr><th>Option</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>--source &lt;identity | env:VAR&gt;</code></td><td>the signing key: a Stellar CLI identity name, or a secret key in an environment variable. A secret on the command line is refused. <code>--as</code> is the same</td></tr>
+            <tr><td><code>--deployment &lt;file | https URL&gt;</code></td><td>another deployment file (a URL is fetched once and cached)</td></tr>
+            <tr><td><code>--registry &lt;C...&gt;</code></td><td>the kit; default: the kit the pool belongs to in the deployment</td></tr>
+            <tr><td><code>--rpc &lt;url&gt;</code>, <code>--horizon &lt;url&gt;</code></td><td>another testnet RPC or Horizon</td></tr>
+            <tr><td><code>--json</code></td><td>print the result as JSON</td></tr>
+          </tbody>
+        </table>
+        <p><b>Wasm</b>: a path, or a demo name (<code>exploit_comet</code>, <code>exploit_comet_one_round</code>,
+          <code>exploit_harmless</code>, <code>exploit_oz_vault</code>, <code>exploit_oz_normal</code>) from <code>target/</code>, else
+          fetched from testnet by the sha256 the deployment file records, checked and cached.
+          <b>Read-only commands</b> (<code>probe</code>, <code>status</code>, <code>list</code>, <code>watch</code>, <code>health</code>,
+          <code>outcomes</code>) need no key.</p>
+
+        <h2 id="examples">Examples</h2>
+<pre><code>cli/bg health                                   <span class="c"># are all entries alive?</span>
+cli/bg list --pairs                             <span class="c"># the spare pool pairs</span>
+cli/bg probe &lt;pool&gt; --wasm exploit_comet        <span class="c"># would a claim pay? nothing is sent</span>
+cli/bg outcomes                                 <span class="c"># every result code in plain words</span>
+cli/bg watch &lt;pool&gt; --once --json               <span class="c"># the pool's events up to now</span></code></pre>
+
+        <h2 id="if-the-ids-do-not-resolve">If the ids do not resolve</h2>
+        <p>Testnet is reset from time to time, and unused entries are archived. Then the ids stop resolving.</p>
+<pre><code>cli/bg health                 <span class="c"># OK, EXPIRING, ARCHIVED, RESET, RPC_DOWN or WRONG_NETWORK</span>
+cli/bg keepalive --restore    <span class="c"># restore and extend archived entries</span>
+./deploy.sh                   <span class="c"># deploy a new public stack; rewrites deployments/testnet.json</span></code></pre>
+
+        <h2 id="help">Full --help</h2>
+        <p>The output of <code>npx break-glass --help</code> (in the repository, <code>cli/bg --help</code> prints the same with
+          <code>Usage: cli/bg</code>):</p>
+<pre><code>bg: Break Glass on Stellar testnet
+
+Usage: break-glass &lt;command&gt; [options]
+
+Finder:
+  list [--pairs]                         registered pools of every kit (or the spare pairs, Comet and OZ vault) and their state
+  status &lt;pool&gt;                          registration, arm, pins, freeze, balances
+  probe &lt;pool&gt; --wasm &lt;file&gt;             simulate the claim's Sandbox run: would it pay, and how much (nothing sent)
+  faucet [--token tusdc|tblnd] [--amount 2000] [--max-xlm n]
+                                         buy test tokens with XLM from the deployment's standing SDEX offer
+                                         (trustline + one path payment; without --source a throwaway key, whose
+                                         tokens are then stranded: use your key, or fund-exploit)
+  fund-exploit --wasm &lt;file&gt; [--token tusdc] [--amount 2000] [--pool C...] [--buy]
+                                         fund the exploit's in-claim address with its capital (locked there for
+                                         good; reused by later claims with the same Wasm). Without --source it buys
+                                         the capital first from a throwaway Friendbot key; with yours, --buy does
+  arm &lt;pool&gt; --wasm &lt;file&gt; [--payee G...]
+                                         freeze first: bond + freeze now; writes a claim file with the salt.
+                                         Refused (Frozen) if the pool is frozen already, and (ArmBudget) when the
+                                         pool's arm budget for the period is spent (status shows it and when it
+                                         resets); the bond doubles after each slashed or expired arm (status shows
+                                         the bond now). Probes first and refuses an exploit whose reveal would be
+                                         slashed (--no-probe to skip)
+  claim &lt;pool&gt; --wasm &lt;file&gt; [--claim-file f | --salt hex] [--payee G...] [--sealed] [--exploit C...]
+                                         armed reveal if the pool is armed with your commitment, else a plain
+                                         sealed claim (commit, wait one ledger, claim; with --salt of a commitment
+                                         already made, no new one). Under someone else's arm a sealed claim goes
+                                         ahead only with a commitment no newer than the arm (if paid, that arm
+                                         ends Superseded, bond back); --exploit claims by address. The claim is
+                                         simulated first and NOT sent when it would neither pay nor return the
+                                         bond (1002, 1004, 1005, ...; sealed: when it would pay nothing): the
+                                         simulated outcome and the reason are printed (exit 3). --force sends it
+  probe/claim say whether the freeze blocks the attack: a paid claim runs the exploit once more with the pool
+  frozen, and a "no" means the pool's freeze does not stop it. A bond whose recipient cannot receive it (no
+  trustline, say) is kept in the pool's escrow
+  expire &lt;pool&gt;                          after the arm window (the freeze never ends on its own): bond to the
+                                         protocol; the arm's freeze becomes a grace hold for terms.grace_ledgers
+                                         (lifted at once when the terms have no grace; an owner's hold stays), or
+                                         bond back to the finder if the role was lost
+  report &lt;pool&gt; [--wasm &lt;file&gt;]          report a broken pool (sealed claim with a do-nothing Wasm)
+  end-grace &lt;pool&gt;                       end the grace hold a slashed or expired arm left, once its grace period is
+                                         over (Registry end_grace; open to anyone: without --source it pays from a
+                                         throwaway Friendbot key). Simulated first: nothing is sent if it would fail
+Protocol:
+  register --pool C --guard C --verifier C [--token xlm] --bounty 50 [--full-at 1000] [--min-loss 10]
+           [--notice 720] [--bond 5] [--window 12] [--grace 720] [--doc file] [--doc-url url]
+                                         a bond, when set, is at least 1% of the bounty, and window + grace + 1 is
+                                         at most 4,320 ledgers (checked before anything is sent)
+  protect &lt;vault|pool&gt; --source &lt;owner identity | env:VAR&gt; --bounty 50 [--bond 5] [terms as for register]
+          [--shape pauser|role|comet] [--role pauser] [--setter set_pauser] [--weights 1,4] [--registry C...]
+          [--out file] [--dry-run]
+                                         put Break Glass in front of a vault or pool you deployed and control, in
+                                         one run: your own kit (factory.deploy_kit), the verifier with its canary,
+                                         the Guard (new_guard for an OZ pauser() or Comet get_controller getter,
+                                         new_role_guard for OZ AccessControl has_role), the role handed to the Guard
+                                         (set_pauser, grant_role, set_controller) and register. The shape is read
+                                         from the target unless --shape (a stock OZ Pausable gated by its Owner
+                                         is refused, with why); prints each tx and writes the ids to --out
+                                         (default .bg/protect/&lt;target&gt;.json) after every step. The role goes to
+                                         the Guard before register (register checks it): if a step fails, the
+                                         same command resumes from --out, skipping steps done on chain. The
+                                         file is not trusted: one for another target, key or network is refused
+                                         and left as it is, and its Registry, Guard and verifier are checked on
+                                         chain as yours (your kit from the factory; the Guard's code, owner,
+                                         target and calls) before anything is signed.
+                                         --dry-run lists every step and sends nothing
+  hold &lt;pool&gt;                            freeze through the Guard and hold it: no arm starts, no arm's end lifts it
+  release &lt;pool&gt;                         lift any freeze through the Guard (the owner's only way after a payout)
+  watch &lt;pool&gt; | --all [--webhook URL] [--from &lt;ledger&gt;] [--interval &lt;s&gt;] [--once] [--json]
+                                         print every Break Glass event as it lands: the Registries' armed,
+                                         claimed, disarmed, grace_held, pins_changed, withdraw_requested,
+                                         withdrawn, registered, and the pool's Guard's freeze_held. --webhook POSTs
+                                         each event as JSON; --from defaults to the latest ledger minus 60 (about
+                                         5 minutes); --interval defaults to 5; --once reads up to now and exits
+Operations:
+  health [--expiring-below &lt;ledgers&gt;]    deployment health: OK, EXPIRING, ARCHIVED, RESET, RPC_DOWN, WRONG_NETWORK
+                                         (the RPC serves another network) (exit 0 only for OK)
+  keepalive [--restore] [--ttl &lt;ledgers&gt;]
+                                         extend every entry of the deployment (default: the network maximum);
+                                         permissionless: without --source it pays from a throwaway Friendbot key
+  outcomes                               the plain-language outcome table: what a sealed and an armed claim do
+
+Options: --source &lt;identity | env:VAR&gt; (default bg-alice; register, hold, release: bg-owner; keepalive, faucet and
+  fund-exploit: a throwaway Friendbot key), --as &lt;identity&gt; (same as --source), --deployment &lt;file&gt;, --rpc &lt;url&gt;, --json,
+  --horizon &lt;url&gt; (faucet, fund-exploit --buy; default horizon-testnet.stellar.org),
+  --registry &lt;C...&gt; (default: the kit the pool belongs to in the deployment, e.g. the OZ vault kit for an oz pair)
+Wasm: a path, or a demo name (exploit_comet, exploit_comet_one_round, exploit_harmless, exploit_oz_vault,
+  exploit_oz_normal) from target/, else fetched from testnet by the sha256 the deployment file records (cached).
+Deployment: deployments/testnet.json in the repo, else the copy bundled in the package; --deployment takes a file
+  or an https URL.
+Pools: a Comet pool, or an OZ vault (contracts/examples/oz-vault, OpenZeppelin FungibleVault and Pausable with the Guard as pauser)
+  from deployments/testnet.json oz.pairs; each kind has its own kit, found from the pool id.</code></pre>
+        <p>More: <a href="https://github.com/AaroneGeorge/break-glass/blob/main/docs/cli.md" rel="noopener">docs/cli.md</a>.</p>
+      </article>
+      <!--docs:pager-->
+    </main>
+    <!--docs:toc-->
+  </div>
+  <script type="module" src="/src/docs/docs.ts"></script>
+</body>
+</html>
