@@ -2,8 +2,8 @@
 
 `cli/bg` talks to the deployment in `deployments/testnet.json` and builds the SDK on first use. Outside the
 repository, the SDK package ships the same CLI as the command `break-glass` (`bg` is a shell builtin):
-`cd sdk && npm pack`, install the tarball anywhere, then `npx break-glass --help`
-([sdk/README.md](../sdk/README.md#the-command-line-break-glass)). `cli/bg --help` lists every command and option.
+`npm install break-glass` (the npm package), or `cd sdk && npm pack` and install the tarball anywhere, then
+`npx break-glass --help` ([sdk/README.md](../sdk/README.md#the-command-line-break-glass)). `cli/bg --help` lists every command and option.
 
 ## Finder
 
