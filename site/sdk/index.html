@@ -35,7 +35,7 @@ type BreakGlassOptions = {
   registry?: string;        // the kit's Registry; from deployment.contracts.registry if absent
   deployment?: Deployment;  // deployments/testnet.json, parsed
   viewSource?: string;      // source account of read-only simulations
-  inclusionFee?: string;    // stroops per transaction (default BASE_FEE, 100)
+  inclusionFee?: string;    // stroops per transaction (default "10000", to clear testnet surge pricing)
   pollMs?: number;          // getTransaction poll interval, ms (default 500)
   timeoutSec?: number;      // transaction timeout, s (default 60)
 };</code></pre>
