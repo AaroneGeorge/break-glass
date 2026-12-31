@@ -9,8 +9,8 @@
 # - the remote's default branch is FINAL and the working tree is clean;
 # - a clean `npm ci && npm run build` of site/ at FINAL (or --dist, a build made that way) serves byte for byte what
 #   the live URL serves: every page (index.html, the docs pages and demo/index.html), every file under assets/,
-#   exploit_comet.wasm; and the live / and demo/ each carry FINAL's site/csp.txt policy in their <meta> (GitHub
-#   Pages sends no custom headers, so the policy travels in the pages);
+#   exploit_comet.wasm, frame-guard.js; and the live / and demo/ each carry FINAL's site/csp.txt policy in their
+#   <meta> (GitHub Pages sends no custom headers, so the policy travels in the pages);
 # - the attack run, commit and counts that SECURITY.md, README and the site state equal docs/attack-report.md's header.
 # Red control first: the same comparisons with one planted change (a suite file differs, a served file differs)
 # must fail.
@@ -44,7 +44,7 @@ compare_dirs() {
   local d=$1 u=$2 o=$3
   : >"$o"
   local f
-  for f in index.html $(cd "$d" && find . -mindepth 2 -maxdepth 2 -name index.html | sed 's|^\./||' | sort) exploit_comet.wasm $(cd "$d" && find assets -type f | sort); do
+  for f in index.html $(cd "$d" && find . -mindepth 2 -maxdepth 2 -name index.html | sed 's|^\./||' | sort) exploit_comet.wasm frame-guard.js $(cd "$d" && find assets -type f | sort); do
     local want got
     want=$(sha256sum "$d/$f" | cut -d' ' -f1)
     got=$(curl -fsSL -m 30 "$u/$f" 2>/dev/null | sha256sum | cut -d' ' -f1) || got=missing
@@ -131,7 +131,7 @@ fi
 if [ -n "$dist" ]; then
   compare_dirs "$dist" "$url" "$evid/r38-served.txt"
   n=$( (cd "$dist" && find assets -type f | wc -l) )
-  if [ ! -s "$evid/r38-served.txt" ]; then emit served PASS "$evid/r38-served.txt" "$url serves the FINAL build byte for byte (index.html, exploit_comet.wasm, $n assets)"
+  if [ ! -s "$evid/r38-served.txt" ]; then emit served PASS "$evid/r38-served.txt" "$url serves the FINAL build byte for byte (every page, exploit_comet.wasm, frame-guard.js, $n assets)"
   else emit served FAIL "$evid/r38-served.txt" "$(grep -c . "$evid/r38-served.txt") files differ: $(head -3 "$evid/r38-served.txt" | cut -c1-90 | paste -sd';')"; fi
   # the policy: GitHub Pages sends no custom headers, so each page carries it in a <meta> (site/tools/page-policy.ts)
   { curl -fsSI -m 30 "$url/"; curl -fsSL -m 30 "$url/"; curl -fsSL -m 30 "$url/demo/"; } >"$evid/r38-headers.txt" 2>/dev/null || true

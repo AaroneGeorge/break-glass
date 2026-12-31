@@ -277,9 +277,9 @@ def check_live(rows, url, want, dist):
             pp += [f"demo/: {x}" for x in page_problems(bd.decode("utf-8", "replace"))[0]]
             text_demo = bd.decode("utf-8", "replace")
             pol += [f"demo/: {x}" for x in page_policy(text_demo, want)]
+            live_js = sorted(set(live_js) | set(re.findall(r"assets/[\w.-]+\.(?:js|css)", text_demo)))
         else:
             pol.append(f"demo/ answered {sd}")
-            live_js = sorted(set(live_js) | set(re.findall(r"assets/[\w.-]+\.(?:js|css)", text_demo)))
     except Exception as e:  # network cause: noted, the root page's result stands
         log.append(f"GET {url}demo/ failed: {e}")
     built = sorted(set(re.findall(r"assets/[\w.-]+\.(?:js|css)", open(os.path.join(dist, "index.html")).read()))
