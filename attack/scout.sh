@@ -2,6 +2,8 @@
 # CoinFabrik Scout over every product contract, on a clean export of one commit.
 # Usage: attack/scout.sh [commit] (default HEAD). Writes docs/scout/<contract>.md; the triage is docs/scout/README.md.
 # Needs cargo-scout-audit 0.3.19 (`cargo install cargo-scout-audit --version 0.3.19 --locked`) and its nightly.
+# A fresh install needs cargo-platform 0.3.3 pinned for the dylint-link install in Scout's build script; the scout
+# workflow (.github/workflows/scout.yml) shows how.
 # Scout's build is large: TMPDIR and the export live under SCOUT_DIR (default ~/.cache/bg-scout), never /tmp.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)

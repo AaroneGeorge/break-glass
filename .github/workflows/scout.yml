@@ -12,6 +12,12 @@ env:
   CARGO_TERM_COLOR: always
   SCOUT_VERSION: 0.3.19
   SCOUT_NIGHTLY: nightly-2025-09-18
+  # cargo-scout-audit's build script runs a plain `cargo install --force dylint-link` (no --locked, no version) on
+  # SCOUT_NIGHTLY (rustc 1.92). From 24 Dec 2026 that resolves cargo-platform 0.3.5, which needs rustc 1.97, so the
+  # install failed every night. The install step pins cargo-platform to 0.3.3 (rust-version 1.91, the version in
+  # Scout's own Cargo.lock) with a [patch] in the Cargo config for the install only, then removes it.
+  CARGO_PLATFORM: 0.3.3
+  CARGO_PLATFORM_SHA256: dd0061da739915fae12ea00e16397555ed4371a6bb285431aab930f61b0aa4ba
 
 jobs:
   scout:
@@ -25,18 +31,33 @@ jobs:
         with:
           toolchain: ${{ env.SCOUT_NIGHTLY }}
           components: rust-src, rustc-dev, llvm-tools-preview
-      # The Scout binary and its compiled detectors are the slow part: cache them by version.
+      # The Scout binary, dylint-link (its linker, installed by its build script) and the compiled detectors are the
+      # slow part: cache them by version.
       - id: cache
         uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/bin/cargo-scout-audit
+            ~/.cargo/bin/dylint-link
             ~/.cargo/git/checkouts/scout-audit-*
             ~/.cargo/registry
             ~/.cache/bg-scout/tmp
-          key: scout-${{ env.SCOUT_VERSION }}-${{ env.SCOUT_NIGHTLY }}-v1
-      - if: steps.cache.outputs.cache-hit != 'true'
-        run: cargo install cargo-scout-audit --version "$SCOUT_VERSION" --locked
+          key: scout-${{ env.SCOUT_VERSION }}-${{ env.SCOUT_NIGHTLY }}-cp${{ env.CARGO_PLATFORM }}-v2
+      - name: install cargo-scout-audit (cargo-platform pinned for its nested dylint-link install)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          src=$RUNNER_TEMP/cargo-platform
+          mkdir -p "$src"
+          curl -sSfL --retry 5 -o "$RUNNER_TEMP/cargo-platform.crate" \
+            "https://static.crates.io/crates/cargo-platform/cargo-platform-$CARGO_PLATFORM.crate"
+          echo "$CARGO_PLATFORM_SHA256  $RUNNER_TEMP/cargo-platform.crate" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/cargo-platform.crate" -C "$src"
+          cfg=$CARGO_HOME/config.toml
+          [ -f "$cfg" ] && cp "$cfg" "$RUNNER_TEMP/config.toml.orig"
+          printf '\n[patch.crates-io]\ncargo-platform = { path = "%s" }\n' "$src/cargo-platform-$CARGO_PLATFORM" >>"$cfg"
+          cargo install cargo-scout-audit --version "$SCOUT_VERSION" --locked
+          if [ -f "$RUNNER_TEMP/config.toml.orig" ]; then cp "$RUNNER_TEMP/config.toml.orig" "$cfg"; else rm "$cfg"; fi
+          test -x "$CARGO_HOME/bin/dylint-link"
       - uses: Swatinem/rust-cache@v2
         with:
           key: scout
