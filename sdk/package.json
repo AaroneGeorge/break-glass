@@ -1,10 +1,24 @@
 {
-  "name": "@break-glass/sdk",
+  "name": "break-glass",
   "version": "0.1.0",
-  "private": true,
   "license": "MIT",
   "type": "module",
   "description": "Break Glass client: claims, probes, events, outcomes and health checks for the Break Glass contracts (browser-safe core), and the bg command line (bin).",
+  "keywords": [
+    "stellar",
+    "soroban",
+    "bug-bounty",
+    "security"
+  ],
+  "homepage": "https://aaronegeorge.github.io/break-glass/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AaroneGeorge/break-glass.git",
+    "directory": "sdk"
+  },
+  "bugs": {
+    "url": "https://github.com/AaroneGeorge/break-glass/issues"
+  },
   "engines": {
     "node": ">=22.18.0"
   },
@@ -18,7 +32,9 @@
     "./node": {
       "types": "./dist/sdk/src/node/index.d.ts",
       "default": "./dist/sdk/src/node/index.js"
-    }
+    },
+    "./deployments/testnet.json": "./dist/deployments/testnet.json",
+    "./package.json": "./package.json"
   },
   "bin": {
     "break-glass": "./dist/cli/src/bg.js"
@@ -27,7 +43,8 @@
     "dist/sdk/src",
     "dist/cli/src",
     "dist/deployments",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -47,5 +64,8 @@
   },
   "overrides": {
     "axios": "1.23.0"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

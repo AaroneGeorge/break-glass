@@ -52,17 +52,14 @@ import { protect, identity, loadDeployment } from "break-glass/node";     // Nod
         <p>To run the command once without adding it to a project: <code>npx break-glass --help</code>.</p>
 
         <h2 id="from-the-repository">Option 2: from the repository</h2>
-        <p>The same code, built from a clone. In the repository the package is named <code>@break-glass/sdk</code>, so
-          an install from it is imported as <code>@break-glass/sdk</code> and <code>@break-glass/sdk/node</code>
-          (the exports are the same as <code>break-glass</code> and <code>break-glass/node</code>). The command is
-          <code>break-glass</code> either way.</p>
+        <p>The same package, built from a clone: <code>sdk/</code> is the package published as <code>break-glass</code>,
+          so it is imported as <code>break-glass</code> and <code>break-glass/node</code> and the command is
+          <code>break-glass</code>, as with npm.</p>
         <p><b>A tarball.</b> <code>npm pack</code> builds the SDK first and puts the CLI and a copy of
           <code>deployments/testnet.json</code> in the tarball, so the installed command works outside the repository.</p>
 <pre><code>git clone https://github.com/AaroneGeorge/break-glass
-cd break-glass/sdk &amp;&amp; npm ci &amp;&amp; npm pack     <span class="c"># writes break-glass-sdk-0.1.0.tgz</span>
-cd /path/to/my-app &amp;&amp; npm install /path/to/break-glass/sdk/break-glass-sdk-0.1.0.tgz</code></pre>
-        <p>To keep the <code>break-glass</code> import name with a repository build, install the tarball under that name:
-          <code>npm install break-glass@file:/path/to/break-glass/sdk/break-glass-sdk-0.1.0.tgz</code>.</p>
+cd break-glass/sdk &amp;&amp; npm ci &amp;&amp; npm pack     <span class="c"># writes break-glass-0.1.0.tgz</span>
+cd /path/to/my-app &amp;&amp; npm install /path/to/break-glass/sdk/break-glass-0.1.0.tgz</code></pre>
         <p><b>The folder.</b> npm links the folder into your project, so a rebuild in <code>sdk/</code> shows up at once.
           The command then runs from the repository and reads the repository's <code>deployments/testnet.json</code>.</p>
 <pre><code>cd /path/to/break-glass/sdk &amp;&amp; npm ci &amp;&amp; npm run build
@@ -73,7 +70,7 @@ cd /path/to/my-app &amp;&amp; npm install /path/to/break-glass/sdk</code></pre>
           writes to npm's global folder; if that needs root on your machine, point npm at a folder of your own first.</p>
 <pre><code>export NPM_CONFIG_PREFIX=$HOME/.npm-global    <span class="c"># only if the global folder is not writable</span>
 cd /path/to/break-glass/sdk &amp;&amp; npm ci &amp;&amp; npm run build &amp;&amp; npm link
-cd /path/to/my-app &amp;&amp; npm link @break-glass/sdk</code></pre>
+cd /path/to/my-app &amp;&amp; npm link break-glass</code></pre>
 
         <h2 id="in-the-repository">In the repository: cli/bg</h2>
         <p>Inside a clone, <code>cli/bg</code> is the same command. It builds the SDK on first use (<code>npm ci</code> and
@@ -85,7 +82,7 @@ cli/bg list --pairs</code></pre>
         <h2 id="first-call">Your first call</h2>
         <p>Read-only: no key, nothing is sent. With the npm package or the tarball, the deployment file is bundled in the
           package; with the folder install or npm link, pass the path of the repository's
-          <code>deployments/testnet.json</code> instead (and import <code>@break-glass/sdk</code>).</p>
+          <code>deployments/testnet.json</code> instead.</p>
 <pre><code>// check.mjs
 import { fileURLToPath } from "node:url";
 import { BreakGlass, describeCode } from "break-glass";

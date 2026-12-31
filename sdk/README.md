@@ -1,18 +1,24 @@
-# @break-glass/sdk
+# break-glass
 
 The Break Glass client for Stellar testnet: claims (sealed and freeze-first), probes, events, outcomes and health
-checks for the Break Glass contracts. The core (`@break-glass/sdk`) is browser-safe; `@break-glass/sdk/node` adds
+checks for the Break Glass contracts. The core (`break-glass`) is browser-safe; `break-glass/node` adds
 the Node helpers (keys, deployment, keepalive keys).
 
-Not published to npm. Build a tarball and install it anywhere:
+From npm:
 
 ```sh
-cd sdk && npm pack            # runs the build first (prepack); writes break-glass-sdk-0.1.0.tgz
-cd /some/project && npm install /path/to/break-glass-sdk-0.1.0.tgz
+npm install break-glass
+```
+
+Or from the repository: build a tarball and install it anywhere.
+
+```sh
+cd sdk && npm pack            # runs the build first (prepack); writes break-glass-0.1.0.tgz
+cd /some/project && npm install /path/to/break-glass-0.1.0.tgz
 ```
 
 ```js
-import { BreakGlass, describeCode } from "@break-glass/sdk";
+import { BreakGlass, describeCode } from "break-glass";
 
 const bg = new BreakGlass({ rpcUrl: "https://soroban-testnet.stellar.org", registry: "C...", viewSource: "G..." });
 console.log(await bg.pools());                  // registered pools, read-only
@@ -29,8 +35,8 @@ The package ships the CLI (`cli/src/bg.ts`, run as `cli/bg` in the repository) a
 `break-glass`, not `bg`: `bg` is a shell builtin, so `npx bg` would run the builtin instead.
 
 ```sh
-cd sdk && npm pack                                   # the CLI and a copy of deployments/testnet.json go in the tarball
-mkdir try && cd try && npm init -y && npm install /path/to/break-glass-sdk-0.1.0.tgz
+mkdir try && cd try && npm init -y
+npm install break-glass                              # or a tarball packed in the repository's sdk/: npm install /path/to/break-glass-0.1.0.tgz
 npx break-glass --help
 npx break-glass health                               # the deployment's contracts are live
 npx break-glass list --pairs                         # spare pairs to try a claim on
