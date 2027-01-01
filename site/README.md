@@ -35,8 +35,7 @@ npx playwright test tests/live.spec.ts      # the live path on public testnet: 3
 npx playwright test tests/own.spec.ts       # "Make my own pair", and the fallback when no spare pair is fresh
 ```
 
-Each `live.spec.ts` run uses up one spare pool pair; `own.spec.ts` uses none (it makes its own pairs, see
-`E1-O2-RESULT.md`). Both tests build first and run against `vite preview`, so
+Each `live.spec.ts` run uses up one spare pool pair; `own.spec.ts` uses none (it makes its own pairs). Both tests build first and run against `vite preview`, so
 they run under the same Content-Security-Policy as production (the `<meta>` of each page, from `csp.txt`). A CSP violation or page error
 fails the test. Live results are saved to `smoke-runs/`. E0 (history, spike contracts) is in `E0-RESULT.md` and
 `e0/`.
@@ -61,7 +60,7 @@ fails the test. Live results are saved to `smoke-runs/`. E0 (history, spike cont
   The page picks a pair at random and checks on-chain that it is untouched and not frozen. If someone else takes
   the pair at the same moment (`#21 Armed`, `#29 Frozen`, `#33 ArmBudget` and the like; `src/pairs.ts`), it moves
   to the next pair. When none is fresh, or the visitor presses
-  "Make my own pair", the visitor's keys make one through the deployed KitFactory and CometKit (`E1-O2-RESULT.md`).
+  "Make my own pair", the visitor's keys make one through the deployed KitFactory and CometKit.
   `?pairs=none` behaves as if every spare pair were used.
 - The "Works with OpenZeppelin Pausable and AccessControl" section of `demo/index.html`: static links copied from
   `../deployments/evidence/oz-vault-2026-12-26.json` (pair oz-1) and `oz-role-2026-12-26.json` (pair role-1). The

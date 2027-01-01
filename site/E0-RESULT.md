@@ -78,8 +78,8 @@ log was printed to the console and not saved to a file.
     verifier's `reading` before (`398107170553`) and after (`388536770834`, `ok: false`), and refreeze.
 
   So the "invisible" attack is visible on the explorer as a call trace, and the loss figure can be checked by
-  hand: 388536770834 / 398107170553 = 0.97596, a 2.40% loss. Screenshot and page text:
-  `e0/explorer-0c17ebe3.png`, `.txt` (`tools/explorer-check.ts`). The site tells visitors to "open the operation
+  hand: 388536770834 / 398107170553 = 0.97596, a 2.40% loss. Page text:
+  `e0/explorer-0c17ebe3.txt` (`tools/explorer-check.ts`). The site tells visitors to "open the operation
   row".
 - **RPC history:** `getHealth` reports `ledgerRetentionWindow` 120,960 (about 7 days). The site therefore never
   needs RPC history for the recorded run.
