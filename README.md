@@ -2,8 +2,7 @@
 
 In case of exploit, break glass: freeze first, prove the bug, get paid.
 
-**[Demo video (1:22)](https://youtu.be/XqFqp_2s3Jc) · [Live site and docs](https://aaronegeorge.github.io/break-glass/) ·
-[Playground](https://aaronegeorge.github.io/break-glass/demo/)**
+**[Demo video (1:22)](https://youtu.be/XqFqp_2s3Jc) · [Live site and docs](https://aaronegeorge.github.io/break-glass/)**
 
 On 25 August 2026 an attack on Comet's BLND-USDC pool on Stellar took **$717,518.92 USDC**
 ([sources](docs/incidents.md)). Break Glass is an SDK and CLI for freeze-first bug bounties on Soroban pools, on Stellar
@@ -61,10 +60,7 @@ git clone https://github.com/AaroneGeorge/break-glass && cd break-glass
 ./run.sh               # builds the contracts first: also Rust and the Stellar CLI 30.0.1
 ```
 
-It makes throwaway accounts, deploys a fresh stack, plays the story above and checks every step. Or press "Run live on
-testnet" in the [playground](https://aaronegeorge.github.io/break-glass/demo/):
-
-[![The playground](docs/img/playground.png)](https://aaronegeorge.github.io/break-glass/demo/)
+It makes throwaway accounts, deploys a fresh stack, plays the story above and checks every step.
 
 **Install the SDK and the CLI** (one package):
 
