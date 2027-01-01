@@ -10,6 +10,11 @@
       "glob": "site/src/data/recorded-e0.json",
       "reason": "the page's fallback recording (an E0 browser run on the spike's contracts, 20 Dec, labelled spike code); bundled, shown only when deployments/canonical.json cannot be read; every hash is also checked on Horizon",
       "signed": "2026-12-29"
+    },
+    {
+      "glob": "docs/market-count/raw/tiers.json",
+      "reason": "the tier table of the mainnet census at ledger 66,293,439 (docs/market-count.md), written by docs/market-count/scripts/tiers.py; git blob f84af668, sha256 ec2b76bc...c38e; signed to back one token only, '44 contracts' in the market-count sentence, through the ledger entry; any other token that leans on this file needs a new signature",
+      "signed": "2027-01-01"
     }
   ],
   "ledger": [
@@ -367,6 +372,12 @@
       "kind": "not-a-claim",
       "source": "",
       "reason": "the CLI's own --help, shown verbatim on the CLI reference page: watch --from defaults to the latest ledger minus 60, 'about 5 minutes' at about 5 s a ledger"
+    },
+    {
+      "token": "44 contracts",
+      "where": "*",
+      "kind": "derived",
+      "source": "{docs/market-count/raw/tiers.json:1-ozrole.contracts}"
     }
   ]
 }
